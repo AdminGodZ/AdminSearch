@@ -1,5 +1,5 @@
 # Build trigger only: this tracks the digest behind :latest without pinning it.
-# SearXNG latest digest: sha256:cf1291dbfb8f21585ebbaeb2665d5ecd10431c62cbbcf6503301f362a9c3f6db
+# SearXNG latest digest: sha256:46d79bd8e66f5084662827e03f732353a5ac80f5d9ee000158d64338efab3ad2
 FROM docker.io/searxng/searxng:latest
 
 ENV SEARXNG_PORT=8080
