@@ -1,29 +1,66 @@
 "use client";
 
-import { useInView } from "framer-motion";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { cn } from "@/lib/utils";
 
 type SpecialTextProps = {
   children: string;
+  /** Milliseconds between animation frames. */
   speed?: number;
+  /** Seconds before the animation starts. */
   delay?: number;
   className?: string;
-  inView?: boolean;
-  once?: boolean;
 };
 
 const RANDOM_CHARS = "_!X$0-+*#";
+const NON_BREAKING_SPACE = " ";
 
-function getRandomChar(prevChar?: string) {
+function getRandomChar(previous?: string) {
   let char: string;
 
   do {
     char = RANDOM_CHARS[Math.floor(Math.random() * RANDOM_CHARS.length)];
-  } while (char === prevChar);
+  } while (char === previous);
 
   return char;
+}
+
+function getRandomString(length: number) {
+  let value = "";
+
+  for (let index = 0; index < length; index += 1) {
+    value += getRandomChar(value.at(-1));
+  }
+
+  return value;
+}
+
+/**
+ * The animation runs in two phases of `2 * length` frames each: random
+ * characters first grow to the full width, then the real text is revealed one
+ * character every two frames behind a blinking cursor.
+ */
+function renderFrame(text: string, frame: number) {
+  const length = text.length;
+
+  if (frame < length * 2) {
+    const visible = Math.min(frame + 1, length);
+    return (
+      getRandomString(visible) + NON_BREAKING_SPACE.repeat(length - visible)
+    );
+  }
+
+  const revealFrame = frame - length * 2;
+  const revealed = Math.floor(revealFrame / 2);
+  const cursor =
+    revealed < length ? (revealFrame % 2 === 0 ? "_" : getRandomChar()) : "";
+
+  return (
+    text.slice(0, revealed) +
+    cursor +
+    getRandomString(Math.max(length - revealed - cursor.length, 0))
+  );
 }
 
 export function SpecialText({
@@ -31,176 +68,58 @@ export function SpecialText({
   speed = 20,
   delay = 0,
   className,
-  inView = false,
-  once = true,
 }: SpecialTextProps) {
-  const containerRef = useRef<HTMLSpanElement>(null);
-  const isInView = useInView(containerRef, { once, margin: "-100px" });
-  const shouldAnimate = inView ? isInView : true;
-  const [hasStarted, setHasStarted] = useState(() => !inView && delay <= 0);
   const [displayText, setDisplayText] = useState(() =>
     " ".repeat(children.length),
   );
-  const [currentPhase, setCurrentPhase] = useState<"phase1" | "phase2">(
-    "phase1",
-  );
-  const [animationStep, setAnimationStep] = useState(0);
-  const intervalRef = useRef<number | null>(null);
-  const startTimeoutRef = useRef<number | null>(null);
-
-  const clearStartTimeout = useCallback(() => {
-    if (startTimeoutRef.current === null) {
-      return;
-    }
-
-    window.clearTimeout(startTimeoutRef.current);
-    startTimeoutRef.current = null;
-  }, []);
-
-  const startAnimation = useCallback(() => {
-    setHasStarted(true);
-    setDisplayText(" ".repeat(children.length));
-    setCurrentPhase("phase1");
-    setAnimationStep(0);
-  }, [children]);
-
-  const runPhase1 = useCallback(() => {
-    const maxSteps = children.length * 2;
-    const currentLength = Math.min(animationStep + 1, children.length);
-    const chars: string[] = [];
-
-    for (let index = 0; index < currentLength; index += 1) {
-      const prevChar = index > 0 ? chars[index - 1] : undefined;
-      chars.push(getRandomChar(prevChar));
-    }
-
-    for (let index = currentLength; index < children.length; index += 1) {
-      chars.push("\u00A0");
-    }
-
-    setDisplayText(chars.join(""));
-
-    if (animationStep < maxSteps - 1) {
-      setAnimationStep((prev) => prev + 1);
-      return;
-    }
-
-    setCurrentPhase("phase2");
-    setAnimationStep(0);
-  }, [animationStep, children]);
-
-  const runPhase2 = useCallback(() => {
-    const revealedCount = Math.floor(animationStep / 2);
-    const chars: string[] = [];
-
-    for (
-      let index = 0;
-      index < revealedCount && index < children.length;
-      index += 1
-    ) {
-      chars.push(children[index]);
-    }
-
-    if (revealedCount < children.length) {
-      chars.push(animationStep % 2 === 0 ? "_" : getRandomChar());
-    }
-
-    for (let index = chars.length; index < children.length; index += 1) {
-      chars.push(getRandomChar());
-    }
-
-    setDisplayText(chars.join(""));
-
-    if (animationStep < children.length * 2 - 1) {
-      setAnimationStep((prev) => prev + 1);
-      return;
-    }
-
-    setDisplayText(children);
-
-    if (intervalRef.current !== null) {
-      window.clearInterval(intervalRef.current);
-      intervalRef.current = null;
-    }
-  }, [animationStep, children]);
 
   useEffect(() => {
-    if (!shouldAnimate || hasStarted) {
-      return clearStartTimeout;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setDisplayText(children);
+      return;
     }
 
-    clearStartTimeout();
+    const totalFrames = children.length * 4;
+    let frame = 0;
+    let intervalId: number | undefined;
 
-    if (delay <= 0) {
-      startAnimation();
-      return clearStartTimeout;
-    }
-
-    startTimeoutRef.current = window.setTimeout(() => {
-      startTimeoutRef.current = null;
-      startAnimation();
-    }, delay * 1000);
-
-    return clearStartTimeout;
-  }, [clearStartTimeout, delay, hasStarted, shouldAnimate, startAnimation]);
-
-  useEffect(() => {
-    if (!hasStarted) {
-      return undefined;
-    }
-
-    if (intervalRef.current !== null) {
-      window.clearInterval(intervalRef.current);
-    }
-
-    intervalRef.current = window.setInterval(() => {
-      if (currentPhase === "phase1") {
-        runPhase1();
+    const tick = () => {
+      if (frame >= totalFrames) {
+        window.clearInterval(intervalId);
+        setDisplayText(children);
         return;
       }
 
-      runPhase2();
-    }, speed);
+      setDisplayText(renderFrame(children, frame));
+      frame += 1;
+    };
+
+    const timeoutId = window.setTimeout(() => {
+      tick();
+      intervalId = window.setInterval(tick, speed);
+    }, Math.max(delay, 0) * 1000);
 
     return () => {
-      if (intervalRef.current !== null) {
-        window.clearInterval(intervalRef.current);
-        intervalRef.current = null;
-      }
+      window.clearTimeout(timeoutId);
+      window.clearInterval(intervalId);
     };
-  }, [currentPhase, hasStarted, runPhase1, runPhase2, speed]);
-
-  useEffect(() => {
-    if (!hasStarted) {
-      return undefined;
-    }
-
-    setDisplayText(" ".repeat(children.length));
-    setCurrentPhase("phase1");
-    setAnimationStep(0);
-
-    return () => {
-      clearStartTimeout();
-
-      if (intervalRef.current !== null) {
-        window.clearInterval(intervalRef.current);
-        intervalRef.current = null;
-      }
-    };
-  }, [children, clearStartTimeout, hasStarted]);
+  }, [children, delay, speed]);
 
   return (
     <span
-      ref={containerRef}
       className={cn(
         "relative inline-block whitespace-pre align-top",
         className,
       )}
     >
-      <span aria-hidden className="invisible">
+      <span className="sr-only">{children}</span>
+      <span aria-hidden="true" className="invisible">
         {children}
       </span>
-      <span className="absolute inset-0 inline-flex items-center overflow-hidden whitespace-pre">
+      <span
+        aria-hidden="true"
+        className="absolute inset-0 inline-flex items-center overflow-hidden whitespace-pre"
+      >
         {displayText}
       </span>
     </span>

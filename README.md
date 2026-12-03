@@ -89,7 +89,7 @@ That starts AdminSearch, SearXNG, Valkey and Caddy. Open the URL you set in
 
 ## Local development
 
-Requires Node.js 22 with npm, and Docker with Docker Compose.
+Requires Node.js 26 with npm, and Docker with Docker Compose.
 
 ```bash
 npm install
