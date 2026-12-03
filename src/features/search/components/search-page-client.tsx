@@ -50,6 +50,7 @@ import {
   normalizeSearchPage,
   normalizeSearchSafeSearch,
   normalizeSearchTab,
+  normalizeSearchTimeRange,
 } from "@/features/search/lib/url-state";
 import type {
   InitialSearchResult,
@@ -77,13 +78,10 @@ const imageSkeletonKeys = Array.from(
   (_, i) => `image-skeleton-${i + 1}`,
 );
 
-const resultSkeletonKeys = [
-  "result-skeleton-1",
-  "result-skeleton-2",
-  "result-skeleton-3",
-  "result-skeleton-4",
-  "result-skeleton-5",
-];
+const resultSkeletonKeys = Array.from(
+  { length: 5 },
+  (_, i) => `result-skeleton-${i + 1}`,
+);
 
 const panelCardClassName = "rounded-[28px]";
 const emptyResultsCardClassName =
@@ -182,12 +180,28 @@ function LoadingResults({
   );
 }
 
+type SearchTimeRange = ReturnType<typeof normalizeSearchTimeRange>;
+
 function searchDataMatchesCurrentView(
   data: SearchResponse,
   tab: SearchTab,
   query: string,
 ) {
   return data.tab === tab && data.query.trim() === query;
+}
+
+/** Results that can stay on screen while a new request loads or fails. */
+function getRetainedData(state: SearchState, tab: SearchTab, query: string) {
+  const data =
+    state.status === "success"
+      ? state.data
+      : state.status === "idle"
+        ? undefined
+        : state.previous;
+
+  return data && searchDataMatchesCurrentView(data, tab, query)
+    ? data
+    : undefined;
 }
 
 function ImageSuggestionStrip({
@@ -371,7 +385,7 @@ type UseSearchResultsOptions = {
   currentQuery: string;
   currentTab: SearchTab;
   currentLanguage?: string;
-  currentTimeRange?: "day" | "month" | "year";
+  currentTimeRange?: SearchTimeRange;
   currentSafeSearch: 0 | 1 | 2;
   runtimeRefreshKey: string;
   queryStringWithoutPage: string;
@@ -439,6 +453,7 @@ function useSearchResults({
   );
   const infiniteScrollSentinelRef = useRef<HTMLDivElement>(null);
   const isLoadingMoreRef = useRef(false);
+  const loadMoreControllerRef = useRef<AbortController | null>(null);
   const searchCacheKey = useMemo(
     () =>
       JSON.stringify({
@@ -522,19 +537,7 @@ function useSearchResults({
 
     setState((previous) => ({
       status: "loading",
-      previous:
-        previous.status === "success" &&
-        searchDataMatchesCurrentView(previous.data, currentTab, currentQuery)
-          ? previous.data
-          : (previous.status === "loading" || previous.status === "error") &&
-              previous.previous &&
-              searchDataMatchesCurrentView(
-                previous.previous,
-                currentTab,
-                currentQuery,
-              )
-            ? previous.previous
-            : undefined,
+      previous: getRetainedData(previous, currentTab, currentQuery),
     }));
 
     void (async () => {
@@ -589,24 +592,7 @@ function useSearchResults({
           status: "error",
           message:
             error instanceof Error ? error.message : requestFailedMessage,
-          previous:
-            previous.status === "success" &&
-            searchDataMatchesCurrentView(
-              previous.data,
-              currentTab,
-              currentQuery,
-            )
-              ? previous.data
-              : (previous.status === "loading" ||
-                    previous.status === "error") &&
-                  previous.previous &&
-                  searchDataMatchesCurrentView(
-                    previous.previous,
-                    currentTab,
-                    currentQuery,
-                  )
-                ? previous.previous
-                : undefined,
+          previous: getRetainedData(previous, currentTab, currentQuery),
         }));
       }
     })();
@@ -629,15 +615,7 @@ function useSearchResults({
     searchCacheKey,
   ]);
 
-  const activeData =
-    state.status === "success" &&
-    searchDataMatchesCurrentView(state.data, currentTab, currentQuery)
-      ? state.data
-      : (state.status === "loading" || state.status === "error") &&
-          state.previous &&
-          searchDataMatchesCurrentView(state.previous, currentTab, currentQuery)
-        ? state.previous
-        : undefined;
+  const activeData = getRetainedData(state, currentTab, currentQuery);
   const activePage = activeData?.page ?? loadedPage;
   const canLoadMore = Boolean(
     activeData?.hasMore && activePage < SEARCH_MAX_PAGE,
@@ -651,6 +629,7 @@ function useSearchResults({
     const controller = new AbortController();
     const nextPage = activePage + 1;
 
+    loadMoreControllerRef.current = controller;
     isLoadingMoreRef.current = true;
     setIsLoadingMore(true);
 
@@ -663,14 +642,15 @@ function useSearchResults({
         activeData.nextPageCursor,
       );
 
+      if (controller.signal.aborted) {
+        return;
+      }
+
       setLoadedPage(nextPayload.page);
       setState((previous) => {
         const current =
-          previous.status === "success"
-            ? previous.data
-            : previous.status === "loading" || previous.status === "error"
-              ? previous.previous
-              : activeData;
+          getRetainedData(previous, nextPayload.tab, nextPayload.query) ??
+          activeData;
 
         if (!current) {
           return previous;
@@ -688,20 +668,23 @@ function useSearchResults({
         };
       });
     } catch (error: unknown) {
+      if (controller.signal.aborted) {
+        return;
+      }
+
       setState((previous) => ({
         status: "error",
         message: error instanceof Error ? error.message : requestFailedMessage,
         previous:
-          previous.status === "success"
-            ? previous.data
-            : previous.status === "loading" || previous.status === "error"
-              ? previous.previous
-              : activeData,
+          getRetainedData(previous, activeData.tab, activeData.query) ??
+          activeData,
       }));
     } finally {
-      isLoadingMoreRef.current = false;
-      setIsLoadingMore(false);
-      controller.abort();
+      if (loadMoreControllerRef.current === controller) {
+        loadMoreControllerRef.current = null;
+        isLoadingMoreRef.current = false;
+        setIsLoadingMore(false);
+      }
     }
   }, [
     activeData,
@@ -712,6 +695,8 @@ function useSearchResults({
     resultReuseMode,
     searchCacheKey,
   ]);
+
+  useEffect(() => () => loadMoreControllerRef.current?.abort(), []);
 
   useEffect(() => {
     if (!infiniteScroll || !canLoadMore || isLoadingMore) {
@@ -798,7 +783,7 @@ type SearchRouteValues = {
   currentQuery: string;
   currentTab: SearchTab;
   currentLanguage?: string;
-  currentTimeRange?: "day" | "month" | "year";
+  currentTimeRange?: SearchTimeRange;
   currentSafeSearch: 0 | 1 | 2;
 };
 
@@ -974,14 +959,32 @@ function SearchResultsSection({
     !activeData &&
     (state.status === "loading" || state.status === "success");
   const resultsSectionClass = currentTab === "images" ? "" : "max-w-[655px]";
-  const resultsLabel =
-    currentTab === "images"
-      ? t("resultTypes.images")
-      : currentTab === "videos"
-        ? t("resultTypes.videos")
-        : currentTab === "news"
-          ? t("resultTypes.news")
-          : t("resultTypes.all");
+  const resultsLabel = t(`resultTypes.${currentTab}`);
+
+  function getResultsStatus() {
+    if (!activeData) {
+      return null;
+    }
+
+    const duration = activeData.requestDurationMs
+      ? format.number(activeData.requestDurationMs / 1000, {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })
+      : undefined;
+
+    if (hasProviderFailures && !hasResults) {
+      return duration
+        ? t("providersUnavailableStatusWithDuration", { duration })
+        : t("providersUnavailableStatus");
+    }
+
+    const values = { count: activeData.results.length, type: resultsLabel };
+
+    return duration
+      ? t("showingWithDuration", { ...values, duration })
+      : t("showing", values);
+  }
   const visibleImageSuggestions = !currentQuery
     ? []
     : currentTab === "images" && activeData && activeData.suggestions.length > 0
@@ -1010,34 +1013,7 @@ function SearchResultsSection({
                 resultsSectionClass,
               )}
             >
-              {hasProviderFailures && !hasResults
-                ? activeData.requestDurationMs
-                  ? t("providersUnavailableStatusWithDuration", {
-                      duration: format.number(
-                        activeData.requestDurationMs / 1000,
-                        {
-                          minimumFractionDigits: 2,
-                          maximumFractionDigits: 2,
-                        },
-                      ),
-                    })
-                  : t("providersUnavailableStatus")
-                : activeData.requestDurationMs
-                  ? t("showingWithDuration", {
-                      count: activeData.results.length,
-                      type: resultsLabel,
-                      duration: format.number(
-                        activeData.requestDurationMs / 1000,
-                        {
-                          minimumFractionDigits: 2,
-                          maximumFractionDigits: 2,
-                        },
-                      ),
-                    })
-                  : t("showing", {
-                      count: activeData.results.length,
-                      type: resultsLabel,
-                    })}
+              {getResultsStatus()}
             </p>
           ) : null}
 
@@ -1353,12 +1329,9 @@ export function SearchPageClient({
   const currentTab = normalizeSearchTab(effectiveParams.get("tab"));
   const requestedPage = normalizeSearchPage(searchParams.get("page"));
   const currentLanguage = effectiveParams.get("language")?.trim() || undefined;
-  const currentTimeRange = useMemo(() => {
-    const value = effectiveParams.get("timeRange");
-    return value === "day" || value === "month" || value === "year"
-      ? value
-      : undefined;
-  }, [effectiveParams]);
+  const currentTimeRange = normalizeSearchTimeRange(
+    effectiveParams.get("timeRange"),
+  );
   const currentSafeSearch = effectiveParams.has("safeSearch")
     ? normalizeSearchSafeSearch(effectiveParams.get("safeSearch"))
     : defaults.safeSearch;

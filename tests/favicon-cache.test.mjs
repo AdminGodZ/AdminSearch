@@ -152,3 +152,17 @@ test("favicon cache evicts least-recently-used and oversized entries", async () 
   assert.equal(loads.get("b"), 2);
   assert.equal(loads.get("oversized"), 2);
 });
+
+test("favicon authorities must be bare hostnames", () => {
+  assert.equal(
+    normalizeFaviconAuthority("sub.example.co.uk"),
+    "sub.example.co.uk",
+  );
+  assert.equal(normalizeFaviconAuthority("[::1]"), "[::1]");
+  assert.equal(normalizeFaviconAuthority("example.com&size=999"), undefined);
+  assert.equal(normalizeFaviconAuthority("example.com:8080"), undefined);
+  assert.equal(normalizeFaviconAuthority("user@example.com"), undefined);
+  assert.equal(normalizeFaviconAuthority("exa%41mple.com"), undefined);
+  assert.equal(normalizeFaviconAuthority(""), undefined);
+  assert.equal(normalizeFaviconAuthority(null), undefined);
+});

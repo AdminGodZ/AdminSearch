@@ -29,22 +29,18 @@ const faviconCache = createFaviconCache({
 });
 
 function getResolverUrl(authority: string, resolver: FaviconResolver) {
-  if (resolver === "duckduckgo") {
-    return `https://icons.duckduckgo.com/ip2/${authority}.ico`;
-  }
+  const encodedAuthority = encodeURIComponent(authority);
 
-  if (resolver === "kagi") {
-    return `https://news.kagi.com/api/favicon-proxy?domain=${encodeURIComponent(authority)}&quality=fast`;
+  switch (resolver) {
+    case "duckduckgo":
+      return `https://icons.duckduckgo.com/ip2/${encodedAuthority}.ico`;
+    case "kagi":
+      return `https://news.kagi.com/api/favicon-proxy?domain=${encodedAuthority}&quality=fast`;
+    case "yandex":
+      return `https://favicon.yandex.net/favicon/${encodedAuthority}`;
+    default:
+      return `https://t1.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=${encodeURIComponent(`https://${authority}`)}&size=32`;
   }
-
-  if (resolver === "yandex") {
-    return `https://favicon.yandex.net/favicon/${encodeURIComponent(authority)}`;
-  }
-
-  return (
-    "https://t1.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL" +
-    `&url=https://${authority}&size=32`
-  );
 }
 
 export async function GET(request: Request) {
