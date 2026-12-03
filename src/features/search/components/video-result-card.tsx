@@ -3,7 +3,10 @@
 
 import { useTranslations } from "next-intl";
 import { memo } from "react";
-import { SiteFavicon } from "@/features/search/components/site-favicon";
+import {
+  getResultMeta,
+  ResultSource,
+} from "@/features/search/components/result-source";
 import { formatResultEngineNames } from "@/features/search/lib/result-engines";
 import type { SearchResult } from "@/features/search/types";
 import type { UrlFormattingMode } from "@/features/settings/lib/preferences";
@@ -18,32 +21,6 @@ type VideoResultCardProps = {
   showThumbnails?: boolean;
   urlFormatting?: UrlFormattingMode;
 };
-
-function getResultMeta(result: SearchResult, faviconResolver: string) {
-  const fallback = {
-    host: result.source ?? result.displayUrl ?? result.url,
-    path: "",
-    protocol: "https:",
-    faviconUrl: undefined as string | undefined,
-  };
-
-  try {
-    const parsed = new URL(result.url);
-    const authority = parsed.hostname;
-
-    return {
-      host: authority.replace(/^www\./, ""),
-      path:
-        parsed.pathname === "/" && !parsed.search && !parsed.hash
-          ? ""
-          : `${parsed.pathname}${parsed.search}${parsed.hash}`,
-      protocol: parsed.protocol,
-      faviconUrl: `/api/favicon?authority=${encodeURIComponent(authority)}&resolver=${encodeURIComponent(faviconResolver)}`,
-    };
-  } catch {
-    return fallback;
-  }
-}
 
 function getPlatformName(host: string) {
   switch (host) {
@@ -75,21 +52,6 @@ function formatPublishedAt(value: string) {
   return normalized;
 }
 
-function formatResultUrl(
-  result: SearchResult,
-  meta: ReturnType<typeof getResultMeta>,
-  mode: UrlFormattingMode,
-) {
-  switch (mode) {
-    case "full":
-      return result.url;
-    case "host":
-      return meta.host;
-    default:
-      return undefined;
-  }
-}
-
 export const VideoResultCard = memo(function VideoResultCard({
   compactDensity = false,
   faviconResolver = "google",
@@ -101,7 +63,6 @@ export const VideoResultCard = memo(function VideoResultCard({
 }: VideoResultCardProps) {
   const t = useTranslations("Search");
   const meta = getResultMeta(result, faviconResolver);
-  const formattedUrl = formatResultUrl(result, meta, urlFormatting);
   const engineNames = formatResultEngineNames(result);
   const videoMetaParts = [
     getPlatformName(meta.host),
@@ -113,35 +74,13 @@ export const VideoResultCard = memo(function VideoResultCard({
   return (
     <article className="max-w-4xl [contain-intrinsic-size:auto_280px] [content-visibility:auto]">
       <div className={cn("space-y-3", compactDensity && "space-y-2")}>
-        <div className="flex items-start gap-3">
-          {showFavicons ? (
-            <SiteFavicon
-              key={meta.faviconUrl}
-              hostname={meta.host}
-              src={meta.faviconUrl}
-            />
-          ) : null}
-
-          <div className="min-w-0 space-y-0.5">
-            <p className="truncate text-sm leading-5 text-[var(--text-strong)]">
-              {meta.host}
-            </p>
-            <p className="truncate text-sm leading-5 text-[var(--text-soft-alt)]">
-              {formattedUrl ? (
-                formattedUrl
-              ) : (
-                <>
-                  {`${meta.protocol}//${meta.host}/`}
-                  {meta.path ? (
-                    <span className="text-[var(--text-soft)]">
-                      {" › "} {meta.path}
-                    </span>
-                  ) : null}
-                </>
-              )}
-            </p>
-          </div>
-        </div>
+        <ResultSource
+          label={meta.host}
+          meta={meta}
+          showFavicon={showFavicons}
+          url={result.url}
+          urlFormatting={urlFormatting}
+        />
 
         <div
           className={cn(

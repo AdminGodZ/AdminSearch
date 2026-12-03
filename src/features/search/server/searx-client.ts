@@ -3,12 +3,13 @@ import type { SearchRequest, SearxResponse } from "@/features/search/types";
 import {
   type EngineGroupKey,
   engineCatalog,
+  getEngineGroupForTab,
 } from "@/features/settings/lib/preferences";
+import { getSearxngBaseUrl } from "@/server/env";
 import { fetchUpstream } from "@/server/upstream-fetch";
 import {
   createSearchContinuationFingerprint,
   loadSearchContinuation,
-  type SearchContinuationState,
   saveSearchContinuation,
   shortenSearchContinuation,
 } from "./search-continuation-store";
@@ -18,7 +19,6 @@ import {
   createSearxPaginationState,
 } from "./search-pagination";
 
-const DEFAULT_SEARXNG_URL = "http://127.0.0.1:8080";
 const REQUEST_TIMEOUT_MS = 8_000;
 export const DEFAULT_RESULTS_PER_PAGE = 20;
 const MAX_UPSTREAM_PAGES = SEARCH_MAX_PAGE;
@@ -64,39 +64,6 @@ export type SearxRuntimeOptions = {
 
 type SearxEngineData = Record<string, Record<string, string>>;
 
-function getSearxBaseUrl() {
-  return (process.env.SEARXNG_INTERNAL_URL ?? DEFAULT_SEARXNG_URL).replace(
-    /\/$/,
-    "",
-  );
-}
-
-function getCategories(tab: SearchRequest["tab"]) {
-  switch (tab) {
-    case "images":
-      return "images";
-    case "videos":
-      return "videos";
-    case "news":
-      return "news";
-    default:
-      return "general";
-  }
-}
-
-function getEngineGroup(tab: SearchRequest["tab"]): EngineGroupKey {
-  switch (tab) {
-    case "images":
-      return "images";
-    case "videos":
-      return "videos";
-    case "news":
-      return "news";
-    default:
-      return "general";
-  }
-}
-
 function getDisabledEnginesForSelection(
   group: EngineGroupKey,
   selectedEngines: string[],
@@ -125,12 +92,12 @@ function createSearxSearchParams(
     safesearch: String(request.safeSearch ?? 0),
   });
 
-  const category = getCategories(request.tab);
-  params.set("categories", category);
+  const engineGroup = getEngineGroupForTab(request.tab);
+  params.set("categories", engineGroup);
 
   if (options?.enabledEngines?.length) {
     const disabledEngines = getDisabledEnginesForSelection(
-      getEngineGroup(request.tab),
+      engineGroup,
       options.enabledEngines,
     );
 
@@ -168,82 +135,6 @@ function createSearxSearchParams(
   }
 
   return params;
-}
-
-function hasEngineData(engineData: SearxEngineData) {
-  return Object.values(engineData).some(
-    (values) => Object.keys(values).length > 0,
-  );
-}
-
-function sanitizeEngineData(value: unknown): SearxEngineData {
-  const engineData: SearxEngineData = {};
-
-  if (!value || typeof value !== "object") {
-    return engineData;
-  }
-
-  for (const [engine, rawValues] of Object.entries(value)) {
-    if (!rawValues || typeof rawValues !== "object") {
-      continue;
-    }
-
-    for (const [key, rawValue] of Object.entries(rawValues)) {
-      if (typeof rawValue !== "string" || rawValue.trim() === "") {
-        continue;
-      }
-
-      engineData[engine] = {
-        ...engineData[engine],
-        [key]: rawValue,
-      };
-    }
-  }
-
-  return engineData;
-}
-
-function decodeLegacyVideoCursor(
-  cursor: string | undefined,
-  fingerprint: string,
-  nextClientPage: number,
-) {
-  if (!cursor) {
-    return undefined;
-  }
-
-  try {
-    const value: unknown = JSON.parse(
-      Buffer.from(cursor, "base64url").toString("utf8"),
-    );
-
-    if (
-      value &&
-      typeof value === "object" &&
-      "version" in value &&
-      value.version === 1
-    ) {
-      const storedCursor = value as {
-        fingerprint?: string;
-        nextClientPage?: number;
-        engineData?: unknown;
-      };
-
-      if (
-        storedCursor.fingerprint !== fingerprint ||
-        storedCursor.nextClientPage !== nextClientPage
-      ) {
-        return undefined;
-      }
-
-      return sanitizeEngineData(storedCursor.engineData);
-    }
-
-    const legacyEngineData = sanitizeEngineData(value);
-    return hasEngineData(legacyEngineData) ? legacyEngineData : undefined;
-  } catch {
-    return undefined;
-  }
 }
 
 function decodeHtmlAttribute(value: string) {
@@ -305,7 +196,7 @@ function createSearxFetchRequest({
   const headers: Record<string, string> = {
     accept,
   };
-  const url = new URL("/search", getSearxBaseUrl());
+  const url = new URL("/search", getSearxngBaseUrl());
 
   if (options?.clientIp) {
     headers["x-real-ip"] = options.clientIp;
@@ -450,122 +341,6 @@ async function fetchSearxEngineData(
   }
 }
 
-async function fetchSearxVideoResponse(
-  request: SearchRequest,
-  options?: SearxRuntimeOptions,
-): Promise<PaginatedSearxResponse> {
-  const resultsPerPage = options?.resultsPerPage ?? DEFAULT_RESULTS_PER_PAGE;
-  const fingerprint = getSearchContinuationFingerprint(request, options);
-  let continuation: SearchContinuationState | undefined;
-  let usedCursor: string | undefined;
-
-  if (request.page > 1 && request.cursor) {
-    const loadedContinuation = await loadSearchContinuation(request.cursor);
-
-    if (
-      loadedContinuation?.fingerprint === fingerprint &&
-      loadedContinuation.nextClientPage === request.page &&
-      loadedContinuation.videoEngineData !== undefined
-    ) {
-      continuation = loadedContinuation;
-      usedCursor = request.cursor;
-    } else {
-      const legacyEngineData = decodeLegacyVideoCursor(
-        request.cursor,
-        fingerprint,
-        request.page,
-      );
-
-      if (legacyEngineData) {
-        const pagination = createSearxPaginationState();
-        pagination.nextUpstreamPage = request.page;
-        continuation = {
-          version: 1,
-          fingerprint,
-          nextClientPage: request.page,
-          pagination,
-          videoEngineData: legacyEngineData,
-        };
-      }
-    }
-  }
-
-  let consumedPage: ConsumedSearxResultPage | undefined;
-  let paginationState =
-    continuation?.pagination ?? createSearxPaginationState();
-  let engineData = continuation?.videoEngineData ?? {};
-  const firstClientPage = continuation?.nextClientPage ?? 1;
-
-  for (
-    let clientPage = firstClientPage;
-    clientPage <= request.page;
-    clientPage += 1
-  ) {
-    let nextEngineData = engineData;
-    consumedPage = await consumeSearxResultPage({
-      fetchPage: async (upstreamPage) => {
-        const [payload, fetchedEngineData] = await Promise.all([
-          fetchSearxPage(request, upstreamPage, options, engineData),
-          fetchSearxEngineData(request, upstreamPage, options, engineData),
-        ]);
-        nextEngineData = fetchedEngineData;
-        return payload;
-      },
-      maxPageFetches: 1,
-      maxUpstreamPages: MAX_UPSTREAM_PAGES,
-      resultsPerPage,
-      state: paginationState,
-    });
-    paginationState = consumedPage.state;
-    engineData = nextEngineData;
-  }
-
-  if (!consumedPage) {
-    return {
-      payload: {
-        number_of_results: 0,
-        results: [],
-        suggestions: [],
-        answers: [],
-        infoboxes: [],
-      },
-      hasMore: false,
-    };
-  }
-
-  const canContinue = request.page < SEARCH_MAX_PAGE && consumedPage.hasMore;
-  const [nextPageCursor] = await Promise.all([
-    canContinue
-      ? saveSearchContinuation({
-          version: 1,
-          fingerprint,
-          nextClientPage: request.page + 1,
-          pagination: consumedPage.state,
-          videoEngineData: engineData,
-        })
-      : Promise.resolve(undefined),
-    usedCursor
-      ? shortenSearchContinuation(usedCursor)
-      : Promise.resolve(undefined),
-  ]);
-  const basePayload =
-    request.page === 1 ? (consumedPage.firstPayload ?? {}) : {};
-
-  return {
-    payload: {
-      ...basePayload,
-      results: consumedPage.results,
-      number_of_results: consumedPage.numberOfResults,
-      suggestions: request.page === 1 ? basePayload.suggestions : [],
-      answers: request.page === 1 ? basePayload.answers : [],
-      infoboxes: request.page === 1 ? basePayload.infoboxes : [],
-      unresponsive_engines: consumedPage.unresponsiveEngines,
-    },
-    hasMore: Boolean(nextPageCursor),
-    nextPageCursor,
-  };
-}
-
 function sortValues(values: string[] | undefined) {
   return values ? [...values].sort() : null;
 }
@@ -585,12 +360,9 @@ function getSearchContinuationFingerprint(
       disabledPlugins: sortValues(options?.disabledPlugins),
       enabledEngines: sortValues(options?.enabledEngines),
       enabledPlugins: sortValues(options?.enabledPlugins),
-      engineTokens:
-        options?.engineTokens && options.engineTokens.length > 0
-          ? createSearchContinuationFingerprint(
-              sortValues(options.engineTokens),
-            )
-          : null,
+      engineTokens: options?.engineTokens?.length
+        ? createSearchContinuationFingerprint(sortValues(options.engineTokens))
+        : null,
       httpMethod: options?.httpMethod ?? "get",
       imageProxy: options?.imageProxy ?? null,
       resultsPerPage: options?.resultsPerPage ?? DEFAULT_RESULTS_PER_PAGE,
@@ -599,38 +371,39 @@ function getSearchContinuationFingerprint(
   });
 }
 
-async function consumeRequestedResultPage({
-  continuation,
-  options,
-  request,
-  resultsPerPage,
-}: {
-  continuation?: SearchContinuationState;
-  options?: SearxRuntimeOptions;
-  request: SearchRequest;
-  resultsPerPage: number;
-}) {
-  let consumedPage: ConsumedSearxResultPage | undefined;
-  let paginationState =
-    continuation?.pagination ?? createSearxPaginationState();
-  const firstClientPage = continuation?.nextClientPage ?? 1;
+function createEmptyResponse(): PaginatedSearxResponse {
+  return {
+    payload: {
+      number_of_results: 0,
+      results: [],
+      suggestions: [],
+      answers: [],
+      infoboxes: [],
+    },
+    hasMore: false,
+  };
+}
 
-  for (
-    let clientPage = firstClientPage;
-    clientPage <= request.page;
-    clientPage += 1
-  ) {
-    consumedPage = await consumeSearxResultPage({
-      fetchPage: (upstreamPage) =>
-        fetchSearxPage(request, upstreamPage, options),
-      maxUpstreamPages: MAX_UPSTREAM_PAGES,
-      resultsPerPage,
-      state: paginationState,
-    });
-    paginationState = consumedPage.state;
+async function loadMatchingContinuation(
+  request: SearchRequest,
+  fingerprint: string,
+  needsEngineData: boolean,
+) {
+  if (request.page <= 1 || !request.cursor) {
+    return undefined;
   }
 
-  return consumedPage;
+  const continuation = await loadSearchContinuation(request.cursor);
+
+  if (
+    continuation?.fingerprint !== fingerprint ||
+    continuation.nextClientPage !== request.page ||
+    (needsEngineData && continuation.videoEngineData === undefined)
+  ) {
+    return undefined;
+  }
+
+  return continuation;
 }
 
 export async function fetchSearxResponse(
@@ -639,58 +412,54 @@ export async function fetchSearxResponse(
 ): Promise<PaginatedSearxResponse> {
   options?.signal?.throwIfAborted();
 
-  if (shouldFetchEngineData(request, options)) {
-    return fetchSearxVideoResponse(request, options);
-  }
+  // YouTube paginates with engine data embedded in SearXNG's HTML form, so
+  // video searches fetch that alongside every JSON page.
+  const needsEngineData = shouldFetchEngineData(request, options);
 
-  if (options?.enabledEngines && options.enabledEngines.length === 0) {
-    return {
-      payload: {
-        number_of_results: 0,
-        results: [],
-        suggestions: [],
-        answers: [],
-        infoboxes: [],
-      },
-      hasMore: false,
-    };
+  if (!needsEngineData && options?.enabledEngines?.length === 0) {
+    return createEmptyResponse();
   }
 
   const resultsPerPage = options?.resultsPerPage ?? DEFAULT_RESULTS_PER_PAGE;
   const fingerprint = getSearchContinuationFingerprint(request, options);
-  let continuation: SearchContinuationState | undefined;
-  let usedCursor: string | undefined;
+  const continuation = await loadMatchingContinuation(
+    request,
+    fingerprint,
+    needsEngineData,
+  );
+  let paginationState =
+    continuation?.pagination ?? createSearxPaginationState();
+  let engineData: SearxEngineData = continuation?.videoEngineData ?? {};
+  let consumedPage: ConsumedSearxResultPage | undefined;
 
-  if (request.page > 1 && request.cursor) {
-    const loadedContinuation = await loadSearchContinuation(request.cursor);
+  const fetchPage = needsEngineData
+    ? async (upstreamPage: number) => {
+        const [payload, nextEngineData] = await Promise.all([
+          fetchSearxPage(request, upstreamPage, options, engineData),
+          fetchSearxEngineData(request, upstreamPage, options, engineData),
+        ]);
+        engineData = nextEngineData;
+        return payload;
+      }
+    : (upstreamPage: number) => fetchSearxPage(request, upstreamPage, options);
 
-    if (
-      loadedContinuation?.fingerprint === fingerprint &&
-      loadedContinuation.nextClientPage === request.page
-    ) {
-      continuation = loadedContinuation;
-      usedCursor = request.cursor;
-    }
+  for (
+    let clientPage = continuation?.nextClientPage ?? 1;
+    clientPage <= request.page;
+    clientPage += 1
+  ) {
+    consumedPage = await consumeSearxResultPage({
+      fetchPage,
+      maxPageFetches: needsEngineData ? 1 : undefined,
+      maxUpstreamPages: MAX_UPSTREAM_PAGES,
+      resultsPerPage,
+      state: paginationState,
+    });
+    paginationState = consumedPage.state;
   }
 
-  const consumedPage = await consumeRequestedResultPage({
-    continuation,
-    options,
-    request,
-    resultsPerPage,
-  });
-
   if (!consumedPage) {
-    return {
-      payload: {
-        number_of_results: 0,
-        results: [],
-        suggestions: [],
-        answers: [],
-        infoboxes: [],
-      },
-      hasMore: false,
-    };
+    return createEmptyResponse();
   }
 
   const canContinue = request.page < SEARCH_MAX_PAGE && consumedPage.hasMore;
@@ -701,23 +470,24 @@ export async function fetchSearxResponse(
           fingerprint,
           nextClientPage: request.page + 1,
           pagination: consumedPage.state,
+          ...(needsEngineData ? { videoEngineData: engineData } : {}),
         })
-      : Promise.resolve(undefined),
-    usedCursor
-      ? shortenSearchContinuation(usedCursor)
-      : Promise.resolve(undefined),
+      : undefined,
+    continuation && request.cursor
+      ? shortenSearchContinuation(request.cursor)
+      : undefined,
   ]);
-  const basePayload =
+  const firstPayload =
     request.page === 1 ? (consumedPage.firstPayload ?? {}) : {};
 
   return {
     payload: {
-      ...basePayload,
+      ...firstPayload,
       results: consumedPage.results,
       number_of_results: consumedPage.numberOfResults,
-      suggestions: request.page === 1 ? basePayload.suggestions : [],
-      answers: request.page === 1 ? basePayload.answers : [],
-      infoboxes: request.page === 1 ? basePayload.infoboxes : [],
+      suggestions: request.page === 1 ? firstPayload.suggestions : [],
+      answers: request.page === 1 ? firstPayload.answers : [],
+      infoboxes: request.page === 1 ? firstPayload.infoboxes : [],
       unresponsive_engines: consumedPage.unresponsiveEngines,
     },
     hasMore: Boolean(nextPageCursor),

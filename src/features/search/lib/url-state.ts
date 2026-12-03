@@ -4,6 +4,11 @@ import type { SearchPreferenceDefaults } from "@/features/settings/lib/preferenc
 
 type QueryParamValue = string | number | null | undefined;
 
+/**
+ * Fills in the user's saved search defaults for parameters the URL does not
+ * set. An explicit value, including `language=auto` or `timeRange=any`, always
+ * wins so filters can override a saved default.
+ */
 export function applySearchPreferenceDefaults(
   current: URLSearchParams | { toString(): string },
   defaults: SearchPreferenceDefaults,
@@ -30,16 +35,18 @@ export function applySearchPreferenceDefaults(
 }
 
 export function normalizeSearchTab(value: string | null): SearchTab {
-  switch (value) {
-    case "images":
-      return "images";
-    case "videos":
-      return "videos";
-    case "news":
-      return "news";
-    default:
-      return "all";
-  }
+  return value === "images" || value === "videos" || value === "news"
+    ? value
+    : "all";
+}
+
+export function normalizeSearchTimeRange(value: string | null) {
+  return value === "any" ||
+    value === "day" ||
+    value === "month" ||
+    value === "year"
+    ? value
+    : undefined;
 }
 
 export function normalizeSearchSafeSearch(value: string | null): 0 | 1 | 2 {

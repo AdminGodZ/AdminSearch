@@ -5,6 +5,7 @@ import {
   isSearxPaginationState,
   type SearxPaginationState,
 } from "@/features/search/server/search-pagination";
+import { readIntegerEnv } from "@/server/env";
 import { getRedisClient } from "@/server/redis";
 
 const CURSOR_PREFIX = "search_v1_";
@@ -30,43 +31,26 @@ export type SearchContinuationState = {
 
 const memoryContinuations = new Map<string, MemoryContinuationEntry>();
 
-function readBoundedInteger(
-  value: string | undefined,
-  fallback: number,
-  minimum: number,
-  maximum: number,
-) {
-  const parsed = Number(value);
-
-  return Number.isSafeInteger(parsed) && parsed >= minimum && parsed <= maximum
-    ? parsed
-    : fallback;
-}
-
 function getContinuationTtlMs() {
-  return readBoundedInteger(
-    process.env.SEARCH_CONTINUATION_TTL_MS,
-    DEFAULT_TTL_MS,
-    60_000,
-    60 * 60 * 1000,
-  );
+  return readIntegerEnv("SEARCH_CONTINUATION_TTL_MS", DEFAULT_TTL_MS, {
+    min: 60_000,
+    max: 60 * 60 * 1000,
+  });
 }
 
 function getRetryTtlMs() {
-  return readBoundedInteger(
-    process.env.SEARCH_CONTINUATION_RETRY_TTL_MS,
+  return readIntegerEnv(
+    "SEARCH_CONTINUATION_RETRY_TTL_MS",
     DEFAULT_RETRY_TTL_MS,
-    10_000,
-    5 * 60 * 1000,
+    { min: 10_000, max: 5 * 60 * 1000 },
   );
 }
 
 function getMemoryMaxEntries() {
-  return readBoundedInteger(
-    process.env.SEARCH_CONTINUATION_MEMORY_MAX_ENTRIES,
+  return readIntegerEnv(
+    "SEARCH_CONTINUATION_MEMORY_MAX_ENTRIES",
     DEFAULT_MEMORY_MAX_ENTRIES,
-    10,
-    10_000,
+    { min: 10, max: 10_000 },
   );
 }
 

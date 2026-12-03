@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { memo, useCallback, useRef, useState } from "react";
 
+import { getFaviconUrl } from "@/features/search/components/result-source";
 import { formatResultEngineNames } from "@/features/search/lib/result-engines";
 import type { SearchResult } from "@/features/search/types";
 import { cn } from "@/lib/utils";
@@ -195,7 +196,7 @@ function ImageFavicon({
   try {
     const parsed = new URL(url);
     authority = parsed.hostname.replace(/^www\./, "");
-    faviconUrl = `/api/favicon?authority=${encodeURIComponent(parsed.hostname)}&resolver=${encodeURIComponent(faviconResolver)}`;
+    faviconUrl = getFaviconUrl(parsed.hostname, faviconResolver);
   } catch {
     authority = url;
     faviconUrl = undefined;

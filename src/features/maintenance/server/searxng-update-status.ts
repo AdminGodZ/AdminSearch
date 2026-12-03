@@ -1,4 +1,5 @@
-const DEFAULT_SEARXNG_URL = "http://127.0.0.1:8080";
+import { getSearxngBaseUrl, readIntegerEnv } from "@/server/env";
+
 const DOCKER_AUTH_URL =
   "https://auth.docker.io/token?service=registry.docker.io&scope=repository:searxng/searxng:pull";
 const DOCKER_REGISTRY_URL = "https://registry-1.docker.io/v2/searxng/searxng";
@@ -149,13 +150,13 @@ async function readLatestSearxngImage() {
       },
     },
   );
-  const latestDigest = normalizeDigest(
-    indexResponse.headers.get("docker-content-digest"),
-  );
-
   if (!indexResponse.ok) {
     throw new Error(`Docker manifest request failed: ${indexResponse.status}`);
   }
+
+  const latestDigest = normalizeDigest(
+    indexResponse.headers.get("docker-content-digest"),
+  );
 
   const index = (await indexResponse.json()) as DockerIndex;
   const manifest = await readPlatformManifest(index, token);
@@ -225,19 +226,12 @@ async function fetchJson<T>(input: string, init?: RequestInit) {
   return (await response.json()) as T;
 }
 
-async function fetchWithTimeout(input: string, init?: RequestInit) {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), getFetchTimeoutMs());
-
-  try {
-    return await fetch(input, {
-      ...init,
-      cache: "no-store",
-      signal: controller.signal,
-    });
-  } finally {
-    clearTimeout(timeout);
-  }
+function fetchWithTimeout(input: string, init?: RequestInit) {
+  return fetch(input, {
+    ...init,
+    cache: "no-store",
+    signal: AbortSignal.timeout(getFetchTimeoutMs()),
+  });
 }
 
 function getUpdateState({
@@ -272,35 +266,13 @@ function normalizeVersion(value: string | null | undefined) {
     .toLowerCase();
 }
 
-function getSearxngBaseUrl() {
-  return (process.env.SEARXNG_INTERNAL_URL ?? DEFAULT_SEARXNG_URL).replace(
-    /\/+$/,
-    "",
-  );
-}
-
 function getCacheTtlMs() {
-  return getPositiveIntegerEnv(
-    "SEARXNG_UPDATE_CHECK_TTL_MS",
-    DEFAULT_CACHE_TTL_MS,
-  );
+  return readIntegerEnv("SEARXNG_UPDATE_CHECK_TTL_MS", DEFAULT_CACHE_TTL_MS);
 }
 
 function getFetchTimeoutMs() {
-  return getPositiveIntegerEnv(
+  return readIntegerEnv(
     "SEARXNG_UPDATE_CHECK_TIMEOUT_MS",
     DEFAULT_FETCH_TIMEOUT_MS,
   );
-}
-
-function getPositiveIntegerEnv(name: string, fallback: number) {
-  const value = process.env[name];
-
-  if (!value) {
-    return fallback;
-  }
-
-  const parsed = Number.parseInt(value, 10);
-
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 }

@@ -8,14 +8,17 @@ import { ThemeToggle } from "@/components/site/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-type HeaderProps = ComponentProps<"header">;
+type HeaderProps = ComponentProps<"header"> & {
+  /** Forces white controls in dark mode, used over the home page backdrop. */
+  inverted?: boolean;
+};
 
 export function Header({
   className,
-  ...props
-}: HeaderProps & { inverted?: boolean }) {
+  inverted = false,
+  ...headerProps
+}: HeaderProps) {
   const t = useTranslations("Header");
-  const { inverted = false, ...headerProps } = props;
   const invertedClassName = inverted
     ? "dark:text-white dark:[&_svg]:text-white"
     : undefined;

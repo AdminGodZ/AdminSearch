@@ -7,14 +7,12 @@ type SearchTimingPhase =
 
 type Now = () => number;
 
-const SERVER_TIMING_PHASES: ReadonlyArray<
-  readonly [SearchTimingPhase, string]
-> = [
-  ["rate-limit", "rate-limit"],
-  ["prepare", "prepare"],
-  ["upstream", "upstream"],
-  ["transform", "transform"],
-  ["serialize", "serialize"],
+const SERVER_TIMING_PHASES: readonly SearchTimingPhase[] = [
+  "rate-limit",
+  "prepare",
+  "upstream",
+  "transform",
+  "serialize",
 ];
 
 export function createSearchTiming(now: Now = () => performance.now()) {
@@ -76,16 +74,13 @@ export function createSearchTiming(now: Now = () => performance.now()) {
   }
 
   function recordUpstreamRequest() {
-    upstreamRequestCount = Math.min(
-      upstreamRequestCount + 1,
-      Number.MAX_SAFE_INTEGER,
-    );
+    upstreamRequestCount += 1;
   }
 
   function toServerTiming() {
     const metrics: string[] = [];
 
-    for (const [phase, metricName] of SERVER_TIMING_PHASES) {
+    for (const phase of SERVER_TIMING_PHASES) {
       const durationMs = phaseDurations.get(phase);
 
       if (durationMs === undefined) {
@@ -94,9 +89,7 @@ export function createSearchTiming(now: Now = () => performance.now()) {
 
       const description =
         phase === "upstream" ? `;desc="requests=${upstreamRequestCount}"` : "";
-      metrics.push(
-        `${metricName};dur=${formatDuration(durationMs)}${description}`,
-      );
+      metrics.push(`${phase};dur=${formatDuration(durationMs)}${description}`);
     }
 
     if (serviceDurationMs !== undefined) {

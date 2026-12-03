@@ -30,18 +30,18 @@ import {
 } from "@/components/ui/select";
 import {
   autocompleteProviders,
-  defaultEngineState,
+  cloneEngineState,
   defaultSettingsState,
   type EngineGroupKey,
   type EngineState,
   engineCatalog,
+  engineGroupKeys,
   faviconResolvers,
-  getUnavailableEngineReplacement,
-  isEngineUnavailable,
   normalizeHttpMethod,
   normalizeResultReuseMode,
   normalizeUrlFormattingMode,
   type SettingsState,
+  searchLanguageOptions,
 } from "@/features/settings/lib/preferences";
 import {
   broadcastSettingsSync,
@@ -98,13 +98,6 @@ const engineGroupIcons: Record<
   news: Newspaper,
 };
 
-const engineGroupOrder: EngineGroupKey[] = [
-  "general",
-  "images",
-  "videos",
-  "news",
-];
-
 const selectTriggerClass =
   "h-10 w-full min-w-[200px] rounded-xl border-[var(--surface-panel-border)] bg-background px-3.5 text-[14px] font-medium shadow-none hover:border-foreground/20 focus-visible:border-foreground/30 focus-visible:ring-foreground/5 data-[state=open]:border-foreground/30";
 const settingsToastId = "settings-unsaved-changes";
@@ -147,12 +140,10 @@ function SettingRow({ label, description, children }: SettingRowProps) {
 
 function Toggle({
   checked,
-  disabled = false,
   onToggle,
   label,
 }: {
   checked: boolean;
-  disabled?: boolean;
   onToggle: () => void;
   label: string;
 }) {
@@ -162,17 +153,12 @@ function Toggle({
       role="switch"
       aria-checked={checked}
       aria-label={label}
-      disabled={disabled}
       onClick={onToggle}
       className={cn(
         "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors outline-none focus-visible:ring-2 focus-visible:ring-foreground/20 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         checked
           ? "bg-foreground"
-          : cn(
-              "bg-[var(--surface-chip-border)]",
-              !disabled && "hover:bg-[var(--surface-chip-border)]/80",
-            ),
-        disabled && "cursor-not-allowed opacity-50",
+          : "bg-[var(--surface-chip-border)] hover:bg-[var(--surface-chip-border)]/80",
       )}
     >
       <span
@@ -216,6 +202,35 @@ function SettingSelect({
   );
 }
 
+type BooleanSettingKey = {
+  [K in keyof SettingsState]: SettingsState[K] extends boolean ? K : never;
+}[keyof SettingsState];
+
+function ToggleSettingRow({
+  messageKey,
+  setting,
+  settings,
+  updateSetting,
+}: {
+  messageKey: string;
+  setting: BooleanSettingKey;
+  settings: SettingsState;
+  updateSetting: UpdateSetting;
+}) {
+  const t = useTranslations("Settings");
+  const label = t(`${messageKey}Label`);
+
+  return (
+    <SettingRow label={label} description={t(`${messageKey}Description`)}>
+      <Toggle
+        checked={settings[setting]}
+        onToggle={() => updateSetting(setting, !settings[setting])}
+        label={label}
+      />
+    </SettingRow>
+  );
+}
+
 type EngineRowsProps = {
   groupKey: EngineGroupKey;
   filter: string;
@@ -225,67 +240,42 @@ type EngineRowsProps = {
 
 function EngineRows({ groupKey, filter, selected, onToggle }: EngineRowsProps) {
   const t = useTranslations("Settings");
-  const allEngines = engineCatalog[groupKey];
-  const filtered = filter
-    ? allEngines.filter((engine) =>
-        engine.toLowerCase().includes(filter.toLowerCase()),
+  const normalizedFilter = filter.trim().toLowerCase();
+  const engines = normalizedFilter
+    ? engineCatalog[groupKey].filter((engine) =>
+        engine.toLowerCase().includes(normalizedFilter),
       )
-    : allEngines;
+    : engineCatalog[groupKey];
+
+  if (engines.length === 0) {
+    return (
+      <p className="py-5 text-[13px] text-[var(--text-soft)]">
+        {t("noEngines")}
+      </p>
+    );
+  }
 
   return (
     <div className="divide-y divide-[var(--surface-panel-border)]">
-      {filtered.length === 0 ? (
-        <p className="py-5 text-[13px] text-[var(--text-soft)]">
-          {t("noEngines")}
-        </p>
-      ) : (
-        filtered.map((engine) => {
-          const unavailable = isEngineUnavailable(groupKey, engine);
-          const replacement = getUnavailableEngineReplacement(groupKey, engine);
-          const checked = !unavailable && selected.has(engine);
+      {engines.map((engine) => {
+        const checked = selected.has(engine);
 
-          return (
-            <div
-              key={engine}
-              className="flex min-h-14 items-center justify-between gap-4 py-3"
-            >
-              <div className="min-w-0">
-                <p
-                  className={cn(
-                    "truncate text-[14.5px] font-medium",
-                    unavailable
-                      ? "text-[var(--text-soft)]"
-                      : "text-[var(--text-strong)]",
-                  )}
-                >
-                  {engine}
-                </p>
-                {unavailable ? (
-                  <p className="mt-0.5 text-[12.5px] leading-relaxed text-[var(--text-soft)]">
-                    {replacement
-                      ? t("engines.unavailableWithReplacement", {
-                          replacement,
-                        })
-                      : t("engines.unavailable")}
-                  </p>
-                ) : null}
-              </div>
-              <Toggle
-                checked={checked}
-                disabled={unavailable}
-                onToggle={() => onToggle(engine)}
-                label={
-                  unavailable
-                    ? t("engines.unavailableToggle", { engine })
-                    : t(checked ? "disableEngine" : "enableEngine", {
-                        engine,
-                      })
-                }
-              />
-            </div>
-          );
-        })
-      )}
+        return (
+          <div
+            key={engine}
+            className="flex min-h-14 items-center justify-between gap-4 py-3"
+          >
+            <p className="min-w-0 truncate text-[14.5px] font-medium text-[var(--text-strong)]">
+              {engine}
+            </p>
+            <Toggle
+              checked={checked}
+              onToggle={() => onToggle(engine)}
+              label={t(checked ? "disableEngine" : "enableEngine", { engine })}
+            />
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -307,15 +297,6 @@ function SectionHeader({
       </p>
     </div>
   );
-}
-
-function cloneEngineState(source: EngineState): EngineState {
-  return {
-    general: new Set(source.general),
-    images: new Set(source.images),
-    videos: new Set(source.videos),
-    news: new Set(source.news),
-  };
 }
 
 type SettingsNavSection = {
@@ -441,16 +422,10 @@ function GeneralSettingsSection({
           <SettingSelect
             value={settings.locale}
             onValueChange={(value) => updateSetting("locale", value)}
-            options={[
-              { value: "auto", label: common("languages.auto") },
-              { value: "en", label: common("languages.en") },
-              { value: "de", label: common("languages.de") },
-              { value: "fr", label: common("languages.fr") },
-              { value: "es", label: common("languages.es") },
-              { value: "it", label: common("languages.it") },
-              { value: "en-US", label: common("languages.enUS") },
-              { value: "de-CH", label: common("languages.deCH") },
-            ]}
+            options={searchLanguageOptions.map((value) => ({
+              value,
+              label: common(`languages.${value.replace("-", "")}`),
+            }))}
           />
         </SettingRow>
         <SettingRow
@@ -639,18 +614,12 @@ function InterfaceSettingsSection({
             options={colorThemes.map(({ label, value }) => ({ label, value }))}
           />
         </SettingRow>
-        <SettingRow
-          label={t("interface.openNewTabLabel")}
-          description={t("interface.openNewTabDescription")}
-        >
-          <Toggle
-            checked={settings.openInNewTab}
-            onToggle={() =>
-              updateSetting("openInNewTab", !settings.openInNewTab)
-            }
-            label={t("interface.openNewTabLabel")}
-          />
-        </SettingRow>
+        <ToggleSettingRow
+          messageKey="interface.openNewTab"
+          setting="openInNewTab"
+          settings={settings}
+          updateSetting={updateSetting}
+        />
         <SettingRow
           label={t("interface.urlFormattingLabel")}
           description={t("interface.urlFormattingDescription")}
@@ -667,66 +636,36 @@ function InterfaceSettingsSection({
             ]}
           />
         </SettingRow>
-        <SettingRow
-          label={t("interface.infiniteScrollLabel")}
-          description={t("interface.infiniteScrollDescription")}
-        >
-          <Toggle
-            checked={settings.infiniteScroll}
-            onToggle={() =>
-              updateSetting("infiniteScroll", !settings.infiniteScroll)
-            }
-            label={t("interface.infiniteScrollLabel")}
-          />
-        </SettingRow>
-        <SettingRow
-          label={t("interface.showFaviconsLabel")}
-          description={t("interface.showFaviconsDescription")}
-        >
-          <Toggle
-            checked={settings.showFavicons}
-            onToggle={() =>
-              updateSetting("showFavicons", !settings.showFavicons)
-            }
-            label={t("interface.showFaviconsLabel")}
-          />
-        </SettingRow>
-        <SettingRow
-          label={t("interface.showThumbnailsLabel")}
-          description={t("interface.showThumbnailsDescription")}
-        >
-          <Toggle
-            checked={settings.showThumbnails}
-            onToggle={() =>
-              updateSetting("showThumbnails", !settings.showThumbnails)
-            }
-            label={t("interface.showThumbnailsLabel")}
-          />
-        </SettingRow>
-        <SettingRow
-          label={t("interface.compactDensityLabel")}
-          description={t("interface.compactDensityDescription")}
-        >
-          <Toggle
-            checked={settings.compactDensity}
-            onToggle={() =>
-              updateSetting("compactDensity", !settings.compactDensity)
-            }
-            label={t("interface.compactDensityLabel")}
-          />
-        </SettingRow>
-        <SettingRow
-          label={t("interface.queryTitleLabel")}
-          description={t("interface.queryTitleDescription")}
-        >
-          <Toggle
-            checked={settings.queryInTitle}
-            onToggle={() =>
-              updateSetting("queryInTitle", !settings.queryInTitle)
-            }
-            label={t("interface.queryTitleLabel")}
-          />
-        </SettingRow>
+        <ToggleSettingRow
+          messageKey="interface.infiniteScroll"
+          setting="infiniteScroll"
+          settings={settings}
+          updateSetting={updateSetting}
+        />
+        <ToggleSettingRow
+          messageKey="interface.showFavicons"
+          setting="showFavicons"
+          settings={settings}
+          updateSetting={updateSetting}
+        />
+        <ToggleSettingRow
+          messageKey="interface.showThumbnails"
+          setting="showThumbnails"
+          settings={settings}
+          updateSetting={updateSetting}
+        />
+        <ToggleSettingRow
+          messageKey="interface.compactDensity"
+          setting="compactDensity"
+          settings={settings}
+          updateSetting={updateSetting}
+        />
+        <ToggleSettingRow
+          messageKey="interface.queryTitle"
+          setting="queryInTitle"
+          settings={settings}
+          updateSetting={updateSetting}
+        />
       </div>
     </div>
   );
@@ -741,59 +680,34 @@ function PrivacySettingsSection({
   settings: SettingsState;
   updateSetting: UpdateSetting;
 }) {
-  const t = useTranslations("Settings");
-
   return (
     <div className="space-y-8">
       <SectionHeader title={meta.label} description={meta.description} />
       <div className="divide-y divide-[var(--surface-panel-border)]">
-        <SettingRow
-          label={t("privacy.imageProxyLabel")}
-          description={t("privacy.imageProxyDescription")}
-        >
-          <Toggle
-            checked={settings.imageProxy}
-            onToggle={() => updateSetting("imageProxy", !settings.imageProxy)}
-            label={t("privacy.imageProxyLabel")}
-          />
-        </SettingRow>
-        <SettingRow
-          label={t("privacy.trackerCleanerLabel")}
-          description={t("privacy.trackerCleanerDescription")}
-        >
-          <Toggle
-            checked={settings.trackerCleaner}
-            onToggle={() =>
-              updateSetting("trackerCleaner", !settings.trackerCleaner)
-            }
-            label={t("privacy.trackerCleanerLabel")}
-          />
-        </SettingRow>
-        <SettingRow
-          label={t("privacy.doiRewriteLabel")}
-          description={t("privacy.doiRewriteDescription")}
-        >
-          <Toggle
-            checked={settings.doiRewrite}
-            onToggle={() => updateSetting("doiRewrite", !settings.doiRewrite)}
-            label={t("privacy.doiRewriteLabel")}
-          />
-        </SettingRow>
-        <SettingRow
-          label={t("privacy.storeDefaultsLabel")}
-          description={t("privacy.storeDefaultsDescription")}
-        >
-          <Toggle
-            checked={settings.storeDefaultsLocally}
-            onToggle={() =>
-              updateSetting(
-                "storeDefaultsLocally",
-                !settings.storeDefaultsLocally,
-              )
-            }
-            label={t("privacy.storeDefaultsLabel")}
-          />
-        </SettingRow>
+        <ToggleSettingRow
+          messageKey="privacy.imageProxy"
+          setting="imageProxy"
+          settings={settings}
+          updateSetting={updateSetting}
+        />
+        <ToggleSettingRow
+          messageKey="privacy.trackerCleaner"
+          setting="trackerCleaner"
+          settings={settings}
+          updateSetting={updateSetting}
+        />
+        <ToggleSettingRow
+          messageKey="privacy.doiRewrite"
+          setting="doiRewrite"
+          settings={settings}
+          updateSetting={updateSetting}
+        />
+        <ToggleSettingRow
+          messageKey="privacy.storeDefaults"
+          setting="storeDefaultsLocally"
+          settings={settings}
+          updateSetting={updateSetting}
+        />
       </div>
     </div>
   );
@@ -840,13 +754,11 @@ function EnginesSettingsSection({
         aria-label={t("engines.categoriesAria")}
         className="flex gap-0 overflow-x-auto border-b border-[var(--surface-panel-border)]"
       >
-        {engineGroupOrder.map((key, index) => {
+        {engineGroupKeys.map((key, index) => {
           const meta = engineGroupMeta[key];
           const Icon = meta.icon;
           const isActive = activeEngineGroup === key;
-          const availableEngines = engineCatalog[key].filter(
-            (engine) => !isEngineUnavailable(key, engine),
-          );
+          const availableEngines = engineCatalog[key];
           const selectedEngineCount = availableEngines.filter((engine) =>
             engines[key].has(engine),
           ).length;
@@ -923,68 +835,42 @@ function SpecialSettingsSection({
             {t("special.alwaysAvailable")}
           </p>
         </SettingRow>
-        <SettingRow
-          label={t("special.hashLookupLabel")}
-          description={t("special.hashLookupDescription")}
-        >
-          <Toggle
-            checked={settings.hashSearch}
-            onToggle={() => updateSetting("hashSearch", !settings.hashSearch)}
-            label={t("special.hashLookupLabel")}
-          />
-        </SettingRow>
-        <SettingRow
-          label={t("special.torCheckLabel")}
-          description={t("special.torCheckDescription")}
-        >
-          <Toggle
-            checked={settings.torCheck}
-            onToggle={() => updateSetting("torCheck", !settings.torCheck)}
-            label={t("special.torCheckLabel")}
-          />
-        </SettingRow>
-        <SettingRow
-          label={t("special.calculatorLabel")}
-          description={t("special.calculatorDescription")}
-        >
-          <Toggle
-            checked={settings.calculator}
-            onToggle={() => updateSetting("calculator", !settings.calculator)}
-            label={t("special.calculatorLabel")}
-          />
-        </SettingRow>
-        <SettingRow
-          label={t("special.unitConverterLabel")}
-          description={t("special.unitConverterDescription")}
-        >
-          <Toggle
-            checked={settings.unitConverter}
-            onToggle={() =>
-              updateSetting("unitConverter", !settings.unitConverter)
-            }
-            label={t("special.unitConverterLabel")}
-          />
-        </SettingRow>
-        <SettingRow
-          label={t("special.selfInfoLabel")}
-          description={t("special.selfInfoDescription")}
-        >
-          <Toggle
-            checked={settings.selfInfo}
-            onToggle={() => updateSetting("selfInfo", !settings.selfInfo)}
-            label={t("special.selfInfoLabel")}
-          />
-        </SettingRow>
-        <SettingRow
-          label={t("special.timeZoneLabel")}
-          description={t("special.timeZoneDescription")}
-        >
-          <Toggle
-            checked={settings.timeZone}
-            onToggle={() => updateSetting("timeZone", !settings.timeZone)}
-            label={t("special.timeZoneLabel")}
-          />
-        </SettingRow>
+        <ToggleSettingRow
+          messageKey="special.hashLookup"
+          setting="hashSearch"
+          settings={settings}
+          updateSetting={updateSetting}
+        />
+        <ToggleSettingRow
+          messageKey="special.torCheck"
+          setting="torCheck"
+          settings={settings}
+          updateSetting={updateSetting}
+        />
+        <ToggleSettingRow
+          messageKey="special.calculator"
+          setting="calculator"
+          settings={settings}
+          updateSetting={updateSetting}
+        />
+        <ToggleSettingRow
+          messageKey="special.unitConverter"
+          setting="unitConverter"
+          settings={settings}
+          updateSetting={updateSetting}
+        />
+        <ToggleSettingRow
+          messageKey="special.selfInfo"
+          setting="selfInfo"
+          settings={settings}
+          updateSetting={updateSetting}
+        />
+        <ToggleSettingRow
+          messageKey="special.timeZone"
+          setting="timeZone"
+          settings={settings}
+          updateSetting={updateSetting}
+        />
       </div>
     </div>
   );
@@ -1023,7 +909,7 @@ export function SettingsPagePreview({
     description: t(`nav.${section.id}.description`),
   }));
   const engineGroupMeta = Object.fromEntries(
-    engineGroupOrder.map((key) => [
+    engineGroupKeys.map((key) => [
       key,
       {
         title: t(`engineGroups.${key}.title`),
@@ -1041,10 +927,7 @@ export function SettingsPagePreview({
   >;
 
   useEffect(() => {
-    if (typeof window === "undefined") {
-      return;
-    }
-
+    // Reading rewrites outdated cookie versions in place.
     readPersistedPreferencesFromBrowser();
 
     const uiLanguage = readUiLanguagePreference();
@@ -1084,9 +967,7 @@ export function SettingsPagePreview({
     const settingsChanged = (
       Object.keys(defaultSettingsState) as Array<keyof SettingsState>
     ).some((key) => settings[key] !== savedSettings[key]);
-    const enginesChanged = (
-      Object.keys(defaultEngineState) as EngineGroupKey[]
-    ).some((key) => {
+    const enginesChanged = engineGroupKeys.some((key) => {
       const next = engines[key];
       const base = savedEngines[key];
       if (next.size !== base.size) return true;
@@ -1123,10 +1004,6 @@ export function SettingsPagePreview({
   }
 
   function handleSave() {
-    if (typeof window === "undefined") {
-      return;
-    }
-
     const nextSettings = { ...settings };
     const nextEngines = cloneEngineState(engines);
     const languageChanged =

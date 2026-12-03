@@ -20,12 +20,34 @@ type PersistPreferencesCookieOptions = {
   persistent?: boolean;
 };
 
-function getBrowserStorage(persistent: boolean) {
-  return persistent ? window.localStorage : window.sessionStorage;
+type StorageKind = "localStorage" | "sessionStorage";
+
+// Storage access throws when the browser blocks site data, so every read and
+// write degrades to a no-op instead of breaking the page.
+function readStorage(kind: StorageKind, key: string) {
+  try {
+    return window[kind].getItem(key);
+  } catch {
+    return null;
+  }
 }
 
-function getInactiveBrowserStorage(persistent: boolean) {
-  return persistent ? window.sessionStorage : window.localStorage;
+function writeStorage(kind: StorageKind, key: string, value: string | null) {
+  try {
+    if (value === null) {
+      window[kind].removeItem(key);
+    } else {
+      window[kind].setItem(key, value);
+    }
+  } catch {
+    // Ignore unavailable storage; the settings cookie remains authoritative.
+  }
+}
+
+/** Stores a value in the storage matching the persistence mode and clears the other. */
+function writeModeStorage(key: string, value: string, persistent: boolean) {
+  writeStorage(persistent ? "localStorage" : "sessionStorage", key, value);
+  writeStorage(persistent ? "sessionStorage" : "localStorage", key, null);
 }
 
 export function persistPreferencesCookie(
@@ -44,47 +66,33 @@ export function persistPreferencesCookie(
 }
 
 export function persistSettingsStorageMode(persistent: boolean) {
-  const activeStorage = getBrowserStorage(persistent);
-  const inactiveStorage = getInactiveBrowserStorage(persistent);
-  activeStorage.setItem(
+  writeModeStorage(
     SETTINGS_PERSIST_MODE_STORAGE_KEY,
     persistent ? "persistent" : "session",
+    persistent,
   );
-  inactiveStorage.removeItem(SETTINGS_PERSIST_MODE_STORAGE_KEY);
 }
 
 export function getPersistedSettingsStorageMode() {
-  if (
-    window.localStorage.getItem(SETTINGS_PERSIST_MODE_STORAGE_KEY) ===
-    "persistent"
-  ) {
-    return true;
-  }
-
-  if (
-    window.sessionStorage.getItem(SETTINGS_PERSIST_MODE_STORAGE_KEY) ===
-    "session"
-  ) {
-    return false;
-  }
-
-  return true;
+  return (
+    readStorage("localStorage", SETTINGS_PERSIST_MODE_STORAGE_KEY) ===
+      "persistent" ||
+    readStorage("sessionStorage", SETTINGS_PERSIST_MODE_STORAGE_KEY) !==
+      "session"
+  );
 }
 
 export function persistUiLanguagePreference(
   language: string,
   persistent: boolean,
 ) {
-  const activeStorage = getBrowserStorage(persistent);
-  const inactiveStorage = getInactiveBrowserStorage(persistent);
-  activeStorage.setItem(UI_LANGUAGE_STORAGE_KEY, language);
-  inactiveStorage.removeItem(UI_LANGUAGE_STORAGE_KEY);
+  writeModeStorage(UI_LANGUAGE_STORAGE_KEY, language, persistent);
 }
 
 export function readUiLanguagePreference() {
   return (
-    window.localStorage.getItem(UI_LANGUAGE_STORAGE_KEY) ??
-    window.sessionStorage.getItem(UI_LANGUAGE_STORAGE_KEY)
+    readStorage("localStorage", UI_LANGUAGE_STORAGE_KEY) ??
+    readStorage("sessionStorage", UI_LANGUAGE_STORAGE_KEY)
   );
 }
 
@@ -147,10 +155,6 @@ export function useSyncedPreferences(initialPreferences: PersistedPreferences) {
 
 export function broadcastSettingsSync() {
   window.dispatchEvent(new Event(SETTINGS_SYNC_EVENT));
-
-  try {
-    window.localStorage.setItem(SETTINGS_SYNC_STORAGE_KEY, `${Date.now()}`);
-  } catch {
-    // Storage can be unavailable or blocked; the same-tab event above remains a fallback.
-  }
+  // Other tabs observe this write through the `storage` event.
+  writeStorage("localStorage", SETTINGS_SYNC_STORAGE_KEY, `${Date.now()}`);
 }

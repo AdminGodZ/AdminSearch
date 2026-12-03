@@ -1,3 +1,4 @@
+import { readIntegerEnv } from "@/server/env";
 import { type AdminSearchRedisClient, getRedisClient } from "@/server/redis";
 
 type RateLimitResult = {
@@ -24,15 +25,12 @@ let lastMemoryStorePruneAt = 0;
 
 function getWindowMs(options?: RateLimitOptions) {
   return (
-    options?.windowMs ??
-    Number(process.env.SEARCH_RATE_LIMIT_WINDOW_MS ?? 60_000)
+    options?.windowMs ?? readIntegerEnv("SEARCH_RATE_LIMIT_WINDOW_MS", 60_000)
   );
 }
 
 function getMaxRequests(options?: RateLimitOptions) {
-  return (
-    options?.maxRequests ?? Number(process.env.SEARCH_RATE_LIMIT_MAX ?? 30)
-  );
+  return options?.maxRequests ?? readIntegerEnv("SEARCH_RATE_LIMIT_MAX", 30);
 }
 
 function pruneMemoryStore(now: number, force = false) {
