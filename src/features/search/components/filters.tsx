@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils";
 
 type FiltersProps = {
   language?: string;
-  timeRange?: "day" | "month" | "year";
+  timeRange?: string;
   safeSearch: 0 | 1 | 2;
 };
 
@@ -89,35 +89,14 @@ export function Filters({ language, timeRange, safeSearch }: FiltersProps) {
     options: FilterOption[];
   }>;
 
-  function replaceParams(updates: Record<string, string | null>) {
-    startTransition(() => {
-      router.replace(buildHref(pathname, searchParams, updates), {
-        scroll: false,
-      });
-      setIsOpen(false);
-    });
-  }
-
   function applyOption(group: FilterGroupKey, value: string) {
-    if (group === "language") {
-      replaceParams({
-        language: value === "auto" ? null : value,
-        page: null,
-      });
-      return;
-    }
-
-    if (group === "timeRange") {
-      replaceParams({
-        timeRange: value === "any" ? null : value,
-        page: null,
-      });
-      return;
-    }
-
-    replaceParams({
-      safeSearch: value,
-      page: null,
+    // "auto" and "any" are written explicitly so they override saved defaults.
+    startTransition(() => {
+      router.replace(
+        buildHref(pathname, searchParams, { [group]: value, page: null }),
+        { scroll: false },
+      );
+      setIsOpen(false);
     });
   }
 

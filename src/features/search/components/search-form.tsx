@@ -14,7 +14,7 @@ type SearchFormProps = {
   defaultQuery: string;
   tab?: SearchTab;
   language?: string;
-  timeRange?: "day" | "month" | "year";
+  timeRange?: string;
   safeSearch?: 0 | 1 | 2;
   size?: "hero" | "compact";
   variant?: "default" | "landing";

@@ -1,5 +1,8 @@
 import { memo } from "react";
-import { SiteFavicon } from "@/features/search/components/site-favicon";
+import {
+  getResultMeta,
+  ResultSource,
+} from "@/features/search/components/result-source";
 import { formatResultEngineNames } from "@/features/search/lib/result-engines";
 import type { SearchResult } from "@/features/search/types";
 import type { UrlFormattingMode } from "@/features/settings/lib/preferences";
@@ -14,31 +17,18 @@ type ResultCardProps = {
   urlFormatting?: UrlFormattingMode;
 };
 
-function getResultMeta(result: SearchResult, faviconResolver: string) {
-  const fallback = {
-    host: result.source ?? result.displayUrl ?? result.url,
-    path: "",
-    protocol: "https:",
-    faviconUrl: undefined as string | undefined,
-  };
-
-  try {
-    const parsed = new URL(result.url);
-    const authority = parsed.hostname;
-
-    return {
-      host: authority.replace(/^www\./, ""),
-      path:
-        parsed.pathname === "/" && !parsed.search && !parsed.hash
-          ? ""
-          : `${parsed.pathname}${parsed.search}${parsed.hash}`,
-      protocol: parsed.protocol,
-      faviconUrl: `/api/favicon?authority=${encodeURIComponent(authority)}&resolver=${encodeURIComponent(faviconResolver)}`,
-    };
-  } catch {
-    return fallback;
-  }
-}
+const COMMON_TLDS = new Set([
+  "com",
+  "org",
+  "net",
+  "io",
+  "co",
+  "dev",
+  "app",
+  "ai",
+  "gg",
+  "tv",
+]);
 
 const platformNames = new Map<string, string>([
   ["about", "Google"],
@@ -73,60 +63,12 @@ function getPlatformLabel(host: string) {
     }
   }
 
-  const commonTlds = new Set([
-    "com",
-    "org",
-    "net",
-    "io",
-    "co",
-    "dev",
-    "app",
-    "ai",
-    "gg",
-    "tv",
-  ]);
-
   const fallbackSegment =
-    segments.length >= 2 && commonTlds.has(segments.at(-1) ?? "")
+    segments.length >= 2 && COMMON_TLDS.has(segments.at(-1) ?? "")
       ? segments.at(-2)
       : segments[0];
 
   return fallbackSegment ? toTitleCase(fallbackSegment) : host;
-}
-
-function getPrimaryLabel(result: SearchResult, host: string) {
-  const source = result.source?.trim();
-  const platformLabel = getPlatformLabel(host);
-
-  if (source && source !== host && source.length <= 40) {
-    const normalizedSource = source.toLowerCase();
-    const normalizedPlatform = platformLabel.toLowerCase();
-
-    if (
-      normalizedSource === normalizedPlatform ||
-      normalizedSource.includes(normalizedPlatform) ||
-      normalizedPlatform.includes(normalizedSource)
-    ) {
-      return platformLabel;
-    }
-  }
-
-  return platformLabel;
-}
-
-function formatResultUrl(
-  result: SearchResult,
-  meta: ReturnType<typeof getResultMeta>,
-  mode: UrlFormattingMode,
-) {
-  switch (mode) {
-    case "full":
-      return result.url;
-    case "host":
-      return meta.host;
-    default:
-      return undefined;
-  }
 }
 
 export const ResultCard = memo(function ResultCard({
@@ -138,41 +80,17 @@ export const ResultCard = memo(function ResultCard({
   urlFormatting = "pretty",
 }: ResultCardProps) {
   const meta = getResultMeta(result, faviconResolver);
-  const primaryLabel = getPrimaryLabel(result, meta.host);
-  const formattedUrl = formatResultUrl(result, meta, urlFormatting);
   const engineNames = formatResultEngineNames(result);
 
   return (
     <article className="max-w-4xl space-y-1 [contain-intrinsic-size:auto_160px] [content-visibility:auto]">
-      <div className="flex items-start gap-3">
-        {showFavicons ? (
-          <SiteFavicon
-            key={meta.faviconUrl}
-            hostname={meta.host}
-            src={meta.faviconUrl}
-          />
-        ) : null}
-
-        <div className="min-w-0 space-y-0.5">
-          <p className="truncate text-sm leading-5 text-[var(--text-strong)]">
-            {primaryLabel}
-          </p>
-          <p className="truncate text-sm leading-5 text-[var(--text-soft-alt)]">
-            {formattedUrl ? (
-              formattedUrl
-            ) : (
-              <>
-                {`${meta.protocol}//${meta.host}/`}
-                {meta.path ? (
-                  <span className="text-[var(--text-soft)]">
-                    {" › "} {meta.path}
-                  </span>
-                ) : null}
-              </>
-            )}
-          </p>
-        </div>
-      </div>
+      <ResultSource
+        label={getPlatformLabel(meta.host)}
+        meta={meta}
+        showFavicon={showFavicons}
+        url={result.url}
+        urlFormatting={urlFormatting}
+      />
 
       <h2 className="text-[20px] leading-tight font-normal tracking-tight">
         <a

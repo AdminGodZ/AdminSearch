@@ -19,10 +19,9 @@ export const UI_LANGUAGE_STORAGE_KEY = "adminsearch-language";
 export const SETTINGS_PERSIST_MODE_STORAGE_KEY = "adminsearch-settings-persist";
 export const SETTINGS_SYNC_EVENT = "adminsearch:settings-sync";
 export const SETTINGS_SYNC_STORAGE_KEY = "adminsearch-settings-sync";
-const LEGACY_SETTINGS_COOKIE_VERSION = 1;
-const OLDER_SETTINGS_COOKIE_VERSION = 2;
-const PREVIOUS_SETTINGS_COOKIE_VERSION = 3;
 const SETTINGS_COOKIE_VERSION = 4;
+// Older cookie versions share the current shape and are rewritten on read.
+const MIGRATABLE_SETTINGS_COOKIE_VERSIONS = new Set([1, 2, 3]);
 
 export type SettingsState = {
   locale: string;
@@ -63,42 +62,17 @@ export type UrlFormattingMode = "pretty" | "full" | "host";
 export type EngineGroupKey = "general" | "images" | "videos" | "news";
 export type EngineState = Record<EngineGroupKey, Set<string>>;
 
-const ENGINE_GROUP_KEYS: EngineGroupKey[] = [
+export const engineGroupKeys: readonly EngineGroupKey[] = [
   "general",
   "images",
   "videos",
   "news",
 ];
 
-const UNAVAILABLE_ENGINE_REPLACEMENTS: Record<
-  EngineGroupKey,
-  Record<string, string | null>
-> = {
-  general: {},
-  images: {},
-  videos: {},
-  news: {},
-};
-
-export function isEngineUnavailable(group: EngineGroupKey, engine: string) {
-  return Object.hasOwn(UNAVAILABLE_ENGINE_REPLACEMENTS[group], engine);
-}
-
-export function getUnavailableEngineReplacement(
-  group: EngineGroupKey,
-  engine: string,
-) {
-  return UNAVAILABLE_ENGINE_REPLACEMENTS[group][engine];
-}
-
 type StoredPreferencesPayload = {
   version: number;
   settings?: Partial<SettingsState>;
   engines?: Partial<Record<EngineGroupKey, string[]>>;
-};
-
-type LegacySettingsState = SettingsState & {
-  engineTokens?: unknown;
 };
 
 export const defaultSettingsState: SettingsState = {
@@ -184,13 +158,6 @@ export const engineCatalog: Record<EngineGroupKey, string[]> = {
   ],
 };
 
-const engineCatalogLookup: Record<EngineGroupKey, ReadonlySet<string>> = {
-  general: new Set(engineCatalog.general),
-  images: new Set(engineCatalog.images),
-  videos: new Set(engineCatalog.videos),
-  news: new Set(engineCatalog.news),
-};
-
 export const defaultEngineState: EngineState = {
   general: new Set([
     "duckduckgo",
@@ -266,7 +233,39 @@ const PLUGIN_SETTING_MAP = {
   oa_doi_rewrite: "doiRewrite",
 } as const satisfies Record<string, keyof SettingsState>;
 
-function cloneEngineState(source: EngineState): EngineState {
+export const searchLanguageOptions = [
+  "auto",
+  "en",
+  "de",
+  "fr",
+  "es",
+  "it",
+  "en-US",
+  "de-CH",
+] as const;
+
+const stringSettingOptions = {
+  locale: searchLanguageOptions,
+  defaultTab: ["all", "images", "videos", "news"],
+  safeSearch: ["0", "1", "2"],
+  timeRange: ["any", "day", "month", "year"],
+  autocomplete: autocompleteProviders,
+  faviconResolver: faviconResolvers,
+  httpMethod: ["get", "post"],
+  loadMoreCount: ["10", "20", "30", "40"],
+  resultReuseMode: ["fresh", "cache"],
+  urlFormatting: ["pretty", "full", "host"],
+  uiLanguage: ["en", "de"],
+  theme: appearanceModes,
+  colorTheme: colorThemes.map(({ value }) => value),
+} satisfies Record<
+  {
+    [K in keyof SettingsState]: SettingsState[K] extends string ? K : never;
+  }[keyof SettingsState],
+  readonly string[]
+>;
+
+export function cloneEngineState(source: EngineState): EngineState {
   return {
     general: new Set(source.general),
     images: new Set(source.images),
@@ -284,48 +283,37 @@ function sanitizeEngineSelection(
     return new Set(fallback);
   }
 
-  const selected = storedValue.flatMap((engine) => {
-    if (typeof engine !== "string") {
-      return [];
-    }
-
-    if (isEngineUnavailable(group, engine)) {
-      const replacement = getUnavailableEngineReplacement(group, engine);
-      return replacement ? [replacement] : [];
-    }
-
-    return [engine];
-  });
-
   return new Set(
-    selected.filter((engine) => engineCatalogLookup[group].has(engine)),
+    storedValue.filter(
+      (engine): engine is string =>
+        typeof engine === "string" && engineCatalog[group].includes(engine),
+    ),
   );
 }
 
-function sanitizeStringSetting(
-  value: unknown,
-  fallback: string,
-  allowed?: readonly string[],
-) {
-  if (typeof value !== "string") {
-    return fallback;
+function sanitizeSettings(stored: Partial<Record<string, unknown>>) {
+  const settings: Record<string, unknown> = { ...defaultSettingsState };
+
+  for (const [key, fallback] of Object.entries(defaultSettingsState)) {
+    const value = stored[key];
+
+    if (typeof fallback === "boolean") {
+      if (typeof value === "boolean") {
+        settings[key] = value;
+      }
+      continue;
+    }
+
+    const allowed: readonly string[] =
+      stringSettingOptions[key as keyof typeof stringSettingOptions];
+    const trimmed = typeof value === "string" ? value.trim() : "";
+
+    if (allowed.includes(trimmed)) {
+      settings[key] = trimmed;
+    }
   }
 
-  const trimmed = value.trim();
-
-  if (trimmed === "") {
-    return fallback;
-  }
-
-  if (allowed && !allowed.includes(trimmed)) {
-    return fallback;
-  }
-
-  return trimmed;
-}
-
-function sanitizeBooleanSetting(value: unknown, fallback: boolean) {
-  return typeof value === "boolean" ? value : fallback;
+  return settings as SettingsState;
 }
 
 export function normalizeResultReuseMode(
@@ -376,153 +364,15 @@ export function parsePreferencesCookie(
 
   if (
     payload.version !== SETTINGS_COOKIE_VERSION &&
-    payload.version !== PREVIOUS_SETTINGS_COOKIE_VERSION &&
-    payload.version !== OLDER_SETTINGS_COOKIE_VERSION &&
-    payload.version !== LEGACY_SETTINGS_COOKIE_VERSION
+    !MIGRATABLE_SETTINGS_COOKIE_VERSIONS.has(payload.version)
   ) {
     return defaults;
   }
 
-  const settings = payload.settings ?? {};
   const engines = payload.engines ?? {};
 
   return {
-    settings: {
-      locale: sanitizeStringSetting(settings.locale, defaults.settings.locale, [
-        "auto",
-        "en",
-        "de",
-        "fr",
-        "es",
-        "it",
-        "en-US",
-        "de-CH",
-      ]),
-      defaultTab: sanitizeStringSetting(
-        settings.defaultTab,
-        defaults.settings.defaultTab,
-        ["all", "images", "videos", "news"],
-      ),
-      safeSearch: sanitizeStringSetting(
-        settings.safeSearch,
-        defaults.settings.safeSearch,
-        ["0", "1", "2"],
-      ),
-      timeRange: sanitizeStringSetting(
-        settings.timeRange,
-        defaults.settings.timeRange,
-        ["any", "day", "month", "year"],
-      ),
-      autocomplete: sanitizeStringSetting(
-        settings.autocomplete,
-        defaults.settings.autocomplete,
-        autocompleteProviders,
-      ),
-      faviconResolver: sanitizeStringSetting(
-        settings.faviconResolver,
-        defaults.settings.faviconResolver,
-        faviconResolvers,
-      ),
-      httpMethod: sanitizeStringSetting(
-        settings.httpMethod,
-        defaults.settings.httpMethod,
-        ["get", "post"],
-      ),
-      loadMoreCount: sanitizeStringSetting(
-        settings.loadMoreCount,
-        defaults.settings.loadMoreCount,
-        ["10", "20", "30", "40"],
-      ),
-      resultReuseMode: sanitizeStringSetting(
-        settings.resultReuseMode,
-        defaults.settings.resultReuseMode,
-        ["fresh", "cache"],
-      ),
-      uiLanguage: sanitizeStringSetting(
-        settings.uiLanguage,
-        defaults.settings.uiLanguage,
-        ["en", "de"],
-      ),
-      theme: sanitizeStringSetting(
-        settings.theme,
-        defaults.settings.theme,
-        appearanceModes,
-      ) as AppearanceMode,
-      colorTheme: sanitizeStringSetting(
-        settings.colorTheme,
-        defaults.settings.colorTheme,
-        colorThemes.map(({ value }) => value),
-      ) as ColorTheme,
-      urlFormatting: sanitizeStringSetting(
-        settings.urlFormatting,
-        defaults.settings.urlFormatting,
-        ["pretty", "full", "host"],
-      ),
-      openInNewTab: sanitizeBooleanSetting(
-        settings.openInNewTab,
-        defaults.settings.openInNewTab,
-      ),
-      infiniteScroll: sanitizeBooleanSetting(
-        settings.infiniteScroll,
-        defaults.settings.infiniteScroll,
-      ),
-      showFavicons: sanitizeBooleanSetting(
-        settings.showFavicons,
-        defaults.settings.showFavicons,
-      ),
-      showThumbnails: sanitizeBooleanSetting(
-        settings.showThumbnails,
-        defaults.settings.showThumbnails,
-      ),
-      compactDensity: sanitizeBooleanSetting(
-        settings.compactDensity,
-        defaults.settings.compactDensity,
-      ),
-      queryInTitle: sanitizeBooleanSetting(
-        settings.queryInTitle,
-        defaults.settings.queryInTitle,
-      ),
-      imageProxy: sanitizeBooleanSetting(
-        settings.imageProxy,
-        defaults.settings.imageProxy,
-      ),
-      trackerCleaner: sanitizeBooleanSetting(
-        settings.trackerCleaner,
-        defaults.settings.trackerCleaner,
-      ),
-      doiRewrite: sanitizeBooleanSetting(
-        settings.doiRewrite,
-        defaults.settings.doiRewrite,
-      ),
-      storeDefaultsLocally: sanitizeBooleanSetting(
-        settings.storeDefaultsLocally,
-        defaults.settings.storeDefaultsLocally,
-      ),
-      calculator: sanitizeBooleanSetting(
-        settings.calculator,
-        defaults.settings.calculator,
-      ),
-      unitConverter: sanitizeBooleanSetting(
-        settings.unitConverter,
-        defaults.settings.unitConverter,
-      ),
-      hashSearch: sanitizeBooleanSetting(
-        settings.hashSearch,
-        defaults.settings.hashSearch,
-      ),
-      selfInfo: sanitizeBooleanSetting(
-        settings.selfInfo,
-        defaults.settings.selfInfo,
-      ),
-      torCheck: sanitizeBooleanSetting(
-        settings.torCheck,
-        defaults.settings.torCheck,
-      ),
-      timeZone: sanitizeBooleanSetting(
-        settings.timeZone,
-        defaults.settings.timeZone,
-      ),
-    },
+    settings: sanitizeSettings(payload.settings ?? {}),
     engines: {
       general: sanitizeEngineSelection(
         "general",
@@ -561,30 +411,15 @@ export function preferencesCookieNeedsMigration(rawValue: string | undefined) {
     // Keep the raw value so legacy markers can still be detected.
   }
 
+  // Version 1 cookies stored engine tokens in the browser; rewrite them so the
+  // secrets are dropped.
   if (decoded.includes('"engineTokens"')) {
     return true;
   }
 
   try {
     const payload = JSON.parse(decoded) as StoredPreferencesPayload;
-    const hasUnavailableEngine = ENGINE_GROUP_KEYS.some((group) => {
-      const selectedEngines = payload.engines?.[group];
-
-      return (
-        Array.isArray(selectedEngines) &&
-        selectedEngines.some(
-          (engine) =>
-            typeof engine === "string" && isEngineUnavailable(group, engine),
-        )
-      );
-    });
-
-    return (
-      payload.version === LEGACY_SETTINGS_COOKIE_VERSION ||
-      payload.version === OLDER_SETTINGS_COOKIE_VERSION ||
-      payload.version === PREVIOUS_SETTINGS_COOKIE_VERSION ||
-      hasUnavailableEngine
-    );
+    return MIGRATABLE_SETTINGS_COOKIE_VERSIONS.has(payload.version);
   } catch {
     return false;
   }
@@ -593,11 +428,9 @@ export function preferencesCookieNeedsMigration(rawValue: string | undefined) {
 export function serializePreferencesCookie(
   value: PersistedPreferences,
 ): string {
-  const { engineTokens: _engineTokens, ...settings } =
-    value.settings as LegacySettingsState;
   const payload: StoredPreferencesPayload = {
     version: SETTINGS_COOKIE_VERSION,
-    settings,
+    settings: sanitizeSettings(value.settings),
     engines: {
       general: [...value.engines.general],
       images: [...value.engines.images],
@@ -638,17 +471,8 @@ export function getSearchPreferenceDefaults(
   };
 }
 
-function getEngineGroupForTab(tab: SearchTab): EngineGroupKey {
-  switch (tab) {
-    case "images":
-      return "images";
-    case "videos":
-      return "videos";
-    case "news":
-      return "news";
-    default:
-      return "general";
-  }
+export function getEngineGroupForTab(tab: SearchTab): EngineGroupKey {
+  return tab === "all" ? "general" : tab;
 }
 
 export function getResultsPerPage(settings: SettingsState) {

@@ -8,6 +8,7 @@ import {
 } from "@/features/search/lib/limits";
 import { getPersistedPreferences } from "@/features/settings/server/preferences";
 import { getClientIp } from "@/server/client-ip";
+import { getSearxngBaseUrl, readIntegerEnv } from "@/server/env";
 import { checkRateLimit, createRateLimitHeaders } from "@/server/rate-limit";
 import {
   createClientClosedResponse,
@@ -17,35 +18,26 @@ import {
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-const DEFAULT_SEARXNG_URL = "http://127.0.0.1:8080";
 const REQUEST_TIMEOUT_MS = 5_000;
-const AUTOCOMPLETE_RATE_LIMIT_WINDOW_MS = Number(
-  process.env.AUTOCOMPLETE_RATE_LIMIT_WINDOW_MS ?? 60_000,
-);
-const AUTOCOMPLETE_RATE_LIMIT_MAX = Number(
-  process.env.AUTOCOMPLETE_RATE_LIMIT_MAX ?? 600,
-);
 
-function getSearxBaseUrl() {
-  return (process.env.SEARXNG_INTERNAL_URL ?? DEFAULT_SEARXNG_URL).replace(
-    /\/$/,
-    "",
-  );
+function emptySuggestions(headers: HeadersInit) {
+  return NextResponse.json({ suggestions: [] }, { headers });
 }
 
 export async function GET(request: Request) {
-  const t = await getTranslations("ApiErrors");
   const query = new URL(request.url).searchParams.get("q")?.trim() ?? "";
   const rateLimit = await checkRateLimit(
     `autocomplete:${getClientIp(request)}`,
     {
-      windowMs: AUTOCOMPLETE_RATE_LIMIT_WINDOW_MS,
-      maxRequests: AUTOCOMPLETE_RATE_LIMIT_MAX,
+      windowMs: readIntegerEnv("AUTOCOMPLETE_RATE_LIMIT_WINDOW_MS", 60_000),
+      maxRequests: readIntegerEnv("AUTOCOMPLETE_RATE_LIMIT_MAX", 600),
     },
   );
   const rateLimitHeaders = createRateLimitHeaders(rateLimit);
 
   if (!rateLimit.allowed) {
+    const t = await getTranslations("ApiErrors");
+
     return NextResponse.json(
       { message: t("tooManyAutocompleteRequests") },
       {
@@ -63,10 +55,7 @@ export async function GET(request: Request) {
     query.length < AUTOCOMPLETE_MIN_QUERY_LENGTH ||
     query.length > AUTOCOMPLETE_MAX_QUERY_LENGTH
   ) {
-    return NextResponse.json(
-      { suggestions: [] },
-      { headers: rateLimitHeaders },
-    );
+    return emptySuggestions(rateLimitHeaders);
   }
 
   const preferences = await getPersistedPreferences();
@@ -75,7 +64,7 @@ export async function GET(request: Request) {
     return createClientClosedResponse(rateLimitHeaders);
   }
 
-  const upstreamUrl = new URL("/autocompleter", getSearxBaseUrl());
+  const upstreamUrl = new URL("/autocompleter", getSearxngBaseUrl());
   upstreamUrl.searchParams.set("q", query);
   upstreamUrl.searchParams.set(
     "autocomplete",
@@ -102,10 +91,7 @@ export async function GET(request: Request) {
     );
 
     if (!response.ok) {
-      return NextResponse.json(
-        { suggestions: [] },
-        { headers: rateLimitHeaders },
-      );
+      return emptySuggestions(rateLimitHeaders);
     }
 
     payload = await response.json();
@@ -114,17 +100,11 @@ export async function GET(request: Request) {
       return createClientClosedResponse(rateLimitHeaders);
     }
 
-    return NextResponse.json(
-      { suggestions: [] },
-      { headers: rateLimitHeaders },
-    );
+    return emptySuggestions(rateLimitHeaders);
   }
 
   if (!Array.isArray(payload) || !Array.isArray(payload[1])) {
-    return NextResponse.json(
-      { suggestions: [] },
-      { headers: rateLimitHeaders },
-    );
+    return emptySuggestions(rateLimitHeaders);
   }
 
   const suggestions = payload[1]

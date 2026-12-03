@@ -4,7 +4,7 @@
 import { ChevronDown, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { buildHref } from "@/features/search/lib/url-state";
@@ -41,6 +41,42 @@ function createOverviewExcerpt(content: string) {
 }
 
 type SearchParamsSnapshot = { toString(): string };
+
+function ExpandToggle({
+  controls,
+  expanded,
+  onToggle,
+  children,
+  className,
+}: {
+  controls: string;
+  expanded: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      aria-controls={controls}
+      aria-expanded={expanded}
+      className={cn(
+        "inline-flex cursor-pointer items-center gap-1 text-[13px] font-medium text-primary hover:underline",
+        className,
+      )}
+      onClick={onToggle}
+    >
+      {children}
+      <ChevronDown
+        aria-hidden="true"
+        className={cn(
+          "size-3.5 transition-transform",
+          expanded && "rotate-180",
+        )}
+      />
+    </button>
+  );
+}
 
 type SearchInfoboxCardProps = {
   infobox: SearchInfobox;
@@ -126,22 +162,14 @@ function InfoboxOverview({ content }: { content: string }) {
       </p>
 
       {overviewIsCollapsible ? (
-        <button
-          type="button"
-          aria-controls={overviewId}
-          aria-expanded={isOverviewExpanded}
-          className="mt-2 inline-flex cursor-pointer items-center gap-1 text-[13px] font-medium text-primary hover:underline"
-          onClick={() => setIsOverviewExpanded((expanded) => !expanded)}
+        <ExpandToggle
+          className="mt-2"
+          controls={overviewId}
+          expanded={isOverviewExpanded}
+          onToggle={() => setIsOverviewExpanded((expanded) => !expanded)}
         >
           {isOverviewExpanded ? t("showLess") : t("showMore")}
-          <ChevronDown
-            aria-hidden="true"
-            className={cn(
-              "size-3.5 transition-transform",
-              isOverviewExpanded && "rotate-180",
-            )}
-          />
-        </button>
+        </ExpandToggle>
       ) : null}
     </section>
   );
@@ -223,26 +251,18 @@ function InfoboxFacts({ infobox }: { infobox: SearchInfobox }) {
       </dl>
 
       {hiddenFactCount ? (
-        <button
-          type="button"
-          aria-controls={factsId}
-          aria-expanded={areFactsExpanded}
-          className="mt-3 inline-flex cursor-pointer items-center gap-1 text-[13px] font-medium text-primary hover:underline"
-          onClick={() => setAreFactsExpanded((expanded) => !expanded)}
+        <ExpandToggle
+          className="mt-3"
+          controls={factsId}
+          expanded={areFactsExpanded}
+          onToggle={() => setAreFactsExpanded((expanded) => !expanded)}
         >
           {areFactsExpanded
             ? t("showFewerFacts")
             : t("showMoreFacts", {
                 count: hiddenFactCount,
               })}
-          <ChevronDown
-            aria-hidden="true"
-            className={cn(
-              "size-3.5 transition-transform",
-              areFactsExpanded && "rotate-180",
-            )}
-          />
-        </button>
+        </ExpandToggle>
       ) : null}
     </section>
   );
@@ -293,24 +313,16 @@ function InfoboxLinks({
       </div>
 
       {hiddenUrlCount ? (
-        <button
-          type="button"
-          aria-controls={linksId}
-          aria-expanded={areLinksExpanded}
-          className="mt-3 inline-flex cursor-pointer items-center gap-1 text-[13px] font-medium text-primary hover:underline"
-          onClick={() => setAreLinksExpanded((expanded) => !expanded)}
+        <ExpandToggle
+          className="mt-3"
+          controls={linksId}
+          expanded={areLinksExpanded}
+          onToggle={() => setAreLinksExpanded((expanded) => !expanded)}
         >
           {areLinksExpanded
             ? t("showFewerLinks")
             : t("showMoreLinks", { count: hiddenUrlCount })}
-          <ChevronDown
-            aria-hidden="true"
-            className={cn(
-              "size-3.5 transition-transform",
-              areLinksExpanded && "rotate-180",
-            )}
-          />
-        </button>
+        </ExpandToggle>
       ) : null}
     </section>
   );
@@ -382,24 +394,16 @@ function InfoboxRelatedTopics({
       </div>
 
       {relatedTopicsHaveOverflow ? (
-        <button
-          type="button"
-          aria-controls={relatedTopicsId}
-          aria-expanded={areRelatedTopicsExpanded}
-          className="mt-3 inline-flex cursor-pointer items-center gap-1 text-[13px] font-medium text-primary hover:underline"
-          onClick={() => setAreRelatedTopicsExpanded((expanded) => !expanded)}
+        <ExpandToggle
+          className="mt-3"
+          controls={relatedTopicsId}
+          expanded={areRelatedTopicsExpanded}
+          onToggle={() => setAreRelatedTopicsExpanded((expanded) => !expanded)}
         >
           {areRelatedTopicsExpanded
             ? t("showFewerRelated")
             : t("showMoreRelated")}
-          <ChevronDown
-            aria-hidden="true"
-            className={cn(
-              "size-3.5 transition-transform",
-              areRelatedTopicsExpanded && "rotate-180",
-            )}
-          />
-        </button>
+        </ExpandToggle>
       ) : null}
     </section>
   );

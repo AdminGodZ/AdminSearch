@@ -271,10 +271,7 @@
       "title": "Engines",
       "description": "Pick which engines run for each search category. Based on the engines enabled in your SearXNG config.",
       "filterPlaceholder": "Filter engines…",
-      "categoriesAria": "Engine categories",
-      "unavailable": "Currently not working.",
-      "unavailableWithReplacement": "Currently not working. Use {replacement} instead.",
-      "unavailableToggle": "{engine} is currently unavailable"
+      "categoriesAria": "Engine categories"
     },
     "special": {
       "title": "Special queries",

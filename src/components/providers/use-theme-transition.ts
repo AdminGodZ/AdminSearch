@@ -5,42 +5,32 @@ import { useTheme } from "next-themes";
 // react-doctor-disable-next-line no-flush-sync
 import { flushSync } from "react-dom";
 
-type ViewTransitionDocument = Document & {
-  startViewTransition?: (update: () => Promise<void> | void) => ViewTransition;
-};
-
-type ViewTransition = {
-  finished: Promise<void>;
-  ready: Promise<void>;
-  updateCallbackDone: Promise<void>;
-};
-
 export function useThemeTransition() {
   const { resolvedTheme, setTheme, theme } = useTheme();
 
   function setThemeWithTransition(nextTheme: string) {
-    const transitionDocument = document as ViewTransitionDocument;
-
     if (
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
-      !transitionDocument.startViewTransition
+      !document.startViewTransition ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
     ) {
       setTheme(nextTheme);
       return;
     }
 
-    const transition = transitionDocument.startViewTransition.call(
-      document,
-      () => {
-        flushSync(() => {
-          setTheme(nextTheme);
-        });
-      },
-    );
+    const transition = document.startViewTransition(() => {
+      flushSync(() => {
+        setTheme(nextTheme);
+      });
+    });
 
-    void transition.ready.catch(() => undefined);
-    void transition.updateCallbackDone.catch(() => undefined);
-    void transition.finished.catch(() => undefined);
+    // A skipped transition rejects these promises; the theme still applies.
+    for (const promise of [
+      transition.ready,
+      transition.updateCallbackDone,
+      transition.finished,
+    ]) {
+      promise.catch(() => undefined);
+    }
   }
 
   return {

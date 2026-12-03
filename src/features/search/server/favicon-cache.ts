@@ -21,27 +21,23 @@ type FaviconCacheOptions = {
   successTtlMs: number;
 };
 
+const HOSTNAME_PATTERN = /^(?:[a-z0-9.-]+|\[[0-9a-f:.]+\])$/u;
+
+/** Accepts a bare hostname (as produced by `URL#hostname`) and nothing else. */
 export function normalizeFaviconAuthority(value: string | null) {
-  if (!value) {
+  const hostname = value?.trim().toLowerCase();
+
+  if (!hostname || hostname.length > 253 || !HOSTNAME_PATTERN.test(hostname)) {
     return undefined;
   }
 
-  const trimmed = value.trim().toLowerCase();
-
-  if (
-    trimmed === "" ||
-    trimmed.length > 253 ||
-    trimmed.includes("/") ||
-    trimmed.includes("\\") ||
-    trimmed.includes("?") ||
-    trimmed.includes("#") ||
-    trimmed.includes("@") ||
-    /\s/u.test(trimmed)
-  ) {
+  try {
+    return new URL(`http://${hostname}`).hostname === hostname
+      ? hostname
+      : undefined;
+  } catch {
     return undefined;
   }
-
-  return trimmed;
 }
 
 export function normalizeFaviconResolver(
