@@ -29,6 +29,8 @@ const FRESH_TTL_MS = 5 * 60_000;
 const PARTIAL_FRESH_TTL_MS = 60_000;
 const STALE_TTL_MS = 30 * 60_000;
 const MAX_SUGGESTIONS = 8;
+/** Deadline for warm-up and challenge requests shared between queries. */
+const SHARED_WORK_TIMEOUT_MS = 8_000;
 
 export type EngineRunStatus =
   | "ok"
@@ -56,6 +58,8 @@ export type MetaSearchResult = {
   /** True when no engine produced a usable response. */
   allFailed: boolean;
   cache: "miss" | "fresh" | "stale";
+  /** Upstream HTTP requests this search caused (0 when served from cache). */
+  requestCount: number;
   tookMs: number;
 };
 
@@ -90,13 +94,11 @@ type CacheEntry = {
 
 type EngineOutcome = EngineRun & { page?: ParsedEnginePage };
 
-function normalizeQueryText(query: string) {
-  return query.replace(/\s+/gu, " ").trim();
-}
-
 function createCacheKey(query: EngineQuery, engines: EngineId[]) {
   return JSON.stringify([
-    normalizeQueryText(query.query),
+    // Only trimmed: engines receive internal whitespace as typed, so two
+    // spaces in an exact phrase are a different upstream request.
+    query.query.trim(),
     query.page,
     query.language ?? "",
     query.safeSearch,
@@ -172,10 +174,15 @@ export class MetaSearch {
     return [...this.#engines.keys()];
   }
 
-  /** Requested engines that exist, healthiest first. */
-  selectEngines(requested?: EngineId[]): EngineId[] {
+  /**
+   * Requested engines that exist and serve this page, healthiest first.
+   * Engines with a `maxPage` below the requested page are left out.
+   */
+  selectEngines(requested?: EngineId[], page = 1): EngineId[] {
     const ids = (requested ?? this.engineIds).filter(
-      (id, index, all) => this.#engines.has(id) && all.indexOf(id) === index,
+      (id, index, all) =>
+        all.indexOf(id) === index &&
+        page <= (this.#engines.get(id)?.maxPage ?? Number.POSITIVE_INFINITY),
     );
 
     return ids.sort((a, b) => this.health.rank(b) - this.health.rank(a));
@@ -185,8 +192,9 @@ export class MetaSearch {
     query: EngineQuery,
     options: MetaSearchOptions = {},
   ): Promise<MetaSearchResult> {
+    options.signal?.throwIfAborted();
     const started = this.#now();
-    const engines = this.selectEngines(options.engines);
+    const engines = this.selectEngines(options.engines, query.page);
     const key = createCacheKey(query, engines);
 
     if (!options.bypassCache) {
@@ -199,40 +207,47 @@ export class MetaSearch {
           return {
             ...cached.value,
             cache: "fresh",
+            requestCount: 0,
             tookMs: this.#now() - started,
           };
         }
 
         if (age <= STALE_TTL_MS) {
           // Serve stale now, refresh in the background through singleflight.
-          this.#run(key, query, engines).catch(() => undefined);
+          this.#run(key, query, engines).promise.catch(() => undefined);
           return {
             ...cached.value,
             cache: "stale",
+            requestCount: 0,
             tookMs: this.#now() - started,
           };
         }
       }
     }
 
-    const result = await raceSignal(
-      this.#run(key, query, engines),
-      options.signal,
-    );
-    return { ...result, tookMs: this.#now() - started };
+    const run = this.#run(key, query, engines);
+    const result = await raceSignal(run.promise, options.signal);
+
+    return {
+      ...result,
+      // Callers that joined an in-flight search caused no requests.
+      requestCount: run.created ? result.requestCount : 0,
+      tookMs: this.#now() - started,
+    };
   }
 
   #run(key: string, query: EngineQuery, engines: EngineId[]) {
-    let pending = this.#inflight.get(key);
+    const existing = this.#inflight.get(key);
 
-    if (!pending) {
-      pending = this.#execute(query, engines).finally(() => {
-        this.#inflight.delete(key);
-      });
-      this.#inflight.set(key, pending);
+    if (existing) {
+      return { promise: existing, created: false };
     }
 
-    return pending;
+    const promise = this.#execute(query, engines).finally(() => {
+      this.#inflight.delete(key);
+    });
+    this.#inflight.set(key, promise);
+    return { promise, created: true };
   }
 
   async #execute(
@@ -240,8 +255,9 @@ export class MetaSearch {
     engines: EngineId[],
   ): Promise<MetaSearchResult> {
     const started = this.#now();
+    const counter = { requests: 0 };
     const outcomes = await Promise.all(
-      engines.map((id) => this.#runEngine(id, query)),
+      engines.map((id) => this.#runEngine(id, query, counter)),
     );
     const succeeded = outcomes.filter((outcome) => outcome.page);
     const results = mergeRankedLists(
@@ -264,6 +280,7 @@ export class MetaSearch {
       engines: outcomes.map(({ page: _page, ...run }) => run),
       allFailed: succeeded.length === 0,
       cache: "miss",
+      requestCount: counter.requests,
       tookMs: this.#now() - started,
     };
 
@@ -281,7 +298,11 @@ export class MetaSearch {
     return value;
   }
 
-  async #runEngine(id: EngineId, query: EngineQuery): Promise<EngineOutcome> {
+  async #runEngine(
+    id: EngineId,
+    query: EngineQuery,
+    counter: { requests: number },
+  ): Promise<EngineOutcome> {
     const engine = this.#engines.get(id);
 
     if (!engine) {
@@ -313,12 +334,28 @@ export class MetaSearch {
       signal,
       timeoutMs: this.#engineTimeoutMs,
     };
-    const fetchPage = (request: EngineHttpRequest) =>
-      this.#fetch(id, request, fetchOptions);
+    const fetchPage = (request: EngineHttpRequest) => {
+      counter.requests += 1;
+      return this.#fetch(id, request, fetchOptions);
+    };
+    // Warm-ups and challenge solves may be shared between concurrent queries
+    // (singleflight inside the engine), so their requests get their own
+    // deadline instead of the initiating query's; every caller still waits
+    // no longer than its own budget.
+    const sharedFetchPage = (request: EngineHttpRequest) => {
+      counter.requests += 1;
+      return this.#fetch(id, request, {
+        ...fetchOptions,
+        signal: AbortSignal.timeout(SHARED_WORK_TIMEOUT_MS),
+      });
+    };
 
     try {
-      await engine.prepare?.(query, ctx, fetchPage);
-      const request = engine.buildRequest(query, ctx);
+      await raceSignal(
+        Promise.resolve(engine.prepare?.(query, ctx, sharedFetchPage)),
+        signal,
+      );
+      let request = engine.buildRequest(query, ctx);
       let response = await fetchPage(request);
       let block = engine.detectBlock(response, {
         selectors: ctx.selectors,
@@ -330,9 +367,13 @@ export class MetaSearch {
       if (
         block?.kind === "captcha" &&
         engine.clearChallenge &&
-        (await engine.clearChallenge(response, ctx, fetchPage))
+        (await raceSignal(
+          engine.clearChallenge(response, ctx, sharedFetchPage),
+          signal,
+        ))
       ) {
-        response = await fetchPage(engine.buildRequest(query, ctx));
+        request = engine.buildRequest(query, ctx);
+        response = await fetchPage(request);
         block = engine.detectBlock(response, {
           selectors: ctx.selectors,
           request,
@@ -352,7 +393,7 @@ export class MetaSearch {
         : engine.parse(response.body, query, ctx);
       engine.updateSession?.(response, query, ctx);
       const latencyMs = Math.round(performance.now() - started);
-      this.health.recordSuccess(id, latencyMs);
+      this.health.recordSuccess(id, latencyMs, admission.ticket);
 
       return {
         engine: id,
@@ -365,14 +406,19 @@ export class MetaSearch {
       const latencyMs = Math.round(performance.now() - started);
 
       if (error instanceof EngineBlockedError) {
-        this.health.recordFailure(
+        const applied = this.health.recordFailure(
           id,
+          admission.ticket,
           "blocked",
           error.message,
           error.signal.kind,
         );
-        // Start the next probe with fresh cookies and connections.
-        this.#resetClient(id);
+
+        // Start the next probe with fresh cookies and connections (once per
+        // ban, not again for every request that was already in flight).
+        if (applied) {
+          this.#resetClient(id);
+        }
         return {
           engine: id,
           status: "blocked",
@@ -382,7 +428,7 @@ export class MetaSearch {
       }
 
       if (error instanceof EngineParseError) {
-        this.health.recordFailure(id, "parse", error.message);
+        this.health.recordFailure(id, admission.ticket, "parse", error.message);
         return {
           engine: id,
           status: "parse-error",
@@ -392,11 +438,21 @@ export class MetaSearch {
       }
 
       if (signal.aborted || isTimeout(error)) {
-        this.health.recordFailure(id, "timeout", errorMessage(error));
+        this.health.recordFailure(
+          id,
+          admission.ticket,
+          "timeout",
+          errorMessage(error),
+        );
         return { engine: id, status: "timeout", reason: "timeout", latencyMs };
       }
 
-      this.health.recordFailure(id, "error", errorMessage(error));
+      this.health.recordFailure(
+        id,
+        admission.ticket,
+        "error",
+        errorMessage(error),
+      );
       return {
         engine: id,
         status: "error",

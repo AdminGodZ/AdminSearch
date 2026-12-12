@@ -112,7 +112,9 @@ export async function engineFetch(
   // Redirects are followed here rather than by impit: impit would resend a
   // fixed Cookie header on every hop and ignore cookies set along the way.
   // Each hop rebuilds the header from the jar, and per-request cookies only
-  // go to the host they were meant for.
+  // go to the host they were meant for. Only same-site https redirects are
+  // followed; anything else comes back as the 3xx response itself, so an
+  // upstream can never steer engine traffic to another site.
   for (let hop = 0; ; hop += 1) {
     const headers = { ...baseHeaders };
 
@@ -136,15 +138,19 @@ export async function engineFetch(
       redirect: "manual",
     });
     const location = response.headers.get("location");
+    const target =
+      REDIRECT_STATUSES.has(response.status) && location
+        ? resolveRedirect(url, location)
+        : undefined;
 
-    if (REDIRECT_STATUSES.has(response.status) && location) {
-      await response.arrayBuffer();
+    if (target) {
+      await discardBody(response.body);
 
       if (hop >= MAX_REDIRECTS) {
         throw new Error(`too many redirects (last: ${url})`);
       }
 
-      url = new URL(location, url).href;
+      url = target;
 
       if (
         response.status === 303 ||
@@ -159,15 +165,94 @@ export async function engineFetch(
       continue;
     }
 
-    const text = await response.text();
+    const bytes = await readLimitedBody(response.body, MAX_BODY_BYTES);
 
     return {
       status: response.status,
       url,
       headers: response.headers,
-      body: text.length > MAX_BODY_BYTES ? text.slice(0, MAX_BODY_BYTES) : text,
+      body: response.decodeBuffer(bytes),
     };
   }
+}
+
+/** Last two hostname labels; every engine lives on a plain .com domain. */
+function siteOf(hostname: string) {
+  return hostname.toLowerCase().split(".").slice(-2).join(".");
+}
+
+/**
+ * Returns the absolute redirect target when it may be followed: same site as
+ * the current URL and no https -> http downgrade. Otherwise undefined.
+ */
+export function resolveRedirect(current: string, location: string) {
+  let from: URL;
+  let to: URL;
+
+  try {
+    from = new URL(current);
+    to = new URL(location, from);
+  } catch {
+    return undefined;
+  }
+
+  if (to.protocol !== "https:" && to.protocol !== from.protocol) {
+    return undefined;
+  }
+
+  if (to.protocol !== "https:" && to.protocol !== "http:") {
+    return undefined;
+  }
+
+  return siteOf(to.hostname) === siteOf(from.hostname) ? to.href : undefined;
+}
+
+export class ResponseTooLargeError extends Error {
+  constructor(limit: number) {
+    super(`upstream response larger than ${limit} bytes`);
+    this.name = "ResponseTooLargeError";
+  }
+}
+
+async function discardBody(body: ReadableStream<Uint8Array> | null) {
+  try {
+    await body?.cancel();
+  } catch {
+    // The connection is dropped either way.
+  }
+}
+
+/** Reads a body up to `limit` bytes and cancels the stream beyond that. */
+export async function readLimitedBody(
+  body: ReadableStream<Uint8Array> | null,
+  limit: number,
+): Promise<Buffer> {
+  if (!body) {
+    return Buffer.alloc(0);
+  }
+
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+
+  for (;;) {
+    const { done, value } = await reader.read();
+
+    if (done) {
+      break;
+    }
+
+    size += value.byteLength;
+
+    if (size > limit) {
+      await reader.cancel().catch(() => undefined);
+      throw new ResponseTooLargeError(limit);
+    }
+
+    chunks.push(value);
+  }
+
+  return Buffer.concat(chunks, size);
 }
 
 /**

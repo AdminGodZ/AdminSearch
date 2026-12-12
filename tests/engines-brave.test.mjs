@@ -13,8 +13,12 @@ import {
   resolveCloakedEntries,
   splitDatePrefix,
 } from "../src/server/engines/brave.ts";
+import { MetaSearch } from "../src/server/engines/metasearch.ts";
 import { getBundledEngineSelectors } from "../src/server/engines/selectors.ts";
-import { EngineParseError } from "../src/server/engines/types.ts";
+import {
+  EngineBlockedError,
+  EngineParseError,
+} from "../src/server/engines/types.ts";
 
 const fixtureDir = new URL("./fixtures/engines/brave/", import.meta.url);
 const readFixture = (name) => readFileSync(new URL(name, fixtureDir), "utf8");
@@ -53,6 +57,23 @@ function uncloak(html) {
     }
     return `href="${targets.get(path)}"`;
   });
+}
+
+// Swaps the query Brave echoed into a page for another one, escaped the way
+// Brave's SvelteKit renderer does: as a JS string literal inside inline
+// scripts, and (worst case for detection) with only & and < escaped as
+// text everywhere else.
+function reflectQuery(html, original, replacement) {
+  const inScript = JSON.stringify(replacement)
+    .slice(1, -1)
+    .replaceAll("<", "\\u003C");
+  const asText = replacement.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
+  return html
+    .split(/(<script\b[^>]*>[\s\S]*?<\/script>)/u)
+    .map((part) =>
+      part.replaceAll(original, part.startsWith("<script") ? inScript : asText),
+    )
+    .join("");
 }
 
 // Serves Brave's real interstitial page with the destination swapped in.
@@ -302,6 +323,141 @@ describe("brave cloaked link resolution", () => {
   });
 });
 
+describe("brave go-link responses", () => {
+  const serp = () => parseBraveSerp(readFixture("rust-page1.html"), selectors);
+  const goResponse = (request, status, { body = "", location } = {}) => ({
+    status,
+    url: request.url,
+    headers: new Headers(location ? { location } : {}),
+    body,
+  });
+
+  test("an off-site redirect resolves from Location without requesting it", async () => {
+    const calls = [];
+    const resolved = await resolveCloakedEntries(
+      serp().entries,
+      selectors,
+      async (request) => {
+        calls.push(request.url);
+        return goResponse(request, 302, {
+          location: `https://target${calls.length}.example/page?x=1`,
+        });
+      },
+      { limit: 3, concurrency: 1 },
+    );
+
+    assert.equal(calls.length, 3);
+    assert.ok(calls.every((url) => GO_PATH.test(new URL(url).pathname)));
+    assert.deepEqual(
+      resolved.slice(0, 3).map((entry) => entry.url),
+      [
+        "https://target1.example/page?x=1",
+        "https://target2.example/page?x=1",
+        "https://target3.example/page?x=1",
+      ],
+    );
+    assertCleanResults(resolved);
+  });
+
+  test("broken links are dropped: no Location, Brave-internal target, 404", async () => {
+    let n = 0;
+    const resolved = await resolveCloakedEntries(
+      serp().entries,
+      selectors,
+      async (request) => {
+        n += 1;
+        if (n === 1) return goResponse(request, 302);
+        if (n === 2)
+          return goResponse(request, 301, { location: "/search?q=x" });
+        if (n === 3) return goResponse(request, 404, { body: "not found" });
+        if (n === 4)
+          return goResponse(request, 200, { body: "<p>no link</p>" });
+        return goResponse(request, 302, { location: "https://ok.example/" });
+      },
+      { limit: 5, concurrency: 1 },
+    );
+
+    assert.equal(n, 5);
+    assert.deepEqual(
+      resolved.map((entry) => entry.url),
+      ["https://ok.example/"],
+    );
+  });
+
+  for (const [name, status, body, kind] of [
+    ["HTTP 429", 429, "", "rate-limited"],
+    ["HTTP 403", 403, "", "forbidden"],
+    ["a captcha page", 200, "captcha-429.html", "captcha"],
+    ["a 429 captcha page", 429, "captcha-429.html", "captcha"],
+  ]) {
+    test(`an interstitial answered with ${name} blocks the run`, async () => {
+      const page = body ? readFixture(body) : "";
+      let n = 0;
+      const fetchPage = async (request) => {
+        n += 1;
+        return n === 2
+          ? goResponse(request, status, { body: page })
+          : goResponse(request, 302, { location: `https://ok${n}.example/` });
+      };
+
+      await assert.rejects(
+        braveEngine.resolve(
+          readFixture("rust-page1.html"),
+          query(),
+          ctx(),
+          fetchPage,
+        ),
+        (error) =>
+          error instanceof EngineBlockedError &&
+          error.engine === "brave" &&
+          error.signal.kind === kind,
+      );
+    });
+  }
+
+  test("through MetaSearch a blocked interstitial bans Brave", async () => {
+    const serpHtml = readFixture("rust-page1.html");
+    const requests = [];
+    const meta = new MetaSearch({
+      engines: [braveEngine],
+      resetClient: () => {},
+      selectors: () => selectors,
+      fetch: async (_engine, request) => {
+        requests.push(request.url);
+        const path = new URL(request.url).pathname;
+
+        if (path === "/search") {
+          return {
+            status: 200,
+            url: request.url,
+            headers: new Headers(),
+            body: serpHtml,
+          };
+        }
+
+        return {
+          status: 429,
+          url: request.url,
+          headers: new Headers(),
+          body: readFixture("captcha-429.html"),
+        };
+      },
+    });
+
+    const result = await meta.search(query(), { bypassCache: true });
+    assert.equal(result.engines[0].status, "blocked");
+    assert.match(result.engines[0].reason, /captcha/u);
+    assert.equal(result.allFailed, true);
+
+    const before = requests.length;
+    const again = await meta.search(query({ query: "other" }), {
+      bypassCache: true,
+    });
+    assert.equal(again.engines[0].status, "skipped");
+    assert.equal(requests.length, before);
+  });
+});
+
 describe("brave detectBlock", () => {
   const response = (
     status,
@@ -364,13 +520,70 @@ describe("brave detectBlock", () => {
   });
 
   test("custom markers come from the selector config", () => {
+    const custom = {
+      ...selectors,
+      extra: { ...selectors.extra, captchaMarkers: "pow-marker" },
+    };
     assert.equal(
-      detectBraveBlock(response(200, "pow-marker"), {
-        ...selectors,
-        extra: { ...selectors.extra, captchaMarkers: "pow-marker" },
-      })?.kind,
+      detectBraveBlock(response(200, "<script>x=1;pow-marker</script>"), custom)
+        ?.kind,
       "captcha",
     );
+    // Markers only count inside inline scripts.
+    assert.equal(
+      detectBraveBlock(response(200, "<p>pow-marker</p>"), custom),
+      null,
+    );
+  });
+
+  test("a query echoing the challenge markers is not a challenge", () => {
+    const original = "rust programming language";
+    const markers = [
+      'page:"/captcha"',
+      ',page:"/captcha",',
+      "challengeSet:",
+      'challengeSet:{set_token:"88847598ed434d947f562f58ddb9918e"',
+      '</script><script>a={page:"/captcha",challengeSet:{set_token:"x"}}</script>',
+    ];
+
+    for (const file of ["rust-page1.html", "rust-page2.html"]) {
+      const html = readFixture(file);
+
+      for (const marker of markers) {
+        const reflected = reflectQuery(html, original, marker);
+        assert.ok(!reflected.includes(original));
+        assert.ok(
+          reflected.includes('query:"'),
+          "query echoed in the script data",
+        );
+
+        for (const withSelectors of [selectors, undefined]) {
+          assert.equal(
+            detectBraveBlock(response(200, reflected), withSelectors),
+            null,
+            `${file}: ${marker}`,
+          );
+        }
+      }
+    }
+
+    // The real challenge still is one.
+    assert.equal(
+      detectBraveBlock(
+        response(200, readFixture("captcha-429.html")),
+        selectors,
+      )?.kind,
+      "captcha",
+    );
+  });
+
+  test("genuine result markup outweighs a marker in a script", () => {
+    const html = readFixture("rust-page1.html").replace(
+      "</body>",
+      '<script>x={page:"/captcha"}</script></body>',
+    );
+    assert.equal(detectBraveBlock(response(200, html), selectors), null);
+    assert.equal(detectBraveBlock(response(200, html))?.kind, "captcha");
   });
 });
 
@@ -411,10 +624,22 @@ describe("brave buildRequest", () => {
     );
     assert.equal(page5.searchParams.get("offset"), "4");
 
-    const page50 = new URL(
-      braveEngine.buildRequest(query({ page: 50 }), ctx()).url,
+    const page10 = new URL(
+      braveEngine.buildRequest(query({ page: 10 }), ctx()).url,
     );
-    assert.equal(page50.searchParams.get("offset"), "9");
+    assert.equal(page10.searchParams.get("offset"), "9");
+  });
+
+  test("pages past Brave's last page are never requested", () => {
+    assert.equal(braveEngine.maxPage, 10);
+    assert.throws(
+      () => braveEngine.buildRequest(query({ page: 11 }), ctx()),
+      RangeError,
+    );
+    assert.throws(
+      () => braveEngine.buildRequest(query({ page: 50 }), ctx()),
+      RangeError,
+    );
   });
 
   test("safeSearch maps to the safesearch cookie", () => {

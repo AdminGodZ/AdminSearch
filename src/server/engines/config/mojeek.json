@@ -16,7 +16,7 @@
     "selector": ["p.spell em a", "p.spell a"]
   },
   "noResults": [
-    "p:contains(\"No pages found matching\")",
+    ".result-col > p:contains(\"No pages found matching\")",
     ".results-count-container p:contains(\"Results 0 to 0\")"
   ],
   "nextPage": [".pagination a[href]:contains(\"Next\")"],

@@ -251,22 +251,20 @@ describe("submitAnubisSolution", () => {
     );
   });
 
-  test("honours the base prefix and keeps redirects on the same host", () => {
+  test("honours the base prefix and resolves relative redirects", () => {
     const challenge = parseAnubisChallenge(
       challengePage({ basePrefix: "/guard" }),
     );
     const request = submitAnubisSolution(
       challenge,
       { ...solution, elapsedMs: 0 },
-      {
-        pageUrl: "https://site.example/a?b=1",
-        redirect: "https://evil.example/",
-      },
+      { pageUrl: "https://site.example/a?b=1" },
     );
     const url = new URL(request.url);
 
+    assert.equal(url.origin, "https://site.example");
     assert.equal(url.pathname, `/guard${ANUBIS_PASS_PATH}`);
-    assert.equal(url.searchParams.get("redir"), "https://site.example");
+    assert.equal(url.searchParams.get("redir"), "https://site.example/a?b=1");
     assert.equal(url.searchParams.get("elapsedTime"), "1");
 
     const relative = submitAnubisSolution(challenge, solution, {
@@ -277,6 +275,49 @@ describe("submitAnubisSolution", () => {
       new URL(relative.url).searchParams.get("redir"),
       "https://site.example/home",
     );
+  });
+
+  test("refuses a base prefix or redirect that leaves the page's origin", () => {
+    const pageUrl = "https://site.example/a";
+
+    for (const basePrefix of [
+      "//evil.example",
+      "///evil.example",
+      "/\\evil.example",
+      "\\\\evil.example",
+      "https://evil.example",
+      "evil.example",
+      "@evil.example",
+      "/x?y=",
+      "/x#",
+      "/../..",
+      "/a/./b",
+    ]) {
+      const challenge = {
+        ...parseAnubisChallenge(challengePage()),
+        basePrefix,
+      };
+      assert.throws(
+        () => submitAnubisSolution(challenge, solution, { pageUrl }),
+        AnubisError,
+        basePrefix,
+      );
+    }
+
+    const challenge = parseAnubisChallenge(challengePage());
+
+    for (const redirect of [
+      "https://evil.example/",
+      "//evil.example/",
+      "http://site.example/a",
+      "https://site.example:8443/a",
+    ]) {
+      assert.throws(
+        () => submitAnubisSolution(challenge, solution, { pageUrl, redirect }),
+        AnubisError,
+        redirect,
+      );
+    }
   });
 });
 
@@ -347,6 +388,26 @@ describe("passAnubisChallenge", () => {
 
     assert.equal(result.passed, false);
     assert.equal(called, false);
+  });
+
+  test("a page-supplied base prefix cannot move the submission off-origin", async () => {
+    let called = false;
+    const started = performance.now();
+    const result = await passAnubisChallenge(
+      response(challengePage({ basePrefix: "//evil.example", difficulty: 6 })),
+      async () => {
+        called = true;
+        return response("");
+      },
+      { threads: 0 },
+    );
+
+    assert.equal(result.passed, false);
+    assert.match(result.reason, /refusing base prefix/u);
+    assert.equal(result.solution, undefined);
+    assert.equal(called, false);
+    // Refused before solving: difficulty 6 would take far longer.
+    assert.ok(performance.now() - started < 100);
   });
 
   test("does not submit when the difficulty is above the cap", async () => {

@@ -1,8 +1,13 @@
 import assert from "node:assert/strict";
 import http from "node:http";
 import test from "node:test";
+import { gzipSync } from "node:zlib";
 
-import { engineFetch, resetEngineClient } from "../src/server/engines/http.ts";
+import {
+  engineFetch,
+  resetEngineClient,
+  resolveRedirect,
+} from "../src/server/engines/http.ts";
 
 // A local server only; these tests never reach the internet.
 const requests = [];
@@ -30,6 +35,26 @@ const server = http.createServer((req, res) => {
     if (req.url === "/loop") {
       res.writeHead(302, { location: "/loop" });
       return res.end();
+    }
+
+    if (req.url === "/offsite") {
+      res.writeHead(307, { location: "https://elsewhere.example/steal" });
+      return res.end();
+    }
+
+    if (req.url === "/huge") {
+      res.writeHead(200, { "content-type": "text/plain" });
+      res.write("x".repeat(3 * 1024 * 1024));
+      res.end("y".repeat(2 * 1024 * 1024));
+      return;
+    }
+
+    if (req.url === "/gzip-umlauts") {
+      res.writeHead(200, {
+        "content-type": "text/html; charset=utf-8",
+        "content-encoding": "gzip",
+      });
+      return res.end(gzipSync(Buffer.from("Käsespätzle ü", "utf8")));
     }
 
     if (req.url === "/keep-post") {
@@ -90,4 +115,64 @@ test("redirect loops stop with an error", async () => {
     /too many redirects/,
   );
   assert.equal(requests.length, 6);
+});
+
+test("redirects to another site are returned, not followed", async () => {
+  const response = await engineFetch("duckduckgo", {
+    method: "POST",
+    url: `${origin}/offsite`,
+    form: { q: "secret query" },
+  });
+
+  assert.equal(response.status, 307);
+  assert.equal(response.url, `${origin}/offsite`);
+  assert.equal(
+    response.headers.get("location"),
+    "https://elsewhere.example/steal",
+  );
+  assert.equal(requests.length, 1);
+});
+
+test("resolveRedirect allows same-site https hops only", () => {
+  assert.equal(
+    resolveRedirect("https://search.brave.com/a", "https://brave.com/b"),
+    "https://brave.com/b",
+  );
+  assert.equal(
+    resolveRedirect("https://www.startpage.com/sp/search", "/sp/captcha"),
+    "https://www.startpage.com/sp/captcha",
+  );
+  assert.equal(
+    resolveRedirect("https://www.startpage.com/", "http://www.startpage.com/"),
+    undefined,
+    "no https downgrade",
+  );
+  assert.equal(
+    resolveRedirect("https://www.mojeek.com/", "https://evil.example/"),
+    undefined,
+  );
+  assert.equal(
+    resolveRedirect("https://www.mojeek.com/", "//evil.example/x"),
+    undefined,
+  );
+  assert.equal(
+    resolveRedirect("https://www.mojeek.com/", "javascript:alert(1)"),
+    undefined,
+  );
+});
+
+test("bodies over the byte limit are rejected while streaming", async () => {
+  await assert.rejects(
+    engineFetch("duckduckgo", { method: "GET", url: `${origin}/huge` }),
+    { name: "ResponseTooLargeError" },
+  );
+});
+
+test("compressed multibyte bodies are decoded", async () => {
+  const response = await engineFetch("duckduckgo", {
+    method: "GET",
+    url: `${origin}/gzip-umlauts`,
+  });
+
+  assert.equal(response.body, "Käsespätzle ü");
 });

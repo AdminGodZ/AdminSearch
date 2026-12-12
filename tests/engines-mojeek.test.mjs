@@ -186,6 +186,38 @@ test("mojeek no-results page returns [] without throwing", () => {
   assert.equal(page.totalResults, 0);
 });
 
+test("mojeek no-results text in a snippet does not hide broken selectors", () => {
+  const html = fixture("rust-page1.html").replace(
+    '<p class="s">In 2018,',
+    '<p class="s">No pages found matching: rust. In 2018,',
+  );
+  assert.ok(html.includes("No pages found matching"));
+  const broken = {
+    ...selectors,
+    result: { ...selectors.result, title: { selector: ".no-such-title" } },
+  };
+
+  assert.throws(
+    () =>
+      mojeekEngine.parse(html, query(), { ...context(), selectors: broken }),
+    (error) =>
+      error instanceof EngineParseError &&
+      /result blocks but none had a usable title/u.test(error.message),
+  );
+  // With working selectors the same page still parses normally.
+  assert.ok(mojeekEngine.parse(html, query(), context()).results.length > 0);
+  // The phrase outside the real empty-state container is no marker either.
+  assert.throws(
+    () =>
+      mojeekEngine.parse(
+        '<html><body><ul><li><p class="s">No pages found matching: x</p></li></ul></body></html>',
+        query(),
+        context(),
+      ),
+    EngineParseError,
+  );
+});
+
 test("mojeek junk HTML and the challenge page throw EngineParseError", () => {
   for (const html of [
     "<html><body>hi</body></html>",

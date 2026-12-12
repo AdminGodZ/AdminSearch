@@ -2,6 +2,10 @@
 // circuit breaker. A challenge page bans the engine with exponential
 // backoff; after the ban one probe request is let through (half-open). A
 // successful probe closes the circuit, a failed one doubles the ban.
+//
+// Every admission carries a ticket with the ban epoch it was admitted in.
+// Requests that were already in flight when a ban started cannot lift,
+// shorten or escalate that ban when they finish.
 
 import type { BlockKind, EngineId } from "./types.ts";
 
@@ -42,13 +46,20 @@ type HealthState = {
   bannedUntil: number;
   banLevel: number;
   probeInFlight: boolean;
+  /** Incremented whenever a ban starts. */
+  epoch: number;
   tokens: number;
   tokensUpdatedAt: number;
   lastError?: string;
 };
 
+export type AdmissionTicket = {
+  epoch: number;
+  probe: boolean;
+};
+
 export type Admission =
-  | { allowed: true; probe: boolean }
+  | { allowed: true; probe: boolean; ticket: AdmissionTicket }
   | {
       allowed: false;
       reason: "banned" | "probing" | "rate-limited";
@@ -73,6 +84,7 @@ export class EngineHealth {
         bannedUntil: 0,
         banLevel: 0,
         probeInFlight: false,
+        epoch: 0,
         tokens: BUCKET_CAPACITY,
         tokensUpdatedAt: this.#now(),
       };
@@ -83,8 +95,10 @@ export class EngineHealth {
   }
 
   /**
-   * Decides whether a request may go to the engine now and, if so, takes a
-   * token. Interactive searches skip an engine rather than wait for it.
+   * Decides whether an engine run may start now and, if so, takes a token.
+   * The bucket counts engine runs (one per query and page), not HTTP
+   * requests: a run may add follow-ups such as Brave's link resolution or a
+   * challenge solve. Interactive searches skip an engine rather than wait.
    */
   admit(engine: EngineId): Admission {
     const state = this.#get(engine);
@@ -120,10 +134,10 @@ export class EngineHealth {
       state.probeInFlight = true;
     }
 
-    return { allowed: true, probe };
+    return { allowed: true, probe, ticket: { epoch: state.epoch, probe } };
   }
 
-  recordSuccess(engine: EngineId, latencyMs: number) {
+  recordSuccess(engine: EngineId, latencyMs: number, ticket: AdmissionTicket) {
     const state = this.#get(engine);
     state.latencyEwmaMs =
       state.latencyEwmaMs === undefined
@@ -131,6 +145,12 @@ export class EngineHealth {
         : state.latencyEwmaMs +
           LATENCY_ALPHA * (latencyMs - state.latencyEwmaMs);
     state.successRate += SUCCESS_ALPHA * (1 - state.successRate);
+
+    if (ticket.epoch !== state.epoch) {
+      // Admitted before the current ban: it must not lift it.
+      return;
+    }
+
     state.consecutiveFailures = 0;
     state.banLevel = 0;
     state.bannedUntil = 0;
@@ -138,41 +158,49 @@ export class EngineHealth {
     state.lastError = undefined;
   }
 
+  /** Returns true when this failure started a new ban. */
   recordFailure(
     engine: EngineId,
+    ticket: AdmissionTicket,
     kind: FailureKind,
     message: string,
     blockKind?: BlockKind,
-  ) {
+  ): boolean {
     const state = this.#get(engine);
     const now = this.#now();
-    const wasProbe = state.probeInFlight;
     state.successRate += SUCCESS_ALPHA * (0 - state.successRate);
-    state.consecutiveFailures += 1;
-    state.probeInFlight = false;
     state.lastError = message;
+
+    if (ticket.probe) {
+      state.probeInFlight = false;
+    }
+
+    if (ticket.epoch !== state.epoch) {
+      // A ban that started after this request was admitted already covers it.
+      return false;
+    }
+
+    state.consecutiveFailures += 1;
 
     let baseMs: number | undefined;
 
     if (kind === "blocked") {
       baseMs = BLOCK_BASE_BAN_MS[blockKind ?? "unexpected"];
-    } else if (wasProbe || state.consecutiveFailures >= ERRORS_BEFORE_BAN) {
+    } else if (ticket.probe || state.consecutiveFailures >= ERRORS_BEFORE_BAN) {
       baseMs = ERROR_BASE_BAN_MS;
     }
 
     if (baseMs === undefined) {
-      return;
+      return false;
     }
 
     const banMs = Math.min(MAX_BAN_MS, baseMs * 2 ** state.banLevel);
     // Up to 10% jitter so a restarted process does not probe in lockstep.
-    state.bannedUntil = now + banMs + Math.floor(Math.random() * banMs * 0.1);
+    const until = now + banMs + Math.floor(Math.random() * banMs * 0.1);
+    state.bannedUntil = Math.max(state.bannedUntil, until);
     state.banLevel += 1;
-  }
-
-  /** Releases a half-open probe slot when a request ends without a verdict (e.g. aborted). */
-  releaseProbe(engine: EngineId) {
-    this.#get(engine).probeInFlight = false;
+    state.epoch += 1;
+    return true;
   }
 
   /** Higher is better: success rate divided by typical latency. */

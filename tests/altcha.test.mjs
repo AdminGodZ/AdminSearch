@@ -309,3 +309,85 @@ test("altcha finds the challenge source of a widget", () => {
   assert.equal(findAltchaChallengeSource(mojeekPage, base), undefined);
   assert.equal(findAltchaChallengeSource("<p>hi</p>", base), undefined);
 });
+
+test("altcha refuses v2 workloads above the ceilings without doing work", async () => {
+  const base = makeV2Challenge(1).parameters;
+  const excessive = [
+    { ...base, cost: 100_001 },
+    { ...base, cost: 1.5 },
+    { ...base, keyLength: 65 },
+    { ...base, keyLength: 0 },
+    { ...base, keyLength: 4, keyPrefix: "00".repeat(5) },
+    { ...base, algorithm: "SHA-256", cost: 10_000_000 },
+    { ...base, algorithm: "SCRYPT", cost: 2 ** 17 },
+    { ...base, algorithm: "SCRYPT", cost: 1000 },
+    { ...base, algorithm: "SCRYPT", cost: 1024, memoryCost: 17 },
+    { ...base, algorithm: "SCRYPT", cost: 1024, parallelism: 5 },
+    { ...base, algorithm: "SCRYPT", cost: 2 ** 16, memoryCost: 16 },
+    { ...base, nonce: "00".repeat(1024) },
+  ];
+
+  for (const parameters of excessive) {
+    const started = performance.now();
+    assert.throws(
+      () => parseAltchaChallenge({ parameters, signature: "s" }),
+      AltchaError,
+      JSON.stringify({ ...parameters, nonce: parameters.nonce.length }),
+    );
+    assert.ok(performance.now() - started < 20);
+  }
+
+  // A challenge object built or changed after parsing is checked again.
+  const tampered = parseAltchaChallenge(makeV2Challenge(1));
+  tampered.parameters.cost = 5_000_000;
+  await assert.rejects(solveAltcha(tampered), AltchaError);
+
+  // Allowed scrypt parameters still parse.
+  assert.equal(
+    parseAltchaChallenge({
+      parameters: { ...base, algorithm: "SCRYPT", cost: 2 ** 16 },
+    }).parameters.cost,
+    2 ** 16,
+  );
+  assert.throws(
+    () => parseAltchaChallenge({ ...makeV1Challenge(1), maxnumber: -1 }),
+    AltchaError,
+  );
+});
+
+test("altcha solves a high-cost iterated SHA challenge", async () => {
+  const challenge = makeV2Challenge(3, { algorithm: "SHA-256", cost: 5_000 });
+  const parsed = parseAltchaChallenge(challenge);
+  const solution = await solveAltcha(parsed);
+
+  assert.equal(solution?.number, 3);
+  verifyV2Payload(encodeAltchaPayload(parsed, solution), challenge);
+});
+
+test("a high-cost iterated SHA challenge does not stall the event loop", async () => {
+  const unreachable = parseAltchaChallenge(
+    makeV2Challenge(1, { algorithm: "SHA-256", cost: 100_000 }),
+  );
+  unreachable.parameters.keyPrefix = "ff".repeat(16);
+  let longestGap = 0;
+  let last = performance.now();
+  const timer = setInterval(() => {
+    const now = performance.now();
+    longestGap = Math.max(longestGap, now - last);
+    last = now;
+  }, 1);
+  const started = performance.now();
+
+  try {
+    await assert.rejects(
+      solveAltcha(unreachable, { signal: AbortSignal.timeout(150) }),
+      { name: "TimeoutError" },
+    );
+  } finally {
+    clearInterval(timer);
+  }
+
+  const elapsed = performance.now() - started;
+  assert.ok(longestGap < 50, `event loop stalled for ${longestGap} ms`);
+  assert.ok(elapsed < 250, `timeout fired after ${elapsed} ms`);
+});

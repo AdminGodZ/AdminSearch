@@ -51,11 +51,16 @@ test("an override file replaces bundled selectors and invalid reloads keep the l
     reloadEngineSelectors("brave");
     writeOverride("brave", { ...override, engine: "startpage" });
     reloadEngineSelectors("brave");
+    writeOverride("brave", {
+      ...override,
+      result: { ...override.result, container: "div[" },
+    });
+    reloadEngineSelectors("brave");
   } finally {
     console.error = originalError;
   }
 
-  assert.equal(errors.length, 2, "both bad reloads are reported");
+  assert.equal(errors.length, 3, "every bad reload is reported");
   assert.equal(
     getEngineSelectors("brave").result.container,
     "div.override-result",
@@ -67,4 +72,25 @@ test("an override file replaces bundled selectors and invalid reloads keep the l
     getEngineSelectors("brave"),
     getBundledEngineSelectors("brave"),
   );
+});
+
+test("the override directory is watched and reloaded on change", async () => {
+  writeOverride("mojeek", {
+    ...getBundledEngineSelectors("mojeek"),
+    result: {
+      ...getBundledEngineSelectors("mojeek").result,
+      container: "li.watched",
+    },
+  });
+
+  const deadline = Date.now() + 3_000;
+  while (
+    getEngineSelectors("mojeek").result.container !== "li.watched" &&
+    Date.now() < deadline
+  ) {
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+
+  assert.equal(getEngineSelectors("mojeek").result.container, "li.watched");
+  rmSync(path.join(overrideDir, "mojeek.json"));
 });

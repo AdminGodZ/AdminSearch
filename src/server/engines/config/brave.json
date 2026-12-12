@@ -43,7 +43,7 @@
   "extra": {
     "goLinkPrefix": "/go/v1/",
     "goLinkTarget": "a.destination[href]",
-    "captchaMarkers": "page:\"/captcha\"|challengeSet:",
+    "captchaMarkers": "page:\"/captcha\"|challengeSet:{set_token:\"",
     "nextLabel": "Next"
   }
 }

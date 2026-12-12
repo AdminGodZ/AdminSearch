@@ -38,7 +38,7 @@ import type {
   EngineResult,
   ParsedEnginePage,
 } from "./types.ts";
-import { EngineParseError } from "./types.ts";
+import { EngineBlockedError, EngineParseError } from "./types.ts";
 
 const ORIGIN = "https://www.startpage.com";
 const HOME_URL = `${ORIGIN}/`;
@@ -422,9 +422,15 @@ export function clearStartpageChallenge(
   return attempt;
 }
 
+/**
+ * Parses a results page. `onUnrecognized` runs right before the parse error
+ * for a page with neither result blocks nor a no-results marker (a stale
+ * token or an unknown interstitial), so callers can drop cached state.
+ */
 export function parseStartpage(
   html: string,
   selectors: EngineSelectors,
+  onUnrecognized?: () => void,
 ): ParsedEnginePage {
   const document = parseHtml(html);
   const blocks = extractResultBlocks(document, selectors);
@@ -454,6 +460,10 @@ export function parseStartpage(
   const finalized = finalizeResults(results);
 
   if (finalized.length === 0 && !matchesAny(document, selectors.noResults)) {
+    if (blocks.length === 0) {
+      onUnrecognized?.();
+    }
+
     throw new EngineParseError(
       "startpage",
       blocks.length === 0
@@ -467,6 +477,24 @@ export function parseStartpage(
     suggestions: extractSuggestions(document, selectors),
     hasMore: finalized.length > 0 && matchesAny(document, selectors.nextPage),
   };
+}
+
+/**
+ * Drops the cached `sc` token and this query's cached next-page forms, so
+ * the next query fetches the homepage again instead of reusing them.
+ */
+export function invalidateStartpageSession(
+  session: StartpageSession,
+  query: EngineQuery,
+) {
+  session.sc = undefined;
+  const prefix = pageFormKey(query, 0).replace(/0\]$/u, "");
+
+  for (const key of [...session.pageForms.keys()]) {
+    if (key.startsWith(prefix)) {
+      session.pageForms.delete(key);
+    }
+  }
 }
 
 function baseForm(query: EngineQuery, session: StartpageSession) {
@@ -515,6 +543,12 @@ export const startpageEngine: Engine<StartpageSession> = {
     };
   },
 
+  // A blocked homepage (429, 403, Access Denied, a human captcha, or an
+  // Anubis challenge that could not be passed) throws EngineBlockedError, so
+  // the search itself is never sent into the same block. During the
+  // cool-down after such a block the warm-up is skipped and the search goes
+  // out cold, as the health tracker's probe. Network errors and unexpected
+  // statuses also fall back to a cold search.
   async prepare(_query, ctx, fetchPage) {
     const { session } = ctx;
     const time = now();
@@ -527,30 +561,43 @@ export const startpageEngine: Engine<StartpageSession> = {
       return;
     }
 
+    let response: EngineHttpResponse;
+
     try {
-      const response = await fetchPage({ url: HOME_URL, method: "GET" });
-      const block = detectStartpageBlock(response);
+      response = await fetchPage({ url: HOME_URL, method: "GET" });
+    } catch {
+      // A cold search without `sc` still works most of the time.
+      return;
+    }
 
-      if (block) {
-        session.sc = undefined;
+    const block = detectStartpageBlock(response);
 
-        // A solved challenge also brings the homepage (and `sc`) back.
-        if (
-          block.kind !== "captcha" ||
-          !(await clearStartpageChallenge(response, ctx, fetchPage))
-        ) {
-          session.challengedAt ??= time;
-        }
-
-        return;
-      }
-
+    if (!block) {
       const sc = extractScToken(response.body, ctx.selectors);
       session.sc = sc ? { value: sc, fetchedAt: time } : undefined;
       session.challengedAt = undefined;
-    } catch {
-      // A cold search without `sc` still works most of the time.
+      return;
     }
+
+    session.sc = undefined;
+
+    if (block.kind === "unexpected") {
+      return;
+    }
+
+    // A solved challenge also brings the homepage (and `sc`) back.
+    if (
+      block.kind === "captcha" &&
+      (await clearStartpageChallenge(response, ctx, fetchPage))
+    ) {
+      return;
+    }
+
+    session.challengedAt ??= time;
+    throw new EngineBlockedError("startpage", {
+      kind: block.kind,
+      detail: `homepage warm-up: ${block.detail}`,
+    });
   },
 
   buildRequest(query, ctx) {
@@ -579,8 +626,10 @@ export const startpageEngine: Engine<StartpageSession> = {
 
   clearChallenge: clearStartpageChallenge,
 
-  parse(html, _query, ctx) {
-    return parseStartpage(html, ctx.selectors);
+  parse(html, query, ctx) {
+    return parseStartpage(html, ctx.selectors, () =>
+      invalidateStartpageSession(ctx.session, query),
+    );
   },
 
   updateSession(response, query, ctx) {

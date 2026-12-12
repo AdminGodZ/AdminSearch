@@ -92,6 +92,8 @@ export type Engine<Session = unknown> = {
   displayName: string;
   /** Weight in reciprocal rank fusion. 1 is neutral. */
   weight: number;
+  /** Last result page the engine serves; later pages skip the engine. */
+  maxPage?: number;
   createSession(): Session;
   /**
    * Optional warm-up before the first query (for example fetching a form

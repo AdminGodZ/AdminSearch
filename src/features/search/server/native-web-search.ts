@@ -3,6 +3,7 @@ import "server-only";
 import type { SearchRequest, SearxResponse } from "@/features/search/types";
 import { getMetaSearch, isEngineId } from "@/server/engines";
 import type { EngineId, EngineQuery } from "@/server/engines/types";
+import { normalizeUrlKey } from "@/server/engines/url";
 
 export type WebSearchBackend = "native" | "searxng";
 
@@ -37,12 +38,15 @@ export function getNativeEnginesForRequest(
   const ids = getMetaSearch().engineIds;
 
   if (!enabledEngines) {
-    return ids;
+    return [...ids].sort();
   }
 
-  return enabledEngines.filter(
-    (engine): engine is EngineId => isEngineId(engine) && ids.includes(engine),
-  );
+  return enabledEngines
+    .filter(
+      (engine): engine is EngineId =>
+        isEngineId(engine) && ids.includes(engine),
+    )
+    .sort();
 }
 
 function toEngineQuery(request: SearchRequest, page: number): EngineQuery {
@@ -75,18 +79,26 @@ export async function fetchNativeWebPage(
     signal,
   }: { onUpstreamRequest?: () => void; signal?: AbortSignal } = {},
 ): Promise<NativeWebPage> {
-  onUpstreamRequest?.();
   const result = await getMetaSearch().search(toEngineQuery(request, page), {
     engines,
     signal,
   });
 
+  for (let index = 0; index < result.requestCount; index += 1) {
+    onUpstreamRequest?.();
+  }
+
   return {
     allFailed: result.allFailed,
     payload: {
       query: request.q,
+      // No engine has another page: stop paginating after these results.
+      exhausted: !result.allFailed && !result.hasMore,
       results: result.results.map((item) => ({
         url: item.url,
+        // Pagination deduplicates across upstream pages with the same
+        // normalized key the merge uses within a page.
+        dedupe_key: normalizeUrlKey(item.url) ?? item.url,
         title: item.title,
         content: item.snippet ?? "",
         engine: item.engines[0],

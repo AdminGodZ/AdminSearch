@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 
 import { ANUBIS_PASS_PATH } from "../src/server/engines/anubis.ts";
+import { MetaSearch } from "../src/server/engines/metasearch.ts";
 import { getBundledEngineSelectors } from "../src/server/engines/selectors.ts";
 import {
   CHALLENGE_COOLDOWN_MS,
@@ -11,7 +12,10 @@ import {
   splitSnippetDate,
   startpageEngine,
 } from "../src/server/engines/startpage.ts";
-import { EngineParseError } from "../src/server/engines/types.ts";
+import {
+  EngineBlockedError,
+  EngineParseError,
+} from "../src/server/engines/types.ts";
 
 // Real pages captured 2026-12-12 through impit (chrome157) after passing
 // Startpage's Anubis challenge. The Google CSA geo city was blanked.
@@ -461,7 +465,7 @@ describe("startpage session", () => {
     assert.equal(ctx.session.challengedAt, undefined);
   });
 
-  test("prepare backs off when a block cannot be cleared and never throws", async () => {
+  test("prepare throws a block it cannot clear, then backs off", async () => {
     const ctx = makeCtx();
     let calls = 0;
     const rateLimited = async () => {
@@ -469,7 +473,13 @@ describe("startpage session", () => {
       return response("", { status: 429, url: HOME_URL });
     };
 
-    await startpageEngine.prepare(makeQuery(), ctx, rateLimited);
+    await assert.rejects(
+      startpageEngine.prepare(makeQuery(), ctx, rateLimited),
+      (error) =>
+        error instanceof EngineBlockedError &&
+        error.signal.kind === "rate-limited",
+    );
+    // In the cool-down the warm-up is skipped (the search goes out cold).
     await startpageEngine.prepare(makeQuery(), ctx, rateLimited);
     assert.equal(calls, 1);
     assert.equal(ctx.session.sc, undefined);
@@ -480,6 +490,13 @@ describe("startpage session", () => {
       throw new Error("network down");
     });
     assert.equal(failing.session.sc, undefined);
+    assert.equal(failing.session.challengedAt, undefined);
+
+    const unavailable = makeCtx();
+    await startpageEngine.prepare(makeQuery(), unavailable, async () =>
+      response("oops", { status: 502, url: HOME_URL }),
+    );
+    assert.equal(unavailable.session.challengedAt, undefined);
   });
 
   test("updateSession drops a stale token on an unexpected page", () => {
@@ -515,5 +532,124 @@ describe("startpage snippet dates", () => {
       snippet: "No date here",
     });
     assert.deepEqual(splitSnippetDate(undefined), {});
+  });
+});
+
+describe("startpage through MetaSearch", () => {
+  function metaSearch(route) {
+    const requests = [];
+    const meta = new MetaSearch({
+      engines: [startpageEngine],
+      resetClient: () => {},
+      selectors: (id) => getBundledEngineSelectors(id),
+      fetch: async (_engine, request) => {
+        requests.push(request);
+        return route(request, requests.length);
+      },
+    });
+    return { meta, requests };
+  }
+
+  const searches = (requests) =>
+    requests.filter((request) => request.url === SEARCH_URL);
+  const homepages = (requests) =>
+    requests.filter((request) => request.url === HOME_URL);
+
+  for (const [name, homepage, kind] of [
+    [
+      "HTTP 429",
+      () => response("", { status: 429, url: HOME_URL }),
+      "rate-limited",
+    ],
+    [
+      "HTTP 403",
+      () => response("", { status: 403, url: HOME_URL }),
+      "forbidden",
+    ],
+    [
+      "the Access Denied page",
+      () =>
+        response(readFixture("access-denied.html"), {
+          url: "https://cdn.startpage.com/sp/cdn/error-pages/blocked.html",
+        }),
+      "forbidden",
+    ],
+    [
+      "a human captcha",
+      () =>
+        response('<form action="/sp/captcha"><input name="captcha"></form>', {
+          url: "https://www.startpage.com/sp/captcha?x=1",
+        }),
+      "captcha",
+    ],
+    [
+      "an Anubis challenge above the difficulty cap",
+      () =>
+        response(
+          readFixture("anubis-challenge.html").replaceAll(
+            '"difficulty":6',
+            '"difficulty":9',
+          ),
+          { url: HOME_URL },
+        ),
+      "captcha",
+    ],
+  ]) {
+    test(`a warm-up blocked by ${name} never sends the search`, async () => {
+      const { meta, requests } = metaSearch((request) =>
+        request.url === HOME_URL
+          ? homepage()
+          : response(readFixture("rust-page1.html")),
+      );
+      const result = await meta.search(makeQuery(), { bypassCache: true });
+
+      assert.equal(result.engines[0].status, "blocked");
+      assert.equal(result.engines[0].reason, `blocked (${kind})`);
+      assert.equal(searches(requests).length, 0);
+      assert.equal(homepages(requests).length, 1);
+    });
+  }
+
+  test("a page without results or a no-results marker drops sc for the next query", async () => {
+    const { meta, requests } = metaSearch((request, n) => {
+      if (request.url === HOME_URL) {
+        return response(readFixture("rust-page1.html"), { url: HOME_URL });
+      }
+      // The first search lands on an unknown page; later ones work.
+      return n === 2
+        ? response("<html><body>Something went wrong</body></html>")
+        : response(readFixture("rust-page1.html"));
+    });
+
+    const first = await meta.search(makeQuery(), { bypassCache: true });
+    assert.equal(first.engines[0].status, "parse-error");
+
+    const second = await meta.search(makeQuery({ query: "rust" }), {
+      bypassCache: true,
+    });
+    assert.equal(second.engines[0].status, "ok");
+    assert.deepEqual(
+      requests.map((request) => request.url),
+      [HOME_URL, SEARCH_URL, HOME_URL, SEARCH_URL],
+    );
+  });
+
+  test("parse drops the cached sc and the query's page forms", () => {
+    const ctx = makeCtx();
+    const q = makeQuery();
+    const other = makeQuery({ query: "other" });
+    ctx.session.sc = { value: "old", fetchedAt: Date.now() };
+    ctx.session.pageForms.set(pageFormKey(q, 2), { query: q.query });
+    ctx.session.pageForms.set(pageFormKey(q, 12), { query: q.query });
+    ctx.session.pageForms.set(pageFormKey(other, 2), { query: "other" });
+
+    assert.throws(
+      () => startpageEngine.parse("<html><body>hi</body></html>", q, ctx),
+      EngineParseError,
+    );
+    assert.equal(ctx.session.sc, undefined);
+    assert.equal(ctx.session.pageForms.has(pageFormKey(q, 2)), false);
+    assert.equal(ctx.session.pageForms.has(pageFormKey(q, 12)), false);
+    assert.equal(ctx.session.pageForms.has(pageFormKey(other, 2)), true);
   });
 });

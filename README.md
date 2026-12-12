@@ -182,8 +182,11 @@ fails (`WEB_SEARCH_FALLBACK=none` turns that off).
   then lets a single probe through.
 - Result selectors live in `src/server/engines/config/<engine>.json`. To fix a
   broken engine on a running instance, put a corrected `<engine>.json` into
-  `ENGINE_SELECTORS_DIR`; it is validated and reloaded on change, and an
-  invalid file keeps the last good config.
+  `ENGINE_SELECTORS_DIR`; it is validated (including every CSS selector) and
+  reloaded on change, and an invalid file keeps the last good config. With
+  Compose, mount a directory read-only into the `nextjs` service (for example
+  `./engine-selectors:/config/engines:ro`) and set
+  `ENGINE_SELECTORS_DIR=/config/engines`.
 
 Engine notes:
 

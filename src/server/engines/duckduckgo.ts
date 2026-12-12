@@ -38,6 +38,11 @@ const ORIGIN = "https://html.duckduckgo.com";
 const ANY_REGION = "wt-wt";
 const SESSION_TTL_MS = 30 * 60 * 1000;
 const DEFAULT_NEXT_PAGE_FIELDS = "input[type=hidden][name]";
+// Markup of the anomaly (image puzzle) challenge. Only elements and
+// attributes count, never page text: a results page echoes the query, so a
+// search for "anomaly.js" must not look like a challenge.
+const DEFAULT_CHALLENGE_MARKER =
+  "form#challenge-form, form[action*='anomaly.js'], [data-testid='anomaly-modal'], .anomaly-modal__modal, .anomaly-modal__puzzle, script[src*='anomaly.js']";
 
 /** Hidden fields of a "Next" form, ready to POST for the following page. */
 export type DuckDuckGoPageForm = Record<string, string>;
@@ -304,6 +309,26 @@ function baseHeaders(query: EngineQuery): Record<string, string> {
   };
 }
 
+/** True when the page carries the anomaly challenge's own markup. */
+export function hasAnomalyChallenge(
+  body: string,
+  selectors?: EngineSelectors,
+): boolean {
+  // Cheap check first; only build a DOM when the challenge might be there.
+  if (!body.includes("anomaly")) {
+    return false;
+  }
+
+  try {
+    return matchesAny(
+      parseHtml(body),
+      selectors?.extra.challengeMarker ?? DEFAULT_CHALLENGE_MARKER,
+    );
+  } catch {
+    return false;
+  }
+}
+
 export const duckduckgoEngine: Engine<DuckDuckGoSession> = {
   id: "duckduckgo",
   displayName: "DuckDuckGo",
@@ -386,7 +411,7 @@ export const duckduckgoEngine: Engine<DuckDuckGoSession> = {
     };
   },
 
-  detectBlock(response): BlockSignal | null {
+  detectBlock(response, ctx): BlockSignal | null {
     const { status, body } = response;
 
     if (status === 429) {
@@ -398,11 +423,7 @@ export const duckduckgoEngine: Engine<DuckDuckGoSession> = {
     }
 
     // DDG answers suspected bots with HTTP 202 and an image challenge.
-    if (
-      body.includes("anomaly-modal") ||
-      body.includes("anomaly.js") ||
-      body.includes("bots use DuckDuckGo too")
-    ) {
+    if (hasAnomalyChallenge(body, ctx?.selectors)) {
       return { kind: "captcha", detail: `anomaly challenge (HTTP ${status})` };
     }
 

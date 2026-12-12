@@ -6,6 +6,7 @@
 
 import { readFileSync, watch } from "node:fs";
 import path from "node:path";
+import { compile } from "css-select";
 import { z } from "zod";
 
 import braveDefaults from "./config/brave.json" with { type: "json" };
@@ -70,11 +71,54 @@ type SelectorState = {
 const state = new Map<EngineId, SelectorState>();
 let watcherStarted = false;
 
+function selectorsOf(selector: string | string[] | undefined) {
+  return selector === undefined
+    ? []
+    : Array.isArray(selector)
+      ? selector
+      : [selector];
+}
+
+/** Every CSS selector in a config, for syntax validation. */
+function allSelectors(config: EngineSelectors) {
+  const { result } = config;
+
+  return [
+    ...selectorsOf(result.container),
+    ...result.exclude,
+    ...[
+      result.title,
+      result.url,
+      result.snippet,
+      result.date,
+      config.suggestions,
+    ]
+      .flatMap((field) => selectorsOf(field?.selector))
+      .filter((selector) => selector !== ":scope"),
+    ...selectorsOf(config.noResults),
+    ...selectorsOf(config.nextPage),
+  ];
+}
+
 export function parseEngineSelectors(
   engine: EngineId,
   raw: unknown,
 ): EngineSelectors {
   const parsed = engineSelectorsSchema.parse(raw);
+
+  // Compile every selector up front so a typo in an override is rejected at
+  // reload time instead of breaking the engine on the next query.
+  for (const selector of allSelectors(parsed)) {
+    try {
+      compile(selector);
+    } catch (error) {
+      throw new Error(
+        `invalid CSS selector ${JSON.stringify(selector)} in ${engine} config: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    }
+  }
 
   if (parsed.engine !== engine) {
     throw new Error(

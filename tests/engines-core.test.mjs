@@ -101,20 +101,33 @@ test("EngineHealth bans on block, lets one probe through, and recovers", () => {
   let now = 1_000_000;
   const health = new EngineHealth(() => now);
 
-  assert.deepEqual(health.admit("brave"), { allowed: true, probe: false });
-  health.recordFailure("brave", "blocked", "captcha", "captcha");
+  const first = health.admit("brave");
+  assert.equal(first.allowed, true);
+  assert.equal(first.probe, false);
+  assert.equal(
+    health.recordFailure(
+      "brave",
+      first.ticket,
+      "blocked",
+      "captcha",
+      "captcha",
+    ),
+    true,
+  );
   assert.equal(health.admit("brave").allowed, false);
   assert.equal(health.snapshot("brave").state, "banned");
 
   now += 12 * 60_000;
-  assert.deepEqual(health.admit("brave"), { allowed: true, probe: true });
+  const probe = health.admit("brave");
+  assert.equal(probe.allowed, true);
+  assert.equal(probe.probe, true);
   assert.deepEqual(
     health.admit("brave"),
     { allowed: false, reason: "probing" },
     "only one half-open probe at a time",
   );
 
-  health.recordFailure("brave", "blocked", "captcha again", "captcha");
+  health.recordFailure("brave", probe.ticket, "blocked", "again", "captcha");
   const banned = health.snapshot("brave");
   assert.equal(banned.banLevel, 2);
   assert.ok(
@@ -123,10 +136,48 @@ test("EngineHealth bans on block, lets one probe through, and recovers", () => {
   );
 
   now += 60 * 60_000;
-  assert.equal(health.admit("brave").allowed, true);
-  health.recordSuccess("brave", 300);
+  const recovery = health.admit("brave");
+  assert.equal(recovery.allowed, true);
+  health.recordSuccess("brave", 300, recovery.ticket);
   assert.equal(health.snapshot("brave").state, "ok");
   assert.equal(health.snapshot("brave").banLevel, 0);
+});
+
+test("EngineHealth ignores requests admitted before the current ban", () => {
+  let now = 0;
+  const health = new EngineHealth(() => now);
+  const a = health.admit("duckduckgo");
+  const b = health.admit("duckduckgo");
+  const c = health.admit("duckduckgo");
+
+  health.recordFailure("duckduckgo", a.ticket, "blocked", "captcha", "captcha");
+  const bannedUntil = health.snapshot("duckduckgo").bannedUntil;
+
+  health.recordSuccess("duckduckgo", 200, b.ticket);
+  assert.equal(
+    health.snapshot("duckduckgo").state,
+    "banned",
+    "an older success does not lift the ban",
+  );
+  assert.equal(
+    health.recordFailure("duckduckgo", c.ticket, "timeout", "slow"),
+    false,
+  );
+  assert.equal(
+    health.recordFailure(
+      "duckduckgo",
+      c.ticket,
+      "blocked",
+      "captcha",
+      "captcha",
+    ),
+    false,
+    "a shared failure is not counted twice",
+  );
+  assert.equal(health.snapshot("duckduckgo").banLevel, 1);
+  assert.equal(health.snapshot("duckduckgo").bannedUntil, bannedUntil);
+  now += 1;
+  assert.equal(health.admit("duckduckgo").allowed, false);
 });
 
 test("EngineHealth bans after repeated errors and paces with a token bucket", () => {
@@ -134,8 +185,9 @@ test("EngineHealth bans after repeated errors and paces with a token bucket", ()
   const health = new EngineHealth(() => now);
 
   for (let index = 0; index < 3; index += 1) {
-    assert.equal(health.admit("duckduckgo").allowed, true);
-    health.recordFailure("duckduckgo", "error", "boom");
+    const admission = health.admit("duckduckgo");
+    assert.equal(admission.allowed, true);
+    health.recordFailure("duckduckgo", admission.ticket, "error", "boom");
   }
   assert.equal(health.admit("duckduckgo").allowed, false);
 
@@ -368,4 +420,111 @@ test("MetaSearch lets an engine resolve pages with follow-up requests", async ()
     ["https://resolved.test/"],
   );
   assert.equal(calls.length, 2);
+});
+
+test("MetaSearch does no work for an already aborted caller", async () => {
+  const { calls, metasearch } = createMetaSearch([
+    fakeEngine("duckduckgo", () =>
+      page([{ url: "https://a.test/", title: "A" }]),
+    ),
+  ]);
+  const controller = new AbortController();
+  controller.abort(new Error("gone"));
+
+  await assert.rejects(
+    metasearch.search(query, { signal: controller.signal }),
+    /gone/,
+  );
+  assert.equal(calls.length, 0);
+
+  await metasearch.search(query);
+  await assert.rejects(
+    metasearch.search(query, { signal: controller.signal }),
+    /gone/,
+    "cache hits also honour the abort",
+  );
+});
+
+test("MetaSearch keeps internal whitespace in the cache key", async () => {
+  const { calls, metasearch } = createMetaSearch([
+    fakeEngine("duckduckgo", () =>
+      page([{ url: "https://a.test/", title: "A" }]),
+    ),
+  ]);
+
+  await metasearch.search({ ...query, query: '"a  b"' });
+  await metasearch.search({ ...query, query: '"a b"' });
+  await metasearch.search({ ...query, query: ' "a b" ' });
+  assert.equal(calls.length, 2);
+});
+
+test("MetaSearch counts real upstream requests and skips engines past maxPage", async () => {
+  const brave = fakeEngine("brave", (request) =>
+    request.url.includes("/go/")
+      ? page([{ url: "https://resolved.test/", title: "R" }])
+      : page([]),
+  );
+  brave.maxPage = 2;
+  brave.resolve = async (_html, _query, _ctx, fetchPage) => {
+    await fetchPage({ method: "GET", url: "https://brave.test/go/1" });
+    const second = await fetchPage({
+      method: "GET",
+      url: "https://brave.test/go/2",
+    });
+    return JSON.parse(second.body);
+  };
+  const { calls, metasearch } = createMetaSearch([
+    brave,
+    fakeEngine("duckduckgo", () =>
+      page([{ url: "https://a.test/", title: "A" }]),
+    ),
+  ]);
+
+  const first = await metasearch.search(query);
+  assert.equal(first.requestCount, 4);
+  const joined = await Promise.all([
+    metasearch.search({ ...query, page: 2 }),
+    metasearch.search({ ...query, page: 2 }),
+  ]);
+  assert.deepEqual(
+    joined.map((result) => result.requestCount),
+    [4, 0],
+    "a caller joining an in-flight search caused no requests",
+  );
+  assert.equal((await metasearch.search(query)).requestCount, 0, "cache hit");
+
+  calls.length = 0;
+  const third = await metasearch.search({ ...query, page: 3 });
+  assert.deepEqual(
+    third.engines.map((run) => run.engine),
+    ["duckduckgo"],
+  );
+  assert.equal(calls.length, 1);
+});
+
+test("MetaSearch bounds each caller by its own deadline during shared challenge work", async () => {
+  let releaseSolve;
+  const solving = new Promise((resolve) => {
+    releaseSolve = resolve;
+  });
+  const engine = fakeEngine("startpage", () =>
+    page([{ url: "https://ok.test/", title: "OK" }]),
+  );
+  engine.prepare = () => solving;
+  const metasearch = new MetaSearch({
+    engines: [engine],
+    selectors: () => ({}),
+    resetClient: () => undefined,
+    engineTimeoutMs: 50,
+    fetch: async (_id, request) => engine.behaviour(request),
+  });
+
+  const started = performance.now();
+  const result = await metasearch.search(query);
+  assert.equal(result.engines[0].status, "timeout");
+  assert.ok(
+    performance.now() - started < 1_000,
+    "did not wait for the shared solve",
+  );
+  releaseSolve();
 });

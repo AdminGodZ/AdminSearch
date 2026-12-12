@@ -429,12 +429,14 @@ async function fetchNativeOrFallbackPage(
     },
   );
 
-  if (!native.allFailed || !isSearxngFallbackEnabled()) {
-    if (native.allFailed && upstreamPage === 1) {
-      throw new SearchUpstreamError("backendUnavailable");
-    }
-
+  if (!native.allFailed) {
     return native.payload;
+  }
+
+  // A total failure is never an honest empty page: report it so the client
+  // can retry with the same continuation instead of paginating to the end.
+  if (!isSearxngFallbackEnabled()) {
+    throw new SearchUpstreamError("backendUnavailable");
   }
 
   // Every native engine failed or is suspended: let SearXNG answer this page
@@ -450,7 +452,7 @@ async function fetchNativeOrFallbackPage(
       ],
     };
   } catch (error) {
-    if (options?.signal?.aborted || upstreamPage > 1) {
+    if (options?.signal?.aborted || error instanceof SearchUpstreamError) {
       throw error;
     }
 

@@ -516,12 +516,19 @@ export const mojeekEngine: Engine<MojeekSession> = {
 
     const finalized = finalizeResults(results);
 
+    // Result blocks that yield nothing mean broken selectors, whatever
+    // no-results text the page (or a snippet) also contains.
+    if (finalized.length === 0 && blocks.length > 0) {
+      throw new EngineParseError(
+        "mojeek",
+        `${blocks.length} result blocks but none had a usable title and URL`,
+      );
+    }
+
     if (finalized.length === 0 && !matchesAny(document, selectors.noResults)) {
       throw new EngineParseError(
         "mojeek",
-        blocks.length > 0
-          ? `${blocks.length} result blocks but none had a usable title and URL`
-          : "no result blocks and no no-results marker",
+        "no result blocks and no no-results marker",
       );
     }
 

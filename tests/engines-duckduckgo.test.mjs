@@ -182,6 +182,66 @@ test("duckduckgo detectBlock", () => {
   );
 });
 
+const escapeHtml = (text) =>
+  text
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#x27;");
+
+test("duckduckgo detectBlock: challenge markers echoed from the query are not a challenge", () => {
+  const original = "rust programming language";
+  const markers = [
+    "anomaly.js",
+    "anomaly-modal",
+    "anomaly-modal__modal",
+    "bots use DuckDuckGo too",
+    "Unfortunately, bots use DuckDuckGo too.",
+    '<script src="//duckduckgo.com/anomaly.js"></script>',
+    '<div class="anomaly-modal__modal" data-testid="anomaly-modal">',
+    '<form id="challenge-form" action="//duckduckgo.com/anomaly.js">',
+  ];
+
+  for (const file of [
+    "page1-rust-programming-language.html",
+    "page2-rust-programming-language.html",
+  ]) {
+    const html = fixture(file);
+    assert.ok(html.includes(original));
+
+    for (const marker of markers) {
+      const reflected = html.replaceAll(original, escapeHtml(marker));
+      assert.equal(
+        duckduckgoEngine.detectBlock(response(reflected), {
+          selectors,
+          request: { url: "https://html.duckduckgo.com/html/", method: "POST" },
+        }),
+        null,
+        `${file}: ${marker}`,
+      );
+      assert.ok(
+        duckduckgoEngine.parse(reflected, query({ query: marker }), context())
+          .results.length >= 8,
+      );
+    }
+  }
+
+  // The real challenge is still one, with and without selectors.
+  const challenge = fixture("challenge-202.html");
+  assert.equal(
+    duckduckgoEngine.detectBlock(response(challenge, 200), {
+      selectors,
+      request: { url: "https://html.duckduckgo.com/html/", method: "POST" },
+    })?.kind,
+    "captcha",
+  );
+  assert.equal(
+    duckduckgoEngine.detectBlock(response(challenge, 200))?.kind,
+    "captcha",
+  );
+});
+
 test("duckduckgo buildRequest: page 1 is a POST of the search form", () => {
   const request = duckduckgoEngine.buildRequest(query(), context());
 

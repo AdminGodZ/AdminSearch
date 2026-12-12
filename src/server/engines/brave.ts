@@ -33,6 +33,7 @@ import type { EngineSelectors } from "./selectors.ts";
 import {
   type BlockSignal,
   type Engine,
+  EngineBlockedError,
   type EngineContext,
   type EngineHttpRequest,
   type EngineHttpResponse,
@@ -125,12 +126,20 @@ export function braveCookies(query: EngineQuery): Record<string, string> {
   };
 }
 
+/**
+ * Search URL for a query. Brave serves pages 1..BRAVE_MAX_PAGE only; a later
+ * page throws instead of silently fetching the last one again (the
+ * aggregator skips Brave there through `maxPage`).
+ */
 export function braveSearchUrl(query: EngineQuery): string {
   const params = new URLSearchParams({ q: query.query, source: "web" });
-  const page = Math.min(
-    Math.max(Math.trunc(query.page) || 1, 1),
-    BRAVE_MAX_PAGE,
-  );
+  const page = Math.max(Math.trunc(query.page) || 1, 1);
+
+  if (page > BRAVE_MAX_PAGE) {
+    throw new RangeError(
+      `Brave serves pages 1-${BRAVE_MAX_PAGE}, not page ${page}`,
+    );
+  }
 
   if (page > 1) {
     params.set("offset", String(page - 1));
@@ -441,6 +450,13 @@ export type ResolveOptions = {
 /**
  * Turns cloaked entries into real URLs by fetching Brave's no-JavaScript
  * interstitial for each one. Entries that fail to resolve are dropped.
+ *
+ * A go link answers either with the interstitial page (HTTP 200, the target
+ * in `a.destination`) or with a redirect to the target. Redirects to other
+ * sites are not followed by the HTTP client: the 3xx comes back and its
+ * Location is the target, so the destination itself is never requested.
+ * When any interstitial request is a block (captcha, 429, 403) the whole
+ * page fails with EngineBlockedError; a single broken link is just dropped.
  */
 export async function resolveCloakedEntries(
   entries: BraveEntry[],
@@ -455,29 +471,37 @@ export async function resolveCloakedEntries(
     .filter(({ entry }) => !entry.url && entry.goPath)
     .slice(0, limit);
   const resolved = new Map<number, string>();
+  let blocked: BlockSignal | undefined;
   let cursor = 0;
 
   async function worker() {
-    while (cursor < pending.length) {
+    while (cursor < pending.length && !blocked) {
       const { entry, index } = pending[cursor];
       cursor += 1;
+      let response: EngineHttpResponse;
 
       try {
-        const response = await fetchPage({
+        response = await fetchPage({
           url: `${BRAVE_ORIGIN}${entry.goPath}`,
           method: "GET",
           headers: { referer: `${BRAVE_ORIGIN}/` },
         });
-        const url =
-          response.status === 200
-            ? parseGoLinkInterstitial(response.body, selectors)
-            : classifyBraveHref(response.url, selectors).url;
-
-        if (url) {
-          resolved.set(index, url);
-        }
       } catch {
         // One failed link must not fail the whole page.
+        continue;
+      }
+
+      const url = goLinkTarget(response, selectors);
+
+      if (url) {
+        resolved.set(index, url);
+        continue;
+      }
+
+      const block = detectBraveBlock(response, selectors);
+
+      if (block && block.kind !== "unexpected") {
+        blocked ??= block;
       }
     }
   }
@@ -486,6 +510,13 @@ export async function resolveCloakedEntries(
     Array.from({ length: Math.min(concurrency, pending.length) }, worker),
   );
 
+  if (blocked) {
+    throw new EngineBlockedError("brave", {
+      kind: blocked.kind,
+      detail: `cloaked link: ${blocked.detail}`,
+    });
+  }
+
   return entries.flatMap((entry, index) => {
     const { goPath: _goPath, ...rest } = entry;
     const url = entry.url || resolved.get(index);
@@ -493,15 +524,65 @@ export async function resolveCloakedEntries(
   });
 }
 
+/** The target of one go-link response, or undefined when it has none. */
+function goLinkTarget(
+  response: EngineHttpResponse,
+  selectors: EngineSelectors,
+) {
+  if (response.status >= 300 && response.status < 400) {
+    const location = response.headers.get("location");
+
+    if (!location) {
+      return undefined;
+    }
+
+    try {
+      return classifyBraveHref(new URL(location, response.url).href, selectors)
+        .url;
+    } catch {
+      return undefined;
+    }
+  }
+
+  if (response.status !== 200 || detectBraveBlock(response, selectors)) {
+    return undefined;
+  }
+
+  return parseGoLinkInterstitial(response.body, selectors);
+}
+
 // --- Block detection ---------------------------------------------------------
+
+// Challenge markers are searched only inside inline <script> elements and
+// must contain an unescaped double quote. A query Brave echoes into a script
+// is always a JS string literal (its quotes escaped as \"), and elsewhere
+// in the page it is text or an attribute, so a search for 'page:"/captcha"'
+// cannot produce a marker. The real captcha page carries both in its
+// SvelteKit data: `page:"/captcha"` and `challengeSet:{set_token:"...`.
+const DEFAULT_CAPTCHA_MARKERS = 'page:"/captcha"|challengeSet:{set_token:"';
+const INLINE_SCRIPT = /<script\b[^>]*>([\s\S]*?)<\/script\s*>/giu;
+
+function scriptsContainMarker(body: string, markers: string[]) {
+  if (!markers.some((marker) => body.includes(marker))) {
+    return false;
+  }
+
+  for (const match of body.matchAll(INLINE_SCRIPT)) {
+    const script = match[1] ?? "";
+
+    if (markers.some((marker) => script.includes(marker))) {
+      return true;
+    }
+  }
+
+  return false;
+}
 
 export function detectBraveBlock(
   response: EngineHttpResponse,
   selectors?: EngineSelectors,
 ): BlockSignal | null {
-  const markers = (
-    selectors?.extra.captchaMarkers ?? 'page:"/captcha"|challengeSet:'
-  )
+  const markers = (selectors?.extra.captchaMarkers ?? DEFAULT_CAPTCHA_MARKERS)
     .split("|")
     .filter(Boolean);
   let path = "";
@@ -514,7 +595,12 @@ export function detectBraveBlock(
 
   const challenge =
     path.startsWith("/captcha") ||
-    markers.some((marker) => response.body.includes(marker));
+    (scriptsContainMarker(response.body, markers) &&
+      // Genuine web results prove the page is not the challenge.
+      !(
+        selectors &&
+        extractResultBlocks(parseHtml(response.body), selectors).length > 0
+      ));
 
   if (challenge) {
     return {
@@ -558,6 +644,7 @@ export const braveEngine: BraveEngine = {
   id: "brave",
   displayName: "Brave",
   weight: 1,
+  maxPage: BRAVE_MAX_PAGE,
 
   createSession() {
     return {};
