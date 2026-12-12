@@ -109,4 +109,6 @@ export type SearxResponse = {
   answers?: unknown[];
   infoboxes?: unknown[];
   unresponsive_engines?: unknown[];
+  /** Set by the native backend when no engine has a further page. */
+  exhausted?: boolean;
 };

@@ -1,0 +1,36 @@
+{
+  "engine": "startpage",
+  "version": 1,
+  "result": {
+    "container": [".w-gl > .result"],
+    "exclude": [".w-gl--ad", ".result--ad", "[data-ad]", ".sponsored"],
+    "title": {
+      "selector": [
+        "a.result-title h2.wgl-title",
+        "a.result-title",
+        "a.wgl-site-title"
+      ]
+    },
+    "url": {
+      "selector": ["a.result-title", "a.wgl-site-title"],
+      "attr": "href"
+    },
+    "snippet": {
+      "selector": ["p.description"]
+    }
+  },
+  "suggestions": {
+    "selector": [
+      ".sx-related-searches a",
+      ".related-searches a",
+      ".w-gl__related a"
+    ]
+  },
+  "noResults": [".noresults", ".noresults-empty"],
+  "nextPage": ["nav.pagination form[aria-label='go to page Next']"],
+  "extra": {
+    "scInput": "form#search-filters input[name='sc'], form[action='/sp/search'] input[name='sc'], input[name='sc']",
+    "anubisMarker": "#anubis_challenge, script[src*='/.within.website/']",
+    "captchaMarker": "form[action*='/sp/captcha'], #captcha, .captcha"
+  }
+}

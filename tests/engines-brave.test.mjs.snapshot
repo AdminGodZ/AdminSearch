@@ -1,0 +1,489 @@
+exports[`brave fixtures: snapshots > de-kaesespaetzle.html 1`] = `
+{
+  "parse": {
+    "error": "brave parse error: all 20 results use cloaked /go/v1 links (resolution not enabled)"
+  },
+  "serp": {
+    "entries": [
+      {
+        "url": "",
+        "title": "Käsespätzle – rasend schnelles Rezept",
+        "snippet": "Schnapp dir das einfache Rezept mit Fertigspätzle und Röstzwiebeln.",
+        "publishedAt": "2026-09-09",
+        "goPath": "/go/v1/AV4brqMxXw1Yax18KAGKxAzKetlUqLcUtkJHlvbXgIlC8L08WE_EB9pC5zA-Yx4oUm8Z5utyZ42KpPKpwgeEd3dmawRdhVGKtHwRGxsohXcK0s8AiMcsoFr9Oj7fBZ2vXqITQYPEOG8ra8yE79zL9KcptlL2OokELfAjRzs1Z5OTeV5gyFU_VpSiLcd_iahkK5bDXEbN07ad6qhwJDcu39mWi32z_1kQEYbu1x_IC5ME"
+      },
+      {
+        "url": "",
+        "title": "Schnelle Käsespätzle",
+        "snippet": "Im heißen Backofen ca. 20 Minuten überbacken, bis die gewünschte Bräune erreicht ist.",
+        "publishedAt": "2008-05-23",
+        "goPath": "/go/v1/AV4brqMxXw1Yax18KAGKxAzKetlUqLcUtkJHlvbXgdsaZ0_uOfpl9-ueVSlMABfPJjoqOUhVNQTNXs-Fl9x_Z8mR-4ChtiAO6BRYWqUKzEplSsf-nhw_18fZEk0iMbySNiJsBQJLccfPw7iXZVwJe6alTkt4uRnw2f29Ey9D1D1NHP5LZD3yr_bpKhq4X-42DjSxZzbk5Pk3LXXORv3fDxqVwKc9yboOk6VvMFXBHvWCdVLFoQNLYpmtZ_fZUg8"
+      },
+      {
+        "url": "",
+        "title": "Käsespätzle-Rezept mit Röstzwiebeln",
+        "snippet": "Hartkäse – gerieben, wie zum Beispiel Greyerzer oder Appenzeller mit kräftigem Aroma. Das sind die besten Käsesorten für Käsespätzle.",
+        "publishedAt": "2026-09-04",
+        "goPath": "/go/v1/AV4brqMxXw1Yax18KAGKxAzKetlUqLcUtkJHlvbXgp6y_ilsE0Ljgx-In28DpgR9llsoFjjGjJ5rbKop405LAx0MDfiuZ-Pol9o_fqD3VugeVG2Cid2EbXdBH4QYgIhNnsqBEgBQc2r-ZCddR6_N0fqzO3BRRqsUUYIjh_AFcybQIwyJ0I6pxK-Y11Y3xeqjPZ3IOR7yzArBsPHQQXrbBdTX4ZasdZ0twP17gcRzG1G3w8Dn1wQ"
+      },
+      {
+        "url": "",
+        "title": "Allgäuer Käsespätzle | Rezept einer Hüttenwirtin",
+        "snippet": "Wenn das Wasser kocht, mit dem Spätzlehobel eine bis zwei Ladungen Spätzle in den Topf hobeln.",
+        "goPath": "/go/v1/AV4brqMxXw1Yax18KAGKxAzKetlUqLcUtkJHlvbXg4DNzcbS_CJQqC1TiaJg03UcOuloVgvYrJv2AgDCEtVako4PaVW0KXRhlSax2GzkZljhdzAzJPY-bLXKtSt_kSXG60yMZeG3fHXPpR0f_lT1yGMnAE4Un-IidWCktmFoIEubuhrq6CC6tO6nB7pcWt7f5bQehqgUfLN-YYJwnGtLOAFYUvC5F5U6Cg"
+      },
+      {
+        "url": "",
+        "title": "Käsespätzle Rezept | Selbstgemachte Spätzle",
+        "snippet": "Als Beilage empfiehlt sich ein leichter, grüner Blattsalat. Bayrisches und schwäbisches Traditionsrezept ♥ Selbstgemachte Käsespätzle ✓ Mit…",
+        "goPath": "/go/v1/AV4brqMxXw1Yax18KAGKxAzKetlUqLcUtkJHlvbXhMq5TzXfVX3rLVr0rnxCy8u3KjHITs5Q-Y78uqOrSM6f3lEIZR6Ascs-DzrAgK6tyqclf1mwKKlhG2nvnlNDTmBw59c9guxzHYqAFdIYO47JvrsWlLHsM2okvzDy9S1MlZSyyn68ePZEP5_5DYtUAfzLIr-wkhBDgTD0aEKVU-2lM2mKZDLTu9jNr5L8DA"
+      },
+      {
+        "url": "",
+        "title": "Einfache Käsespätzle-Rezepte selbst gemacht | Knorr",
+        "snippet": "Gib eine Schicht frisch gekochte, heiße Spätzle in eine Schüssel, streue Käse darüber und füge eine weitere Spätzle-Schicht hinzu.",
+        "publishedAt": "2026-08-04",
+        "goPath": "/go/v1/AV4brqMxXw1Yax18KAGKxAzKetlUqLcUtkJHlvbXhV83P7gMxL4VNtk14WuMX6w0-3ZnJ06Lu04DEKFv5z1-Qbp037nD9UWF1PRn42WoAjADf0zSmTT2BGM8XxXCRovOJis74OdA2-LT5TfPjuAbDMFV3POi1oQIWPad55YVTH6KzSo2OlC-DpI2fBPckv_4fFD4x94r-JG5eJ8dqrYsEibQOF7BDQ"
+      },
+      {
+        "url": "",
+        "title": "Käsespätzle - selbstgemacht wie bei Oma - ichkoche.at",
+        "snippet": "Zutaten: Einen großen Topf Salzwasser auf den Herd stellen und zum Kochen bringen. Einstweilen die Zutaten für den Teig miteinander vermengen.",
+        "goPath": "/go/v1/AV4brqMxXw1Yax18KAGKxAzKetlUqLcUtkJHlvbXhj1AXfJylPT9fYUMjrr7Cm8tb-Y5Ze6xdQ8GClvG4IK838-Yl4CVvXB9_HCfxZ6zhuWkrGnCjyd51dujLWaDlypZ1Ct4Kc7TYjlvkeLq0BuxBFLNMqMYOu1Kx4UxQxEj5KjLvWgWLgIN9E5C9SsQhZrEwa2ZTTv3iUB49b-47GdoLcyiTAg"
+      },
+      {
+        "url": "",
+        "title": "Käsespätzle Rezept: Original Allgäuer Genuss | Knuspr",
+        "snippet": "Die ideale Rezeptur für vier hungrige Genießer: Mische etwa 150 Gramm reifen Allgäuer Bergkäse mit 150 Gramm mildem Emmentaler und 50…",
+        "publishedAt": "2026-09-15",
+        "goPath": "/go/v1/AV4brqMxXw1Yax18KAGKxAzKetlUqLcUtkJHlvbXh5y0H8c_-zx8SOTRkiJHFSfgx3LkKGs7G35dsJpsjXTzPnpfF-LFrTpudszA3ffWzi-XEqLRwmHa3g1CV929z59LcljjhdXyWX66T2EW1K-PqVdzcskFlS78hgnI1BjUXIpgatOLFTO4jJjgxEnjtptlCDC9EAEpjLT_YIXTrlBoBlnh-SRARuPk5Wp3nxF6sZFrgPggjA8"
+      },
+      {
+        "url": "",
+        "title": "Käsespätzle mit Röstzwiebeln | Lebkuchen-Schmidt",
+        "snippet": "Wer keine Zeit für den Ofen hat, kann die Spätzle auch direkt in einer großen Pfanne mit Butter und Käse mischen, bei schwacher Hitze langsam erhitzen…",
+        "goPath": "/go/v1/AV4brqMxXw1Yax18KAGKxAzKetlUqLcUtkJHlvbXiHA3OXHv5cWarhY6MCtss5HKnlMwbGt4ijkzBj4fMOBVMOisDeNYatZVPSmATH7PWj0VFJHQALNBNCmhHRgok0p-WBaDmoBsLCx9J_UE5kf7zoHrAkguq1wQWhxQGPM7y7NRJ-WD3TtIiXQnm7QULVRJhClbDeZyq8e20I5Fly43htZlsb-cB4SxQ3ZAG-t6xyKIr5dJfACCL9gpSuCVDAAate0StPvSF5H90bUwRkUdX4CXDA"
+      },
+      {
+        "url": "",
+        "title": "Käsespätzle – einfach & schnell mit Fertigspätzle | Die besten Rezepte mit Gelinggarantie!",
+        "snippet": "mittelgroße Zwiebeln · Zutaten: Fertig- Spätzle (aus dem Kühlregal) · 200 g geriebener Bergkäse (oder Emmentaler)",
+        "publishedAt": "2022-10-01",
+        "goPath": "/go/v1/AV4brqMxXw1Yax18KAGKxAzKetlUqLcUtkJHlvbXiZOszY5YWBGUHQ-NSZ1N5u-OQIIrSg9Sty5PJ-3l0wQnSZrhP-iSpJx7D-giHtEobCUyzCLYB6rAqU4fLF-C378SQcJ0Q4lvKJcRSkubN7-ximRw-TFO_l9_l1wJdiQcCLdZttLsP22uWnhwyLSNUNodsZ1GjE0wz_KZQThxjGEZlXqrWlgwdFc-cmNFNmg5fzD20OfqVYYyOoO86C-3viUyRhgNs-giDAQ"
+      },
+      {
+        "url": "",
+        "title": "Klassische Käsespätzle Rezept | LECKER",
+        "snippet": "500 g + 1 EL Mehl · 6 Eier (Gr. M) · Salz · geriebene Muskatnuss · ca. 125 ml Mineralwasser · 250 g Bergkäse · 3 Zwiebeln · 20 g Butter",
+        "publishedAt": "2024-12-12",
+        "goPath": "/go/v1/AV4brqMxXw1Yax18KAGKxAzKetlUqLcUtkJHlvbXilaI0Dk2yeGy8uqDA9BwpXkJ6Rub-ABsDhTsiMsd-qQg9N-rCbQRI-aoWYrFQd5juEcS2v9Q3gFz7QjUbiDgmUEpTlBSAB5cUuk16ebadz8zlWeHJqmo6_pmUSzIaL36JIR5E5k6jmQyX_DVApUIAfHU9EXKdjsY935Ip8BKxl7582EVPaHor0C8qGKhBA"
+      },
+      {
+        "url": "",
+        "title": "Käsespätzle schnell & einfach",
+        "snippet": "Sahne dazugießen und den geriebenen Käse untermengen. Alles cremig einkochen und mit Salz und frisch geriebener Muskatnuss abschmecken.",
+        "publishedAt": "2026-09-14",
+        "goPath": "/go/v1/AV4brqMxXw1Yax18KAGKxAzKetlUqLcUtkJHlvbXiz4i5GEf_jxqv9hVw39qLugEGQ6EjsB2J4Z8YJnE4pwo48xciAqqGT8Rj6ZxfB_EPQo9QSCfy8ufrOr8nVN6M33yjCoQY1UC5ukL7LwYHKO1ydxlc2sEz1KlEIAnJrK5QVHvgQeP8Pn0LwCX7LQnjhun0i4lN8YFB0f5WZDkAlfJHlIjyWMckylPJAo"
+      },
+      {
+        "url": "",
+        "title": "Rezept für einfache Käsespätzle | Rezept | FOODBOOM",
+        "snippet": "Restliche Butter in der Pfanne schmelzen und Spätzle darin anbraten. Mit Sahne auffüllen und ca. 1 Minute köcheln lassen.",
+        "publishedAt": "2018-04-03",
+        "goPath": "/go/v1/AV4brqMxXw1Yax18KAGKxAzKetlUqLcUtkJHlvbXjNCCSsmQyoVNagmOsK0XeMAUsEaLqLKpJF7LlA2fSZQPuv7E22sZUYQYtkX-0wze5sfMvohqkh6nCKukREgLnv83Ddd9Sd_VKu8D4JSLmnfN9uA2sIUxXJpHnW6jf45v35ILOEcd08xwZ_qcz8df4H74Oca-_EbDhsgjp_YODtqyYxKk4XCPb3BJD5GCgPlDBA"
+      },
+      {
+        "url": "",
+        "title": "Käsespätzle Rezept | Dr. Oetker",
+        "snippet": "2 Spätzleteig zubereiten Mehl in eine Rührschüssel geben. Eier, 1 TL Salz, Muskat und Mineralwasser dazugeben. Backofen vorheizen.",
+        "publishedAt": "2019-02-06",
+        "goPath": "/go/v1/AV4brqMxXw1Yax18KAGKxAzKetlUqLcUtkJHlvbXjb48RxdSaEX0DxyVCKuGfjALG1PhNBs0jtjIP_TsYuxt26LY5B3wJxfKZRZEez9gzIBO2ce0QinR41dQ4gxah5LwOPiMj9kKnnqDnEDFEgxiOcShyhHZY_rBQR1y5ud_0BbysZeH_u4427Bk2GP7KEvRwqgB6dRkkT1sjqxxYzdfDw"
+      },
+      {
+        "url": "",
+        "title": "Käsespätzle selber machen: So gelingt der Klassiker",
+        "snippet": "weitere Zutaten: ▢ 500 g Zwiebeln · ▢ 300 g Käse · ▢ 4 EL Rapsöl · ▢ Schnittlauch · ▢ Salz · ▢ Schwarzer Pfeffer",
+        "publishedAt": "2026-02-24",
+        "goPath": "/go/v1/AV4brqMxXw1Yax18KAGKxAzKetlUqLcUtkJHlvbXjuikduyjmrdoKllYupiQ0f3Gb6LoPPiKaAD97M4mKPQFrEIP7A2u5f4THLjmkrftNuAreeGa22gJuejk-zUUCKaBmadDyNEWk0SRDTmUljzHiMn0xgyB9PY2LX11vcx-4DPZtbvpCA7tPQ8-H0oX40yErRZyomuiv60D6l1ARQM"
+      },
+      {
+        "url": "",
+        "title": "Käsespätzle - Rezept | LIDL Kochen",
+        "snippet": "Spätzle im kochenden Salzwasser ca. 6–8 Min. garen, bis sie schwimmen.",
+        "publishedAt": "2026-03-06",
+        "goPath": "/go/v1/AV4brqMxXw1Yax18KAGKxAzKetlUqLcUtkJHlvbXjwIB3E1omDy968ioKTrPCo2fVtRQB2eqLbjWAnUmIaMz56x7oV8g3JkZ1IAWR87Zpcdgx20hUf1E-C8Dxrf_5iZ1iKKCzGPqhNTgCN3ZE0dh6HXKx5p_3IoGiSf3jQGLA7OZBTa3xJwQSKnCtvli0-PKtH1PL2mh3MAz0VUsmY23XkHKUNfsgvaV-0Fe5QM"
+      },
+      {
+        "url": "",
+        "title": "Käsespätzle Rezept, das alle lieben – mit Röstzwiebeln",
+        "snippet": "Für die original Käsespätzle verwende ich einen Mix aus Emmentaler, mittelaltem Bergkäse und altem, kräftigen Bergkäse.",
+        "publishedAt": "2025-11-28",
+        "goPath": "/go/v1/AV4brqMxXw1Yax18KAGKxAzKetlUqLcUtkJHlvbXkGbh9_s5GoEbRND_iP2qmALYdmOT9xi_xMWHAly7xf-75EAn6yedeae9o2bvSiYE8FzcTmNfu5FwKpSP4eencgldibbPR9nBx9fNlB4c6eR9CjCIKZLltHgyi3JE3jXJldrLQCmr5S0Lr1xfBPK1w5K-UEwHKA5j0nr0-J2BG_SiWeD087PPYW9T5vMJFwo"
+      },
+      {
+        "url": "",
+        "title": "Käsespätzle einfach selber machen (mit und ohne Fertigspätzle) | Futterattacke.de",
+        "snippet": "500 g Mehl · 250 g Wasser alternativ Milch · 5 Eier mittelgroß · 2 tl Salz für den Teig · 3 el Salz für das Kochwasser",
+        "publishedAt": "2021-04-30",
+        "goPath": "/go/v1/AV4brqMxXw1Yax18KAGKxAzKetlUqLcUtkJHlvbXkcoF3spDrT5ifp-zlHRKCmRjevsDPXsU63hJRBCF9poSzU5JzLtGYX5BguMUYjyxshfL7xY8P7bs8Imuo7Wn5ZoQRpb_NaMheDCNBenHM6lhqlZ-yfIG9zNEZED_P-EvbEElgztQ55SZVQhlBprzdnf7VqM4XxwVsBnFsAsA"
+      },
+      {
+        "url": "",
+        "title": "Tiroler Kasspatzln: das Original Rezept zum Nachkochen | Käsespätzle | Tirol",
+        "snippet": "Die Spatzln in die Pfanne geben und anrösten bis sie heiß sind. Den Käse unterheben und zerlaufen lassen.",
+        "goPath": "/go/v1/AV4brqMxXw1Yax18KAGKxAzKetlUqLcUtkJHlvbXkpvW1JxE9vzII-r8QhJLhPyj6sb3BCxIhvO6obfmWHZIntwTindJ4FKCxmW9QL4SR3YEJDJuSvjTshOBaE6zjubEcd-4u8XpB9S47VH9UO-5zZWZNJnXNPAF0YgTsWKbg56vnb06xubEEduGNLvPkBRyN-h_JFvMxsS5_PvTfBw22yh-rdhvfUmLfEQU73EG5aAC"
+      },
+      {
+        "url": "",
+        "title": "Cremige Käsespätzle mit Sahne",
+        "snippet": "Zutaten: 1 Zwiebel · 1 EL Butter · 500 g Spätzle · 200 g Sahne · 200 g Bergkäse · Salz, Pfeffer & Muskatnuss",
+        "publishedAt": "2026-06-22",
+        "goPath": "/go/v1/AV4brqMxXw1Yax18KAGKxAzKetlUqLcUtkJHlvbXk3pjtxuxi-aSP6KmbDy-sZUoitx9eFe98t_5HidqlLh4oHenawVOGxfpqUvHO7oUPE46QeLUeMyouBZLxdmCRWyT3nzBCVlQxvFTM2ydBWCn5oDRu3hXr9q39eiy2MJX7hEKiEtFsAomZpSCTfYViFBRVw3yaTZVqthyvppyVjIX9S77iG2UQACzCQ"
+      }
+    ],
+    "suggestions": [
+      "käsespätzle rezept original",
+      "omas käsespätzle rezept",
+      "schwäbische käsespätzle rezept original",
+      "käsespätzle rezept cremig",
+      "käsespätzle rezept original ofen",
+      "rezept käsespätzle mit fertigspätzle",
+      "käsespätzle rezept selber machen",
+      "käsespätzle rezept pfanne"
+    ],
+    "hasMore": true,
+    "blockCount": 20,
+    "noResults": false
+  }
+}
+`;
+
+exports[`brave fixtures: snapshots > go-interstitial.html 1`] = `
+"https://en.wikipedia.org/wiki/Rust_(programming_language)"
+`;
+
+exports[`brave fixtures: snapshots > no-results.html 1`] = `
+{
+  "parse": {
+    "results": [],
+    "suggestions": [],
+    "hasMore": false
+  },
+  "serp": {
+    "entries": [],
+    "suggestions": [],
+    "hasMore": false,
+    "blockCount": 0,
+    "noResults": true
+  }
+}
+`;
+
+exports[`brave fixtures: snapshots > rust-page1.html 1`] = `
+{
+  "parse": {
+    "error": "brave parse error: all 20 results use cloaked /go/v1 links (resolution not enabled)"
+  },
+  "serp": {
+    "entries": [
+      {
+        "url": "",
+        "title": "Rust Programming Language",
+        "snippet": "Redirecting to /",
+        "goPath": "/go/v1/AZxS2eNYkoiGax18KAGLrDzJFa43nJWfSKnW9xuTgJG0puqjBLfSxAiAKNv5zh6defYXsUfKW0nssCWz1ERqHRjw9NvX24vxG_FINXWr3ptINzRkvoxhMb1DZdZrXfVKtmaM6xHQqomjfxlZV-m5g5Nyr_oBkLdQ27yGSubRDL-sdIUbOV27UoSewpn8PQ4"
+      },
+      {
+        "url": "",
+        "title": "Rust (programming language) - Wikipedia",
+        "snippet": "Rust is a general-purpose programming language that emphasizes performance, type safety, concurrency, and memory safety.",
+        "goPath": "/go/v1/AZxS2eNYkoiGax18KAGLrDzJFa43nJWfSKnW9xuTgesrcKyVe6UrUz0AHa9h2XvJVFCZo9wTnxl5UpfsgSrvBiXj0R_uBUdjpaiNs9ZI2FBTVSeox1o3qDRDm9Lpc1Pb288Wg6UhFY1FTf09Pso8BSjjO0m1EkYrfVvaD2Nfv2eBdappbuBRam1_nQ-Nelbt33eP1CzOQPqEmNKiS_sSrqkXSNiJ68JVF11MDA"
+      },
+      {
+        "url": "",
+        "title": "r/learnrust on Reddit: Rust - A Living Hell - The Perspective From A Programmer Of 30 Years",
+        "snippet": "I have been programming for 30 years. I know C, Haskell, Java, Kotlin, Swift, Python, APL. I have always had fun programming. Every language I have learned and used was an exciting experience. It has always been fun to learn new ways of thinking for approaching and solving problems. Each one gave a different and interesting perspective and set of challenges ....but they were all FUN. Haskell was probably one of the more difficult experiences I had. I basically had to re-learn how to think and…",
+        "publishedAt": "2024-03-20",
+        "goPath": "/go/v1/AZxS2eNYkoiGax18KAGLrDzJFa43nJWfSKnW9xuTgpozpx_9ROSjJRGa0KnHiMA64E7FCEk9HkNdy1PB_wkbTl0QoOQzuEjmECvIb6_y0RRtQprFPLD0DWTJ2aMB5eGH4GGtGDCaDKsHG2kqHMmDe2P7oYfMHQBSKXRQjcaitH9_L9AgAFZjev-8BdiZSYOWd8Tyu3F3EWZx_qLUIOZG2pMUKPYe3YdyjA3MrwKzOhUY0rtplbBmpza30PHy-rXPjPH8zahV3sdZrKDBnn2HUAs"
+      },
+      {
+        "url": "",
+        "title": "r/rust on Reddit: Introduction to Rust Programming Language",
+        "snippet": "Dive into Rust: A blazing-fast, memory-safe language for ambitious projects. Build secure, concurrent systems with ease.",
+        "publishedAt": "2025-01-27",
+        "goPath": "/go/v1/AZxS2eNYkoiGax18KAGLrDzJFa43nJWfSKnW9xuTg4HZDzPz_HJW2PZkE0KGk_oz2K0hY4mnpbDPulQGd04kcTfMAklFNDG_7-7re9BImB33jwKarGkENKVZgFz5DQd7ZIfkpxVHxzosI0wKMlME7lvJOthV7kO49a9bx62OLWCDy4LhCmsGTirWUZgnMkCQqmjloEOz-FGCdoNEJ2PDA38quoVjvV3fFp6BCb2r00s5qBHPFteHAUW67YZQNWE8QdGMWdhwxmZ-ACED"
+      },
+      {
+        "url": "",
+        "title": "Rust Tutorial | Rust Programming Language Tutorial For Beginners | Rust Training | Edureka - YouTube",
+        "snippet": "( Edureka Online Training: https://www.edureka.co/ )This video on Rust Programming Language will help you understand basics of Rust…",
+        "goPath": "/go/v1/AZxS2eNYkoiGax18KAGLrDzJFa43nJWfSKnW9xuThMWBmAfGd_6GZJyi2av6_dMFpoDNayPruU6UEMV0DTGbQdCY81AkNK6Y3fl2PGBdyZzj1DjjGQpElYmh7b_1y85TuMuwBDWaFf_5d9j5leU1qzgOHe-ZsJJu2cCzPtzmdOFcAFLHhJgoqguLgTy17MbHMgIDn0EaW7QtrMQHvwk"
+      },
+      {
+        "url": "",
+        "title": "The Rust Programming Language: Object-Oriented Programming Features of Rust (rust01 17) - YouTube",
+        "snippet": "Malcolm Barrett leads a discussion of Chapter 17 (\\"Object-Oriented Programming Features of Rust\\") from The Rust Programming Language by…",
+        "goPath": "/go/v1/AZxS2eNYkoiGax18KAGLrDzJFa43nJWfSKnW9xuThU5fNIVZ6qnne2OJywOSeuGtMJuIuFXhXwCUIUOd3awdpAcZyX5kpH9H82oLXBbI1hkhVenYTUxI17TD0kEmxDDQW83DTtYDQ2s6V50miNivhqCoSMiE88XkqyAs6PEsqThZZ21sq4ObRQbxgeQKkDKwEoPwdaZaz-4zMrqylQw"
+      },
+      {
+        "url": "",
+        "title": "Introduction - The Rust Programming Language",
+        "snippet": "Rust is a programming language that helps you write faster, more reliable software. High-level ergonomics and low-level control are often at odds with each other in programming language…",
+        "goPath": "/go/v1/AZxS2eNYkoiGax18KAGLrDzJFa43nJWfSKnW9xuThtp-pyIBznIZkaM899GEMz58kNGsmI283uL95R_nHASewipODYp9Rp6LoVmrOdybbCWeMqW9h4z7WfktD9dfnuKSH4034Ia3i9sdQb4B6JwQOtOsFTo3gBuOjHqx9azzldU7g0MAohC-ID1n3pPPrlaWlhsktI3QoHNnEokWt2uTFRMWNaR_wCcq7YWyyd-BVL06Gs1nNSYlZ_kbXb2OT5m7lLJ35qakQEI7MSZ6jRVQsFGInykMv7-9TeKWRkLJQ_fP9aleNNtS5RjMhuq9DA"
+      },
+      {
+        "url": "",
+        "title": "Rust Tutorial",
+        "snippet": "Rust is a popular programming language used to build everything from web servers to game engines.",
+        "goPath": "/go/v1/AZxS2eNYkoiGax18KAGLrDzJFa43nJWfSKnW9xuThx8Plk9YyX87dqx1VxAglBVhDGpns1HhzwXFVEZAhgd0QxNXGtoYQQvW8Cy1XwMB6ozrPcKrNcAeivtdjrn-tqqsHIgu2_J4tV65l1qLzV_ffDB7jAafleykuqC8BCpjFfV6KtBB6pSSiaZPI2AGGXekiQw"
+      },
+      {
+        "url": "",
+        "title": "Rust Programming Language: What It Is, How It Works, and Why Learn It | Coursera",
+        "snippet": "Rust is a newer programming language introduced in 2010 to change how developers handle memory safety, concurrency, and speed.",
+        "publishedAt": "2026-10-13",
+        "goPath": "/go/v1/AZxS2eNYkoiGax18KAGLrDzJFa43nJWfSKnW9xuTiC8Qgd3SPtbMAX19lkliDpTQZD_olk0Cdneh-jHtamIQZtW98lKsqCI1-am83ouBkff2NMlSOo_wGeA34PtGkeFvUxG8gWzcqK4O7uxEqpx27OvRwwSZBn6k3y8wXKaqkXae0BoiHrpiLz1noJBauVcrN2ookV80EITJL8xwdmQxLVgE6fRRCpjrlUCU_7MJ"
+      },
+      {
+        "url": "",
+        "title": "The Rust Programming Language (Covers Rust 2018) [Book]",
+        "snippet": "The Rust Programming Language is the official book on Rust: an open source systems programming language that helps you write faster, more…",
+        "publishedAt": "2019-07-06",
+        "goPath": "/go/v1/AZxS2eNYkoiGax18KAGLrDzJFa43nJWfSKnW9xuTiRG8z9QhY5Z6GPzfepBqBj37YPx2KO-7aS3Yh45ND8S1q4pdjXXwZtOWjs3oMTNwAAo0ZoZpwtUH0mHQpBiqMTwAR4Nes_a47KPzrzmYM6Zji3JQRus7gkFdmuxSt-zTT_G9Hz3rTl63Pts56CMLFu66ycMq9RkrY9zR7aLEzy-3Yx9T_21kV5qCfqpdn3qByLdX-goPiS1xIEi3CA"
+      },
+      {
+        "url": "",
+        "title": "Why Rust Is the Most Loved Programming Language | by Mehdi BAFDIL | Medium",
+        "snippet": "But here’s the fascinating part: only 14.8% of developers currently use Rust.",
+        "publishedAt": "2025-11-24",
+        "goPath": "/go/v1/AZxS2eNYkoiGax18KAGLrDzJFa43nJWfSKnW9xuTijC_7tMbFihHyPHDSNEhNEmhRUDMCPJeD-wkpPK6rxCsDJKdXoI-F7sYGlGVnam2IoGbVUro7XLMd9FdoufqXMLRV1TMyHlXRE-cX-mNPeptiw9dIiONXcEvvq5JHnpcFmckhmMc0leqwWd-ui2zER9WYcPpSayJS2IOc4I6l_ltJ3bGxqsI7Fto_iUCmm_JWL1z5xz4qSHza40qsmr86cpREvUmJoeWdQ5MWjhOPfQF"
+      },
+      {
+        "url": "",
+        "title": "What Is the Rust Programming Language?",
+        "snippet": "Rust is a general-purpose, compiled, low-level systems programming language designed around three core pillars: memory safety, concurrency…",
+        "publishedAt": "2026-11-09",
+        "goPath": "/go/v1/AZxS2eNYkoiGax18KAGLrDzJFa43nJWfSKnW9xuTiwZ1b--2Oz5o3cfg0uxp-Zr4yIu71Jbbw-8DgbnI72XrBQaC1FFokGQUVslTyBUd6wxllyAwutMslW_-vVw22xBSFgZs0ShwgIzFXq8LojmUycVb8laCOU8cJYM43fcYnCU4b1fvbfDFIDC2qXr2KRtxNvDN_NEp-_EMyoTTlqp2GFAbOm0WKibMlXO-DMDxOUDlfC6dbMC4fwtn_WvUTZybSuaQ-HGk54CJuQk"
+      },
+      {
+        "url": "",
+        "title": "Rust: A Versatile Programming Language for Various Applications | by Hivemind Technologies | Medium",
+        "snippet": "Rust is a statically-typed programming language developed by Mozilla, designed to be safe, fast, and user-friendly.",
+        "publishedAt": "2024-07-02",
+        "goPath": "/go/v1/AZxS2eNYkoiGax18KAGLrDzJFa43nJWfSKnW9xuTjDJqpb_MBbzWmt788BV3NC1FWPROmYtj51FjT-GUN1E7Sr2LaaqryCCMZBO5wl7WVPpm4ZAHf0GxWyiAJpjtT7eOCXuRPp75rt0Rc6XVu8sbDzQr4p23JKE5F1hCY8Y9gBErsRSu5I0LuQ7g84qkbjb2g_j1jTJ0ZBPsc_e1qvsn3Q_SVxrf_fgnGpdR2kjyuE07vC_AaRnFMmB3xcBM-TaEh5dqokuQIKUpC9yP5Has0r8PWHNT7VnI-oTj_R97NQ0"
+      },
+      {
+        "url": "",
+        "title": "What's Different About This Book? - The Rust Programming Language",
+        "snippet": "This book is an experimental fork of The Rust Programming Language created by researchers at the Cognitive Engineering Lab at Brown University.",
+        "goPath": "/go/v1/AZxS2eNYkoiGax18KAGLrDzJFa43nJWfSKnW9xuTjT-Z8EOFk1MAp7SJC7YdhdZB1Bgf9AeTR-kZG7rsnfruFeRthia_ChLwg5nXGEH-w3n2-1ZovYnTnOSlXKqP2HxZgY9Ipi55tX4rbx92dd9LBM-TbTFUviUY-zPDpYBd0LvSSFhuRezp3haYKS2UxtikbAo"
+      },
+      {
+        "url": "",
+        "title": "Introduction to Rust Programming Language | Rust Tutorial -1 | Dr Vipin Classes - YouTube",
+        "snippet": "Rust Tutorials | Dr Vipin ClassesIntroduction to Rust Programming Language Rust Interview Questions:1. What is Rust?2. Why Rust?3.",
+        "goPath": "/go/v1/AZxS2eNYkoiGax18KAGLrDzJFa43nJWfSKnW9xuTjjwmXeNJBPFTG3Pj0es_3bVoyaTK05c-ealAuVui5eM5q4lkM1jJtLE1EiP8qu1utEHADx2GhkDxwd-7cjM4zoidtX2ohJnXqnrv6xA2pNnLxJvUn95d8EVpyA-XDp4QyW5bX04RzShBpKNu3goBfuZXFIOx4HOlK-4uvCH4Iw0"
+      },
+      {
+        "url": "",
+        "title": "Rust Programming Language",
+        "snippet": "Rust is blazingly fast and memory-efficient: with no runtime or garbage collector, it can power performance-critical services, run on embedded…",
+        "goPath": "/go/v1/AZxS2eNYkoiGax18KAGLrDzJFa43nJWfSKnW9xuTj09pmGaZevmpKwR1C5Up1okvgu_b1lvz9IpwypqBEcptrS7MYFCfhWKIPh_WmPhdn9Uo3hxEr_Cd6PYjyFuSNLITwl2tGwM1v-Tt5AsVwSzyUIWPSDSGhnXVVE08_bn8nli4rVPIh71k_w4"
+      },
+      {
+        "url": "",
+        "title": "Rust Programming Language on the Rise: Should You Learn It? | Dice.com Career Advice",
+        "snippet": "Originally created as a personal project by a researcher at Mozilla, Rust has become increasingly popular among software developers and…",
+        "publishedAt": "2022-11-09",
+        "goPath": "/go/v1/AZxS2eNYkoiGax18KAGLrDzJFa43nJWfSKnW9xuTkJGggRc4q-dZ8dBgjf3n573BMErgIPJ06OlIyIgvQxzorWTq0G2FtcKpqGIqEsPYgbj3GYZ7pZp7unvlx5EXqdwmtsXUjuabh_UWNoT1qCrPqDiN8XIFDfsSG0XVAZzhmYLrafMyn596iosQ78QcvrYs7BSLjrl3AQWzPfb5Vg-SqongaIW1dTnqpCFVmamQSXmBPkcsX2aCUjA03nQkKyBOk-e_DEwcNa2_DeEl7lUA"
+      },
+      {
+        "url": "",
+        "title": "The Rust Programming Language by Steve Klabnik and Carol Nichols, with",
+        "snippet": "Welcome to The Rust Programming Language, an introductory book about Rust. The Rust programming language helps you write faster, more reliable software.",
+        "goPath": "/go/v1/AZxS2eNYkoiGax18KAGLrDzJFa43nJWfSKnW9xuTkZoo1M-MF_qX5SaqNdJ-jXTRN6OoaWyUGj_u_0OkUeqlg1uJ4NT7Pcb_n9qaVSaKrnjLcM6ooBC9BSH_mY-eEGCsx486fbIKYb8jX_e_ZLpfvumxvBjVhza6Tc4XqD7wxoSvA5vrLRQ6NePLbWofU_AyKnypA7d7HvmPEyz4co2AZVc2h_DBhvMhGgsUGx10ucwP"
+      },
+      {
+        "url": "",
+        "title": "The Rust Programming Language",
+        "snippet": "A place for all things related to the Rust programming language—an open-source systems language that emphasizes performance, reliability…",
+        "publishedAt": "2010-12-02",
+        "goPath": "/go/v1/AZxS2eNYkoiGax18KAGLrDzJFa43nJWfSKnW9xuTktDu9r4jP74WBoy4Q0bH5MQ-KB1fvTmZUrXSP9UJ5MGNLlf8j9tPMxz5mVlXAN6P-f_0mA3W3sEFvhqqIsCckwOvN8QtfTDiPCJPZQ8XmeTWtxvFDvpXxcNRu16eHzkobqw48jZTqGPspiznSdIBRczDBg"
+      },
+      {
+        "url": "",
+        "title": "All the Rust Programming Language features - YouTube",
+        "snippet": "In this video, I compress in 4 minutes most of the powerful features in the Rust programming language.#programming #rust The Rust series…",
+        "goPath": "/go/v1/AZxS2eNYkoiGax18KAGLrDzJFa43nJWfSKnW9xuTk2-x72WOwO834t6cbk4vCRZ47OHhsnSJtnLvDOc5akKNR0oUukg3M3a2C10ZnQvSZVY-3T8FWnvQnORQWqztH5n1m-UIhAvk7ZEYi61qpQjQVS8xKobWDJyd25d3h35Qou7VZiNPbQCNHOiwoOADKQ9z6oQgE2uxveWWiqJm3A4"
+      }
+    ],
+    "suggestions": [
+      "rust programming language pdf",
+      "rust programming language examples",
+      "rust programming language difficulty",
+      "rust programming language book",
+      "rust programming language release date",
+      "rust programming language reddit",
+      "rust programming language download",
+      "rust programming language course"
+    ],
+    "hasMore": true,
+    "blockCount": 20,
+    "noResults": false
+  }
+}
+`;
+
+exports[`brave fixtures: snapshots > rust-page2.html 1`] = `
+{
+  "parse": {
+    "error": "brave parse error: all 20 results use cloaked /go/v1 links (resolution not enabled)"
+  },
+  "serp": {
+    "entries": [
+      {
+        "url": "",
+        "title": "Rust Programming Language: Why you should learn it",
+        "snippet": "Discover Rust, a C-like language that supports imperative, functional, and object-oriented programming.",
+        "publishedAt": "2024-06-11",
+        "goPath": "/go/v1/AVYVbKn42JyJax18KAGuevIcOktlC28S-K4xToHLgEMoAhVgKzHT-QbuuFpO8VvpX_BHST3YeUw-r8ZclMA0iUSvKTz_Ic2cbbZWNBrScsca_tHlms_nfjx9A_xBIWylKuOq2a8O85LUmXhF5TanypJZgdM5Mkw0VXa5U_a7ocLzxWRlVniOowBlWBDqC9WVa8ayjiSPe9AW0bvgo70RhSk2ERR_yGxEoRR8-QYC"
+      },
+      {
+        "url": "",
+        "title": "rust",
+        "snippet": "comprehensive rust · dangerust: learn rust the dangerous way · roguelike tutorial in rust · rust as a gateway drug to haskell · what is rust and why is it so popular · easy rust · rust101 · books · the rust programming language · rust by example",
+        "goPath": "/go/v1/AVYVbKn42JyJax18KAGuevIcOktlC28S-K4xToHLgYozzlfrB4lJWSnrnKoOBVx1-oJz4O2zDGNBZRSZGYHWB_KjD8OdQu52yBepW6L-I944P9fw--zq4vzqGLHn7Y7060dPyTao1rrsd1z4tEzCy0gwwRKL_6uRI2P1k0XAZAU8hlgVHbUAd5buplIotLbSJlveT_Z35xDO79oXWnfs89fQJXaNHFi94tJ56V0h5xSldqnN4jmQ1nwmJM76tN4WDQ"
+      },
+      {
+        "url": "",
+        "title": "rust the programming language book - learning rust programming language - 04 - YouTube",
+        "snippet": "Goodmorning! Documenting my learning journey! Today its rust, join me in getting better and bringing out the best version of me. Im streaming daily for accou...",
+        "goPath": "/go/v1/AVYVbKn42JyJax18KAGuevIcOktlC28S-K4xToHLgs7rJOoBxULAX6dgubtruKkHqiuENTMm1U10-rccAcqEgJDOJTEqKMyiAKa-3tQdquO5JIQO6tZG5IF0edpVjMZv2MznOi4C8cvHengxhp9AbHCCIn2dALN48tWyN4vibYjmKGpNsS3uplByPDIkol5NL0S-KAaSBWan-1J9YwA"
+      },
+      {
+        "url": "",
+        "title": "Learn the Rust programming language - Course for beginners - YouTube",
+        "snippet": "Do you want to learn Rust in a single video? That's challenging, but I'll try my best. In this 3.5-hour video on learning Rust, you'll develop a solid unders...",
+        "goPath": "/go/v1/AVYVbKn42JyJax18KAGuevIcOktlC28S-K4xToHLg9lRlFU3ADEMLwOnhtWsE3sVjgaL8EifacdQcoSkzPMtii4SqgUAZuUovghWuxD_6oWo7g_jv2Nalnw2-g2LWwUQwG7-327dGfzW2hwWR_snT5uSJ7u5BwikxZ6a2wFyn4ZbWEprdK3OdvKYwmP1HMETGs1Xxbgaiv2_RadfDwY"
+      },
+      {
+        "url": "",
+        "title": "Tools - Rust Programming Language",
+        "snippet": "A language empowering everyone to build reliable and efficient software.",
+        "goPath": "/go/v1/AVYVbKn42JyJax18KAGuevIcOktlC28S-K4xToHLhHihYBKAzDNwSwznvcmsRq_72cM-TyRglDqWGG6vKH_x1Ey6o58wQ8e_iHw26RxdqS9kvDWs4fdRWdKBs3CBsvRGJUZOFKDLqN6NCDsEfpRPiYojFTatHbCCyDhX0LF8xWt1ZvIQ8w6Y9n-dd5sK0g4"
+      },
+      {
+        "url": "",
+        "title": "r/rust on Reddit: Rust as a first serious programming language",
+        "snippet": "I have been making scripts with other languages like js and python and bash without learning the the whole language and getting serious with its ecosystem out of the fact that I just need to get one thing done and move on. Lately I chose a path that requires precision and ahead of time planning and decisions and picked rust over go. But the fundamentals seem hard to grasp. I'd appreciate your help unpacking them. Ultimately I want to be able to use the Alloy and Tokio libraries without getting…",
+        "publishedAt": "2026-10-13",
+        "goPath": "/go/v1/AVYVbKn42JyJax18KAGuevIcOktlC28S-K4xToHLhb1lDHGX-2SY0JxwhezXl6dEGubEK0tw8YH_jlADwVyQafjjtIxdby8TeNNnnfSGyXCvf4nEMZWhdB65gYSeT-1Lp3ccFUsGcRzyG8Wo50MxG8aFFKHIY8iRSXF4tNF35CVX-VDj0kJ0Tlx_DPHY6mQSM6h0GQKd0pEyTfKE1_G7qjGucTVViZiX6xBX3ZPad1EkX1D4Vw_WPHaL_EGkkxMK6I0XNShbD4E53Rs4HQ8F"
+      },
+      {
+        "url": "",
+        "title": "Rust 101 — Everything you need to know about Rust | by Nishant Aanjaney Jalan | CodeX | Medium",
+        "snippet": "Rust 101 — Everything you need to know about Rust Introduction to Rust Programming — the most loved programming language Since 2014, I have learnt quite a few languages, mainly focusing on Java …",
+        "publishedAt": "2023-02-25",
+        "goPath": "/go/v1/AVYVbKn42JyJax18KAGuevIcOktlC28S-K4xToHLhqjSTAgZvk-LG-ww6WJER99CuWsDAFMCdrzwnAYR1SzRZhMcs1DdwIDLg2bfjvW5mHJzBJ0rQ56qh0Jbkt2KVk_WF95N5HPmnrMulmN9my3yHtD5kqIizRDKB2uJO530Uw3rMrANU-00XyLu_bvVsvORhEgsC4574XHNZuh0dPwIqKnVjAS8m_75Ef8JJdAxCF0B2CcP8vkooySQ8R06eCJ9Wk0fOsauEAE"
+      },
+      {
+        "url": "",
+        "title": "The Rust Programming Language Blog",
+        "snippet": "Empowering everyone to build reliable and efficient software.",
+        "goPath": "/go/v1/AVYVbKn42JyJax18KAGuevIcOktlC28S-K4xToHLh-AOzxFj3qoCJc47P3_UI_nYZ9dVSAcdsbIC5sweme57HGehRljt91GK1mD5iEOjln1FC_cJMTX6nLCzvbU7Jza_BsHB0Mm42exQRw7d3QuJCo5GltpOz6FubSt9UwrEDPGNBBI5ySh3iJqp1r7ECw"
+      },
+      {
+        "url": "",
+        "title": "Is Rust a programming language of the future? | Rust Webinar - YouTube",
+        "snippet": "Is Rust a programming language of the future? Our CTO answers this question in the 30-minute webinar ending with a Q&A session. You can find a more detailed ...",
+        "goPath": "/go/v1/AVYVbKn42JyJax18KAGuevIcOktlC28S-K4xToHLiG0ZXIq1_5COkP-tr-4l69eHoHBclRe_PrAeqfpsQqB0XRmNb-iCx88N_JxB6qaFDJiCVI2ePmptm__P-VsGSCy1_E53S4IyuUinl7W-Is6Ty7yY5wuS10CNDknImIYojZ9k9Z7d5Mu6cKoM-N83gO0I2_Ceft--KG0O6ykUeAE"
+      },
+      {
+        "url": "",
+        "title": "Why Rust Might Be the Last Programming Language You’ll Learn | by BugsyBits | Medium",
+        "snippet": "Why Rust Might Be the Last Programming Language You’ll Learn After two decades of chasing syntactic sugar, I found something terrifyingly solid — a language so hard it made me better. Chapter 1 …",
+        "publishedAt": "2025-07-23",
+        "goPath": "/go/v1/AVYVbKn42JyJax18KAGuevIcOktlC28S-K4xToHLie6gwAgiBO_QRIG-c_khtDhrropKZFoGrWvoRLIvibSIeSZfdjcerI5MWVHVF5BN8LYwzJAMehrXP9z0G68kdOOXdZuSX0HruJPJrFSd-qmYqzZSZXmaHz6HRBGfyET3Alqu5atvSxIFE05etNKEX8FVdqVtqDji4cA6B4fnKCYiTHNF9oiPelF69bhBkpnRt2ROM89KAkm5xb_0QQLujH0kHe_c8xpVNyGnGJKcO58iTPsu40sHNHK5CA"
+      },
+      {
+        "url": "",
+        "title": "Introduction to Rust Programming Language | The New Stack",
+        "snippet": "Dive into Rust: A blazing-fast, memory-safe language for ambitious projects. Build secure, concurrent systems with ease. Join the Rust community today!",
+        "publishedAt": "2025-01-15",
+        "goPath": "/go/v1/AVYVbKn42JyJax18KAGuevIcOktlC28S-K4xToHLiiMNMh9cRJKqkpiQya7ciCRr8B36XoNHt8nh4GVaMn3HX9pjmUKLscWFpyk9BalCwsYFmwJ08rjQLkjuXcWyNFzmEuDsb7jDpxUPNOu6mSEKf25TzXgx6-vfDikKd9g6frzUq55C3dlOULIb9oeGMneXR7oJmyI36S4Q66FkLQnNO7_dboA9lMVP5wY"
+      },
+      {
+        "url": "",
+        "title": "What's so great about Rust? — Programming is Fun",
+        "snippet": "Yet it doesn’t spend too many innovation tokens: Rust is founded on solid, well-proven principles that have worked in other languages for decades. Rust leans hard into helping us write correct programs, catching as many problems as possible at compile time, and catching any that remain at ...",
+        "publishedAt": "2026-06-19",
+        "goPath": "/go/v1/AVYVbKn42JyJax18KAGuevIcOktlC28S-K4xToHLiwr9-5BUtCabLvSKdwXFuOhj27dXcQXF1XdYffc2ilguL9pXB1Ou1XpCLl_TBf8wsW_TThopmXWvCGTHiD3VXeUqYDjMQ0G8xaIeEU5pBKT1GTowCF2oyDYDMVfNA6wU1hiVK2qNzJvioIbMjAMLb7Kldl2RKafAJCWnposN1f2lDg"
+      },
+      {
+        "url": "",
+        "title": "Rust Programming Language for Beginners on Udemy - Official - YouTube",
+        "snippet": "https://learnprogramming.academy/rust-programming-language-for-beginners-ytAre you someone who wants to learn how to create application in Rust and have basi...",
+        "goPath": "/go/v1/AVYVbKn42JyJax18KAGuevIcOktlC28S-K4xToHLjLZxicb2dJNUjQIdVYhjlYUTy-22gslS17Dl9Fs_LWYvV2adYs-E5hKjOijjTlKg7H62ySD1Ck1U7-MdVxWvQLk5KrrM8n6GFkrJRxoCspNTIgqV3BpLFr788IgVUNqHfrzOb6P21VkvYM7jDCSlV9zncHzWlwXGZRKz6sZyuwU"
+      },
+      {
+        "url": "",
+        "title": "Why Rust is the most admired language among developers - The GitHub Blog",
+        "snippet": "Rust continues to top the charts ... desired language by developers, and in this post, we dive a little deeper into how (and why) Rust is stealing the hearts of developers around the world. ... For the eighth year in a row, Rust has topped the chart as “the most desired programming language” ...",
+        "publishedAt": "2024-05-21",
+        "goPath": "/go/v1/AVYVbKn42JyJax18KAGuevIcOktlC28S-K4xToHLjaDWMThE6JuTK5VmBddm0q_eMZSirwaF26GGs1erSeRSaldUe9M7nCS293kjmpzIwQjMxk3U8asV-590j7PR8LlcNPVCKLqRAtTdCBttl4XwAPsyunrOoP14QCPH5Kjxf3gzKdkIeVFPFqd7ezgyhZQF5cpr9AUL8T9RMG_sAxV3sYQqjR5o3Gklu8dbCUFBsR_j0Ps35mapaIi6XTIxdWzIjiMmf_lW6Y6PiogYa3QelTNrWWBkZ0S7t_k0PgsZS9RNmlEsfuy9XlDjXkLj_Y2kpim8cxLG_As"
+      },
+      {
+        "url": "",
+        "title": "What is Rust and why is it so popular? - Stack Overflow",
+        "snippet": "The short answer is that Rust solves pain points present in many other languages, providing a solid step forward with a limited number of downsides. I’ll show a sample of what Rust offers to users of other programming languages and what the current ecosystem looks like.",
+        "publishedAt": "2020-01-20",
+        "goPath": "/go/v1/AVYVbKn42JyJax18KAGuevIcOktlC28S-K4xToHLjvnKZ_cyyHRZQXdrTv1sXpUHpAp7FJkp10tkLIuBlYRq0oVGbW46ndiM4blhJyuC_ut-MmQOHMEpuVP4O4e1x3CN_LJ3ZLFVEWXxhagAe2bbOqz-Y3JJvRaAGSjerdImKzyxsMdtwpn9YpbHIxLcdni_fBpo9IcvY-E1yo7YQaKYZlrSv9NQC-FZ-P1ZjPaCzPPBoRE8qNZzkX1ntAvygA4"
+      },
+      {
+        "url": "",
+        "title": "Rust programming language explained | ThePrimeagen and Lex Fridman - YouTube",
+        "snippet": "Lex Fridman Podcast full episode: https://www.youtube.com/watch?v=tNZnLkRBYA8Thank you for listening ❤ Check out our sponsors: https://lexfridman.com/sponsor",
+        "goPath": "/go/v1/AVYVbKn42JyJax18KAGuevIcOktlC28S-K4xToHLjyj4LQ27KgKV7r213BAHIY0-PQCPx-VXzkE4D8GCSKJBsDgOAHHzpaTrv8OcEBSyl2Eqy3IjPNUSdpgtgxv4a31GXWUcX_o9WjtFA9grjORfjz_oop__mvQAkK3Z78dbvdEHc_bppTiG7IHouJQcas8ofckkl-If4yiu0lsXbQI"
+      },
+      {
+        "url": "",
+        "title": "r/learnrust on Reddit: What got you to try programming in rust than other programming language?",
+        "snippet": "35 votes, 47 comments. 56K subscribers in the learnrust community. This subreddit is for asking questions about the programming language Rust",
+        "publishedAt": "2026-08-23",
+        "goPath": "/go/v1/AVYVbKn42JyJax18KAGuevIcOktlC28S-K4xToHLkMIwSAihr-U0gpDyq96vjbpleHyCdGx1pxTb7ELA58HIgONJrSGmXI0dGQOqNldzJT8D-gQ_TBX-_VL77xsbuzJG7GcA8wZiencZtFqqIGLNu24LTyL3eBsDhy73H2ixwkmXzC_yaBf1O1MmHLPzxp7PFWV2XXfTAVgZ_ppTWqX7kG-2dxPs1Cis2V2rdzdCV1X_70qNE3JqbbycEO6gui5mRK3iq-aOHBsGmA3Krav5MbrxyA8"
+      },
+      {
+        "url": "",
+        "title": "What is the Rust language? Safe, fast, and easy software development | InfoWorld",
+        "snippet": "Unlike most programming languages, Rust doesn't make you choose between speed, safety, and ease of use. Find out how Rust delivers better code with fewer compromises, and a few downsides to consider before learning Rust.",
+        "publishedAt": "2025-05-20",
+        "goPath": "/go/v1/AVYVbKn42JyJax18KAGuevIcOktlC28S-K4xToHLkdowWeanpjsw3WyhlDgUNPzUa0Oq5KJIu8Rp-cOhYJe3QAJbk43_3n-m9nW9loyTplAV6iPLeg_vtV5RKOFKpjBI7Px9QRq0gQW7Siqlp7zaKTlfZiLKQbGHeSTpYx-sYL_GHbJNvAccnsoxLLDXayIzN4OptGTgLokvS-wv6fV9JwaqNDiUzrS7eLctaNI2ZrhGiL0fVqAb_KvuexIolyYmGxP95XVk7Oluzv6GtodG_Ll39V1dBQ"
+      },
+      {
+        "url": "",
+        "title": "Can I start with Rust as my first programming language?",
+        "snippet": "This subreddit is for asking questions about the programming language Rust",
+        "goPath": "/go/v1/AVYVbKn42JyJax18KAGuevIcOktlC28S-K4xToHLko-MI7hJgJEO738JXGUa8Sh2apubcsR6f48BaBiOjxOeUShgEeWRwL-_U27P1TiC9RAO9fiXf8_BU8EhtEk03LOFVnmg9OyZn7LulGYKpdnyekF9RJwByMlVBmIWCXp79M0K2I0y7bmQlpIACehVUiWM1_Ta6k5PJzu-E2OBCKOijFxajWyJqjJQ12cg9XtQHAWw1JTBe9nMxgycXn8IGe_2kcs9XrCzK_DA9FMetCEWnw1QPXkJ"
+      },
+      {
+        "url": "",
+        "title": "The Rust book has a great summary for you: Rust is a programming language t... - DEV Community",
+        "snippet": "Rust is a programming language that’s focused on safety, speed, and concurrency. Its design lets you create programs that have the performance and control of a low-level language, but with the powerful abstractions of a high-level language.",
+        "goPath": "/go/v1/AVYVbKn42JyJax18KAGuevIcOktlC28S-K4xToHLk1yHMbSPiUgBwDYyLKXj4DBV8R7yJh-7UCkA7v9BWf-Wuum79B3Xbsjlx33Rpzf0c8AQgV2GTXdgdxUWlicN1VrpHCVDAWdyDWO1wmyJvdzNWIdkQ6sTHtXERn8pxKfO3EXBUG4DUwTZC363L3IzeVQbiQo"
+      }
+    ],
+    "suggestions": [
+      "rust programming language pdf",
+      "rust programming language examples",
+      "rust programming language difficulty",
+      "rust programming language book",
+      "rust programming language release date",
+      "rust programming language reddit",
+      "rust programming language download",
+      "rust programming language course"
+    ],
+    "hasMore": true,
+    "blockCount": 20,
+    "noResults": false
+  }
+}
+`;

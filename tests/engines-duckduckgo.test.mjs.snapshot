@@ -1,0 +1,268 @@
+exports[`duckduckgo parse snapshot: de-schroedinger-katze.html 1`] = `
+{
+  "results": [
+    {
+      "url": "https://de.wikipedia.org/wiki/Schr%C3%B6dingers_Katze",
+      "title": "Schrödingers Katze - Wikipedia",
+      "snippet": "Schrödingers Katze bezeichnet ein populär gewordenes Gedankenexperiment aus der Anfangszeit der Modernen Physik, in dem das Weiterleben einer Katze, die sich in einem geschlossenen Kasten befindet, von einem durch die Quantenmechanik beschriebenen Vorgang abhängt."
+    },
+    {
+      "url": "https://studyflix.de/ingenieurwissenschaften/schrodingers-katze-3790",
+      "title": "Schrödingers Katze • einfach erklärt · Studyflix",
+      "snippet": "Schrödingers Katze ist keine bestimmte echte Katze, sondern eine erfundene Katze als Beispiel in einem Gedankenexperiment von Erwin Schrödinger. Die Katze steht nur dafür, ein Alltagsobjekt zu nehmen und es an ein Quantenereignis zu koppeln, um ein Problem sichtbar zu machen."
+    },
+    {
+      "url": "https://www.leifiphysik.de/atomphysik/quantenmech-atommodell/versuche/schroedingers-katze-ein-gedankenexperiment",
+      "title": "Schrödingers Katze - ein Gedankenexperiment | LEIFIphysik",
+      "snippet": "„Schrödingers Katze\\" zeigt damit, dass quantenmechanische Gesetze nicht einfach auf Alltagssysteme übertragen werden dürfen. Anders verhält sich das im mikroskopischen Bereich. So können Quantenobjekte wie z. B. Photonen oder Elektronen gleichzeitig mehrere Zustände annehmen."
+    },
+    {
+      "url": "https://flexikon.doccheck.com/de/Schr%C3%B6dingers_Katze",
+      "title": "Schrödingers Katze - DocCheck Flexikon",
+      "snippet": "Schrödingers Katze ist ein 1935 von Erwin Schrödinger formuliertes Gedankenexperiment der Quantenmechanik. Es veranschaulicht das quantenmechanische Messproblem und die Schwierigkeiten, das Prinzip der Superposition unmittelbar auf makroskopische Systeme zu übertragen."
+    },
+    {
+      "url": "https://www.helpster.de/schroedingers-katze-einfach-erklaert_63912",
+      "title": "Schrödingers Katze einfach erklärt - HELPSTER",
+      "snippet": "Schrödingers Katze ist ein Gedankenexperiment aus der Quantenphysik. Unser Experte erklärt, was es damit auf sich hat."
+    },
+    {
+      "url": "https://www.giga.de/filme/the-big-bang-theory-handlung-charaktere-videos-alle-infos-zur-serie/specials/schroedingers-katze-erklaerung-fuer-dummies/",
+      "title": "Schrödingers Katze: Erklärung für Dummies - GIGA",
+      "snippet": "Das Experiment um Schrödingers Katze funktioniert wie folgt: Eine Katze wird in eine Kiste gesteckt, die Schrödinger selbst als Höllenmaschine bezeichnete. Zusätzlich kommen eine radioaktive..."
+    },
+    {
+      "url": "https://studyflix.de/ingenieurwissenschaften/schrodingers-katze-3790/video",
+      "title": "Schrödingers Katze • einfach erklärt - Video · Studyflix",
+      "snippet": "Im Video „Schrödingers Katze\\" erfährst du, was hinter dem berühmten Gedankenexperiment steckt. Du lernst den Aufbau mit der Katze, dem radioaktiven Atom und dem Gift kennen und erfährst, warum die Katze vor dem Öffnen der Kiste als tot und lebendig zugleich gilt."
+    },
+    {
+      "url": "https://quanten.de/pdf/schroedingers_katze.pdf",
+      "title": "PDF Schrödingers Katze - quanten",
+      "snippet": "Das Zeichen verbindet die Zustände von Atom und Katze zu einem gemeinsamen Zustand; Zählrohr, Hammer und Fläschchen stecken der Übersicht halber im Zustand der Katze mit drin."
+    },
+    {
+      "url": "https://learnattack.de/schuelerlexikon/physik/schroedingers-katze",
+      "title": "Schrödingers Katze - Physikalische Grundlagen einfach erklärt!",
+      "snippet": "Schrödingers Katze ist ein von Erwin Schrödinger entworfenes Gedankenexperiment, das die begrifflichen Schwierigkeiten der Quantenmechanik illustrieren soll. In dem (gedachten) Versuch wird eine Katze in einen undurchsichtigen Kasten gesperrt."
+    },
+    {
+      "url": "https://www.studysmarter.de/schule/physik/quantenmechanik/schroedingers-katze/",
+      "title": "Schrödingers Katze: Erklärung, Bedeutung, Lösung | StudySmarter",
+      "snippet": "Schrödingers Katze ist ein Gedankenexperiment, das die seltsamen Eigenschaften der Quantenmechanik veranschaulichen soll. Dabei wird das Superpositionsprinzip aus der Quantenmechanik auf ein Lebewesen (die Katze) angewandt."
+    }
+  ],
+  "suggestions": [],
+  "hasMore": true
+}
+`;
+
+exports[`duckduckgo parse snapshot: no-results.html 1`] = `
+{
+  "results": [],
+  "suggestions": [],
+  "hasMore": false
+}
+`;
+
+exports[`duckduckgo parse snapshot: page1-rust-programming-language.html 1`] = `
+{
+  "results": [
+    {
+      "url": "https://rust-lang.org/",
+      "title": "Rust Programming Language",
+      "snippet": "Rust is a fast, reliable, and productive programming language that can run on embedded devices, web services, and more. Learn how to get started, why Rust is different, and what companies are using it in production."
+    },
+    {
+      "url": "https://en.wikipedia.org/wiki/Rust_(programming_language)",
+      "title": "Rust (programming language) - Wikipedia",
+      "snippet": "Rust (programming language) ... Rust is a general-purpose programming language that emphasizes performance, type safety, concurrency, and memory safety. Rust supports multiple programming paradigms. It was influenced by ideas from functional programming, including immutability, higher-order functions, algebraic data types, and pattern matching."
+    },
+    {
+      "url": "https://rust-lang.org/tools/install/",
+      "title": "Install Rust - Rust Programming Language",
+      "snippet": "A language empowering everyone to build reliable and efficient software."
+    },
+    {
+      "url": "https://doc.rust-lang.org/book/",
+      "title": "The Rust Programming Language",
+      "snippet": "The Rust Programming Language by Steve Klabnik, Carol Nichols, and Chris Krycho, with contributions from the Rust Community This version of the text assumes you're using Rust 1.98.0 (released 2026-08-20) or later with edition = \\"2024\\" in the Cargo.toml file of all projects to configure them to use Rust 2024 Edition idioms."
+    },
+    {
+      "url": "https://www.w3schools.com/rust/",
+      "title": "Rust Tutorial - W3Schools",
+      "snippet": "Rust is a popular programming language used to build everything from web servers to game engines."
+    },
+    {
+      "url": "https://www.geeksforgeeks.org/rust/introduction-to-rust-programming-language/",
+      "title": "Introduction to Rust Programming Language - GeeksforGeeks",
+      "snippet": "Rust is using Rust which means that all the standard compiler libraries are written in rust; there is a bit of use of the C programming language but most of it is Rust. The big project of Rust is \\"servo\\", It is a project to write out the totally parallel layout engine like Gecko in Firefox or WebKit in Safari."
+    },
+    {
+      "url": "https://en.wikipedia.org/wiki/Outline_of_the_Rust_programming_language",
+      "title": "Outline of the Rust programming language - Wikipedia",
+      "snippet": "Rust is a multi-paradigm programming language emphasizing performance, memory safety, and concurrency. Rust was initially developed by Graydon Hoare starting in 2006, later sponsored and maintained by Mozilla Research starting in 2009, and first publicly released in 2010, with version 1.0 released in 2015."
+    },
+    {
+      "url": "https://rust-book.cs.brown.edu/title-page.html",
+      "title": "The Rust Programming Language - Brown University",
+      "snippet": "The Rust Programming Language by Steve Klabnik, Carol Nichols, and Chris Krycho, with contributions from the Rust Community (and with experimental modifications!) This version of the text assumes you're using Rust 1.90.0 (released 2025-09-18) or later with edition = \\"2024\\" in the Cargo.toml file of all projects to configure them to use Rust 2024 Edition idioms. See the \\"Installation ..."
+    },
+    {
+      "url": "https://doc.rust-lang.org/book/ch00-00-introduction.html",
+      "title": "Introduction - The Rust Programming Language",
+      "snippet": "Learn about Rust, a language that helps you write faster, more reliable software with high-level ergonomics and low-level control. This book covers Rust features, concepts, tools, and projects for beginners and experienced developers."
+    },
+    {
+      "url": "https://www.howtogeek.com/what-is-the-rust-programming-language-and-how-to-get-started/",
+      "title": "What is Rust, and how do you get started programming with it?",
+      "snippet": "Rust is a fast, safe programming language First created in 2006 by a Mozilla employee, Rust is a programming language that emphasizes speed and safety. I didn't know what that meant at first, so I'll explain. By safety, I'm referring to its handling of memory and its code enforcement."
+    }
+  ],
+  "suggestions": [],
+  "hasMore": true
+}
+`;
+
+exports[`duckduckgo parse snapshot: page2-rust-programming-language.html 1`] = `
+{
+  "results": [
+    {
+      "url": "https://rust-lang.org/learn/",
+      "title": "Learn Rust - Rust Programming Language",
+      "snippet": "Learn Rust Get started with Rust Affectionately nicknamed \\"the book,\\" The Rust Programming Language will give you an overview of the language from first principles. You'll build a few projects along the way, and by the end, you'll have a solid grasp of the language. Read the Book!"
+    },
+    {
+      "url": "https://rust-lang.org/learn/get-started/",
+      "title": "Getting started - Rust Programming Language",
+      "snippet": "A language empowering everyone to build reliable and efficient software."
+    },
+    {
+      "url": "https://rust-lang.org/en-US/",
+      "title": "Rust Programming Language",
+      "snippet": "Performance Rust is blazingly fast and memory-efficient: with no runtime or garbage collector, it can power performance-critical services, run on embedded devices, and easily integrate with other languages. Reliability Rust's rich type system and ownership model guarantee memory-safety and thread-safety — enabling you to eliminate many classes of bugs at compile-time. Productivity Rust has ..."
+    },
+    {
+      "url": "https://doc.rust-lang.org/stable/book/",
+      "title": "The Rust Programming Language",
+      "snippet": "The Rust Programming Language by Steve Klabnik, Carol Nichols, and Chris Krycho, with contributions from the Rust Community This version of the text assumes you're using Rust 1.98.0 (released 2026-08-20) or later with edition = \\"2024\\" in the Cargo.toml file of all projects to configure them to use Rust 2024 Edition idioms."
+    },
+    {
+      "url": "https://doc.rust-lang.org/stable/book/ch00-00-introduction.html",
+      "title": "Introduction - The Rust Programming Language",
+      "snippet": "Introduction Note: This edition of the book is the same as The Rust Programming Language available in print and ebook format from No Starch Press. Welcome to The Rust Programming Language, an introductory book about Rust. The Rust programming language helps you write faster, more reliable software. High-level ergonomics and low-level control are often at odds in programming language design ..."
+    },
+    {
+      "url": "https://www.coursera.org/articles/rust-programming-language",
+      "title": "Rust Programming Language: What It Is, How It Works, and Why Learn It ...",
+      "snippet": "Understand how the Rust programming language works, its main features, what you might use it for, and how it differs from other programming languages like C++, Python, and Go. Discover use cases and comparison to other languages."
+    },
+    {
+      "url": "https://doc.rust-lang.org/stable/book/title-page.html",
+      "title": "The Rust Programming Language",
+      "snippet": "The Rust Programming Language by Steve Klabnik, Carol Nichols, and Chris Krycho, with contributions from the Rust Community This version of the text assumes you're using Rust 1.98.0 (released 2026-08-20) or later with edition = \\"2024\\" in the Cargo.toml file of all projects to configure them to use Rust 2024 Edition idioms."
+    },
+    {
+      "url": "https://doc.rust-lang.org/book/index.html",
+      "title": "The Rust Programming Language",
+      "snippet": "The Rust Programming Language by Steve Klabnik, Carol Nichols, and Chris Krycho, with contributions from the Rust Community This version of the text assumes you're using Rust 1.98.0 (released 2026-08-20) or later with edition = \\"2024\\" in the Cargo.toml file of all projects to configure them to use Rust 2024 Edition idioms."
+    },
+    {
+      "url": "https://doc.rust-lang.org/book/ch01-00-getting-started.html",
+      "title": "Getting Started - The Rust Programming Language",
+      "snippet": "The Rust Programming Language Getting Started Let's start your Rust journey! There's a lot to learn, but every journey starts somewhere. In this chapter, we'll discuss: Installing Rust on Linux, macOS, and Windows Writing a program that prints Hello, world! Using cargo, Rust's package manager and build system"
+    },
+    {
+      "url": "https://blog.rust-lang.org/",
+      "title": "The Rust Programming Language Blog",
+      "snippet": "Empowering everyone to build reliable and efficient software."
+    },
+    {
+      "url": "https://stackoverflow.blog/2020/01/20/what-is-rust-and-why-is-it-so-popular/",
+      "title": "What is Rust and why is it so popular? - Stack Overflow",
+      "snippet": "The short answer is that Rust solves pain points present in many other languages, providing a solid step forward with a limited number of downsides. I'll show a sample of what Rust offers to users of other programming languages and what the current ecosystem looks like. It's not all roses in Rust-land, so I talk about the downsides, too."
+    },
+    {
+      "url": "https://doc.rust-lang.org/stable/book/index.html",
+      "title": "The Rust Programming Language",
+      "snippet": "The Rust Programming Language by Steve Klabnik, Carol Nichols, and Chris Krycho, with contributions from the Rust Community This version of the text assumes you're using Rust 1.98.0 (released 2026-08-20) or later with edition = \\"2024\\" in the Cargo.toml file of all projects to configure them to use Rust 2024 Edition idioms."
+    },
+    {
+      "url": "https://doc.rust-lang.org/rust-by-example/",
+      "title": "Introduction - Rust By Example",
+      "snippet": "Rust by Example Rust is a modern systems programming language focusing on safety, speed, and concurrency. It accomplishes these goals by being memory safe without using garbage collection. Rust by Example (RBE) is a collection of runnable examples that illustrate various Rust concepts and standard libraries."
+    },
+    {
+      "url": "https://www.scs.stanford.edu/~zyedidia/docs/rust/rust_book.pdf",
+      "title": "PDF The Rust Programming Language - Stanford University",
+      "snippet": "The Rust programming language helps you write faster, more reliable software. High-level ergonomics and low-level control are often at odds in programming language design; Rust challenges that conflict."
+    },
+    {
+      "url": "https://doc.rust-lang.org/stable/",
+      "title": "Rust Documentation",
+      "snippet": "The Rust Programming Language Affectionately nicknamed \\"the book,\\" The Rust Programming Language will give you an overview of the language from first principles."
+    }
+  ],
+  "suggestions": [],
+  "hasMore": true
+}
+`;
+
+exports[`duckduckgo parse snapshot: week-rust-release.html 1`] = `
+{
+  "results": [
+    {
+      "url": "https://en.wikipedia.org/wiki/Rust_(programming_language)",
+      "title": "Rust (programming language) - Wikipedia",
+      "snippet": "Rust is a general-purpose programming language that emphasizes performance, type safety, concurrency, and memory safety. Rust supports multiple programming paradigms. It was influenced by ideas from functional programming, including immutability, higher-order functions, algebraic data types, and pattern matching. Rust also provides structs, enums, traits, and methods as alternatives to ..."
+    },
+    {
+      "url": "https://timesaver.gg/blog/rust-new-engine",
+      "title": "Rust New Engine (December 2026): Release Date, new-engine Branch ...",
+      "snippet": "Rust is leaving Unity for a new in-house engine built by Facepunch only for Rust. The server build has been live on the \\"new-engine\\" branch on Steam since the Skin Deep update on 3 December 2026, and Facepunch is \\"aiming to make the client build available on a similar public branch before the end of the year\\"."
+    },
+    {
+      "url": "https://wiki.rustnations.com/en/news/rust-new-engine",
+      "title": "Rust New Engine (Ferrite): Release Date, FPS & How to Test",
+      "snippet": "Rust's new engine is in testing since 3 Dec 2026: Vulkan only, servers about 10x faster, 32,767 max players. How to join the new-engine branch."
+    },
+    {
+      "url": "https://www.versio.io/de/product-release-end-of-life-eol-rust-team-rust.html",
+      "title": "Rust-Versionen: Aktuelle Version 1.100.1 und EoL-Termine (Dez. 2026)",
+      "snippet": "Rust Versionshistorie und End-of-Life-Status (EOL): Aktuelle Version und Patch-1.100.1, 2-Versionen. Veröffentlichungsdaten, LTS-Status und bekannte CVEs pro Version."
+    },
+    {
+      "url": "https://whatsnew.fyi/product/codex",
+      "title": "Codex changelog — rust-v0.177.0, Dec 11, 2026 · What's New",
+      "snippet": "Codex rust-v0.177.3 — Dec 11, 2026: GPT-6.3 Astra is now the default model in the bundled catalog and is available on Amazon Bedrock and Google Vertex…"
+    },
+    {
+      "url": "https://www.addictinggames.com/news/rust-celebrates-13-years-with-its-biggest-update-yet",
+      "title": "Rust Celebrates 13 Years With Its Biggest Update Yet",
+      "snippet": "Rust is celebrating its 13th anniversary with a massive new update, and Facepunch has plenty of new content and changes for players to dig into. The Skin Deep update introduces tattoos, a reshuffled Tech Tree, improved rain effects, higher server player limits, and plenty of performance improvements. There's even a first look at the studio's brand-new in-house game engine! Rust Celebrates ..."
+    },
+    {
+      "url": "https://www.versio.io/ja/product-release-end-of-life-eol-rust-team-rust.html",
+      "title": "Rust バージョン：最新版 1.100.1 および EoL 日（12月 2026）",
+      "snippet": "Rustの最新バージョン：1.100.1（2026年12月7日時点）。End-of-Life日は未定です。最新リリースである1のみが現行版であり、1以前のリリース履歴は以下に記載されています。"
+    },
+    {
+      "url": "https://doc.rust-lang.org/nightly/nightly-rustc/cargo/",
+      "title": "cargo - Rust",
+      "snippet": "It is intended to be versioned and published independently of Rust's release system. Whenever a change needs to be made, bump the version in Cargo.toml and cargo publish it manually, and then update cargo's Cargo.toml to depend on the new version."
+    },
+    {
+      "url": "https://rust.double11.com/news/rustmas-2026",
+      "title": "RUSTMAS 2026 — Rust Console Edition",
+      "snippet": "Rustmas Returns to Rust Console Edition! Merry Christmas, survivors! From December 10 through January 7, we're celebrating across the island. The event is live on all official servers, and community server owners can enable it too. Presents are popping up in the snow, and the gingerbread mines are packed with gifts again this year."
+    },
+    {
+      "url": "https://isitpatched.com/rust/vulnerabilities",
+      "title": "Rust vulnerabilities — 24 known CVEs | IsItPatched",
+      "snippet": "Rust vulnerabilities: known CVEs & security history Rust · Web / Runtime · 24 tracked CVEs · 0 actively exploited · updated December 2026 · what is a CVE? → This is the full list of known vulnerabilities (CVEs) across all Rust release lines — 24 in total. A CVE here doesn't mean your version is affected — check Rust's current status and the safe version to run."
+    }
+  ],
+  "suggestions": [],
+  "hasMore": true
+}
+`;

@@ -1,0 +1,22 @@
+{
+  "engine": "duckduckgo",
+  "version": 1,
+  "result": {
+    "container": "#links .result",
+    "exclude": [
+      ".result--no-result",
+      ".result--ad",
+      ".badge--ad",
+      "a[href*='duckduckgo.com/y.js']"
+    ],
+    "title": { "selector": "h2.result__title a.result__a" },
+    "url": { "selector": "h2.result__title a.result__a", "attr": "href" },
+    "snippet": { "selector": ".result__snippet" },
+    "date": { "selector": ".result__extras__url > span:not(.result__icon)" }
+  },
+  "noResults": ".no-results",
+  "nextPage": ".nav-link form:has(input[type=submit][value=Next])",
+  "extra": {
+    "nextPageFields": "input[type=hidden][name]"
+  }
+}
