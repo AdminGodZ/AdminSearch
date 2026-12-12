@@ -80,7 +80,7 @@ export function isSearxPaginationState(
 }
 
 function readRawResultUrl(result: SearxRawResult) {
-  const keys = ["url", "img_src", "thumbnail_src"] as const;
+  const keys = ["dedupe_key", "url", "img_src", "thumbnail_src"] as const;
 
   for (const key of keys) {
     const value = result[key];
@@ -218,8 +218,9 @@ export async function consumeSearxResultPage({
     }
 
     if (
-      state.totalAvailable !== undefined &&
-      state.seenResultCount >= state.totalAvailable
+      payload.exhausted === true ||
+      (state.totalAvailable !== undefined &&
+        state.seenResultCount >= state.totalAvailable)
     ) {
       state.exhausted = true;
     }

@@ -1,0 +1,29 @@
+{
+  "engine": "mojeek",
+  "version": 1,
+  "result": {
+    "container": ["ul.results-standard > li"],
+    "exclude": [".ad", ".sponsored", "[data-ad]"],
+    "title": { "selector": ["h2 > a.title", "h2 a"] },
+    "url": {
+      "selector": ["h2 > a.title", "a.ob", "h2 a"],
+      "attr": "href"
+    },
+    "snippet": { "selector": ["p.s"] },
+    "date": { "selector": [".serp-meta .mdate", ".mdate"] }
+  },
+  "suggestions": {
+    "selector": ["p.spell em a", "p.spell a"]
+  },
+  "noResults": [
+    ".result-col > p:contains(\"No pages found matching\")",
+    ".results-count-container p:contains(\"Results 0 to 0\")"
+  ],
+  "nextPage": [".pagination a[href]:contains(\"Next\")"],
+  "extra": {
+    "resultsCount": ".results-count-container p, .js-results-cnt-bar p",
+    "altchaMarker": "altcha-widget, script[src*='altcha']",
+    "captchaMarker": ".captcha-wrap, altcha-widget, script[src*='altcha']",
+    "blockedText": "automated queries"
+  }
+}

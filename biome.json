@@ -13,7 +13,8 @@
       "!.next",
       "!dist",
       "!build",
-      "!.worktrees"
+      "!.worktrees",
+      "!tests/fixtures/engines"
     ]
   },
   "formatter": {

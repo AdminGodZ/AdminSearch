@@ -1,0 +1,360 @@
+exports[`mojeek parse snapshot: de-schroedinger-katze.html 1`] = `
+{
+  "results": [
+    {
+      "url": "https://www.studysmarter.de/schule/physik/quantenmechanik/schroedingers-katze/",
+      "title": "Schrödingers Katze: Erklärung, Bedeutung, Lösung |",
+      "snippet": "Welche Theorien kennst Du zur Erklärung des Gedankenexperiments Schrödingers Katze? ... existieren kann, sollte nach Schrödinger auch die Katze in ...",
+      "publishedAt": "2025-12-18T23:06:00.000Z"
+    },
+    {
+      "url": "https://de.sensya.org/schroedingers-katze-erklaerung-a7654409.html",
+      "title": "Schrödingers Katze Erklärung 🐱 einfach erklärt",
+      "snippet": "Schrödingers Katze Erklärung zeigt, dass die Katze nach den Gesetzen der Quantenmechanik gleichzeitig lebendig und tot ist, solange die Box ...",
+      "publishedAt": "2025-11-02T13:09:00.000Z"
+    },
+    {
+      "url": "https://www.tech.de/news/schroedingers-katze-erklaerung-zum-geburtstag-1002167.html",
+      "title": "Schrödingers Katze: Erklärung zum Geburtstag | TECH.DE",
+      "snippet": "Schrödingers Katze: Erklärung zum Geburtstag ... des Tages ersetzt Google sein Logo mit einem Comic, der auf Schrödingers berühmte Katze anspielt.",
+      "publishedAt": "2025-09-26T13:41:00.000Z"
+    },
+    {
+      "url": "https://www.tech.de/thema/physik",
+      "title": "Physik | TECH.DE",
+      "snippet": "Schrödingers Katze: Erklärung zum Geburtstag ... Erwin Schrödinger wäre heute 125 Jahre alt geworden.",
+      "publishedAt": "2025-04-18T16:26:00.000Z"
+    },
+    {
+      "url": "https://science-online.org/tag/schrodingers-katze/",
+      "title": "Schlagwort: Schrödingers Katze - Science-Online.org",
+      "snippet": "Wissen Sie Bescheid über Schrödingers Katze? Hier jetzt die Erklärung! Menschen spalten sich auch ohne Klonen immer wieder auf und verdoppeln sich.",
+      "publishedAt": "2026-05-04T08:27:00.000Z"
+    },
+    {
+      "url": "https://science-online.org/wie-kann-schrodingers-katze-gleichzeitig-tot-und-lebendig-sein/",
+      "title": "Wie kann “Schrödingers Katze” gleichzeitig tot und",
+      "snippet": "Wissen Sie Bescheid über Schrödingers Katze? Hier jetzt die Erklärung! ... zusammen, bekannt unter dem Namen „ Schrödingers Katze “ .",
+      "publishedAt": "2025-06-02T11:50:00.000Z"
+    },
+    {
+      "url": "https://www.matrixblogger.de/delayed-choice-quantenradierung-quantenmechanik/",
+      "title": "Die Delayed-Choice Quantenradierung [Quantenmechanik]",
+      "snippet": "Man erinnere sich in diesem Moment wieder an Schrödingers Katze , denn so lange man sich den aufgezeichneten Film mit dem Wohnzimmer nicht anschaut ...",
+      "publishedAt": "2025-11-24T00:00:00.000Z"
+    },
+    {
+      "url": "https://land.lu/page/article/552/341552/FRE/index.html",
+      "title": "Schrödingers Katze",
+      "snippet": "Am wenigsten mit der vielleicht toten, vielleicht lebendigen Katze in der Kiste des Herrn Schrödinger gab sich die ADR ab.",
+      "publishedAt": "2025-12-09T19:13:00.000Z"
+    },
+    {
+      "url": "https://www.leonos-dropshipping.de/produkte/drinnen/raetselbox-schroedingers-katze_1535_2698/",
+      "title": "Rätselbox, Schrödingers Katze | Leonos Dropshipping",
+      "snippet": "Die Rätselbox Schrödingers Katze hat das ... Wegen des ausgefüllten Tagesablaufs von Schrödinger hat er die Katze leider völlig vergessen.",
+      "publishedAt": "2025-10-12T12:29:00.000Z"
+    },
+    {
+      "url": "https://gilly.berlin/2011/10/06/schroedingers-katze-schnell-und-verstaendlich-erklaert",
+      "title": "Schrödingers Katze schnell und verständlich erklärt –",
+      "snippet": "... über Physik lernen wollen, aber nur eine kurze Aufmerksamkeitsspanne haben), habe ich aber nun endlich verstanden, was es mit Schrödingers Katze ...",
+      "publishedAt": "2025-10-25T22:37:00.000Z"
+    }
+  ],
+  "suggestions": [],
+  "hasMore": true,
+  "totalResults": 1954
+}
+`;
+
+exports[`mojeek parse snapshot: misspelled.html 1`] = `
+{
+  "results": [
+    {
+      "url": "https://www.btbytes.com/rust",
+      "title": "Rust Programming Langauge",
+      "snippet": "Rust Programming Langauge ... I gave a talk (video) today about “Rust for Java programmers” at my local java users group.",
+      "publishedAt": "2025-12-16T09:47:00.000Z"
+    },
+    {
+      "url": "https://adaptagency.com/rust-programming-langauge-for-performance-and-productivity",
+      "title": "Rust - programming langauge for performance & productivity",
+      "snippet": "Rust - programming langauge for performance & productivity ... There are many reasons why Rust is a great programming language but three of them ...",
+      "publishedAt": "2026-04-23T10:08:00.000Z"
+    },
+    {
+      "url": "https://rossabaker.com/blog/rust-book-programming-a-guessing-game/",
+      "title": "Ross A. Baker: Rust Book, Chapter 2: Programming a Guessing Game",
+      "snippet": "The-Rust-Programming-Langauge-for-Scala-Developers ... Rust ’ s result.expect(s) is similar to Scala ’ s option.get , but worse: Scala ...",
+      "publishedAt": "2026-01-27T05:19:00.000Z"
+    },
+    {
+      "url": "https://jonathantrevino.com/blog/rust/getting-started-with-rust",
+      "title": "My Rust Learning Journey",
+      "snippet": "Rust is a systems programming langauge that aims to provide the low-level control of languages like C and C++ while ensuring memory safety and thread ...",
+      "publishedAt": "2024-12-10T00:00:00.000Z"
+    },
+    {
+      "url": "https://news.ycombinator.com/item?id=49166411",
+      "title": "Learning-Rust.Github.io: Rust Programming Language Tutorials",
+      "snippet": "Learning-Rust.Github.io: Rust Programming Language Tutorials for Everyone ( learning-rust.github.io ) ... a learning resource for said langauge ...",
+      "publishedAt": "2026-08-28T08:09:00.000Z"
+    },
+    {
+      "url": "https://www.electronicdesign.com/techxchange/article/55275755/electronic-design-rusty-programming",
+      "title": "Rusty Programming | Electronic Design",
+      "snippet": "Though it’s a relatively new programming language, Rust is now ready for prime time. ... Rust, a relatively new programming language designed for ...",
+      "publishedAt": "2025-12-05T12:41:00.000Z"
+    },
+    {
+      "url": "https://alexn.org/blog/2023/12/12/december-adventure-rust/",
+      "title": "December Adventure update, thoughts on Rust - Alexandru Nedelcu",
+      "snippet": "This is an update to my december adventure , in which I took it upon myself to learn the Rust programming langauge.",
+      "publishedAt": "2023-12-12T13:53:00.000Z"
+    },
+    {
+      "url": "https://users.rust-lang.org/t/the-prelude-crate/9108",
+      "title": "The prelude crate - The Rust Programming Language Forum",
+      "snippet": "One of the things I really miss about langauges like python is that you don't have to clutter your import space in order to use most functionality.",
+      "publishedAt": "2017-01-24T20:03:00.000Z"
+    },
+    {
+      "url": "https://users.rust-lang.org/t/i-stopped-with-rust/118704?page=2",
+      "title": "I stopped with rust - Page 2 - community - The Rust Programming",
+      "snippet": "I have been using Rust for five years, I am a very experienced programmer and computer scientist, and I still feel, like you, that it is sometimes a ...",
+      "publishedAt": "2024-09-29T08:54:00.000Z"
+    },
+    {
+      "url": "https://lowendtalk.com/discussion/217709/what-do-you-think-about-the-rust-programming-language",
+      "title": "What Do You Think About the Rust Programming Language? —",
+      "snippet": "... rust compile-time was have pretty many task like RAII, Lifetime, Borrow Checking, Trait and etc also LLVM was making optimize runtime make it more ...",
+      "publishedAt": "2026-06-17T23:37:00.000Z"
+    }
+  ],
+  "suggestions": [
+    "rust programing language"
+  ],
+  "hasMore": true,
+  "totalResults": 2473
+}
+`;
+
+exports[`mojeek parse snapshot: no-results.html 1`] = `
+{
+  "results": [],
+  "suggestions": [],
+  "hasMore": false,
+  "totalResults": 0
+}
+`;
+
+exports[`mojeek parse snapshot: rust-page1.html 1`] = `
+{
+  "results": [
+    {
+      "url": "https://rust-lang.org/",
+      "title": "Rust Programming Language",
+      "snippet": "In 2018, the Rust community decided to improve the programming experience for a few distinct domains (see the 2018 roadmap ).",
+      "publishedAt": "2025-12-02T01:41:00.000Z"
+    },
+    {
+      "url": "https://www.rust-lang.org/learn",
+      "title": "Learn Rust - Rust Programming Language",
+      "snippet": "Affectionately nicknamed “the book,” The Rust Programming Language will give you an overview of the language from first principles.",
+      "publishedAt": "2025-03-18T12:11:00.000Z"
+    },
+    {
+      "url": "https://rust-lang.org/tools/install/",
+      "title": "Install Rust - Rust Programming Language",
+      "snippet": "To start using Rust, download the installer, then run the program and follow the onscreen instructions. ... In the Rust development environment, all ...",
+      "publishedAt": "2025-11-23T01:41:00.000Z"
+    },
+    {
+      "url": "https://doc.rust-lang.org/book/",
+      "title": "The Rust Programming Language - The Rust Programming Language",
+      "snippet": "The Rust Programming Language ... This version of the text assumes you’re using Rust 1.97.0 (released 2026-07-09) or later with edition = \\"2024\\" in ...",
+      "publishedAt": "2026-10-15T17:27:00.000Z"
+    },
+    {
+      "url": "https://doc.rust-lang.org/stable/book/",
+      "title": "The Rust Programming Language - The Rust Programming Language",
+      "snippet": "The Rust Programming Language ... This version of the text assumes you’re using Rust 1.97.0 (released 2026-07-09) or later with edition = \\"2024\\" in ...",
+      "publishedAt": "2026-10-01T12:23:00.000Z"
+    },
+    {
+      "url": "https://en.wikipedia.org/wiki/Rust_(programming_language)",
+      "title": "Rust (programming language) - Wikipedia",
+      "snippet": "Rust is a general-purpose programming language emphasizing performance , type safety , and concurrency . ... Rust's syntax is similar to that of C and ...",
+      "publishedAt": "2025-08-04T18:26:00.000Z"
+    },
+    {
+      "url": "https://blog.rust-lang.org/",
+      "title": "The Rust Programming Language Blog",
+      "snippet": "Rust teams use this blog to announce major developments in the world of Rust. ... Rust s language ergonomics initiative",
+      "publishedAt": "2025-08-20T14:57:00.000Z"
+    },
+    {
+      "url": "https://www.infoworld.com/article/2255250/what-is-rust-safe-fast-and-easy-software-development.html",
+      "title": "What is the Rust language? Safe, fast, and easy software",
+      "snippet": "Unlike most programming languages, Rust doesn t make you choose between speed, safety, and ease of use. ... Rust ’ s native language features ...",
+      "publishedAt": "2025-09-25T06:18:00.000Z"
+    },
+    {
+      "url": "https://commons.wikimedia.org/wiki/Category:Rust_(programming_language)",
+      "title": "Category:Rust (programming language) - Wikimedia Commons",
+      "snippet": "Retrieved from \\" https://commons.wikimedia.org/w/index.php?title=Category:Rust_(programming_language)&oldid=967982768 \\"",
+      "publishedAt": "2026-09-20T02:17:00.000Z"
+    },
+    {
+      "url": "https://www.wired.com/story/rust-secure-programming-language-memory-safe/",
+      "title": "The Rise of Rust, the ‘Viral’ Secure Programming Language",
+      "snippet": "Rust is what s known as a “memory-safe” language because it s designed to make it impossible for a program to pull unintended data from a ...",
+      "publishedAt": "2022-11-02T14:27:00.000Z"
+    }
+  ],
+  "suggestions": [],
+  "hasMore": true,
+  "totalResults": 860892
+}
+`;
+
+exports[`mojeek parse snapshot: rust-page2.html 1`] = `
+{
+  "results": [
+    {
+      "url": "https://doc.rust-lang.org/book/title-page.html",
+      "title": "The Rust Programming Language - The Rust Programming Language",
+      "snippet": "The Rust Programming Language ... This version of the text assumes you’re using Rust 1.90.0 (released 2025-09-18) or later with edition = \\"2024\\" in ...",
+      "publishedAt": "2026-03-26T12:49:00.000Z"
+    },
+    {
+      "url": "https://doc.rust-lang.org/stable/book/title-page.html",
+      "title": "The Rust Programming Language - The Rust Programming Language",
+      "snippet": "The Rust Programming Language ... This version of the text assumes you’re using Rust 1.90.0 (released 2025-09-18) or later with edition = \\"2024\\" in ...",
+      "publishedAt": "2026-04-16T12:30:00.000Z"
+    },
+    {
+      "url": "https://rust-lang.org/learn/get-started/",
+      "title": "Getting started - Rust Programming Language",
+      "snippet": "Many Rust programmers call themselves “Rustaceans,” a play on the word “ crustacean .” We refer to Ferris with any pronouns “she,” “he ...",
+      "publishedAt": "2026-01-02T01:38:00.000Z"
+    },
+    {
+      "url": "https://users.rust-lang.org/",
+      "title": "The Rust Programming Language Forum",
+      "snippet": "Welcome to the Rust programming language users ... This forum is for help, discussion, and announcements related to the Rust programming language.",
+      "publishedAt": "2026-12-08T17:30:00.000Z"
+    },
+    {
+      "url": "https://alternativeto.net/software/rust/about/",
+      "title": "Rust: Multi-paradigm, general-purpose programming language that",
+      "snippet": "Rust is a multi-paradigm, general-purpose programming language that emphasizes performance, type safety, and concurrency.",
+      "publishedAt": "2026-10-16T05:41:00.000Z"
+    },
+    {
+      "url": "https://github.com/rust-lang",
+      "title": "The Rust Programming Language · GitHub",
+      "snippet": "The Rust Programming Language ... Rust 7,034 Apache-2.0 1,116 716 (8 issues need help) 215 Updated Nov 15, 2026 ... Rust-specific fork of TPDE.",
+      "publishedAt": "2026-11-16T02:00:00.000Z"
+    },
+    {
+      "url": "https://www.infoworld.com/article/2266609/whats-new-in-the-rust-language.html",
+      "title": "What’s new in the Rust programming language | InfoWorld",
+      "snippet": "The unique approach of the Rust programming language results in better code with fewer compromises than C, C++, Go, and the other languages you ...",
+      "publishedAt": "2026-10-05T15:15:00.000Z"
+    },
+    {
+      "url": "https://master.dev/courses/rust/",
+      "title": "Rust Programming Language Course | Rust Coding | Master.dev",
+      "snippet": "I just completed \\"The Rust Programming Language\\" by Richard Feldman on Master.dev! Amazing course delivered in such a playful manner.",
+      "publishedAt": "2026-09-24T05:51:00.000Z"
+    },
+    {
+      "url": "https://deva-data.co.uk/2024/12/book-review-the-rust-programming-language-by-steve-klabnik-and-carol-nichols/",
+      "title": "Book review: The Rust Programming Language by Steve Klabnik and",
+      "snippet": "The Rust programming language is the target for my next Rosetta Stone blog post which identifies all the tooling for a language.",
+      "publishedAt": "2025-03-13T10:47:00.000Z"
+    },
+    {
+      "url": "https://apiumhub.com/tech-blog-barcelona/rust-programming-language/",
+      "title": "Rust Programming Language: A Beginner's Guide - Apiumhub",
+      "snippet": "Ownership is a fundamental concept in the Rust programming language that establishes a set of rules governing how the language manages memory ...",
+      "publishedAt": "2024-01-22T11:14:00.000Z"
+    }
+  ],
+  "suggestions": [],
+  "hasMore": true,
+  "totalResults": 860892
+}
+`;
+
+exports[`mojeek parse snapshot: time-range-month.html 1`] = `
+{
+  "results": [
+    {
+      "url": "https://www.warp2search.net/story/systemd-v263rc2-release-rust-first-sandbox-escape-fixed/",
+      "title": "Systemd v263-rc2 Release: Rust First, Sandbox Escape Fixed",
+      "snippet": "Systemd v263-rc2 Release: Rust First ... Systemd v263-rc2 Release: Rust First, Sandbox Escape Fixed 2026-12-04 17:15 by Xaren Lysander Valtor",
+      "publishedAt": "2026-12-04T17:15:00.000Z"
+    },
+    {
+      "url": "https://www.phoronix.com/forums/forum/software/programming-compilers/1669681-rust-1-100-released-with-the-never-type-finally-stable",
+      "title": "Rust 1.100 Released With The \\"Never\\" Type Finally",
+      "snippet": "Phoronix: Rust 1.100 Released With The \\" Never \\" Type Finally Stable Rust 1.100 is out today as the newest version of this popular ...",
+      "publishedAt": "2026-11-26T03:59:00.000Z"
+    },
+    {
+      "url": "https://doc.rust-lang.org/reference/",
+      "title": "Introduction - The Rust Reference",
+      "snippet": "The first stable release of the language was Rust 1.0.0, followed by Rust 1.1.0 and so on. ... latest release of this book, matching the latest Rust ...",
+      "publishedAt": "2026-11-12T18:15:00.000Z"
+    },
+    {
+      "url": "https://blog.rust-lang.org/2026/11/12/Rust-1.100.0/",
+      "title": "Announcing Rust 1.100.0 | Rust Blog",
+      "snippet": "If you'd like to help us out by testing future releases, you might consider updating locally to use the beta channel ( rustup default beta ) or the ...",
+      "publishedAt": "2026-11-13T18:23:00.000Z"
+    },
+    {
+      "url": "https://lwn.net/Articles/1107187/",
+      "title": "Rust 1.100.0 released [LWN.net]",
+      "snippet": "Rust 1.100.0 released ... Version 1.100.0 of the Rust language has been released. ... Also, like said in the release notes, it should check all the ...",
+      "publishedAt": "2026-11-14T06:48:00.000Z"
+    },
+    {
+      "url": "https://github.com/rust-lang/rust/issues/151650",
+      "title": "Draft release notes for 1.94.0 · Issue #151650 ·",
+      "snippet": "See docs forge.rust-lang.org/release/issue-triaging ... interest-group, this issue/PR could use some help in reviewing / adjusting release notes.",
+      "publishedAt": "2026-12-04T07:04:00.000Z"
+    },
+    {
+      "url": "https://rust-trends.com/newsletter/rust-revealed-a-closer-look-at-official-releases-and-format-argument-strategies/",
+      "title": "31 - Rust Revealed: A Closer Look at Official Releases and",
+      "snippet": "Rust Release Train – an innovative approach to software development that keeps the Rust programming language both progressive and reliable.",
+      "publishedAt": "2026-11-26T07:14:00.000Z"
+    },
+    {
+      "url": "https://stackoverflow.com/tags/rust/info",
+      "title": "'rust' tag wiki - Stack Overflow",
+      "snippet": "This release is the official beginning of the Rust language's commitment to stability, and as such it offers a firm foundation for building ...",
+      "publishedAt": "2026-11-27T04:58:00.000Z"
+    },
+    {
+      "url": "https://serokell.io/blog/ubuntu-rust-coreutils-jon-seager",
+      "title": "Bringing Rust into Ubuntu at Scale: Interview with Jon Seager",
+      "snippet": "We also discuss running untrusted code, infrastructure as code, release-plz, and what it takes to support Rust’s growing ecosystem.",
+      "publishedAt": "2026-11-11T00:00:00.000Z"
+    },
+    {
+      "url": "https://alternativeto.net/news/2026/11/after-a-decade-and-five-failed-attempts-rust-finally-stabilizes-the-never-type/",
+      "title": "After a decade and five failed attempts, Rust finally",
+      "snippet": "The Rust project has released version 1.100 of the systems programming language, headlined by the stabilization of the never type, a change ten years ...",
+      "publishedAt": "2026-11-15T10:15:00.000Z"
+    }
+  ],
+  "suggestions": [],
+  "hasMore": true,
+  "totalResults": 44540
+}
+`;

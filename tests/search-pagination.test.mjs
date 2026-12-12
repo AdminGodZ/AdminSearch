@@ -249,3 +249,83 @@ for (const resultsPerPage of [20, 40]) {
     );
   });
 }
+
+test("an exhausted upstream page stops pagination after its results", async () => {
+  const fetchedPages = [];
+  const fetchPage = async (page) => {
+    fetchedPages.push(page);
+    return { results: createResults(1, 3), exhausted: true };
+  };
+
+  const consumed = await consumeSearxResultPage({
+    fetchPage,
+    maxUpstreamPages: 12,
+    resultsPerPage: 10,
+    state: createSearxPaginationState(),
+  });
+
+  assert.deepEqual(fetchedPages, [1]);
+  assert.equal(consumed.results.length, 3);
+  assert.equal(consumed.hasMore, false);
+});
+
+test("buffered results from an exhausted page are still served on later pages", async () => {
+  const fetchPage = async () => ({
+    results: createResults(1, 13),
+    exhausted: true,
+  });
+  const first = await consumeSearxResultPage({
+    fetchPage,
+    maxUpstreamPages: 12,
+    resultsPerPage: 10,
+    state: createSearxPaginationState(),
+  });
+
+  assert.equal(first.hasMore, true);
+  const second = await consumeSearxResultPage({
+    fetchPage: async () => {
+      throw new Error("must not fetch again");
+    },
+    maxUpstreamPages: 12,
+    resultsPerPage: 10,
+    state: first.state,
+  });
+  assert.deepEqual(resultNumbers(second.results), [11, 12, 13]);
+  assert.equal(second.hasMore, false);
+});
+
+test("dedupe_key deduplicates differently spelled URLs across upstream pages", async () => {
+  const pages = {
+    1: [
+      {
+        title: "Learn",
+        url: "https://www.example.test/learn",
+        dedupe_key: "example.test/learn",
+      },
+    ],
+    2: [
+      {
+        title: "Learn",
+        url: "https://example.test/learn/",
+        dedupe_key: "example.test/learn",
+      },
+      {
+        title: "Other",
+        url: "https://example.test/other",
+        dedupe_key: "example.test/other",
+      },
+    ],
+  };
+  const consumed = await consumeSearxResultPage({
+    fetchPage: async (page) => ({ results: pages[page] ?? [] }),
+    maxPageFetches: 2,
+    maxUpstreamPages: 12,
+    resultsPerPage: 10,
+    state: createSearxPaginationState(),
+  });
+
+  assert.deepEqual(
+    consumed.results.map((result) => result.url),
+    ["https://www.example.test/learn", "https://example.test/other"],
+  );
+});

@@ -1,0 +1,226 @@
+exports[`startpage buildRequest > page 1 cold request mirrors the homepage form 1`] = `
+{
+  "url": "https://www.startpage.com/sp/search",
+  "method": "POST",
+  "headers": {
+    "accept-language": "en-US,en;q=0.9",
+    "origin": "https://www.startpage.com",
+    "referer": "https://www.startpage.com/"
+  },
+  "form": {
+    "query": "rust programming language",
+    "abp": "0",
+    "abe": "0",
+    "t": "device",
+    "segment": "startpage.udog",
+    "lui": "english",
+    "language": "english",
+    "cat": "web",
+    "abd": "0",
+    "qsr": "all",
+    "qadf": "moderate"
+  }
+}
+`;
+
+exports[`startpage detectBlock > real Anubis challenge is a captcha 1`] = `
+{
+  "kind": "captcha",
+  "detail": "Anubis proof-of-work challenge"
+}
+`;
+
+exports[`startpage parse > no-results page returns an empty list 1`] = `
+{
+  "results": [],
+  "suggestions": [],
+  "hasMore": false
+}
+`;
+
+exports[`startpage parse > real result page de-kaesespaetzle.html 1`] = `
+{
+  "results": [
+    {
+      "url": "https://bettybossi.de/de/p/kaesespaetzle/?srsltid=AY6E9614VUpeSY7cRDW-pv998XU_lo-q32x32ohy3-pwCCnanC3VqKXR",
+      "title": "Käsespätzle Rezept mit Röstzwiebeln - Betty Bossi Onlineshop",
+      "snippet": "Zutaten · 2 Zwiebeln · 2 EL Mehl · 1 EL Paniermehl · 1 EL Paprika. Bratbutter; 0,3 TL Salz. 500 g Mehl; 1,5 TL Salz; 0,3 TL ..."
+    },
+    {
+      "url": "https://www.chefkoch.de/rezepte/1062121211526182/Schnelle-Kaesespaetzle.html",
+      "title": "Schnelle Käsespätzle - Chefkoch",
+      "snippet": "Das Besondere an diesem Rezept ... Dieses CHEFKOCH Top-Rezept ist ideal, wenn du schnelle Käsespätzle ohne Spätzleteig suchst. Mit frischen Spätzle, Sahne und ..."
+    },
+    {
+      "url": "https://migusto.migros.ch/de/rezepte/kaesespaetzle/19528721",
+      "title": "Käsespätzle | Rezept - Migusto",
+      "snippet": "Spätzli und Chnöpfli mögen alle. Dieses Rezept zeigt, wie die Käsespätzle genannte deutsche Variante ganz einfach gelingt."
+    },
+    {
+      "url": "https://www.ichkoche.at/kaesespaetzle-rezept-6343",
+      "title": "Käsespätzle - selbstgemacht wie bei Oma - ichkoche.at",
+      "snippet": "Käsespätzle – ein herzhafter Genuss aus dem Alpenraum, der Gemütlichkeit auf den Teller zaubert. Entdecke unser Rezept für die perfekten Käsespätzle ..."
+    },
+    {
+      "url": "https://www.swissmilk.ch/de/rezepte-kochideen/rezepte/LM201311_73/kaesespaetzli/",
+      "title": "Käsespätzli - Rezept - Swissmilk",
+      "snippet": "Mit 250 g Mehl und 50 g Griess haben Spätzli mehr Biss. Für Spinat-Spätzli: Dem Grundteig 200 g blanchierten, fein gehackten Spinat beifügen. Für besonders ..."
+    },
+    {
+      "url": "https://erlebe.bayern/rezepte/allgaeuer-kaesespaetzle/",
+      "title": "Allgäuer Käsespätzle | Rezept einer Hüttenwirtin - Erlebe.Bayern",
+      "snippet": "Zutaten: · 400 g helles Dinkelmehl · 6 Ei(er) · 2 EL Salz · 300 ml Wasser · 400 g geriebener Bergkäse · 2 große Zwiebel(n) · 4 EL Sonnenblumenöl · frischer ..."
+    },
+    {
+      "url": "https://www.youtube.com/watch?v=SiimCXIDeTI",
+      "title": "German cheese Spätzle (\\"Käsespätzle\\") quick and easy - YouTube",
+      "snippet": "... Rezept für 2 Personen: - 200 g Weizenmehl (Typ 550 oder 405) - 2 ... Käsespätzle #Spätzle #Thomaskocht.",
+      "publishedAt": "2024-11-07"
+    },
+    {
+      "url": "https://emmikochteinfach.de/kaesespaetzle-rezept-mit-roestzwiebeln/",
+      "title": "Käsespätzle-Rezept mit Röstzwiebeln - Emmi kocht einfach",
+      "snippet": "ZUTATEN · 1000 g fertige Spätzle aus dem Kühlregal - alternativ selbstgemacht · 300 g Zwiebeln · 250 g würziger Hartkäse am Stück - z.B. ...",
+      "publishedAt": "2024-11-05"
+    },
+    {
+      "url": "https://www.backdorf.de/allgauer-kasspatzle?srsltid=AY6E960R59nOBLuiZaEgumYyBt-FKGEf3cmT3SRZBfzm9CFsUAcLfe6F",
+      "title": "Rezept für Allgäuer Kässpätzle - HÄUSSLER Backdorf",
+      "snippet": "Die fertigen Spätzle in einen Gussbräter oder Auflaufform geben. Den Käse reiben und mit den Spätzle verrühren. Butter in Würfel dazugeben. Die Konsistenz ..."
+    },
+    {
+      "url": "https://www.moeyskitchen.com/2016/01/kaesespaetzle.html",
+      "title": "Käsespätzle mit geschmorten Zwiebeln - einfaches Rezept",
+      "snippet": "Für die Käsespätzle · 500 g Mehl (Weizenmehl Type 405) · 4 mittelgroße Eier · 250 ml Milch · 2 TL Salz · 250 g Schweizer Emmentaler am Stück (alternativ: ..."
+    }
+  ],
+  "suggestions": [],
+  "hasMore": true
+}
+`;
+
+exports[`startpage parse > real result page rust-page1.html 1`] = `
+{
+  "results": [
+    {
+      "url": "https://rust-lang.org/",
+      "title": "Rust Programming Language",
+      "snippet": "Rust's rich type system and ownership model guarantee memory-safety and thread-safety — enabling you to eliminate many classes of bugs at compile-time."
+    },
+    {
+      "url": "https://en.wikipedia.org/wiki/Rust_(programming_language)",
+      "title": "Rust (programming language) - Wikipedia",
+      "snippet": "Rust is a general-purpose programming language that emphasizes performance, type safety, concurrency, and memory safety. Rust supports multiple programming ..."
+    },
+    {
+      "url": "https://www.w3schools.com/rust/",
+      "title": "Rust Tutorial - W3Schools",
+      "snippet": "Rust is a popular programming language used to build everything from web servers to game engines. Rust is known for being very fast, and is similar to C and ..."
+    },
+    {
+      "url": "https://www.reddit.com/r/rust/",
+      "title": "The Rust Programming Language - Reddit",
+      "snippet": "2 days ago ... r/rust: A place for all things related to the Rust programming language—an open-source systems language that emphasizes performance, ..."
+    },
+    {
+      "url": "https://web.mit.edu/rust-lang_v1.25/arch/amd64_ubuntu1404/share/doc/rust/html/book/second-edition/ch01-00-introduction.html",
+      "title": "Introduction - The Rust Programming Language - MIT",
+      "snippet": "Rust is a programming language that helps you write faster, more reliable software. High-level ergonomics and low-level control are often at odds with each ..."
+    },
+    {
+      "url": "https://www.coursera.org/articles/rust-programming-language",
+      "title": "Rust Programming Language: What It Is, How It Works, and Why ...",
+      "snippet": "Rust is a newer programming language introduced in 2010 to change how developers handle memory safety, concurrency, and speed. Rust use cases ...",
+      "publishedAt": "2026-10-13"
+    },
+    {
+      "url": "https://doc.rust-lang.org/book/",
+      "title": "The Rust Programming Language",
+      "snippet": "The Rust Programming Language. by Steve Klabnik, Carol Nichols, and Chris Krycho, with contributions from the Rust Community."
+    },
+    {
+      "url": "https://rust-book.cs.brown.edu/",
+      "title": "The Rust Programming Language: What's Different About This Book?",
+      "snippet": "This book is an experimental fork of The Rust Programming Language created by researchers at the Cognitive Engineering Lab at Brown University. If you're ..."
+    },
+    {
+      "url": "https://rustfoundation.org/",
+      "title": "The Rust Foundation - Official",
+      "snippet": "The Rust programming language was created by former Mozilla Reasearch engineer, Graydon Hoare. Ever since, Mozilla has been deeply invested in the success of ..."
+    },
+    {
+      "url": "https://www.reddit.com/r/learnrust/comments/1binxlv/rust_a_living_hell_the_perspective_from_a/",
+      "title": "Rust - A Living Hell - The Perspective From A Programmer Of 30 Years",
+      "snippet": "Rust will not allow that. Every single other programming language admits these programs, they run fine, yet Rust doesn't want to build them.",
+      "publishedAt": "2024-03-19"
+    }
+  ],
+  "suggestions": [],
+  "hasMore": true
+}
+`;
+
+exports[`startpage parse > real result page rust-page2.html 1`] = `
+{
+  "results": [
+    {
+      "url": "https://www.youtube.com/watch?v=gAX3Zj-JGE0",
+      "title": "Learn the Rust programming language - Course for beginners",
+      "snippet": "Do you want to learn Rust in a single video? That's challenging, but I'll try my best. In this 3.5-hour video on learning Rust, ...",
+      "publishedAt": "2025-05-06"
+    },
+    {
+      "url": "https://medium.com/codex/rust-101-everything-you-need-to-know-about-rust-f3dd0ae99f4c",
+      "title": "Rust 101 — Everything you need to know about Rust - Medium",
+      "snippet": "It's aim is completely different, that is, to be an all-purpose general programming language. Features of Rust. Code should be able to run ...",
+      "publishedAt": "2023-02-24"
+    },
+    {
+      "url": "https://bitfieldconsulting.com/posts/why-rust",
+      "title": "What's so great about Rust? — Programming is Fun",
+      "snippet": "Rust has great interoperability with C, C++, and Java-based languages, as well as Python, meaning that you can adopt Rust gradually into your ...",
+      "publishedAt": "2026-02-01"
+    },
+    {
+      "url": "https://www.scs.stanford.edu/~zyedidia/docs/rust/rust_book.pdf",
+      "title": "The Rust Programming Language",
+      "snippet": "The Rustfmt formatting tool ensures a consistent coding style across developers. • The Rust Language Server powers Integrated Development ..."
+    },
+    {
+      "url": "https://de.wikipedia.org/wiki/Rust_(Programmiersprache)",
+      "title": "Rust (Programmiersprache) - Wikipedia",
+      "snippet": "Rust ist eine Multiparadigmen-Systemprogrammiersprache, die von der Open-Source-Community entwickelt wird. Sie wird mit dem Ziel entwickelt, jeden dazu zu ..."
+    },
+    {
+      "url": "https://stackoverflow.blog/2020/01/20/what-is-rust-and-why-is-it-so-popular/",
+      "title": "What is Rust and why is it so popular? - Stack Overflow",
+      "snippet": "The biggest benefit Rust can provide compared to these languages is the borrow checker. This is the part of the compiler responsible for ...",
+      "publishedAt": "2020-01-20"
+    },
+    {
+      "url": "https://arxiv.org/abs/2206.05503",
+      "title": "Rust: The Programming Language for Safety and Performance - arXiv",
+      "snippet": "Abstract:Rust is a young programming language gaining increased attention from software developers since it was introduced to the world by ...",
+      "publishedAt": "2022-06-11"
+    },
+    {
+      "url": "https://rust-lang.org/learn/",
+      "title": "Learn Rust - Rust Programming Language",
+      "snippet": "Affectionately nicknamed “the book,” The Rust Programming Language will give you an overview of the language from first principles."
+    },
+    {
+      "url": "https://thenewstack.io/rust-programming-language-guide/",
+      "title": "Introduction to Rust Programming Language | The New Stack",
+      "snippet": "Dive into Rust: A blazing-fast, memory-safe language for ambitious projects. Build secure, concurrent systems with ease. Join the Rust community today!"
+    },
+    {
+      "url": "https://strapi.io/blog/rust-vs-other-programming-languages-what-sets-rust-apart",
+      "title": "Rust Vs. Other Programming Languages: What Sets Rust Apart?",
+      "snippet": "Performance Rust is a system programming language suitable for high-performance applications. In some cases, It can run twice as well as Python.",
+      "publishedAt": "2024-06-13"
+    }
+  ],
+  "suggestions": [],
+  "hasMore": true
+}
+`;
