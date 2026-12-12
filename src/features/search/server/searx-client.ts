@@ -8,6 +8,11 @@ import {
 import { getSearxngBaseUrl } from "@/server/env";
 import { fetchUpstream } from "@/server/upstream-fetch";
 import {
+  fetchNativeWebPage,
+  getNativeEnginesForRequest,
+  isSearxngFallbackEnabled,
+} from "./native-web-search";
+import {
   createSearchContinuationFingerprint,
   loadSearchContinuation,
   saveSearchContinuation,
@@ -347,9 +352,11 @@ function sortValues(values: string[] | undefined) {
 
 function getSearchContinuationFingerprint(
   request: SearchRequest,
+  nativeEngines: string[],
   options?: SearxRuntimeOptions,
 ) {
   return createSearchContinuationFingerprint({
+    backend: nativeEngines.length ? ["native", ...nativeEngines] : "searxng",
     query: request.q,
     tab: request.tab,
     language: request.language ?? null,
@@ -406,6 +413,51 @@ async function loadMatchingContinuation(
   return continuation;
 }
 
+async function fetchNativeOrFallbackPage(
+  request: SearchRequest,
+  upstreamPage: number,
+  nativeEngines: Parameters<typeof fetchNativeWebPage>[2],
+  options?: SearxRuntimeOptions,
+): Promise<SearxResponse> {
+  const native = await fetchNativeWebPage(
+    request,
+    upstreamPage,
+    nativeEngines,
+    {
+      onUpstreamRequest: options?.onUpstreamRequest,
+      signal: options?.signal,
+    },
+  );
+
+  if (!native.allFailed || !isSearxngFallbackEnabled()) {
+    if (native.allFailed && upstreamPage === 1) {
+      throw new SearchUpstreamError("backendUnavailable");
+    }
+
+    return native.payload;
+  }
+
+  // Every native engine failed or is suspended: let SearXNG answer this page
+  // and still report why the native engines were skipped.
+  try {
+    const fallback = await fetchSearxPage(request, upstreamPage, options);
+
+    return {
+      ...fallback,
+      unresponsive_engines: [
+        ...(native.payload.unresponsive_engines ?? []),
+        ...(fallback.unresponsive_engines ?? []),
+      ],
+    };
+  } catch (error) {
+    if (options?.signal?.aborted || upstreamPage > 1) {
+      throw error;
+    }
+
+    throw new SearchUpstreamError("backendUnavailable");
+  }
+}
+
 export async function fetchSearxResponse(
   request: SearchRequest,
   options?: SearxRuntimeOptions,
@@ -420,8 +472,16 @@ export async function fetchSearxResponse(
     return createEmptyResponse();
   }
 
+  const nativeEngines = getNativeEnginesForRequest(
+    request,
+    options?.enabledEngines,
+  );
   const resultsPerPage = options?.resultsPerPage ?? DEFAULT_RESULTS_PER_PAGE;
-  const fingerprint = getSearchContinuationFingerprint(request, options);
+  const fingerprint = getSearchContinuationFingerprint(
+    request,
+    nativeEngines,
+    options,
+  );
   const continuation = await loadMatchingContinuation(
     request,
     fingerprint,
@@ -432,16 +492,20 @@ export async function fetchSearxResponse(
   let engineData: SearxEngineData = continuation?.videoEngineData ?? {};
   let consumedPage: ConsumedSearxResultPage | undefined;
 
-  const fetchPage = needsEngineData
-    ? async (upstreamPage: number) => {
-        const [payload, nextEngineData] = await Promise.all([
-          fetchSearxPage(request, upstreamPage, options, engineData),
-          fetchSearxEngineData(request, upstreamPage, options, engineData),
-        ]);
-        engineData = nextEngineData;
-        return payload;
-      }
-    : (upstreamPage: number) => fetchSearxPage(request, upstreamPage, options);
+  const fetchPage = nativeEngines.length
+    ? (upstreamPage: number) =>
+        fetchNativeOrFallbackPage(request, upstreamPage, nativeEngines, options)
+    : needsEngineData
+      ? async (upstreamPage: number) => {
+          const [payload, nextEngineData] = await Promise.all([
+            fetchSearxPage(request, upstreamPage, options, engineData),
+            fetchSearxEngineData(request, upstreamPage, options, engineData),
+          ]);
+          engineData = nextEngineData;
+          return payload;
+        }
+      : (upstreamPage: number) =>
+          fetchSearxPage(request, upstreamPage, options);
 
   for (
     let clientPage = continuation?.nextClientPage ?? 1;

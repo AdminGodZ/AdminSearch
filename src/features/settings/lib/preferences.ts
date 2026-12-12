@@ -164,6 +164,7 @@ export const defaultEngineState: EngineState = {
     "ddg definitions",
     "brave",
     "google cse",
+    "mojeek",
     "startpage",
   ]),
   images: new Set([

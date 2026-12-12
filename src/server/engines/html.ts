@@ -1,0 +1,218 @@
+// HTML helpers for engine parsers: htmlparser2 builds the DOM, css-select
+// runs the configured selectors against it. Parsing a 100 KB result page
+// takes a few milliseconds, well inside the per-query overhead budget.
+
+import {
+  selectAll as cssSelectAll,
+  selectOne as cssSelectOne,
+  is,
+} from "css-select";
+import type { AnyNode, Document, Element } from "domhandler";
+import { getAttributeValue, textContent } from "domutils";
+import { parseDocument } from "htmlparser2";
+
+import type { EngineSelectors, FieldSelector } from "./selectors.ts";
+import type { EngineResult } from "./types.ts";
+
+export type { Document, Element };
+
+// css-select is generic over node types; these wrappers pin it to
+// domhandler and return elements only.
+function selectAll(selector: string, root: AnyNode | AnyNode[]): Element[] {
+  return cssSelectAll<AnyNode, Element>(selector, root);
+}
+
+function selectOne(
+  selector: string,
+  root: AnyNode | AnyNode[],
+): Element | null {
+  return cssSelectOne<AnyNode, Element>(selector, root);
+}
+
+export function parseHtml(html: string): Document {
+  return parseDocument(html, { decodeEntities: true });
+}
+
+function toList(selector: string | string[]) {
+  return Array.isArray(selector) ? selector : [selector];
+}
+
+export function normalizeText(value: string | undefined | null) {
+  const normalized = (value ?? "").replace(/\s+/gu, " ").trim();
+  return normalized || undefined;
+}
+
+export function queryAll(
+  root: AnyNode | AnyNode[],
+  selector: string | string[],
+) {
+  for (const candidate of toList(selector)) {
+    const matches = selectAll(candidate, root);
+
+    if (matches.length > 0) {
+      return matches;
+    }
+  }
+
+  return [];
+}
+
+export function queryOne(
+  root: AnyNode | AnyNode[],
+  selector: string | string[],
+) {
+  for (const candidate of toList(selector)) {
+    const match = selectOne(candidate, root);
+
+    if (match) {
+      return match;
+    }
+  }
+
+  return null;
+}
+
+export function elementText(node: AnyNode | null | undefined) {
+  return node ? normalizeText(textContent(node)) : undefined;
+}
+
+export function elementAttr(node: Element | null | undefined, name: string) {
+  if (!node) {
+    return undefined;
+  }
+
+  return normalizeText(getAttributeValue(node, name));
+}
+
+/** Reads one configured field, trying each fallback selector in order. */
+export function readField(
+  block: Element,
+  field: FieldSelector | undefined,
+): string | undefined {
+  if (!field) {
+    return undefined;
+  }
+
+  for (const selector of toList(field.selector)) {
+    const element = selector === ":scope" ? block : selectOne(selector, block);
+
+    if (!element) {
+      continue;
+    }
+
+    const value = field.attr
+      ? elementAttr(element, field.attr)
+      : elementText(element);
+
+    if (value) {
+      return value;
+    }
+  }
+
+  return undefined;
+}
+
+export function matchesAny(document: AnyNode, selector?: string | string[]) {
+  return selector ? queryOne(document, selector) !== null : false;
+}
+
+export type RawBlockResult = {
+  block: Element;
+  title?: string;
+  url?: string;
+  snippet?: string;
+  date?: string;
+};
+
+/**
+ * Applies a selector config to a page and returns the raw field values per
+ * result block. Engine code then unwraps redirect URLs, filters ads, and
+ * converts dates.
+ */
+export function extractResultBlocks(
+  document: Document,
+  selectors: EngineSelectors,
+): RawBlockResult[] {
+  const blocks = queryAll(document, selectors.result.container);
+  const raw: RawBlockResult[] = [];
+
+  for (const block of blocks) {
+    if (
+      selectors.result.exclude.some(
+        (exclude) => is(block, exclude) || selectOne(exclude, block) !== null,
+      )
+    ) {
+      continue;
+    }
+
+    raw.push({
+      block,
+      title: readField(block, selectors.result.title),
+      url: readField(block, selectors.result.url),
+      snippet: readField(block, selectors.result.snippet),
+      date: readField(block, selectors.result.date),
+    });
+  }
+
+  return raw;
+}
+
+export function extractSuggestions(
+  document: Document,
+  selectors: EngineSelectors,
+): string[] {
+  const field = selectors.suggestions;
+
+  if (!field) {
+    return [];
+  }
+
+  const seen = new Set<string>();
+
+  for (const selector of toList(field.selector)) {
+    for (const element of selectAll(selector, document)) {
+      const value = field.attr
+        ? elementAttr(element, field.attr)
+        : elementText(element);
+
+      if (value) {
+        seen.add(value);
+      }
+    }
+
+    if (seen.size > 0) {
+      break;
+    }
+  }
+
+  return [...seen];
+}
+
+/** Keeps only http(s) results with a title, deduplicated by exact URL. */
+export function finalizeResults(results: EngineResult[]): EngineResult[] {
+  const seen = new Set<string>();
+  const output: EngineResult[] = [];
+
+  for (const result of results) {
+    let parsed: URL;
+
+    try {
+      parsed = new URL(result.url);
+    } catch {
+      continue;
+    }
+
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      continue;
+    }
+
+    if (!result.title || seen.has(parsed.href)) {
+      continue;
+    }
+
+    seen.add(parsed.href);
+    output.push({ ...result, url: parsed.href });
+  }
+
+  return output;
+}

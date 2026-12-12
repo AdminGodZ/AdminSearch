@@ -1,0 +1,49 @@
+{
+  "engine": "brave",
+  "version": 1,
+  "result": {
+    "container": [
+      "#results div.snippet[data-type=\"web\"]",
+      "main div.snippet[data-type=\"web\"]",
+      "div.snippet[data-type=\"web\"]"
+    ],
+    "exclude": ["[data-type=\"ad\"]", ".is-ad", "[data-ad-id]"],
+    "title": {
+      "selector": [
+        ".search-snippet-title",
+        ".title",
+        ".result-content a[href] .title"
+      ]
+    },
+    "url": {
+      "selector": [".result-content > a[href]", "a[href]"],
+      "attr": "href"
+    },
+    "snippet": {
+      "selector": [
+        ".generic-snippet > .content",
+        "[data-macro] > .content > div:first-child",
+        ".inline-qa-question",
+        ".snippet-description"
+      ]
+    },
+    "date": {
+      "selector": [
+        ".generic-snippet > .content > span.t-secondary:first-child",
+        "[data-macro] > .content > div:first-child > span.t-secondary:first-child",
+        ".inline-qa-question > span.t-secondary:first-child"
+      ]
+    }
+  },
+  "suggestions": {
+    "selector": ["#related-queries a.related-query", "#related-queries a"]
+  },
+  "noResults": ["#bad-results-info-banner", ".fallback-snippet"],
+  "nextPage": ["#pagination-snippet a.icon-end[href*=\"offset=\"]"],
+  "extra": {
+    "goLinkPrefix": "/go/v1/",
+    "goLinkTarget": "a.destination[href]",
+    "captchaMarkers": "page:\"/captcha\"|challengeSet:",
+    "nextLabel": "Next"
+  }
+}

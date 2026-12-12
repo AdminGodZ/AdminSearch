@@ -1,0 +1,604 @@
+// Brave Search web scraper (https://search.brave.com/search).
+//
+// Brave paginates with a 0-based `offset` (one page = one step) and keeps all
+// preferences in cookies, so requests are stateless and need no warm-up.
+//
+// Since late 2026 Brave cloaks organic result links as `/go/v1/<token>`
+// (an anti-scraping measure, see https://brave.com/blog/google-goto-anti-scraping/).
+// The token is encrypted; only Brave can turn it back into the target URL,
+// either through its in-browser oblivious scheme or a plain server-side
+// interstitial. `parse` never returns those wrapper links: cloaked results
+// are left out, and a page whose results are all cloaked throws. The engine's
+// `resolve` hook (used by the aggregator) fetches the interstitial of the
+// first BRAVE_RESOLVE_LIMIT cloaked results in parallel to recover their real
+// URLs, at the cost of one extra upstream request per resolved result.
+
+import { selectAll, selectOne } from "css-select";
+
+import type { AnyNode } from "domhandler";
+
+import {
+  type Document,
+  type Element,
+  elementAttr,
+  elementText,
+  extractResultBlocks,
+  extractSuggestions,
+  matchesAny,
+  normalizeText,
+  parseHtml,
+} from "./html.ts";
+import { acceptLanguageFor } from "./http.ts";
+import type { EngineSelectors } from "./selectors.ts";
+import {
+  type BlockSignal,
+  type Engine,
+  type EngineContext,
+  type EngineHttpRequest,
+  type EngineHttpResponse,
+  EngineParseError,
+  type EngineQuery,
+  type EngineResult,
+  type ParsedEnginePage,
+  type SafeSearch,
+  type TimeRange,
+} from "./types.ts";
+
+export const BRAVE_ORIGIN = "https://search.brave.com";
+/** Brave serves at most 10 pages (offset 0..9). */
+export const BRAVE_MAX_PAGE = 10;
+/** Cloaked links resolved per results page (owner decision: top ~5). */
+export const BRAVE_RESOLVE_LIMIT = 5;
+
+// Brave has no session tokens: every request carries its preferences.
+export type BraveSession = Record<string, never>;
+
+const SAFE_SEARCH: Record<SafeSearch, string> = {
+  0: "off",
+  1: "moderate",
+  2: "strict",
+};
+
+const TIME_FILTER: Record<TimeRange, string> = {
+  day: "pd",
+  week: "pw",
+  month: "pm",
+  year: "py",
+};
+
+// Countries Brave offers in its region picker (lowercase ISO codes).
+const BRAVE_COUNTRIES = new Set(
+  "ar at au be br ca ch cl cn de dk es fi fr gb gr hk id in it jp kr mx my nl no nz ph pl pt ru sa se tr tw us za".split(
+    " ",
+  ),
+);
+
+// Default country for a bare language tag, so "de" gets German results.
+const LANGUAGE_COUNTRY: Record<string, string> = {
+  da: "dk",
+  de: "de",
+  el: "gr",
+  es: "es",
+  fi: "fi",
+  fr: "fr",
+  id: "id",
+  it: "it",
+  ja: "jp",
+  ko: "kr",
+  nb: "no",
+  nl: "nl",
+  no: "no",
+  pl: "pl",
+  pt: "pt",
+  ru: "ru",
+  sv: "se",
+  tr: "tr",
+  zh: "cn",
+};
+
+/** Brave `country` cookie for a query language ("all" = no region). */
+export function braveCountryFor(language: string | undefined): string {
+  if (!language) {
+    return "all";
+  }
+
+  const [base = "", region] = language.toLowerCase().split("-");
+
+  if (region) {
+    const country = region === "uk" ? "gb" : region;
+    return BRAVE_COUNTRIES.has(country) ? country : "all";
+  }
+
+  return LANGUAGE_COUNTRY[base] ?? "all";
+}
+
+/** Brave keeps its preferences in cookies; these go on every request. */
+export function braveCookies(query: EngineQuery): Record<string, string> {
+  return {
+    safesearch: SAFE_SEARCH[query.safeSearch] ?? "moderate",
+    country: braveCountryFor(query.language),
+    // The UI language stays English so date prefixes keep one format; the
+    // result language follows `country` and Accept-Language.
+    ui_lang: "en-us",
+    useLocation: "0",
+    summarizer: "0",
+  };
+}
+
+export function braveSearchUrl(query: EngineQuery): string {
+  const params = new URLSearchParams({ q: query.query, source: "web" });
+  const page = Math.min(
+    Math.max(Math.trunc(query.page) || 1, 1),
+    BRAVE_MAX_PAGE,
+  );
+
+  if (page > 1) {
+    params.set("offset", String(page - 1));
+    // Brave's own "Next" link turns spellcheck off for later pages.
+    params.set("spellcheck", "0");
+  }
+
+  if (query.timeRange) {
+    params.set("tf", TIME_FILTER[query.timeRange]);
+  }
+
+  return `${BRAVE_ORIGIN}/search?${params.toString()}`;
+}
+
+// --- Dates -----------------------------------------------------------------
+
+const MONTHS: Record<string, number> = {
+  jan: 1,
+  feb: 2,
+  mar: 3,
+  apr: 4,
+  may: 5,
+  jun: 6,
+  jul: 7,
+  aug: 8,
+  sep: 9,
+  oct: 10,
+  nov: 11,
+  dec: 12,
+};
+
+const RELATIVE_DATE =
+  /^\d+\s+(?:second|minute|hour|day|week|month|year)s?\s+ago$/iu;
+const ABSOLUTE_DATE = /^([A-Za-z]{3,9})\.?\s+(\d{1,2}),\s+(\d{4})$/u;
+// "3 days ago -" or "Dec 12, 2025 -" at the start of a snippet.
+const DATE_PREFIX =
+  /^(\d+\s+(?:second|minute|hour|day|week|month|year)s?\s+ago|[A-Za-z]{3,9}\.?\s+\d{1,2},\s+\d{4})\s+[-–—]\s*/iu;
+
+/**
+ * Converts Brave's absolute date label ("Dec 12, 2025", "December 28, 2024")
+ * to an ISO 8601 date. Relative labels ("3 days ago") return undefined:
+ * they are only approximate.
+ */
+export function parseBraveDate(label: string | undefined): string | undefined {
+  const text = normalizeText(label?.replace(/\s*[-–—]\s*$/u, ""));
+
+  if (!text || RELATIVE_DATE.test(text)) {
+    return undefined;
+  }
+
+  const match = ABSOLUTE_DATE.exec(text);
+
+  if (!match) {
+    return undefined;
+  }
+
+  const month = MONTHS[match[1].slice(0, 3).toLowerCase()];
+  const day = Number(match[2]);
+  const year = Number(match[3]);
+
+  if (!month || day < 1 || day > 31) {
+    return undefined;
+  }
+
+  const date = new Date(Date.UTC(year, month - 1, day));
+
+  if (date.getUTCMonth() !== month - 1) {
+    return undefined;
+  }
+
+  return date.toISOString().slice(0, 10);
+}
+
+const MAX_SNIPPET_LENGTH = 500;
+
+// Q&A snippets can carry a whole forum post; keep them result-sized.
+function clampSnippet(text: string) {
+  if (text.length <= MAX_SNIPPET_LENGTH) {
+    return text;
+  }
+
+  const cut = text.slice(0, MAX_SNIPPET_LENGTH);
+  const space = cut.lastIndexOf(" ");
+  return `${space > MAX_SNIPPET_LENGTH * 0.8 ? cut.slice(0, space) : cut}…`;
+}
+
+/** Splits a leading "<date> -" label off a snippet. */
+export function splitDatePrefix(snippet: string | undefined): {
+  snippet?: string;
+  dateLabel?: string;
+} {
+  const text = normalizeText(snippet);
+
+  if (!text) {
+    return {};
+  }
+
+  const match = DATE_PREFIX.exec(text);
+
+  if (!match) {
+    return { snippet: clampSnippet(text) };
+  }
+
+  const rest = normalizeText(text.slice(match[0].length));
+  return {
+    snippet: rest ? clampSnippet(rest) : undefined,
+    dateLabel: match[1],
+  };
+}
+
+// --- Parsing -----------------------------------------------------------------
+
+export type BraveEntry = EngineResult & {
+  /** Set when Brave cloaked the link: the `/go/v1/<token>` path to resolve. */
+  goPath?: string;
+};
+
+export type BraveSerp = {
+  entries: BraveEntry[];
+  suggestions: string[];
+  hasMore: boolean;
+  /** Number of web result blocks before any filtering. */
+  blockCount: number;
+  noResults: boolean;
+};
+
+function goLinkPrefix(selectors: EngineSelectors) {
+  return selectors.extra.goLinkPrefix ?? "/go/v1/";
+}
+
+/**
+ * Classifies a result href: a direct http(s) target, a cloaked go link, or
+ * neither (internal Brave links, javascript:, junk).
+ */
+export function classifyBraveHref(
+  href: string | undefined,
+  selectors: EngineSelectors,
+): { url?: string; goPath?: string } {
+  if (!href) {
+    return {};
+  }
+
+  let parsed: URL;
+
+  try {
+    parsed = new URL(href, BRAVE_ORIGIN);
+  } catch {
+    return {};
+  }
+
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    return {};
+  }
+
+  const braveHost =
+    parsed.hostname === "search.brave.com" || parsed.hostname === "brave.com";
+
+  if (braveHost && parsed.pathname.startsWith(goLinkPrefix(selectors))) {
+    return { goPath: parsed.pathname };
+  }
+
+  if (braveHost) {
+    return {};
+  }
+
+  return { url: parsed.href };
+}
+
+function hasNextPage(document: Document, selectors: EngineSelectors) {
+  if (matchesAny(document, selectors.nextPage)) {
+    return true;
+  }
+
+  // Fallback: a pagination link labelled "Next".
+  const label = selectors.extra.nextLabel ?? "Next";
+  return selectAll("#pagination-snippet a[href]", document).some(
+    (link) => elementText(link) === label,
+  );
+}
+
+/**
+ * Parses a Brave results page into ordered entries, keeping cloaked results
+ * (with `goPath`, `url` empty) so a caller can resolve them in place.
+ */
+export function parseBraveSerp(
+  html: string,
+  selectors: EngineSelectors,
+): BraveSerp {
+  const document = parseHtml(html);
+  const blocks = extractResultBlocks(document, selectors);
+  const entries: BraveEntry[] = [];
+
+  for (const block of blocks) {
+    const title = normalizeText(block.title);
+    const { url, goPath } = classifyBraveHref(block.url, selectors);
+
+    if (!title || (!url && !goPath)) {
+      continue;
+    }
+
+    const split = splitDatePrefix(block.snippet);
+    const publishedAt = parseBraveDate(block.date ?? split.dateLabel);
+    const entry: BraveEntry = { url: url ?? "", title };
+
+    if (split.snippet) {
+      entry.snippet = split.snippet;
+    }
+
+    if (publishedAt) {
+      entry.publishedAt = publishedAt;
+    }
+
+    if (goPath) {
+      entry.goPath = goPath;
+    }
+
+    entries.push(entry);
+  }
+
+  return {
+    entries,
+    suggestions: extractSuggestions(document, selectors),
+    hasMore: hasNextPage(document, selectors),
+    blockCount: blocks.length,
+    noResults: matchesAny(document, selectors.noResults),
+  };
+}
+
+function toEngineResult(entry: BraveEntry): EngineResult {
+  const result: EngineResult = { url: entry.url, title: entry.title };
+
+  if (entry.snippet) {
+    result.snippet = entry.snippet;
+  }
+
+  if (entry.publishedAt) {
+    result.publishedAt = entry.publishedAt;
+  }
+
+  return result;
+}
+
+function finishPage(
+  serp: BraveSerp,
+  entries: BraveEntry[],
+  query: EngineQuery,
+): ParsedEnginePage {
+  const results: EngineResult[] = [];
+  const seen = new Set<string>();
+
+  for (const entry of entries) {
+    if (!entry.url || seen.has(entry.url)) {
+      continue;
+    }
+
+    seen.add(entry.url);
+    results.push(toEngineResult(entry));
+  }
+
+  if (results.length === 0) {
+    if (serp.noResults && serp.blockCount === 0) {
+      return { results: [], suggestions: serp.suggestions, hasMore: false };
+    }
+
+    const cloaked = entries.filter((entry) => entry.goPath).length;
+    throw new EngineParseError(
+      "brave",
+      cloaked > 0
+        ? `all ${cloaked} results use cloaked /go/v1 links (resolution not enabled)`
+        : `no result blocks for "${query.query}" and no no-results marker`,
+    );
+  }
+
+  return {
+    results,
+    suggestions: serp.suggestions,
+    hasMore: serp.hasMore && query.page < BRAVE_MAX_PAGE,
+  };
+}
+
+/** Reads the destination from a `/go/v1/<token>` interstitial page. */
+export function parseGoLinkInterstitial(
+  html: string,
+  selectors: EngineSelectors,
+): string | undefined {
+  const document = parseHtml(html);
+  const target = selectOne<AnyNode, Element>(
+    selectors.extra.goLinkTarget ?? "a.destination[href]",
+    document,
+  );
+  const href = elementAttr(target, "href");
+
+  if (!href) {
+    return undefined;
+  }
+
+  const { url } = classifyBraveHref(href, selectors);
+  return url;
+}
+
+export type ResolveOptions = {
+  /** Resolve at most this many cloaked results (default: all). */
+  limit?: number;
+  /** Parallel interstitial requests (default 4). */
+  concurrency?: number;
+};
+
+/**
+ * Turns cloaked entries into real URLs by fetching Brave's no-JavaScript
+ * interstitial for each one. Entries that fail to resolve are dropped.
+ */
+export async function resolveCloakedEntries(
+  entries: BraveEntry[],
+  selectors: EngineSelectors,
+  fetchPage: (request: EngineHttpRequest) => Promise<EngineHttpResponse>,
+  options: ResolveOptions = {},
+): Promise<BraveEntry[]> {
+  const limit = options.limit ?? Number.POSITIVE_INFINITY;
+  const concurrency = Math.max(1, options.concurrency ?? 4);
+  const pending = entries
+    .map((entry, index) => ({ entry, index }))
+    .filter(({ entry }) => !entry.url && entry.goPath)
+    .slice(0, limit);
+  const resolved = new Map<number, string>();
+  let cursor = 0;
+
+  async function worker() {
+    while (cursor < pending.length) {
+      const { entry, index } = pending[cursor];
+      cursor += 1;
+
+      try {
+        const response = await fetchPage({
+          url: `${BRAVE_ORIGIN}${entry.goPath}`,
+          method: "GET",
+          headers: { referer: `${BRAVE_ORIGIN}/` },
+        });
+        const url =
+          response.status === 200
+            ? parseGoLinkInterstitial(response.body, selectors)
+            : classifyBraveHref(response.url, selectors).url;
+
+        if (url) {
+          resolved.set(index, url);
+        }
+      } catch {
+        // One failed link must not fail the whole page.
+      }
+    }
+  }
+
+  await Promise.all(
+    Array.from({ length: Math.min(concurrency, pending.length) }, worker),
+  );
+
+  return entries.flatMap((entry, index) => {
+    const { goPath: _goPath, ...rest } = entry;
+    const url = entry.url || resolved.get(index);
+    return url ? [{ ...rest, url }] : [];
+  });
+}
+
+// --- Block detection ---------------------------------------------------------
+
+export function detectBraveBlock(
+  response: EngineHttpResponse,
+  selectors?: EngineSelectors,
+): BlockSignal | null {
+  const markers = (
+    selectors?.extra.captchaMarkers ?? 'page:"/captcha"|challengeSet:'
+  )
+    .split("|")
+    .filter(Boolean);
+  let path = "";
+
+  try {
+    path = new URL(response.url).pathname;
+  } catch {
+    // Keep checking the status and body.
+  }
+
+  const challenge =
+    path.startsWith("/captcha") ||
+    markers.some((marker) => response.body.includes(marker));
+
+  if (challenge) {
+    return {
+      kind: "captcha",
+      detail: `challenge page (HTTP ${response.status}${path ? ` ${path}` : ""})`,
+    };
+  }
+
+  if (response.status === 429) {
+    return { kind: "rate-limited", detail: "HTTP 429" };
+  }
+
+  if (response.status === 403) {
+    return { kind: "forbidden", detail: "HTTP 403" };
+  }
+
+  if (response.status !== 200) {
+    return { kind: "unexpected", detail: `HTTP ${response.status}` };
+  }
+
+  return null;
+}
+
+// --- Engine --------------------------------------------------------------------
+
+export type BraveEngine = Engine<BraveSession> & {
+  /**
+   * Like `parse`, but resolves cloaked `/go/v1` links through `fetchPage`
+   * (one upstream request per cloaked result). Opt-in.
+   */
+  resolvePage(
+    html: string,
+    query: EngineQuery,
+    ctx: EngineContext<BraveSession>,
+    fetchPage: (request: EngineHttpRequest) => Promise<EngineHttpResponse>,
+    options?: ResolveOptions,
+  ): Promise<ParsedEnginePage>;
+};
+
+export const braveEngine: BraveEngine = {
+  id: "brave",
+  displayName: "Brave",
+  weight: 1,
+
+  createSession() {
+    return {};
+  },
+
+  buildRequest(query) {
+    return {
+      url: braveSearchUrl(query),
+      method: "GET",
+      headers: {
+        "accept-language": acceptLanguageFor(query.language),
+        referer: `${BRAVE_ORIGIN}/`,
+      },
+      cookies: braveCookies(query),
+    };
+  },
+
+  detectBlock(response, ctx) {
+    return detectBraveBlock(response, ctx?.selectors);
+  },
+
+  parse(html, query, ctx) {
+    const serp = parseBraveSerp(html, ctx.selectors);
+    return finishPage(serp, serp.entries, query);
+  },
+
+  resolve(html, query, ctx, fetchPage) {
+    return this.resolvePage(html, query, ctx, fetchPage, {
+      limit: BRAVE_RESOLVE_LIMIT,
+      concurrency: BRAVE_RESOLVE_LIMIT,
+    });
+  },
+
+  async resolvePage(html, query, ctx, fetchPage, options) {
+    const serp = parseBraveSerp(html, ctx.selectors);
+    const entries = await resolveCloakedEntries(
+      serp.entries,
+      ctx.selectors,
+      fetchPage,
+      options,
+    );
+    return finishPage(serp, entries, query);
+  },
+};

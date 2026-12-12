@@ -110,6 +110,7 @@ npm run dev                       # http://localhost:3000
 | `npm run start`     | Serve the production build     |
 | `npm test`          | Node test suite                |
 | `npm run lint`      | Biome checks                   |
+| `npm run engines`   | Query the native engines (CLI) |
 | `npm run format`    | Biome formatting               |
 
 </details>
@@ -120,6 +121,9 @@ npm run dev                       # http://localhost:3000
 | :------------------------------ | :------------------------------- | :--------------------------------------------- |
 | `NEXT_PUBLIC_APP_URL`           | `http://localhost:3000`          | Public URL, embedded at build time             |
 | `SEARXNG_INTERNAL_URL`          | `http://127.0.0.1:8080`          | Private SearXNG endpoint                       |
+| `WEB_SEARCH_BACKEND`            | `native`                         | `native` engines or `searxng` for web results  |
+| `WEB_SEARCH_FALLBACK`           | `searxng`                        | `none` turns off the SearXNG fallback          |
+| `ENGINE_SELECTORS_DIR`          | —                                | Hot-reloaded selector overrides                |
 | `SEARXNG_SECRET`                | —                                | Required. Generate with `openssl rand -hex 32` |
 | `RATE_LIMIT_REDIS_URL`          | —                                | Redis/Valkey for rate limiting                 |
 | `SEARCH_CONTINUATION_REDIS_URL` | —                                | Redis/Valkey for pagination continuations      |
@@ -153,6 +157,53 @@ never written to source control or application logs.
 shared Redis/Valkey instance. When it is empty, AdminSearch reuses
 `RATE_LIMIT_REDIS_URL`; when neither is configured, a bounded process-local
 store keeps single-instance development working.
+
+</details>
+
+<details>
+<summary>Native engines</summary>
+<br>
+
+Web results come from AdminSearch's own scrapers in `src/server/engines`:
+DuckDuckGo, Brave, Startpage and Mojeek. Images, videos and news still go
+through SearXNG, and SearXNG answers a web page only when every native engine
+fails (`WEB_SEARCH_FALLBACK=none` turns that off).
+
+- Every engine request goes through [`impit`](https://github.com/apify/impit),
+  which reproduces a real Chrome TLS and HTTP/2 fingerprint, with one fixed
+  browser profile, a cookie jar per engine and kept-alive connections.
+- Results are merged with weighted reciprocal rank fusion and deduplicated by
+  normalized URL (scheme, `www`, tracking parameters, AMP, trailing slashes).
+- Identical in-flight queries share one upstream request, and results are
+  cached for five minutes, then served stale for up to 30 minutes while they
+  refresh.
+- Each engine has a latency and success score, a token bucket, and a circuit
+  breaker: a challenge page suspends the engine with exponential backoff and
+  then lets a single probe through.
+- Result selectors live in `src/server/engines/config/<engine>.json`. To fix a
+  broken engine on a running instance, put a corrected `<engine>.json` into
+  `ENGINE_SELECTORS_DIR`; it is validated and reloaded on change, and an
+  invalid file keeps the last good config.
+
+Engine notes:
+
+- Brave cloaks result links behind encrypted redirects, so AdminSearch
+  resolves the top five results of each page with one extra request each.
+- Startpage (Anubis) and Mojeek (ALTCHA) sit behind automated
+  proof-of-work checks. AdminSearch solves those in small chunks without
+  blocking the server and reuses the pass cookie. Human CAPTCHAs are never
+  solved; they suspend the engine instead.
+
+Run a query against the engines directly:
+
+```bash
+npm run engines -- "rust borrow checker"
+npm run engines -- "käsespätzle" --engines duckduckgo,mojeek --lang de --page 2
+npm run engines -- "rust" --json
+```
+
+Engines are meant for personal, low-volume use from a residential
+connection. Datacenter IPs see far more challenges.
 
 </details>
 
@@ -241,8 +292,9 @@ is required.
 
 ## Privacy
 
-Browser search requests go through AdminSearch to the configured private
-SearXNG backend. AdminSearch does not require user accounts, tracking profiles,
+Browser search requests go through AdminSearch, which queries the search
+engines itself (and the configured private SearXNG backend for images, videos
+and news). AdminSearch does not require user accounts, tracking profiles,
 or client-side analytics.
 
 <br>

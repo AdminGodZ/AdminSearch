@@ -1,0 +1,207 @@
+// Upstream HTTP for engines. Every engine request goes through impit, which
+// reproduces a real Chrome TLS and HTTP/2 fingerprint. Plain Node fetch is
+// never used for engine traffic: it is trivially fingerprinted.
+//
+// One fixed browser profile for the whole process (no user-agent rotation),
+// one impit client per engine so each engine keeps its own cookie jar and
+// its own keep-alive connection pool.
+
+import type { Impit } from "impit";
+import { CookieJar } from "tough-cookie";
+
+import type {
+  EngineHttpRequest,
+  EngineHttpResponse,
+  EngineId,
+} from "./types.ts";
+
+// Pinned to a current Chrome: the bare "chrome" alias is an old release
+// (124) that Brave already treats as suspicious.
+export const BROWSER_PROFILE = "chrome157";
+export const DEFAULT_ACCEPT_LANGUAGE = "en-US,en;q=0.9";
+const DEFAULT_TIMEOUT_MS = 6_000;
+const MAX_BODY_BYTES = 4 * 1024 * 1024;
+
+type EngineClient = {
+  impit: Impit;
+  jar: CookieJar;
+};
+
+const clients = new Map<EngineId, Promise<EngineClient>>();
+
+async function createClient(): Promise<EngineClient> {
+  // Imported lazily so parser tests and type-only users never load the
+  // native addon.
+  const { Impit } = await import("impit");
+  const jar = new CookieJar();
+  const impit = new Impit({
+    browser: BROWSER_PROFILE,
+    cookieJar: jar,
+    followRedirects: false,
+    timeout: DEFAULT_TIMEOUT_MS,
+  });
+
+  return { impit, jar };
+}
+
+function getClient(engine: EngineId) {
+  let client = clients.get(engine);
+
+  if (!client) {
+    client = createClient();
+    client.catch(() => clients.delete(engine));
+    clients.set(engine, client);
+  }
+
+  return client;
+}
+
+/** Drops an engine's cookies and connections, for example after a block. */
+export function resetEngineClient(engine: EngineId) {
+  clients.delete(engine);
+}
+
+export type EngineFetchOptions = {
+  acceptLanguage?: string;
+  signal?: AbortSignal;
+  timeoutMs?: number;
+};
+
+const MAX_REDIRECTS = 5;
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+
+function serializeCookies(cookies: Record<string, string> | undefined) {
+  return cookies
+    ? Object.entries(cookies)
+        .map(([name, value]) => `${name}=${value}`)
+        .join("; ")
+    : "";
+}
+
+export async function engineFetch(
+  engine: EngineId,
+  request: EngineHttpRequest,
+  options: EngineFetchOptions = {},
+): Promise<EngineHttpResponse> {
+  const { impit, jar } = await getClient(engine);
+  const baseHeaders: Record<string, string> = {
+    "accept-language": options.acceptLanguage ?? DEFAULT_ACCEPT_LANGUAGE,
+  };
+
+  for (const [name, value] of Object.entries(request.headers ?? {})) {
+    baseHeaders[name.toLowerCase()] = value;
+  }
+
+  const requestCookies = [baseHeaders.cookie, serializeCookies(request.cookies)]
+    .filter(Boolean)
+    .join("; ");
+  delete baseHeaders.cookie;
+  const originHost = new URL(request.url).host;
+
+  let url = request.url;
+  let method = request.method;
+  let body =
+    method === "POST" && request.form
+      ? new URLSearchParams(request.form).toString()
+      : undefined;
+
+  if (body !== undefined) {
+    baseHeaders["content-type"] ??= "application/x-www-form-urlencoded";
+  }
+
+  // Redirects are followed here rather than by impit: impit would resend a
+  // fixed Cookie header on every hop and ignore cookies set along the way.
+  // Each hop rebuilds the header from the jar, and per-request cookies only
+  // go to the host they were meant for.
+  for (let hop = 0; ; hop += 1) {
+    const headers = { ...baseHeaders };
+
+    if (body === undefined) {
+      delete headers["content-type"];
+    }
+
+    if (requestCookies && new URL(url).host === originHost) {
+      headers.cookie = mergeCookieHeader(
+        await jar.getCookieString(url),
+        requestCookies,
+      );
+    }
+
+    const response = await impit.fetch(url, {
+      method,
+      headers,
+      body,
+      signal: options.signal,
+      timeout: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+      redirect: "manual",
+    });
+    const location = response.headers.get("location");
+
+    if (REDIRECT_STATUSES.has(response.status) && location) {
+      await response.arrayBuffer();
+
+      if (hop >= MAX_REDIRECTS) {
+        throw new Error(`too many redirects (last: ${url})`);
+      }
+
+      url = new URL(location, url).href;
+
+      if (
+        response.status === 303 ||
+        (method === "POST" &&
+          response.status !== 307 &&
+          response.status !== 308)
+      ) {
+        method = "GET";
+        body = undefined;
+      }
+
+      continue;
+    }
+
+    const text = await response.text();
+
+    return {
+      status: response.status,
+      url,
+      headers: response.headers,
+      body: text.length > MAX_BODY_BYTES ? text.slice(0, MAX_BODY_BYTES) : text,
+    };
+  }
+}
+
+/**
+ * Combines two Cookie header values. Cookies in `override` win over
+ * same-named cookies in `base`.
+ */
+export function mergeCookieHeader(base: string, override: string) {
+  const cookies = new Map<string, string>();
+
+  for (const part of `${base};${override}`.split(";")) {
+    const trimmed = part.trim();
+    const separator = trimmed.indexOf("=");
+
+    if (separator > 0) {
+      cookies.set(trimmed.slice(0, separator).trim(), trimmed);
+    }
+  }
+
+  return [...cookies.values()].join("; ");
+}
+
+/** Accept-Language header for a query language such as "de" or "de-CH". */
+export function acceptLanguageFor(language: string | undefined) {
+  if (!language) {
+    return DEFAULT_ACCEPT_LANGUAGE;
+  }
+
+  const [base] = language.split("-");
+
+  if (base === "en") {
+    return language === "en" ? DEFAULT_ACCEPT_LANGUAGE : `${language},en;q=0.9`;
+  }
+
+  return base === language
+    ? `${language},en;q=0.8`
+    : `${language},${base};q=0.9,en;q=0.8`;
+}
