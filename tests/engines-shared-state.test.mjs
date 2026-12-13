@@ -14,6 +14,7 @@ import {
   createTabSearch,
 } from "../src/server/engines/index.ts";
 import { MetaSearch } from "../src/server/engines/metasearch.ts";
+import { EngineBlockedError } from "../src/server/engines/types.ts";
 
 // Every upstream is a stub: these tests never reach the network.
 
@@ -86,9 +87,9 @@ function twoTabs({
       engineTimeoutMs,
       selectors: () => ({}),
       log: (level, line) => logs.push({ level, line }),
-      fetch: async (id, request) => {
+      fetch: async (id, request, options) => {
         calls.push({ id, tab: label, url: request.url });
-        return (respond ?? (() => ok()))(id, label, request);
+        return (respond ?? (() => ok()))(id, label, request, options);
       },
     });
   return { clock, shared, calls, logs, all: tab("all"), news: tab("news") };
@@ -1030,12 +1031,36 @@ test("ban log lines never carry a block detail that could hold a URL", async () 
   await all.search(query, { engines: ["mojeek"] });
   await news.search(query, { engines: ["brave"] });
   assert.equal(logs.length, 2);
-  assert.match(logs[0].line, /\(tab all, forbidden\)$/u);
+  assert.match(logs[0].line, /\(tab all, forbidden: HTTP 403\)$/u);
   assert.doesNotMatch(logs[0].line, /secret|search|\//u);
-  assert.match(
-    logs[1].line,
-    /\(tab news, captcha: challenge page \(HTTP 200\)\)$/u,
+  assert.match(logs[1].line, /\(tab news, captcha: HTTP 200\)$/u);
+});
+
+test("ban log lines never carry a block detail, even one without URL characters", async () => {
+  const makeEngine = (id) => {
+    const engine = fakeEngine(id);
+    // An adapter that echoes the query in plain text.
+    engine.detectBlock = (_response, { request }) => ({
+      kind: "captcha",
+      detail: `no results for ${new URL(request.url).searchParams.get("q")}`,
+    });
+    return engine;
+  };
+  const { logs, all } = twoTabs({
+    makeEngine,
+    respond: () => status(200, "challenge"),
+  });
+
+  await all.search(
+    { ...query, query: "private words" },
+    { engines: ["mojeek"] },
   );
+  assert.equal(logs.length, 1);
+  assert.match(
+    logs[0].line,
+    /^\[engines\] mojeek suspended on this tab for \d+ min \(tab all, captcha: HTTP 200\)$/u,
+  );
+  assert.doesNotMatch(logs[0].line, /private|words|results/u);
 });
 
 const mojeekFixture = (name) =>
@@ -1161,3 +1186,241 @@ for (const [endpoint, code, kind] of [
     }
   });
 }
+
+test("a network block from shared challenge work that outlives every waiter bans Mojeek once on every tab", async () => {
+  const work = Promise.withResolvers();
+  // Both tabs wait for the same solve, as with Mojeek's shared session.
+  work.promise.catch(() => undefined);
+  const makeEngine = (id) => {
+    const engine = fakeEngine(id);
+    if (id === "mojeek") engine.clearChallenge = () => work.promise;
+    return engine;
+  };
+  const { calls, logs, all, news, shared } = twoTabs({
+    makeEngine,
+    engineTimeoutMs: 20,
+    respond: () => status(200, "challenge"),
+  });
+
+  const [first, second] = await Promise.all([
+    all.search(query, { engines: ["mojeek"] }),
+    news.search({ ...query, query: "other" }, { engines: ["mojeek"] }),
+  ]);
+  assert.equal(runOf(first, "mojeek").status, "timeout");
+  assert.equal(runOf(second, "mojeek").status, "timeout");
+  assert.equal(shared.blocks.get("mojeek").banLevel, 0);
+
+  work.reject(
+    new EngineBlockedError("mojeek", {
+      kind: "rate-limited",
+      detail: "HTTP 429 (challenge endpoint) for rust",
+      status: 429,
+      endpoint: "challenge",
+    }),
+  );
+  await tick();
+  assert.equal(shared.blocks.get("mojeek").banLevel, 1, "one ban, not two");
+  assert.equal(shared.blocks.get("mojeek").kind, "rate-limited");
+
+  const sent = calls.length;
+  const later = await news.search(
+    { ...query, query: "later" },
+    { engines: ["mojeek"] },
+  );
+  assert.equal(runOf(later, "mojeek").status, "skipped");
+  assert.equal(calls.length, sent, "nothing sent during the ban");
+  const bans = logs.filter(({ line }) => /every tab/u.test(line));
+  assert.equal(bans.length, 1);
+  assert.match(
+    bans[0].line,
+    /^\[engines\] mojeek suspended on every tab for \d+ (s|min) \(tab (all|news), rate-limited: HTTP 429, challenge endpoint\)$/u,
+  );
+});
+
+test("a redirect hop after another tab's 403 is not sent", async () => {
+  const gate = Promise.withResolvers();
+  const hops = [];
+  const { calls, all, news } = twoTabs({
+    respond: async (id, label, _request, options) => {
+      if (id !== "mojeek") return ok();
+      if (label === "news") return status(403);
+      // The transport got a redirect for tab "all" and checks before the
+      // next hop, as engineFetch does.
+      await gate.promise;
+      options.checkAdmission?.();
+      hops.push(label);
+      return ok();
+    },
+  });
+
+  const running = all.search(query, { engines: ["mojeek"] });
+  await tick();
+  const blocked = await news.search(
+    { ...query, query: "other" },
+    { engines: ["mojeek"] },
+  );
+  assert.equal(runOf(blocked, "mojeek").status, "blocked");
+  gate.resolve();
+
+  const run = runOf(await running, "mojeek");
+  assert.equal(run.status, "skipped");
+  assert.equal(run.reason, "suspended after being blocked");
+  assert.deepEqual(hops, [], "no hop sent during the ban");
+  assert.equal(calls.length, 2);
+  assert.equal(all.health.blocks.get("mojeek").banLevel, 1);
+});
+
+test("a superseded probe changes neither breaker", () => {
+  let now = 1_000_000;
+  const shared = new EngineSharedState({ now: () => now });
+  const a = new EngineHealth(() => now, shared.blocks);
+  const b = new EngineHealth(() => now, shared.blocks);
+
+  // A tab-only probe whose replacement recovered reports a late 403.
+  const captcha = a.admit("mojeek");
+  a.recordFailure("mojeek", captcha.ticket, "blocked", "c", "captcha");
+  now = Date.parse(a.snapshot("mojeek").bannedUntil) + 1;
+  const staleTab = a.admit("mojeek");
+  assert.equal(staleTab.ticket.probe, true);
+  assert.equal(staleTab.ticket.sharedProbe, false);
+  now += 61_000;
+  const tabReplacement = a.admit("mojeek");
+  a.recordSuccess("mojeek", 100, tabReplacement.ticket);
+  assert.equal(
+    a.recordFailure("mojeek", staleTab.ticket, "blocked", "f", "forbidden"),
+    false,
+  );
+  assert.equal(shared.blocks.get("mojeek").banLevel, 0, "no engine-wide ban");
+  assert.equal(b.admit("mojeek").allowed, true);
+
+  // A shared-only probe whose replacement lifted the ban reports a captcha.
+  const forbidden = b.admit("mojeek");
+  b.recordFailure("mojeek", forbidden.ticket, "blocked", "f", "forbidden");
+  now = shared.blocks.get("mojeek").bannedUntil + 1;
+  const staleShared = a.admit("mojeek");
+  assert.equal(staleShared.ticket.probe, false);
+  assert.equal(staleShared.ticket.sharedProbe, true);
+  now += 61_000;
+  const sharedReplacement = b.admit("mojeek");
+  assert.equal(
+    b.recordSuccess("mojeek", 100, sharedReplacement.ticket),
+    true,
+    "the replacement lifted the engine-wide ban",
+  );
+  assert.equal(
+    a.recordFailure("mojeek", staleShared.ticket, "blocked", "c", "captcha"),
+    false,
+  );
+  assert.equal(a.snapshot("mojeek").state, "ok", "the tab is not banned");
+  assert.equal(a.admit("mojeek").allowed, true);
+});
+
+test("a tab probe that gets a network block also doubles the tab's own ban", () => {
+  let now = 1_000_000;
+  const shared = new EngineSharedState({ now: () => now });
+  const health = new EngineHealth(() => now, shared.blocks);
+  const first = health.admit("mojeek");
+  health.recordFailure("mojeek", first.ticket, "blocked", "c", "captcha");
+  now = Date.parse(health.snapshot("mojeek").bannedUntil) + 1;
+  const probeAt = now;
+
+  const probe = health.admit("mojeek");
+  assert.equal(probe.ticket.probe, true);
+  assert.equal(
+    health.recordFailure(
+      "mojeek",
+      probe.ticket,
+      "blocked",
+      "429",
+      "rate-limited",
+    ),
+    true,
+  );
+  const sharedBan = shared.blocks.get("mojeek");
+  assert.equal(sharedBan.banLevel, 1);
+  assert.ok(sharedBan.bannedUntil - probeAt <= 2.2 * 60_000);
+
+  // The two-minute engine-wide ban ends; the tab's doubled captcha ban does not.
+  now = sharedBan.bannedUntil + 1;
+  const after = health.admit("mojeek");
+  assert.equal(after.allowed, false);
+  assert.equal(after.reason, "banned");
+  assert.ok(after.retryAt - probeAt >= 20 * 60_000, "ten-minute base doubled");
+  assert.equal(health.snapshot("mojeek").banLevel, 2);
+});
+
+test("a cookie removal that the store refused once is retried", async () => {
+  let failNext = false;
+  const store = memoryStore();
+  const set = store.set;
+  store.set = async (key, value, ttlMs) => {
+    if (failNext) {
+      failNext = false;
+      throw new Error("store briefly down");
+    }
+    return set(key, value, ttlMs);
+  };
+  const cookies = fakeCookies([chllg("old")]);
+  const shared = new EngineSharedState({
+    store,
+    now: () => 1_000_000,
+    cookies: cookies.access,
+    persistedCookies: { mojeek: ["chllg"] },
+  });
+
+  shared.saveCookies("mojeek");
+  await shared.flush();
+  assert.equal(
+    JSON.parse(store.data.get("mojeek:cookies").value).cookies[0].value,
+    "old",
+  );
+
+  cookies.jar.length = 0;
+  failNext = true;
+  shared.saveCookies("mojeek");
+  await shared.flush();
+  assert.equal(
+    JSON.parse(store.data.get("mojeek:cookies").value).cookies.length,
+    1,
+    "the failed write left the old cookie",
+  );
+
+  shared.saveCookies("mojeek");
+  await shared.flush();
+  assert.deepEqual(
+    JSON.parse(store.data.get("mojeek:cookies").value).cookies,
+    [],
+    "the next save removes it",
+  );
+});
+
+test("a failing cookie import does not end the wait for a stored ban", async () => {
+  const bannedUntil = 1_000_000 + 10 * 60_000;
+  const banRead = Promise.withResolvers();
+  const { calls, all } = twoTabs({
+    persistedCookies: { mojeek: ["chllg"] },
+    cookies: {
+      export: async () => [],
+      import: async () => {
+        // The ban read arrives just after the import failed.
+        setImmediate(() =>
+          banRead.resolve(
+            JSON.stringify({ bannedUntil, banLevel: 1, kind: "forbidden" }),
+          ),
+        );
+        throw new Error("jar unavailable");
+      },
+    },
+    store: {
+      get: async (key) =>
+        key === "mojeek:block"
+          ? banRead.promise
+          : JSON.stringify({ cookies: [chllg("stored")] }),
+      set: async () => undefined,
+    },
+  });
+
+  const result = await all.search(query, { engines: ["mojeek"] });
+  assert.equal(runOf(result, "mojeek").status, "skipped");
+  assert.deepEqual(calls, [], "no request before the stored ban applied");
+});

@@ -131,6 +131,12 @@ export type EngineFetchOptions = {
   acceptLanguage?: string;
   signal?: AbortSignal;
   timeoutMs?: number;
+  /**
+   * Called immediately before every request goes out, redirect hops
+   * included; throwing stops the fetch. The aggregator uses it to send
+   * nothing once the engine was suspended engine-wide.
+   */
+  checkAdmission?: () => void;
 };
 
 const MAX_REDIRECTS = 5;
@@ -195,6 +201,7 @@ export async function engineFetch(
       );
     }
 
+    options.checkAdmission?.();
     const response = await impit.fetch(url, {
       method,
       headers,

@@ -264,6 +264,25 @@ export class EngineHealth {
     );
   }
 
+  /**
+   * Whether a probe generation the ticket held was superseded: a newer probe
+   * was granted, or the probe already ended (its ban was lifted, escalated
+   * or restored). Such a ticket must not change either breaker, so a late
+   * report on one scope cannot undo or override the other scope's recovery.
+   */
+  #superseded(
+    state: HealthState,
+    shared: EngineBlockState,
+    ticket: AdmissionTicket,
+  ) {
+    return (
+      (ticket.probe &&
+        !(state.probeInFlight && ticket.probeId === state.probeId)) ||
+      (ticket.sharedProbe === true &&
+        !(shared.probeInFlight && ticket.sharedProbeId === shared.probeId))
+    );
+  }
+
   #get(engine: EngineId): HealthState {
     let state = this.#states.get(engine);
 
@@ -409,6 +428,11 @@ export class EngineHealth {
         : state.latencyEwmaMs +
           LATENCY_ALPHA * (latencyMs - state.latencyEwmaMs);
     state.successRate += SUCCESS_ALPHA * (1 - state.successRate);
+
+    if (this.#superseded(state, shared, ticket)) {
+      return false;
+    }
+
     // While an engine-wide ban is armed only its probe carries the current
     // epoch; anything admitted before the ban must not lift it.
     const lifted = this.#sharedCurrent(shared, ticket) && shared.banLevel > 0;
@@ -449,6 +473,11 @@ export class EngineHealth {
     state.successRate += SUCCESS_ALPHA * (0 - state.successRate);
     let sharedBan = false;
 
+    if (this.#superseded(state, shared, ticket)) {
+      // A newer probe decides, on both scopes.
+      return false;
+    }
+
     // A network-level block bans the engine on every tab; a failed shared
     // probe (of any kind) doubles that ban.
     if (
@@ -473,13 +502,19 @@ export class EngineHealth {
     state.probeInFlight = false;
     state.consecutiveFailures += 1;
 
-    if (network) {
-      return sharedBan;
-    }
-
     let baseMs: number | undefined;
 
-    if (kind === "blocked") {
+    if (network) {
+      // The engine-wide ban covers the network. A failed probe of this
+      // tab's own ban still doubles that ban, whether or not this failure
+      // also started the engine-wide one: otherwise the tab would probe
+      // again as soon as the (possibly shorter) engine-wide ban ends.
+      if (!ticket.probe) {
+        return sharedBan;
+      }
+
+      baseMs = BLOCK_BASE_BAN_MS[blockKind ?? "unexpected"];
+    } else if (kind === "blocked") {
       baseMs = BLOCK_BASE_BAN_MS[blockKind ?? "unexpected"];
     } else if (ticket.probe || state.consecutiveFailures >= ERRORS_BEFORE_BAN) {
       baseMs = ERROR_BASE_BAN_MS;
@@ -498,6 +533,35 @@ export class EngineHealth {
     state.banLevel = Math.min(MAX_BAN_LEVEL, state.banLevel + 1);
     state.banBaseMs = baseMs;
     state.epoch += 1;
+    return true;
+  }
+
+  /**
+   * Records a network-level block that shared work (a warm-up or challenge
+   * solve) received after every run waiting for it had already ended. Only
+   * the engine-wide breaker changes, and only if no ban started since the
+   * ticket was admitted: the first report bans, later ones (other waiters,
+   * or a waiter's own `recordFailure`) find a newer epoch and change
+   * nothing. Returns true when this started a ban.
+   */
+  recordNetworkBlock(
+    engine: EngineId,
+    ticket: AdmissionTicket,
+    blockKind: BlockKind,
+  ): boolean {
+    const state = this.#get(engine);
+    const shared = this.blocks.get(engine);
+
+    if (
+      !isNetworkBlock(blockKind) ||
+      !this.blocks.covers(engine) ||
+      this.#superseded(state, shared, ticket) ||
+      !this.#sharedCurrent(shared, ticket)
+    ) {
+      return false;
+    }
+
+    this.blocks.ban(engine, this.#now(), blockKind);
     return true;
   }
 
