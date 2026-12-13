@@ -326,3 +326,54 @@ test("oversized entries stay memory-only and quota failures are not retried", ()
   assert.equal(entryAttempts, 1);
   assert.equal(getStoredIndex(quotaStorage), undefined);
 });
+
+test("a multi-page result with a partial failure remains reusable for at most a minute", () => {
+  let time = 10;
+  const storage = new MemoryStorage();
+  const cache = () => createSearchResultCache({ now: () => time, storage });
+  const data = createResponse({
+    page: 2,
+    results: [
+      {
+        id: "ok",
+        title: "Result",
+        url: "https://example.test/",
+        engines: ["bing"],
+      },
+    ],
+    providerFailures: [{ engine: "brave", reason: "timeout" }],
+  });
+  cache().write("cache", "key", data);
+  time += 10_000;
+  assert.deepEqual(cache().read("cache", "key", 1), data);
+  time += 50_001;
+  assert.equal(cache().read("cache", "key", 1), undefined);
+  assert.equal(getStoredIndex(storage), undefined);
+});
+
+test("a transient answer evicts a previous result and is never persisted", () => {
+  const storage = new MemoryStorage();
+  const cache = createSearchResultCache({ storage });
+  cache.write("cache", "key", createResponse());
+  cache.write(
+    "cache",
+    "key",
+    createResponse({ transient: true, answers: ["caller information"] }),
+  );
+  assert.equal(cache.read("cache", "key", 1), undefined);
+  assert.equal(storage.values.size, 0);
+});
+
+test("malformed metadata and unsafe links in restored results get discarded", () => {
+  for (const item of [
+    null,
+    { id: "bad", title: "bad", url: "javascript:alert()" },
+    { id: "bad", url: "https://example.test", title: "bad", engines: [null] },
+  ]) {
+    const storage = new MemoryStorage();
+    const cache = createSearchResultCache({ storage });
+    cache.write("cache", "key", createResponse({ results: [item] }));
+    const restored = createSearchResultCache({ storage });
+    assert.equal(restored.read("cache", "key", 1), undefined);
+  }
+});

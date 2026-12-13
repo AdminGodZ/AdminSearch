@@ -4,16 +4,22 @@
 // imports, relative imports with explicit `.ts` extensions, so the same code
 // runs inside the app, in `node --test`, and in the CLI.
 
+import type { EngineId } from "../../lib/search-providers.ts";
 import type { parseHtml } from "./html.ts";
 import type { EngineSelectors } from "./selectors.ts";
 
-export type EngineId = "duckduckgo" | "brave" | "startpage" | "mojeek";
+export type { EngineId };
 
 export type SafeSearch = 0 | 1 | 2;
 
 export type TimeRange = "day" | "week" | "month" | "year";
 
+// Numeric page positions can be resumed across instances. Never persist
+// a provider's cookies, challenge state or private forms in this map.
+export type PageOffsets = Partial<Record<EngineId, number>>;
+
 export type EngineQuery = {
+  offsets?: PageOffsets;
   query: string;
   /** 1-based result page. */
   page: number;
@@ -53,6 +59,10 @@ export type EngineResult = {
   imageUrl?: string;
   thumbnailUrl?: string;
   resolution?: string;
+  duration?: string;
+  author?: string;
+  source?: string;
+  views?: string;
   /** ISO 8601 date when the engine shows one. */
   publishedAt?: string;
 };
@@ -61,6 +71,7 @@ export type ParsedEnginePage = {
   results: EngineResult[];
   suggestions: string[];
   totalResults?: number;
+  nextOffset?: number;
   /** False when the engine says there are no further pages. */
   hasMore: boolean;
 };
@@ -155,6 +166,7 @@ export type Engine<Session = unknown> = {
     response: EngineHttpResponse,
     query: EngineQuery,
     ctx: EngineContext<Session>,
+    parsed?: ParsedEnginePage,
   ): void;
 };
 

@@ -6,13 +6,12 @@
   <img alt="Next.js 16" src="https://img.shields.io/badge/Next.js-16-3a3a3a?style=for-the-badge&labelColor=000000&logo=nextdotjs&logoColor=white">
   <img alt="React 19" src="https://img.shields.io/badge/React-19-3a3a3a?style=for-the-badge&labelColor=000000&logo=react&logoColor=white">
   <img alt="TypeScript 7" src="https://img.shields.io/badge/TypeScript-7-3a3a3a?style=for-the-badge&labelColor=000000&logo=typescript&logoColor=white">
-  <img alt="Backend: SearXNG" src="https://img.shields.io/badge/Backend-SearXNG-3a3a3a?style=for-the-badge&labelColor=000000&logo=searxng&logoColor=white">
   <img alt="Deploy: Docker" src="https://img.shields.io/badge/Deploy-Docker-3a3a3a?style=for-the-badge&labelColor=000000&logo=docker&logoColor=white">
 </p>
 
 <p align="center">
   <b>Search like you own the place.</b><br>
-  <sub>Self-hosted metasearch built with Next.js, native web and image search engines and a private SearXNG instance. No accounts, no tracking, no analytics.</sub>
+  <sub>Self-hosted metasearch built with Next.js, direct search across five providers and no client-side analytics.</sub>
 </p>
 
 <p align="center">
@@ -37,12 +36,10 @@
 ```bash
 git clone https://github.com/AdminGodZ/AdminSearch.git && cd AdminSearch
 cp .env.example .env
-# set NEXT_PUBLIC_APP_URL, and SEARXNG_SECRET to the output of: openssl rand -hex 32
 docker compose up -d --build
 ```
 
-That starts AdminSearch, SearXNG, Valkey and Caddy. Open the URL you set in
-`NEXT_PUBLIC_APP_URL`.
+That starts AdminSearch, Valkey and Caddy. Open [localhost](http://localhost) with the default port. Set `NEXT_PUBLIC_APP_URL` to your public address before building for production.
 
 > [!TIP]
 > Caddy binds to `127.0.0.1:80` by default. Set `PUBLIC_BIND_ADDRESS=0.0.0.0`
@@ -57,8 +54,8 @@ That starts AdminSearch, SearXNG, Valkey and Caddy. Open the URL you set in
     <th align="left" width="33%">Interface</th>
   </tr>
   <tr valign="top">
-    <td>Native web and image search and SearXNG-powered videos and news with configurable engines, language and result behavior.</td>
-    <td>Every query is proxied server-side. No user accounts, tracking profiles or client-side analytics, plus an optional outgoing proxy pool for SearXNG.</td>
+    <td>DuckDuckGo, Brave, Startpage, Mojeek and Bing for web, images, videos and news. Choose providers independently for each tab.</td>
+    <td>AdminSearch makes search requests on the server. No accounts, tracking profiles or client-side analytics.</td>
     <td>English and German localization. Light, dark and system appearance with <a href="THEMES.md">named color themes</a>. Vercel is the default palette.</td>
   </tr>
   <tr>
@@ -67,9 +64,9 @@ That starts AdminSearch, SearXNG, Valkey and Caddy. Open the URL you set in
     <th align="left">Platforms</th>
   </tr>
   <tr valign="top">
-    <td>One Docker Compose stack: AdminSearch, SearXNG, Valkey and Caddy.</td>
+    <td>One Docker Compose stack with AdminSearch, Valkey and Caddy.</td>
     <td>Redis/Valkey-backed limits for search and autocomplete, with shared pagination continuations.</td>
-    <td>Separate Docker images for Railway and similar platforms.</td>
+    <td>A standalone Node.js container for Railway or your own server.</td>
   </tr>
 </table>
 
@@ -81,7 +78,6 @@ That starts AdminSearch, SearXNG, Valkey and Caddy. Open the URL you set in
     <img src="https://cdn.simpleicons.org/typescript/3178C6" alt="" width="14" align="center" />&nbsp;TypeScript 7 &nbsp;·&nbsp;
     <img src="https://cdn.simpleicons.org/tailwindcss/06B6D4" alt="" width="14" align="center" />&nbsp;Tailwind CSS &nbsp;·&nbsp;
     <img src="https://cdn.simpleicons.org/shadcnui/black/white" alt="" width="14" align="center" />&nbsp;shadcn/ui &nbsp;·&nbsp;
-    <img src="https://cdn.simpleicons.org/searxng/3050FF" alt="" width="14" align="center" />&nbsp;SearXNG &nbsp;·&nbsp;
     <img src="https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/valkey.svg" alt="" width="14" align="center" />&nbsp;Valkey &nbsp;·&nbsp;
     <img src="https://cdn.simpleicons.org/caddy/1F88C0" alt="" width="14" align="center" />&nbsp;Caddy
   </sub>
@@ -89,242 +85,136 @@ That starts AdminSearch, SearXNG, Valkey and Caddy. Open the URL you set in
 
 ## Local development
 
-Requires Node.js 26 with npm, and Docker with Docker Compose.
+Use Node.js 26 and npm. A single developer instance works without Redis.
 
 ```bash
-npm install
-cp .env.example .env              # set SEARXNG_SECRET (openssl rand -hex 32)
-docker compose up -d searxng-core valkey
-npm run dev                       # http://localhost:3000
+npm ci
+npm run dev
 ```
 
-<details>
-<summary>Scripts</summary>
-<br>
+Open [localhost:3000](http://localhost:3000). The same provider code runs in
+the app and in the CLI. To inspect response times, counts and provider failures
+without starting Next.js, run a query directly.
 
-| Script              |                                |
-| :------------------ | :----------------------------- |
-| `npm run dev`       | Development server             |
-| `npm run typecheck` | TypeScript check               |
-| `npm run build`     | Typecheck and production build |
-| `npm run start`     | Serve the production build     |
-| `npm test`          | Node test suite                |
-| `npm run lint`      | Biome checks                   |
-| `npm run engines`   | Query the native engines (CLI) |
-| `npm run format`    | Biome formatting               |
+```bash
+npm run engines -- "rust ownership"
+npm run engines -- "mountain lakes" --images --limit 5
+npm run engines -- "sourdough starter" --videos --engines brave,startpage
+npm run engines -- "technology" --news --lang en --time week --json
+```
 
-</details>
+## How search works
+
+Each tab has its own adapters, provider selection, request cache and health
+state. A search contacts only the enabled providers. The first usable batch
+can appear while the rest finish. The final ranking combines provider ranks
+and agreement. Results can change order once as the full page arrives.
+
+- **Web** reads result pages and verifies destination URLs. Web selectors
+  are in `src/server/engines/config`. Brave can require an extra lookup per
+  result, limited to the first five links in parallel.
+- **Images** keeps a photo's URL separate from its source page. Multiple
+  images in one article are preserved. The grid loads thumbnails first.
+  Brave and Mojeek supply a single batch. Other providers support paging
+  when they return valid continuations.
+- **Videos** returns links to individual videos. Mojeek uses its web index
+  with a video query and filters out channels, search pages and non-video
+  links. Other adapters use provider video results.
+- **News** extracts article URLs, publishers, dates and snippets. Relative
+  times are approximate. The page can include both current and older articles
+  depending on the source.
+- **Autocomplete** contacts the provider selected in Settings, independently
+  of the search tabs. It shares simultaneous requests and caches suggestions
+  for one minute. A refused request does not switch providers. You can turn
+  off autocomplete. Digest commands are always excluded from suggestions.
+  Search URLs can appear in browser history and hosting logs, so avoid
+  entering secrets.
+- **Instant answers** cover supported calculations, unit conversions,
+  summary statistics, random values, text digests, time zones and caller
+  information. Try `sqrt(81)`, `100 cm to m`, `avg 2 4 6`, `random uuid` or
+  `time Berlin`. These commands do not fan out to search engines.
+
+A provider can refuse access, return a challenge, change its markup, or have
+no matching results. Availability and language, date and safe-search filter
+support vary by provider and network. Do not rely on upstream filters as a
+content guarantee. A failed provider backs off independently. If no provider
+can answer, the page offers a link to that tab's engine settings.
+
+The JSON endpoint `/api/search?q=rust&tab=all` also accepts `images`, `videos`
+and `news`. Use `nextPageCursor` with the next `page` number and otherwise
+identical parameters. Page numbers above one require a matching cursor.
+A missing or expired cursor returns HTTP 410. Restart from page one to
+refresh it. During bursts the server spreads remaining capacity across
+enabled providers. If local capacity runs out it returns HTTP 503 with
+`Retry-After`. Pagination reuses buffered
+results and only queries providers that announced another page. A page may
+contain fewer results than the requested batch size to avoid waiting for a
+second set of network calls. The `Server-Timing` response header includes
+provider timings and upstream request counts. `/api/health` reports the
+compiled backend and provider list without sending external requests.
 
 ## Configuration
 
-| Variable                        | Default                          |                                                |
-| :------------------------------ | :------------------------------- | :--------------------------------------------- |
-| `NEXT_PUBLIC_APP_URL`           | `http://localhost:3000`          | Public URL, embedded at build time             |
-| `SEARXNG_INTERNAL_URL`          | `http://127.0.0.1:8080`          | Private SearXNG endpoint                       |
-| `WEB_SEARCH_BACKEND`            | `native`                         | `native` engines or `searxng` for web results  |
-| `WEB_SEARCH_FALLBACK`           | `searxng`                        | `none` turns off the SearXNG fallback          |
-| `ENGINE_SELECTORS_DIR`          | —                                | Hot-reloaded selector overrides                |
-| `SEARXNG_SECRET`                | —                                | Required. Generate with `openssl rand -hex 32` |
-| `RATE_LIMIT_REDIS_URL`          | —                                | Redis/Valkey for rate limiting                 |
-| `SEARCH_CONTINUATION_REDIS_URL` | —                                | Redis/Valkey for pagination continuations      |
-| `SEARXNG_OUTGOING_PROXY_URLS`   | —                                | Optional outgoing proxy pool, one URL per line |
-| `VALKEY_IMAGE`                  | `docker.io/valkey/valkey:latest` | Valkey image for Compose                       |
+| Variable                        | Purpose                                                               |
+| ------------------------------- | --------------------------------------------------------------------- |
+| `NEXT_PUBLIC_APP_URL`           | Public origin, embedded at build time                                 |
+| `ENGINE_SELECTORS_DIR`          | Optional directory with per-provider web selector overrides           |
+| `RATE_LIMIT_REDIS_URL`          | Redis or Valkey URL for shared rate limits                            |
+| `SEARCH_CONTINUATION_REDIS_URL` | Optional separate store for cursors, defaults to the rate-limit store |
+| `SEARCH_CONTINUATION_TTL_MS`    | Cursor lifetime, five minutes by default                              |
+| `SEARCH_RATE_LIMIT_MAX`         | Search requests per client per window, 30 by default                  |
+| `AUTOCOMPLETE_RATE_LIMIT_MAX`   | Suggestion requests per client per window, 600 by default             |
+| `VALKEY_IMAGE`                  | Valkey image used by Compose                                          |
 
-See [`.env.example`](.env.example) for every setting, including rate-limit
-windows, continuation lifetimes, DNS and Caddy binding.
+See [the environment template](.env.example) for time windows, proxy trust,
+memory limits and Caddy bindings. Only trust forwarding headers behind a
+proxy that replaces client-supplied headers. Set the trusted hop count to
+match that proxy chain.
 
-<details>
-<summary>Outgoing proxy pool</summary>
-<br>
-
-`SEARXNG_OUTGOING_PROXY_URLS` takes a newline-separated list of trusted
-`http://`, `https://`, `socks5://` or `socks5h://` proxy URLs. SearXNG
-distributes requests across the pool and uses another proxy when retrying an
-HTTP failure. Proxy credentials stay in runtime-only configuration and are
-never written to source control or application logs.
-
-> [!WARNING]
-> The proxy operator can observe outbound search traffic. Use a provider you
-> trust.
-
-</details>
-
-<details>
-<summary>Pagination continuations</summary>
-<br>
-
-`SEARCH_CONTINUATION_REDIS_URL` stores opaque pagination continuations in a
-shared Redis/Valkey instance. When it is empty, AdminSearch reuses
-`RATE_LIMIT_REDIS_URL`; when neither is configured, a bounded process-local
-store keeps single-instance development working.
-
-</details>
-
-<details>
-<summary>Native engines</summary>
-<br>
-
-Web and image search use AdminSearch's own DuckDuckGo, Brave, Startpage
-and Mojeek adapters in `src/server/engines`. SearXNG handles autocomplete,
-videos and news. It also handles web searches when only SearXNG
-engines are selected or when `WEB_SEARCH_BACKEND=searxng` is set. If all
-selected native engines fail, SearXNG can answer that page as a fallback.
-Set `WEB_SEARCH_FALLBACK=none` to disable that fallback.
-
-The Images tab always uses the native image adapters. It never queries
-SearXNG, even if web search uses SearXNG or all image providers are
-unavailable. The four image providers have their own selections, sessions,
-health and cache. Older selections containing retired image engines migrate
-to all four native providers. A supported subset or an empty selection stays
-as saved.
-
-Web searches show a provisional batch from the first responding engine while
-the others finish. The final ranking can change the order. Only the complete
-merged response goes into the result cache and supplies a pagination cursor.
-The JSON API continues to return a single completed response.
-
-- Every engine request goes through [`impit`](https://github.com/apify/impit),
-  which reproduces a real Chrome TLS and HTTP/2 fingerprint, with one fixed
-  browser profile, a cookie jar per engine and kept-alive connections.
-- Results are merged with weighted reciprocal rank fusion and deduplicated by
-  normalized URL (scheme, `www`, tracking parameters, AMP, trailing slashes).
-- Identical in-flight queries share one upstream request, and results are
-  cached for five minutes, then served stale for up to 30 minutes while they
-  refresh.
-- Each engine has a latency and success score, a token bucket, and a circuit
-  breaker: a challenge page suspends the engine with exponential backoff and
-  then lets a single probe through.
-- Web result selectors live in `src/server/engines/config/<engine>.json`. To fix a
-  broken engine on a running instance, put a corrected `<engine>.json` into
-  `ENGINE_SELECTORS_DIR`; it is validated (including every CSS selector) and
-  reloaded on change, and an invalid file keeps the last good config. With
-  Compose, mount a directory read-only into the `nextjs` service (for example
-  `./engine-selectors:/config/engines:ro`) and set
-  `ENGINE_SELECTORS_DIR=/config/engines`.
-
-Engine notes:
-
-- Image results are deduplicated by the image URL, so multiple photos from
-  one article remain available. Brave supplies up to 60 images in one batch
-  and Mojeek supplies its first batch. Startpage and DuckDuckGo can fetch
-  further pages. Filters depend on provider support. The image grid requests
-  thumbnails first and loads the larger asset in the preview when available.
-- Brave cloaks web result links behind encrypted redirects, so AdminSearch
-  resolves the top five results of each page with one extra request each.
-- Startpage (Anubis) and Mojeek (ALTCHA) sit behind automated
-  proof-of-work checks. AdminSearch solves those in small chunks without
-  blocking the server and reuses the pass cookie. Human CAPTCHAs are never
-  solved; they suspend the engine instead.
-
-Run a query against the engines directly:
-
-```bash
-npm run engines -- "rust borrow checker"
-npm run engines -- "käsespätzle" --engines duckduckgo,mojeek --lang de --page 2
-npm run engines -- "rust" --json
-npm run engines -- "fable 5.2" --images --limit 5
-```
-
-Engines are meant for personal, low-volume use from a residential
-connection. Datacenter IPs see far more challenges.
-
-</details>
-
-The custom SearXNG image is built from `docker.io/searxng/searxng:latest`,
-including whenever the Compose stack starts; the Railway Dockerfile uses the
-same unpinned base image.
+For selector overrides, copy the relevant bundled JSON to a mounted
+directory and set `ENGINE_SELECTORS_DIR` to its path inside the container.
+Malformed changes are rejected and the previous working configuration stays
+in memory.
 
 ## Self-hosting
 
-Set `NEXT_PUBLIC_APP_URL` and `SEARXNG_SECRET` in `.env`, then:
-
 ```bash
+docker compose config --services
 docker compose up -d --build
+docker compose ps
 ```
 
-Update the service images with:
-
-```bash
-docker compose pull valkey caddy
-docker compose build --pull searxng-core nextjs
-docker compose up -d
-```
+Only Caddy publishes a port. Valkey is private to the Compose network.
+Terminate TLS at your public reverse proxy or configure Caddy for your domain.
+When upgrading an existing stack, inspect orphan containers before retiring
+old services. The app needs no additional search server.
 
 ## Railway
 
-Create three services in one Railway project:
+Deploy the repository root with the root `Dockerfile`. Set `NEXT_PUBLIC_APP_URL`
+before building. Connect a private Redis service by setting
+`RATE_LIMIT_REDIS_URL` to its internal connection URL. Set the health check
+path to `/api/health`. Only the app needs a public domain. Instances that
+sleep lose in-process caches and may take longer to return the first search.
 
-| Service        | Source                                 |
-| :------------- | :------------------------------------- |
-| `adminsearch`  | This repository, root `Dockerfile`     |
-| `searxng-core` | This repository, `/searxng/Dockerfile` |
-| Redis          | Railway's managed Redis                |
-
-Configure `adminsearch`:
-
-```text
-NEXT_PUBLIC_APP_URL=https://<your-domain>
-SEARXNG_INTERNAL_URL=http://searxng-core.railway.internal:8080
-RATE_LIMIT_REDIS_URL=${{Redis.REDIS_URL}}
-RATE_LIMIT_TRUST_PROXY_HEADERS=true
-RATE_LIMIT_TRUSTED_PROXY_HOPS=1
-```
-
-> [!IMPORTANT]
-> Set `NEXT_PUBLIC_APP_URL` before the image is built, because Next.js embeds
-> it during the production build. Replace `Redis` in the reference if the
-> managed service has a different name.
-
-Configure `searxng-core`:
-
-```text
-SEARXNG_SECRET=<generated-random-secret>
-SEARXNG_PORT=8080
-SEARXNG_BIND_ADDRESS=::
-SEARXNG_OUTGOING_PROXY_URLS=<optional-multiline-secret>
-SEARXNG_OUTGOING_RETRIES=1
-SEARXNG_OUTGOING_EXTRA_PROXY_TIMEOUT=10
-```
-
-Add one proxy URL per line to the Railway multiline variable and never commit
-proxy credentials. If the variable is empty, SearXNG uses Railway's normal
-outbound network.
-
-Only generate a public domain for `adminsearch`. Keep `searxng-core` and Redis
-private. Caddy is only used by the self-hosted Compose stack.
-
-<details>
-<summary>Static outbound IPs</summary>
-<br>
-
-On Railway Pro, enable Static Outbound IPs for `searxng-core` and redeploy.
-Railway assigns multiple permanent IPv4 addresses and balances outbound
-connections across them:
+## Checks
 
 ```bash
-railway outbound-network static-ip enable --service searxng-core
-railway redeploy --service searxng-core --yes
+npm run lint
+npm test
+npm run build
 ```
 
-The pool is small and its addresses may be shared with other customers, so it
-reduces dependence on one egress IP but cannot guarantee that search engines
-won't present CAPTCHAs. Use the outgoing proxy pool when more egress diversity
-is required.
-
-</details>
+The optional live rate-limit test needs `RATE_LIMIT_TEST_REDIS_URL` pointing
+to a disposable Redis or Valkey instance. It clears the script cache, so keep
+it isolated from application data.
 
 ## Privacy
 
-Browser search requests go through AdminSearch, which queries the search
-engines itself (and the configured private SearXNG backend for videos, news
-and autocomplete). AdminSearch does not require user accounts, tracking profiles,
-or client-side analytics.
-
-<br>
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/logo/adminsearch-mark-white.svg">
-    <img alt="AdminSearch eye" src="assets/logo/adminsearch-mark-black.svg" width="44">
-  </picture>
-</p>
+The app sends searches to enabled providers and typed suggestions to your
+chosen autocomplete provider. Anonymous server caches have bounded sizes
+and lifetimes. Redis may hold temporary rate-limit keys and pagination state.
+Your browser can contact third parties for thumbnails and image previews.
+The optional Tor check matches the request address locally against the
+[Tor Project's public exit list](https://check.torproject.org/api/bulk).
+See the in-app privacy page for browser storage and hosting details.

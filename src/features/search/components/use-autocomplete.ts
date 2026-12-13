@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useReducer } from "react";
+import { useCallback, useEffect, useReducer, useState } from "react";
 
 import {
   AUTOCOMPLETE_DEBOUNCE_MS,
@@ -12,12 +12,19 @@ import {
   AUTOCOMPLETE_MAX_SUGGESTIONS,
   AUTOCOMPLETE_MIN_QUERY_LENGTH,
 } from "@/features/search/lib/limits";
+import { isPrivateQuery } from "@/features/search/lib/private-queries";
+import {
+  SETTINGS_SYNC_EVENT,
+  SETTINGS_SYNC_STORAGE_KEY,
+} from "@/features/settings/lib/preferences";
 
-const autocompleteClient = createAutocompleteClient({
-  maxQueryLength: AUTOCOMPLETE_MAX_QUERY_LENGTH,
-  maxSuggestions: AUTOCOMPLETE_MAX_SUGGESTIONS,
-  minQueryLength: AUTOCOMPLETE_MIN_QUERY_LENGTH,
-});
+function makeAutocompleteClient() {
+  return createAutocompleteClient({
+    maxQueryLength: AUTOCOMPLETE_MAX_QUERY_LENGTH,
+    maxSuggestions: AUTOCOMPLETE_MAX_SUGGESTIONS,
+    minQueryLength: AUTOCOMPLETE_MIN_QUERY_LENGTH,
+  });
+}
 
 type AutocompleteState = {
   highlightedIndex: number;
@@ -96,10 +103,37 @@ export function useAutocomplete({ enabled, query }: UseAutocompleteOptions) {
     initialAutocompleteState,
   );
   const normalizedQuery = normalizeAutocompleteQuery(query);
+  // Scope the cache to this mounted input. Settings can change while there
+  // is no input mounted to hear the sync event.
+  const [autocompleteClient, setClient] = useState(makeAutocompleteClient);
+
+  // A changed provider preference must not keep serving the old provider's
+  // cached suggestions, in this tab or another one.
+  useEffect(() => {
+    const clearCache = () => {
+      autocompleteClient.clear();
+      dispatch({ type: "clear" });
+      setClient(makeAutocompleteClient());
+    };
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === SETTINGS_SYNC_STORAGE_KEY) {
+        clearCache();
+      }
+    };
+
+    window.addEventListener(SETTINGS_SYNC_EVENT, clearCache);
+    window.addEventListener("storage", handleStorage);
+
+    return () => {
+      window.removeEventListener(SETTINGS_SYNC_EVENT, clearCache);
+      window.removeEventListener("storage", handleStorage);
+    };
+  }, [autocompleteClient]);
 
   useEffect(() => {
     if (
       !enabled ||
+      isPrivateQuery(normalizedQuery) ||
       normalizedQuery.length < AUTOCOMPLETE_MIN_QUERY_LENGTH ||
       normalizedQuery.length > AUTOCOMPLETE_MAX_QUERY_LENGTH
     ) {
@@ -134,7 +168,7 @@ export function useAutocomplete({ enabled, query }: UseAutocompleteOptions) {
       controller.abort();
       window.clearTimeout(timeoutId);
     };
-  }, [enabled, normalizedQuery]);
+  }, [enabled, normalizedQuery, autocompleteClient]);
 
   const clearSuggestions = useCallback(() => {
     dispatch({ type: "clear" });

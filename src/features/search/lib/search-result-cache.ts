@@ -1,5 +1,6 @@
 import type { SearchResponse } from "@/features/search/types";
 import { rankResultsByEngineConsensus } from "./result-engines.ts";
+import { normalizeWebUrl } from "./safe-url.ts";
 
 type ResultReuseMode = "cache" | "fresh";
 
@@ -33,6 +34,7 @@ type SearchResultCacheOptions = {
 };
 
 export const SEARCH_CACHE_TTL_MS = 30 * 60 * 1000;
+const PARTIAL_CACHE_TTL_MS = 60_000;
 export const SEARCH_CACHE_MAX_ENTRIES = 20;
 export const SEARCH_CACHE_MAX_BYTES = 2 * 1024 * 1024;
 
@@ -64,6 +66,26 @@ function isValidIndexEntry(value: unknown): value is SearchCacheIndexEntry {
   );
 }
 
+function canReuse(data: SearchResponse) {
+  // Never persist a local command, total outage or degraded first page.
+  // Keep already loaded pages briefly if a single source later fails.
+  return (
+    !data.transient &&
+    (!data.providerFailures?.length ||
+      (data.page > 1 && data.results.length > 0))
+  );
+}
+function isExpired(entry: SearchCacheEntry, now: number, ttlMs: number) {
+  const age = now - entry.cachedAt;
+  return (
+    age < 0 ||
+    age >
+      (entry.data.providerFailures?.length
+        ? Math.min(ttlMs, PARTIAL_CACHE_TTL_MS)
+        : ttlMs)
+  );
+}
+
 function isValidCacheEntry(value: unknown): value is SearchCacheEntry {
   if (!value || typeof value !== "object") {
     return false;
@@ -78,11 +100,32 @@ function isValidCacheEntry(value: unknown): value is SearchCacheEntry {
     Number.isInteger(entry.data.page) &&
     entry.data.page > 0 &&
     Array.isArray(entry.data.results) &&
+    entry.data.results.every(
+      (result) =>
+        result &&
+        typeof result.id === "string" &&
+        typeof result.title === "string" &&
+        !!normalizeWebUrl(result.url) &&
+        (!result.thumbnailUrl || !!normalizeWebUrl(result.thumbnailUrl)) &&
+        (!result.imageUrl || !!normalizeWebUrl(result.imageUrl)) &&
+        (result.engine === undefined || typeof result.engine === "string") &&
+        (result.engines === undefined ||
+          (Array.isArray(result.engines) &&
+            result.engines.every((id: unknown) => typeof id === "string"))),
+    ) &&
     Array.isArray(entry.data.suggestions) &&
+    entry.data.suggestions.every((item) => typeof item === "string") &&
     Array.isArray(entry.data.answers) &&
+    entry.data.answers.every((item) => typeof item === "string") &&
     Array.isArray(entry.data.infoboxes) &&
     Array.isArray(entry.data.providerFailures) &&
-    entry.data.providerFailures.length === 0
+    entry.data.providerFailures.every(
+      (failure) =>
+        failure &&
+        typeof failure.engine === "string" &&
+        typeof failure.reason === "string",
+    ) &&
+    canReuse(entry.data)
   );
 }
 
@@ -205,7 +248,7 @@ export function createSearchResultCache({
     const currentTime = now();
 
     for (const [key, entry] of memoryCache) {
-      if (currentTime - entry.cachedAt > ttlMs) {
+      if (isExpired(entry, currentTime, ttlMs)) {
         memoryCache.delete(key);
         pendingKeys.add(key);
       }
@@ -358,7 +401,7 @@ export function createSearchResultCache({
 
     loadIndex();
 
-    if (data.providerFailures?.length) {
+    if (!canReuse(data)) {
       memoryCache.delete(key);
       pendingKeys.add(key);
       scheduleFlush();
@@ -415,7 +458,7 @@ export function createSearchResultCache({
       return undefined;
     }
 
-    if (now() - entry.cachedAt > ttlMs) {
+    if (isExpired(entry, now(), ttlMs)) {
       memoryCache.delete(key);
       pendingKeys.add(key);
       scheduleFlush();

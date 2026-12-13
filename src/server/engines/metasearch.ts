@@ -10,7 +10,6 @@ import {
   acceptLanguageFor,
   type EngineFetchOptions,
   engineFetch,
-  resetEngineClient,
 } from "./http.ts";
 import { type MergedResult, mergeRankedLists } from "./merge.ts";
 import { type EngineSelectors, getEngineSelectors } from "./selectors.ts";
@@ -22,6 +21,7 @@ import {
   type EngineId,
   EngineParseError,
   type EngineQuery,
+  type PageOffsets,
   type ParsedEnginePage,
 } from "./types.ts";
 
@@ -39,6 +39,7 @@ export type EngineRunStatus =
   | "timeout"
   | "error"
   | "parse-error"
+  | "busy"
   | "skipped";
 
 export type EngineRun = {
@@ -55,6 +56,8 @@ export type MetaSearchResult = {
   results: MergedResult[];
   suggestions: string[];
   hasMore: boolean;
+  nextEngines: EngineId[];
+  nextOffsets?: PageOffsets;
   engines: EngineRun[];
   /** True when no engine produced a usable response. */
   allFailed: boolean;
@@ -114,7 +117,7 @@ function createCacheKey(query: EngineQuery, engines: EngineId[]) {
     query.language ?? "",
     query.safeSearch,
     query.timeRange ?? "",
-    [...engines].sort(),
+    [...engines].sort().map((id) => [id, query.offsets?.[id] ?? null]),
   ]);
 }
 
@@ -158,9 +161,14 @@ export class MetaSearch {
   readonly #engines = new Map<EngineId, RegisteredEngine>();
   readonly #sessions = new Map<EngineId, unknown>();
   readonly #inflight = new Map<string, InflightSearch>();
+  readonly #providerFlights = new Map<string, Promise<EngineOutcome>>();
+  readonly #recentPages: LRUCache<
+    string,
+    { outcome: EngineOutcome; fetchedAt: number }
+  >;
   readonly #cache: LRUCache<string, CacheEntry>;
   readonly #fetch: FetchFn;
-  readonly #resetClient: (engine: EngineId) => void;
+  readonly #resetClient?: (engine: EngineId) => void;
   readonly #selectors: (engine: EngineId) => EngineSelectors;
   readonly #engineTimeoutMs: number;
   readonly #now: () => number;
@@ -172,11 +180,22 @@ export class MetaSearch {
       this.#sessions.set(engine.id, engine.createSession());
     }
 
-    this.#cache = new LRUCache({ max: config.cacheEntries ?? 500 });
+    this.#cache = new LRUCache({
+      max: config.cacheEntries ?? 500,
+      ttl: STALE_TTL_MS,
+      ttlAutopurge: true,
+    });
+    // Reuse pages briefly across overlapping engine selections without
+    // retaining the full HTML or creating an unbounded second result cache.
+    this.#recentPages = new LRUCache({
+      max: Math.min(128, config.cacheEntries ?? 128),
+      ttl: PARTIAL_FRESH_TTL_MS,
+      ttlAutopurge: true,
+    });
     this.#now = config.now ?? Date.now;
     this.health = config.health ?? new EngineHealth(this.#now);
     this.#fetch = config.fetch ?? engineFetch;
-    this.#resetClient = config.resetClient ?? resetEngineClient;
+    this.#resetClient = config.resetClient;
     this.#selectors = config.selectors ?? getEngineSelectors;
     this.#engineTimeoutMs = config.engineTimeoutMs ?? DEFAULT_ENGINE_TIMEOUT_MS;
   }
@@ -192,6 +211,7 @@ export class MetaSearch {
   selectEngines(requested?: EngineId[], page = 1): EngineId[] {
     const ids = (requested ?? this.engineIds).filter(
       (id, index, all) =>
+        this.#engines.has(id) &&
         all.indexOf(id) === index &&
         page <= (this.#engines.get(id)?.maxPage ?? Number.POSITIVE_INFINITY),
     );
@@ -236,7 +256,7 @@ export class MetaSearch {
       }
     }
 
-    const run = this.#run(key, query, engines);
+    const run = this.#run(key, query, engines, options.bypassCache);
     const { onFirstResults, signal } = options;
     if (onFirstResults) {
       // Each subscriber has its own cancellation state. A late joiner can
@@ -261,7 +281,12 @@ export class MetaSearch {
     };
   }
 
-  #run(key: string, query: EngineQuery, engines: EngineId[]) {
+  #run(
+    key: string,
+    query: EngineQuery,
+    engines: EngineId[],
+    bypassCache = false,
+  ) {
     const existing = this.#inflight.get(key);
 
     if (existing) {
@@ -269,7 +294,12 @@ export class MetaSearch {
     }
 
     const first = Promise.withResolvers<EngineOutcome | undefined>();
-    const promise = this.#execute(query, engines, first.resolve).finally(() => {
+    const promise = this.#execute(
+      query,
+      engines,
+      first.resolve,
+      bypassCache,
+    ).finally(() => {
       first.resolve(undefined);
       this.#inflight.delete(key);
     });
@@ -292,13 +322,53 @@ export class MetaSearch {
     query: EngineQuery,
     engines: EngineId[],
     publishFirst: (outcome: EngineOutcome) => void,
+    bypassCache: boolean,
   ): Promise<MetaSearchResult> {
     const started = this.#now();
     const counter = { requests: 0 };
     let pending = engines.length;
+    let oldest = started;
+    const requests = engines.map((id) => {
+      const key = createCacheKey(query, [id]);
+      const recent = bypassCache ? undefined : this.#recentPages.get(key);
+      const reusable =
+        recent && started - recent.fetchedAt < PARTIAL_FRESH_TTL_MS
+          ? recent
+          : undefined;
+      return {
+        id,
+        key,
+        recent: reusable,
+        available: this.health.available(id),
+      };
+    });
+    // Keep the last couple of tokens on each upstream from running out
+    // simultaneously. Under burst load, spend them on two sources per
+    // request, starting with those that have the most capacity remaining.
+    // Joining live requests and reusing results costs no tokens.
+    const eligible = requests.filter(
+      ({ available, recent, key }) =>
+        available > 0 && !recent && !this.#providerFlights.has(key),
+    );
+    const reserved = new Set(
+      eligible.length > 2 && eligible.every(({ available }) => available <= 2)
+        ? eligible
+            .sort((a, b) => b.available - a.available)
+            .slice(2)
+            .map(({ id }) => id)
+        : [],
+    );
     const outcomes = await Promise.all(
-      engines.map(async (id) => {
-        const outcome = await this.#runEngine(id, query, counter);
+      requests.map(async ({ id, key, recent }) => {
+        let outcome: EngineOutcome;
+        if (reserved.has(id)) {
+          outcome = { engine: id, status: "busy", reason: "local capacity" };
+        } else if (recent) {
+          oldest = Math.min(oldest, recent.fetchedAt);
+          outcome = { ...recent.outcome, latencyMs: 0 };
+        } else {
+          outcome = await this.#sharedEngineRun(key, id, query, counter);
+        }
         pending -= 1;
         if (pending > 0 && outcome.page?.results.length) publishFirst(outcome);
         return outcome;
@@ -311,15 +381,32 @@ export class MetaSearch {
         succeeded.flatMap((outcome) => outcome.page?.suggestions ?? []),
       ),
     ].slice(0, MAX_SUGGESTIONS);
+    const nextEngines = succeeded
+      .filter(
+        ({ engine, page }) =>
+          page?.hasMore &&
+          query.page < (this.#engines.get(engine)?.maxPage ?? Infinity),
+      )
+      .map(({ engine }) => engine);
+    const nextOffsets: PageOffsets = {};
+    for (const { engine, page } of succeeded) {
+      const offset = page?.nextOffset;
+      if (
+        nextEngines.includes(engine) &&
+        offset !== undefined &&
+        Number.isSafeInteger(offset) &&
+        offset > 0 &&
+        offset <= 100_000
+      )
+        nextOffsets[engine] = offset;
+    }
     const value: MetaSearchResult = {
       query,
       results,
       suggestions,
-      hasMore: succeeded.some(
-        ({ engine, page }) =>
-          page?.hasMore &&
-          query.page < (this.#engines.get(engine)?.maxPage ?? Infinity),
-      ),
+      hasMore: nextEngines.length > 0,
+      nextEngines,
+      nextOffsets: Object.keys(nextOffsets).length ? nextOffsets : undefined,
       engines: outcomes.map(({ page: _page, ...run }) => run),
       allFailed: succeeded.length === 0,
       cache: "miss",
@@ -330,7 +417,7 @@ export class MetaSearch {
     if (succeeded.length > 0) {
       this.#cache.set(createCacheKey(query, engines), {
         value,
-        storedAt: this.#now(),
+        storedAt: oldest,
         freshForMs:
           succeeded.length === outcomes.length
             ? FRESH_TTL_MS
@@ -339,6 +426,29 @@ export class MetaSearch {
     }
 
     return value;
+  }
+
+  #sharedEngineRun(
+    key: string,
+    id: EngineId,
+    query: EngineQuery,
+    counter: { requests: number },
+  ) {
+    const pending = this.#providerFlights.get(key);
+    if (pending) return pending;
+    const fetchedAt = this.#now();
+    const promise = this.#runEngine(id, query, counter)
+      .then((outcome) => {
+        if (outcome.page) {
+          this.#recentPages.set(key, { outcome, fetchedAt });
+        } else {
+          this.#recentPages.delete(key);
+        }
+        return outcome;
+      })
+      .finally(() => this.#providerFlights.delete(key));
+    this.#providerFlights.set(key, promise);
+    return promise;
   }
 
   async #runEngine(
@@ -357,7 +467,7 @@ export class MetaSearch {
     if (!admission.allowed) {
       return {
         engine: id,
-        status: "skipped",
+        status: admission.reason === "rate-limited" ? "busy" : "skipped",
         reason:
           admission.reason === "rate-limited"
             ? "local rate limit"
@@ -443,7 +553,7 @@ export class MetaSearch {
             signal,
           )
         : engine.parse(response.body, query, ctx);
-      engine.updateSession?.(response, query, ctx);
+      engine.updateSession?.(response, query, ctx, page);
       const latencyMs = Math.round(performance.now() - started);
       this.health.recordSuccess(id, latencyMs, admission.ticket);
 
@@ -466,11 +576,9 @@ export class MetaSearch {
           error.signal.kind,
         );
 
-        // Start the next probe with fresh cookies and connections (once per
-        // ban, not again for every request that was already in flight).
-        if (applied) {
-          this.#resetClient(id);
-        }
+        // The shared HTTP pool belongs to every tab. Keep its connections
+        // intact when one tab backs off.
+        if (applied) this.#resetClient?.(id);
         return {
           engine: id,
           status: "blocked",

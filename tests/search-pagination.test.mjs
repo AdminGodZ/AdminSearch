@@ -2,10 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  consumeSearxResultPage,
-  createSearxPaginationState,
+  consumeResultPage,
+  createPaginationState,
 } from "../src/features/search/server/search-pagination.ts";
-import { normalizeUrlKey } from "../src/server/engines/url.ts";
 
 function createResults(start, count) {
   return Array.from({ length: count }, (_, index) => ({
@@ -24,16 +23,16 @@ test("continuation pagination never refetches previously consumed upstream pages
     fetchedPages.push(page);
 
     return {
-      number_of_results: 80,
+      totalAvailable: 80,
       results: createResults((page - 1) * 20 + 1, 20),
     };
   };
 
-  const first = await consumeSearxResultPage({
+  const first = await consumeResultPage({
     fetchPage,
     maxUpstreamPages: 12,
     resultsPerPage: 20,
-    state: createSearxPaginationState(),
+    state: createPaginationState(),
   });
 
   assert.deepEqual(
@@ -43,7 +42,7 @@ test("continuation pagination never refetches previously consumed upstream pages
   assert.deepEqual(fetchedPages, [1]);
   assert.equal(first.hasMore, true);
 
-  const second = await consumeSearxResultPage({
+  const second = await consumeResultPage({
     fetchPage,
     maxUpstreamPages: 12,
     resultsPerPage: 20,
@@ -57,7 +56,7 @@ test("continuation pagination never refetches previously consumed upstream pages
   assert.deepEqual(fetchedPages, [1, 2]);
   assert.equal(second.hasMore, true);
 
-  await consumeSearxResultPage({
+  await consumeResultPage({
     fetchPage,
     maxUpstreamPages: 12,
     resultsPerPage: 20,
@@ -73,15 +72,15 @@ test("advancing directly to a later UI page remains linear", async () => {
     fetchedPages.push(page);
 
     return {
-      number_of_results: 120,
+      totalAvailable: 120,
       results: createResults((page - 1) * 10 + 1, 10),
     };
   };
-  let state = createSearxPaginationState();
+  let state = createPaginationState();
   let page;
 
   for (let requestedPage = 1; requestedPage <= 3; requestedPage += 1) {
-    page = await consumeSearxResultPage({
+    page = await consumeResultPage({
       fetchPage,
       maxUpstreamPages: 12,
       resultsPerPage: 10,
@@ -98,20 +97,20 @@ test("advancing directly to a later UI page remains linear", async () => {
 });
 
 test("consuming a page does not mutate the cursor state used by retries", async () => {
-  const initialState = createSearxPaginationState();
+  const initialState = createPaginationState();
   const snapshot = structuredClone(initialState);
   const fetchPage = async (page) => ({
-    number_of_results: 40,
+    totalAvailable: 40,
     results: createResults((page - 1) * 20 + 1, 20),
   });
 
-  const firstAttempt = await consumeSearxResultPage({
+  const firstAttempt = await consumeResultPage({
     fetchPage,
     maxUpstreamPages: 12,
     resultsPerPage: 20,
     state: initialState,
   });
-  const retry = await consumeSearxResultPage({
+  const retry = await consumeResultPage({
     fetchPage,
     maxUpstreamPages: 12,
     resultsPerPage: 20,
@@ -124,23 +123,23 @@ test("consuming a page does not mutate the cursor state used by retries", async 
 });
 
 test("unresponsive engine metadata is retained when an upstream page is empty", async () => {
-  const page = await consumeSearxResultPage({
+  const page = await consumeResultPage({
     fetchPage: async () => ({
       results: [],
-      unresponsive_engines: [
-        ["duckduckgo", "CAPTCHA"],
-        ["brave", "Too many requests"],
+      providerFailures: [
+        { engine: "duckduckgo", reason: "CAPTCHA" },
+        { engine: "brave", reason: "Too many requests" },
       ],
     }),
     maxUpstreamPages: 12,
     resultsPerPage: 20,
-    state: createSearxPaginationState(),
+    state: createPaginationState(),
   });
 
   assert.deepEqual(page.results, []);
-  assert.deepEqual(page.unresponsiveEngines, [
-    ["duckduckgo", "CAPTCHA"],
-    ["brave", "Too many requests"],
+  assert.deepEqual(page.providerFailures, [
+    { engine: "duckduckgo", reason: "CAPTCHA" },
+    { engine: "brave", reason: "Too many requests" },
   ]);
   assert.equal(page.hasMore, false);
 });
@@ -161,13 +160,13 @@ test("duplicate-only upstream pages do not hide unique results on later pages", 
     };
   };
 
-  const first = await consumeSearxResultPage({
+  const first = await consumeResultPage({
     fetchPage,
     maxUpstreamPages: 4,
     resultsPerPage: 2,
-    state: createSearxPaginationState(),
+    state: createPaginationState(),
   });
-  const second = await consumeSearxResultPage({
+  const second = await consumeResultPage({
     fetchPage,
     maxUpstreamPages: 4,
     resultsPerPage: 2,
@@ -189,14 +188,14 @@ test("one-fetch pages retain overflow for video-style continuations", async () =
       results: createResults((page - 1) * 15 + 1, 15),
     };
   };
-  const first = await consumeSearxResultPage({
+  const first = await consumeResultPage({
     fetchPage,
     maxPageFetches: 1,
     maxUpstreamPages: 12,
     resultsPerPage: 10,
-    state: createSearxPaginationState(),
+    state: createPaginationState(),
   });
-  const second = await consumeSearxResultPage({
+  const second = await consumeResultPage({
     fetchPage,
     maxPageFetches: 1,
     maxUpstreamPages: 12,
@@ -223,14 +222,14 @@ for (const resultsPerPage of [20, 40]) {
       fetchedPages.push(page);
 
       return {
-        number_of_results: resultsPerPage * 12,
+        totalAvailable: resultsPerPage * 12,
         results: createResults((page - 1) * resultsPerPage + 1, resultsPerPage),
       };
     };
-    let state = createSearxPaginationState();
+    let state = createPaginationState();
 
     for (let clientPage = 1; clientPage <= 12; clientPage += 1) {
-      const page = await consumeSearxResultPage({
+      const page = await consumeResultPage({
         fetchPage,
         maxUpstreamPages: 12,
         resultsPerPage,
@@ -258,11 +257,11 @@ test("an exhausted upstream page stops pagination after its results", async () =
     return { results: createResults(1, 3), exhausted: true };
   };
 
-  const consumed = await consumeSearxResultPage({
+  const consumed = await consumeResultPage({
     fetchPage,
     maxUpstreamPages: 12,
     resultsPerPage: 10,
-    state: createSearxPaginationState(),
+    state: createPaginationState(),
   });
 
   assert.deepEqual(fetchedPages, [1]);
@@ -275,15 +274,15 @@ test("buffered results from an exhausted page are still served on later pages", 
     results: createResults(1, 13),
     exhausted: true,
   });
-  const first = await consumeSearxResultPage({
+  const first = await consumeResultPage({
     fetchPage,
     maxUpstreamPages: 12,
     resultsPerPage: 10,
-    state: createSearxPaginationState(),
+    state: createPaginationState(),
   });
 
   assert.equal(first.hasMore, true);
-  const second = await consumeSearxResultPage({
+  const second = await consumeResultPage({
     fetchPage: async () => {
       throw new Error("must not fetch again");
     },
@@ -295,34 +294,31 @@ test("buffered results from an exhausted page are still served on later pages", 
   assert.equal(second.hasMore, false);
 });
 
-test("dedupe_key deduplicates differently spelled URLs across upstream pages", async () => {
+test("normalized URLs deduplicate differently spelled links across upstream pages", async () => {
   const pages = {
     1: [
       {
         title: "Learn",
         url: "https://www.example.test/learn",
-        dedupe_key: "example.test/learn",
       },
     ],
     2: [
       {
         title: "Learn",
         url: "https://example.test/learn/",
-        dedupe_key: "example.test/learn",
       },
       {
         title: "Other",
         url: "https://example.test/other",
-        dedupe_key: "example.test/other",
       },
     ],
   };
-  const consumed = await consumeSearxResultPage({
+  const consumed = await consumeResultPage({
     fetchPage: async (page) => ({ results: pages[page] ?? [] }),
     maxPageFetches: 2,
     maxUpstreamPages: 12,
     resultsPerPage: 10,
-    state: createSearxPaginationState(),
+    state: createPaginationState(),
   });
 
   assert.deepEqual(
@@ -331,7 +327,7 @@ test("dedupe_key deduplicates differently spelled URLs across upstream pages", a
   );
 });
 
-test("web pagination uses the same URL keys across native and fallback pages", async () => {
+test("web pagination ignores tracking fields across native pages", async () => {
   const pages = [
     [{ url: "https://www.example.test/learn" }],
     [
@@ -340,14 +336,13 @@ test("web pagination uses the same URL keys across native and fallback pages", a
     ],
   ];
   const consume = (state) =>
-    consumeSearxResultPage({
+    consumeResultPage({
       state,
       fetchPage: async (page) => ({ results: pages[page - 1] }),
-      resultKey: normalizeUrlKey,
       maxUpstreamPages: 2,
       resultsPerPage: 1,
     });
-  const first = await consume(createSearxPaginationState());
+  const first = await consume(createPaginationState());
   const next = await consume(first.state);
   assert.equal(next.results[0].url, "https://example.test/other");
   assert.equal(next.hasMore, false);
@@ -355,8 +350,8 @@ test("web pagination uses the same URL keys across native and fallback pages", a
 
 test("an entirely unusable upstream response does not trigger a fetch loop", async () => {
   const pages = [];
-  const result = await consumeSearxResultPage({
-    state: createSearxPaginationState(),
+  const result = await consumeResultPage({
+    state: createPaginationState(),
     fetchPage: async (page) => {
       pages.push(page);
       return { results: [null, {}] };
@@ -369,24 +364,71 @@ test("an entirely unusable upstream response does not trigger a fetch loop", asy
 });
 
 test("malformed and unusable results never displace working links", async () => {
-  const page = await consumeSearxResultPage({
+  const page = await consumeResultPage({
     fetchPage: async () => ({
       results: [
         null,
         [],
         { title: "No URL" },
         { url: "file:///missing" },
-        { img_src: "https://image.test/1" },
+        {
+          url: "https://example.test/article",
+          imageUrl: "https://image.test/1",
+        },
         ...createResults(2, 2),
       ],
       exhausted: true,
     }),
     maxUpstreamPages: 2,
     resultsPerPage: 2,
-    state: createSearxPaginationState(),
+    state: createPaginationState(),
   });
-  assert.equal(page.results[0].img_src, "https://image.test/1");
+  assert.equal(page.results[0].imageUrl, "https://image.test/1");
   assert.equal(page.results[1].url, "https://example.test/2");
   assert.equal(page.state.seenResultCount, 3);
   assert.deepEqual(resultNumbers(page.state.bufferedResults), [3]);
+});
+
+test("a failed next provider page preserves its numeric position and delivers overflow", async () => {
+  const calls = [];
+  const fetchPage = async (page, engines, offsets) => {
+    calls.push({ page, engines, offsets });
+    if (page === 1)
+      return {
+        results: createResults(1, 29),
+        nextEngines: ["bing"],
+        nextOffsets: { bing: 30 },
+      };
+    if (calls.length === 2)
+      return {
+        retryable: true,
+        results: [],
+        providerFailures: [{ engine: "bing", reason: "timeout" }],
+      };
+    return { results: createResults(30, 20), exhausted: true };
+  };
+  const next = (state) =>
+    consumeResultPage({
+      state,
+      fetchPage,
+      maxPageFetches: 1,
+      maxUpstreamPages: 12,
+      resultsPerPage: 20,
+    });
+  const initial = await next(createPaginationState());
+  const overflow = await next(initial.state);
+  assert.equal(overflow.results.length, 9);
+  assert.equal(overflow.hasMore, true);
+  assert.deepEqual(overflow.providerFailures, [
+    { engine: "bing", reason: "timeout" },
+  ]);
+  const resumed = await next(overflow.state);
+  assert.equal(resumed.results.length, 20);
+  assert.equal(resumed.hasMore, false);
+  assert.deepEqual(calls[1], {
+    page: 2,
+    engines: ["bing"],
+    offsets: { bing: 30 },
+  });
+  assert.deepEqual(calls[1], calls[2]);
 });

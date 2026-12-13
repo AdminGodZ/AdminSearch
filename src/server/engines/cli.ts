@@ -5,7 +5,7 @@
 
 import { parseArgs } from "node:util";
 
-import { getImageSearch, getMetaSearch, isEngineId } from "./index.ts";
+import { getSearchEngines, isEngineId } from "./index.ts";
 import type { EngineId, SafeSearch, TimeRange } from "./types.ts";
 
 const { values, positionals } = parseArgs({
@@ -13,6 +13,8 @@ const { values, positionals } = parseArgs({
   options: {
     engines: { type: "string" },
     images: { type: "boolean", default: false },
+    videos: { type: "boolean", default: false },
+    news: { type: "boolean", default: false },
     page: { type: "string", default: "1" },
     lang: { type: "string" },
     safe: { type: "string", default: "1" },
@@ -24,9 +26,23 @@ const { values, positionals } = parseArgs({
 
 const query = positionals.join(" ").trim();
 
-if (!query) {
+const modes = (["images", "videos", "news"] as const).filter(
+  (tab) => values[tab],
+);
+const page = Number(values.page);
+const safe = Number(values.safe);
+if (
+  !query ||
+  query.length > 512 ||
+  modes.length > 1 ||
+  !Number.isInteger(page) ||
+  page < 1 ||
+  page > 12 ||
+  ![0, 1, 2].includes(safe) ||
+  (values.time && !["day", "week", "month", "year"].includes(values.time))
+) {
   console.error(
-    'usage: npm run engines -- "<query>" [--images] [--engines a,b] [--page n] [--lang de] [--safe 0|1|2] [--time day|week|month|year] [--json]',
+    'usage: npm run engines -- "<query>" [--images|--videos|--news] [--engines a,b] [--page n] [--lang de] [--safe 0|1|2] [--time day|week|month|year] [--json]',
   );
   process.exit(2);
 }
@@ -42,13 +58,13 @@ const engines = values.engines
     return true;
   });
 
-const metasearch = values.images ? getImageSearch() : getMetaSearch();
+const metasearch = getSearchEngines(modes[0] ?? "all");
 const result = await metasearch.search(
   {
     query,
-    page: Number(values.page) || 1,
+    page,
     language: values.lang,
-    safeSearch: Number(values.safe) as SafeSearch,
+    safeSearch: safe as SafeSearch,
     timeRange: values.time as TimeRange | undefined,
   },
   { engines },

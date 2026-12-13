@@ -5,7 +5,6 @@ export const GLOBAL_CLIENT_MESSAGE_NAMESPACES = [
   "Footer",
   "Header",
   "LanguageSelect",
-  "SearxngVersion",
   "ThemeToggle",
 ] as const;
 

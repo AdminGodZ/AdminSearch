@@ -1,35 +1,49 @@
 import { createHash, randomBytes } from "node:crypto";
+import { promisify } from "node:util";
+import { deflateRaw, inflateRaw } from "node:zlib";
+import { LRUCache } from "lru-cache";
 
 import { SEARCH_MAX_PAGE } from "@/features/search/lib/limits";
 import {
-  isSearxPaginationState,
-  type SearxPaginationState,
+  isPaginationState,
+  type PaginationState,
 } from "@/features/search/server/search-pagination";
 import { readIntegerEnv } from "@/server/env";
 import { getRedisClient } from "@/server/redis";
 
-const CURSOR_PREFIX = "search_v1_";
+const CURSOR_PREFIX = "search_v2_";
 const CURSOR_ID_PATTERN = /^[\w-]{24}$/u;
 const DEFAULT_TTL_MS = 5 * 60 * 1000;
 const DEFAULT_RETRY_TTL_MS = 60 * 1000;
 const DEFAULT_MEMORY_MAX_ENTRIES = 1_000;
-const MAX_SERIALIZED_STATE_BYTES = 256 * 1024;
-const REDIS_KEY_PREFIX = "adminsearch:search-continuation:v1:";
-
-type MemoryContinuationEntry = {
-  expiresAt: number;
-  serializedState: string;
-};
+// Keep large photo batches without blocking the event loop or retaining
+// their complete, uncompressed payload in Redis and the in-process cache.
+const COMPRESS_AT_BYTES = 16 * 1024;
+const MAX_RAW_BYTES = 8 * 1024 * 1024;
+const MAX_SERIALIZED_STATE_BYTES = 2 * 1024 * 1024;
+const compress = promisify(deflateRaw);
+const expand = promisify(inflateRaw);
+const REDIS_KEY_PREFIX = "adminsearch:search-continuation:v2:";
 
 export type SearchContinuationState = {
   version: 1;
   fingerprint: string;
   nextClientPage: number;
-  pagination: SearxPaginationState;
-  videoEngineData?: Record<string, Record<string, string>>;
+  pagination: PaginationState;
 };
 
-const memoryContinuations = new Map<string, MemoryContinuationEntry>();
+// The initial HTML and JSON route can load separate copies of this module.
+const storeKey = Symbol.for("adminsearch.continuations.v2");
+const stores = globalThis as typeof globalThis & {
+  [storeKey]?: LRUCache<string, string>;
+};
+stores[storeKey] ??= new LRUCache<string, string>({
+  max: getMemoryMaxEntries(),
+  maxSize: 48 * 1024 * 1024,
+  sizeCalculation: (value) => Buffer.byteLength(value),
+  ttlAutopurge: true,
+});
+const memoryContinuations = stores[storeKey];
 
 function getContinuationTtlMs() {
   return readIntegerEnv("SEARCH_CONTINUATION_TTL_MS", DEFAULT_TTL_MS, {
@@ -77,71 +91,34 @@ function isSearchContinuationState(
     Number.isInteger(state.nextClientPage) &&
     Number(state.nextClientPage) >= 2 &&
     Number(state.nextClientPage) <= SEARCH_MAX_PAGE &&
-    isSearxPaginationState(state.pagination) &&
-    state.pagination.nextUpstreamPage <= SEARCH_MAX_PAGE + 1 &&
-    (state.videoEngineData === undefined ||
-      isStoredVideoEngineData(state.videoEngineData))
+    isPaginationState(state.pagination) &&
+    state.pagination.nextUpstreamPage <= SEARCH_MAX_PAGE + 1
   );
 }
 
-function isStoredVideoEngineData(value: unknown) {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    return false;
-  }
-
-  const engines = Object.entries(value);
-
-  return (
-    engines.length <= 50 &&
-    engines.every(([engine, rawValues]) => {
-      if (
-        engine.length > 128 ||
-        !rawValues ||
-        typeof rawValues !== "object" ||
-        Array.isArray(rawValues)
-      ) {
-        return false;
-      }
-
-      const values = Object.entries(rawValues);
-
-      return (
-        values.length <= 50 &&
-        values.every(
-          ([key, rawValue]) =>
-            key.length <= 128 &&
-            typeof rawValue === "string" &&
-            rawValue.length <= 4_096,
-        )
-      );
-    })
-  );
+async function serializeState(state: SearchContinuationState) {
+  if (!isSearchContinuationState(state)) return undefined;
+  const raw = JSON.stringify(state);
+  const length = Buffer.byteLength(raw);
+  if (length > MAX_RAW_BYTES) return undefined;
+  if (length < COMPRESS_AT_BYTES) return raw;
+  const compressed = await compress(raw, { level: 1 });
+  const encoded = `z.${compressed.toString("base64")}`;
+  return encoded.length <= MAX_SERIALIZED_STATE_BYTES ? encoded : undefined;
 }
 
-function serializeState(state: SearchContinuationState) {
-  if (!isSearchContinuationState(state)) {
+async function parseState(serialized: string) {
+  if (Buffer.byteLength(serialized) > MAX_SERIALIZED_STATE_BYTES)
     return undefined;
-  }
-
   try {
-    const serializedState = JSON.stringify(state);
-
-    return Buffer.byteLength(serializedState, "utf8") <=
-      MAX_SERIALIZED_STATE_BYTES
-      ? serializedState
-      : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-function parseState(serializedState: string) {
-  if (Buffer.byteLength(serializedState, "utf8") > MAX_SERIALIZED_STATE_BYTES) {
-    return undefined;
-  }
-
-  try {
-    const value: unknown = JSON.parse(serializedState);
+    const raw = serialized.startsWith("z.")
+      ? (
+          await expand(Buffer.from(serialized.slice(2), "base64"), {
+            maxOutputLength: MAX_RAW_BYTES,
+          })
+        ).toString("utf8")
+      : serialized;
+    const value: unknown = JSON.parse(raw);
     return isSearchContinuationState(value) ? value : undefined;
   } catch {
     return undefined;
@@ -161,44 +138,6 @@ function toRedisKey(id: string) {
   return `${REDIS_KEY_PREFIX}${id}`;
 }
 
-function pruneMemoryContinuations(now = Date.now()) {
-  for (const [key, entry] of memoryContinuations) {
-    if (entry.expiresAt <= now) {
-      memoryContinuations.delete(key);
-    }
-  }
-
-  const maximumEntries = getMemoryMaxEntries();
-
-  while (memoryContinuations.size > maximumEntries) {
-    const oldest = memoryContinuations.keys().next();
-
-    if (oldest.done) {
-      break;
-    }
-
-    memoryContinuations.delete(oldest.value);
-  }
-}
-
-function readMemoryContinuation(key: string) {
-  const entry = memoryContinuations.get(key);
-
-  if (!entry) {
-    return undefined;
-  }
-
-  if (entry.expiresAt <= Date.now()) {
-    memoryContinuations.delete(key);
-    return undefined;
-  }
-
-  memoryContinuations.delete(key);
-  memoryContinuations.set(key, entry);
-
-  return parseState(entry.serializedState);
-}
-
 export function createSearchContinuationFingerprint(value: unknown) {
   return createHash("sha256")
     .update(JSON.stringify(value) ?? "null")
@@ -206,7 +145,7 @@ export function createSearchContinuationFingerprint(value: unknown) {
 }
 
 export async function saveSearchContinuation(state: SearchContinuationState) {
-  const serializedState = serializeState(state);
+  const serializedState = await serializeState(state);
 
   if (!serializedState) {
     return undefined;
@@ -227,11 +166,7 @@ export async function saveSearchContinuation(state: SearchContinuationState) {
     }
   }
 
-  memoryContinuations.set(key, {
-    expiresAt: Date.now() + ttlMs,
-    serializedState,
-  });
-  pruneMemoryContinuations();
+  memoryContinuations.set(key, serializedState, { ttl: ttlMs });
 
   return cursor;
 }
@@ -244,10 +179,10 @@ export async function loadSearchContinuation(cursor: string) {
   }
 
   const key = toRedisKey(id);
-  const memoryState = readMemoryContinuation(key);
+  const memoryState = memoryContinuations.get(key);
 
   if (memoryState) {
-    return memoryState;
+    return parseState(memoryState);
   }
 
   const redis = getRedisClient(getContinuationRedisUrl());
@@ -276,10 +211,9 @@ export async function shortenSearchContinuation(cursor: string) {
   const memoryEntry = memoryContinuations.get(key);
 
   if (memoryEntry) {
-    memoryEntry.expiresAt = Math.min(
-      memoryEntry.expiresAt,
-      Date.now() + retryTtlMs,
-    );
+    if (memoryContinuations.getRemainingTTL(key) > retryTtlMs) {
+      memoryContinuations.set(key, memoryEntry, { ttl: retryTtlMs });
+    }
     return;
   }
 

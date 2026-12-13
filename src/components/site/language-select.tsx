@@ -105,12 +105,17 @@ export function LanguageSelect({ className }: LanguageSelectProps) {
         variant="chrome"
         size="header"
         className={cn(
-          "w-auto min-w-0 cursor-pointer justify-center gap-2 border bg-clip-padding pl-4 pr-3 text-sm font-normal *:data-[slot=select-value]:flex-none",
+          "w-auto min-w-0 cursor-pointer justify-center gap-1 border bg-clip-padding px-2 sm:gap-2 sm:pl-4 sm:pr-3 text-sm font-normal *:data-[slot=select-value]:flex-none",
           className,
         )}
         aria-label={t("label")}
       >
-        <SelectValue>{common(`languages.${language}`)}</SelectValue>
+        <SelectValue>
+          <span className="sm:hidden">{language.toUpperCase()}</span>
+          <span className="hidden sm:inline">
+            {common(`languages.${language}`)}
+          </span>
+        </SelectValue>
       </SelectTrigger>
       <SelectContent position="popper" align="center" className="min-w-28 p-1">
         <SelectGroup className="p-0">

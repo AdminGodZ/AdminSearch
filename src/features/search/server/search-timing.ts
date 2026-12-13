@@ -1,3 +1,5 @@
+import type { MetaSearchResult } from "@/server/engines/metasearch";
+
 type SearchTimingPhase =
   | "prepare"
   | "rate-limit"
@@ -20,6 +22,7 @@ export function createSearchTiming(now: Now = () => performance.now()) {
   const phaseDurations = new Map<SearchTimingPhase, number>();
   let serviceDurationMs: number | undefined;
   let upstreamRequestCount = 0;
+  const providerMetrics: string[] = [];
 
   function addPhaseDuration(phase: SearchTimingPhase, durationMs: number) {
     phaseDurations.set(
@@ -77,6 +80,21 @@ export function createSearchTiming(now: Now = () => performance.now()) {
     upstreamRequestCount += 1;
   }
 
+  // Engine IDs and statuses are closed sets. Never expose request URLs,
+  // upstream error messages, input strings or headers.
+  function recordEnginePage(page: MetaSearchResult) {
+    upstreamRequestCount += page.requestCount;
+    if (page.cache !== "miss") {
+      providerMetrics.push(`results-cache;desc="${page.cache}"`);
+      return;
+    }
+    for (const run of page.engines) {
+      providerMetrics.push(
+        `engine-${run.engine};dur=${formatDuration(run.latencyMs ?? 0)};desc="${run.status} ${run.resultCount ?? 0}"`,
+      );
+    }
+  }
+
   function toServerTiming() {
     const metrics: string[] = [];
 
@@ -100,7 +118,7 @@ export function createSearchTiming(now: Now = () => performance.now()) {
       );
     }
 
-    return metrics.join(", ");
+    return [...metrics, ...providerMetrics].join(", ");
   }
 
   return {
@@ -109,6 +127,7 @@ export function createSearchTiming(now: Now = () => performance.now()) {
     measureAsync,
     measureSync,
     recordUpstreamRequest,
+    recordEnginePage,
     toServerTiming,
   };
 }

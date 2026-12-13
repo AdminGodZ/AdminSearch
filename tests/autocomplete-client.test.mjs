@@ -224,3 +224,28 @@ test("an already-canceled autocomplete consumer does not start a request", async
   );
   assert.equal(requestCount, 0);
 });
+
+test("clearing the client drops cached and in-flight suggestions", async () => {
+  const pending = [];
+  const client = createTestAutocompleteClient({
+    fetcher: () => new Promise((resolve) => pending.push(resolve)),
+  });
+
+  const first = client.requestSuggestions("privacy");
+  pending[0](Response.json({ suggestions: ["old provider"] }));
+  assert.deepEqual(await first, ["old provider"]);
+  assert.deepEqual(client.getCachedSuggestions("privacy"), ["old provider"]);
+
+  const inFlight = client.requestSuggestions("tracking");
+  client.clear();
+  assert.equal(client.getCachedSuggestions("privacy"), undefined);
+
+  const fresh = client.requestSuggestions("tracking");
+  assert.equal(pending.length, 3, "a cleared in-flight request is not reused");
+  pending[1](Response.json({ suggestions: ["stale"] }));
+  assert.deepEqual(await inFlight, ["stale"]);
+  assert.equal(client.getCachedSuggestions("tracking"), undefined);
+  pending[2](Response.json({ suggestions: ["new provider"] }));
+  assert.deepEqual(await fresh, ["new provider"]);
+  assert.deepEqual(client.getCachedSuggestions("tracking"), ["new provider"]);
+});

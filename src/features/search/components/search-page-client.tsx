@@ -19,13 +19,12 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Filters } from "@/features/search/components/filters";
+import { ImagePreviewRoot } from "@/features/search/components/image-grid";
 import { instantAnswerCardClassName } from "@/features/search/components/instant-answer-card-style";
 import { ResultList } from "@/features/search/components/result-list";
 import { SearchForm } from "@/features/search/components/search-form";
-import { SearchInfoboxCard } from "@/features/search/components/search-infobox-card";
 import { SearchTabs } from "@/features/search/components/search-tabs";
 import { useSearchResults } from "@/features/search/components/use-search-results";
-import { looksLikeCalculatorExpression } from "@/features/search/lib/calculator-query";
 import { formatEngineName } from "@/features/search/lib/result-engines";
 import {
   buildHref,
@@ -35,10 +34,10 @@ import {
 import type {
   InitialSearchResult,
   SearchPreview,
-  SearchResponse,
   SearchTab,
 } from "@/features/search/types";
 import {
+  getEngineGroupForTab,
   getSearchInterfacePreferences,
   type PersistedPreferences,
   type SearchInterfacePreferences,
@@ -59,7 +58,8 @@ const resultSkeletonKeys = Array.from(
 const panelCardClassName = "rounded-[28px]";
 const emptyResultsCardClassName =
   "rounded-[28px] border border-[var(--surface-panel-border)] bg-[var(--surface-panel)] ring-0 shadow-none";
-const searchHeaderColumns = "lg:grid-cols-[108px_725px_minmax(0,1fr)]";
+const searchHeaderColumns =
+  "lg:grid-cols-[162px_minmax(0,725px)_minmax(max-content,1fr)]";
 const searchContentColumns = "lg:grid-cols-[182px_minmax(0,1fr)]";
 
 function LoadingResults({
@@ -246,43 +246,13 @@ function SearchAnswers({ answers }: { answers: string[] }) {
         {answers.map((answer) => (
           <p
             key={answer}
-            className="text-base leading-6 text-[var(--text-body)]"
+            className="text-base leading-6 wrap-anywhere text-[var(--text-body)]"
           >
             {answer}
           </p>
         ))}
       </CardContent>
     </Card>
-  );
-}
-
-function SearchSidebar({
-  data,
-  openInNewTab,
-  pathname,
-  searchParams,
-}: {
-  data: SearchResponse;
-  openInNewTab: boolean;
-  pathname: string;
-  searchParams: ReturnType<typeof useSearchParams>;
-}) {
-  if (!data.infoboxes.length) {
-    return null;
-  }
-
-  return (
-    <aside className="space-y-5">
-      {data.infoboxes.map((infobox) => (
-        <SearchInfoboxCard
-          key={infobox.id}
-          infobox={infobox}
-          openInNewTab={openInNewTab}
-          pathname={pathname}
-          searchParams={searchParams}
-        />
-      ))}
-    </aside>
   );
 }
 
@@ -300,27 +270,18 @@ function SearchPageHeader({
       <div className="w-full">
         <div
           className={cn(
-            "relative flex flex-col gap-5 lg:grid lg:items-center lg:gap-x-5 lg:gap-y-0",
+            "flex flex-wrap items-center justify-between gap-x-1 gap-y-4 lg:grid lg:gap-x-5 lg:gap-y-0",
             searchHeaderColumns,
           )}
         >
           <Link
             href="/"
-            className="inline-flex h-12 items-center text-[24px] leading-none font-semibold tracking-tight text-foreground select-none sm:h-14 sm:text-[26px] lg:hidden"
+            className="inline-flex h-12 items-center text-[18px] leading-none font-semibold tracking-tight text-foreground select-none min-[360px]:text-[22px] sm:h-14 sm:text-[26px] lg:-ml-2.5"
           >
             AdminSearch
           </Link>
-
-          <Link
-            href="/"
-            className="hidden lg:inline-flex lg:absolute lg:top-1/2 lg:-left-2.5 lg:h-14 lg:-translate-y-1/2 lg:items-center lg:text-[26px] lg:leading-none lg:font-semibold lg:tracking-tight lg:text-foreground lg:select-none"
-          >
-            AdminSearch
-          </Link>
-
-          <div className="hidden lg:block" />
-
-          <div className="min-w-0 w-full max-w-full lg:ml-[50px] lg:w-[725px]">
+          <Header className="w-auto lg:order-last lg:justify-self-end" />
+          <div className="min-w-0 w-full">
             <SearchForm
               defaultQuery={currentQuery}
               tab={currentTab}
@@ -331,14 +292,12 @@ function SearchPageHeader({
               placeholder={t("searchPlaceholder")}
             />
           </div>
-
-          <Header className="hidden lg:flex lg:w-auto lg:justify-self-end" />
         </div>
 
         <div className="mt-5 w-full">
           <div
             className={cn(
-              "grid gap-3 lg:gap-x-5 lg:gap-y-0",
+              "grid grid-cols-1 gap-3 lg:gap-x-5 lg:gap-y-0",
               searchContentColumns,
             )}
           >
@@ -397,11 +356,13 @@ function SearchResultsLoadingFallback({
 }
 
 /** A read-only first batch. Only the final page owns the cursor and cache. */
-function FirstWebResults({
+function FirstResults({
+  currentTab,
   previewPromise,
   requestKey,
   interfacePreferences,
 }: {
+  currentTab: SearchTab;
   previewPromise: Promise<SearchPreview | null>;
   requestKey: string;
   interfacePreferences: SearchInterfacePreferences;
@@ -409,23 +370,31 @@ function FirstWebResults({
   const t = useTranslations("Search");
   const preview = use(previewPromise);
   if (!preview || preview.requestKey !== requestKey) {
-    return <SearchResultsLoadingFallback currentTab="all" />;
+    return <SearchResultsLoadingFallback currentTab={currentTab} />;
   }
 
   return (
     <div
-      className={cn("grid w-full gap-7 lg:gap-x-5", searchContentColumns)}
+      className={cn(
+        "grid w-full gap-7 lg:gap-x-5",
+        currentTab !== "images" && searchContentColumns,
+      )}
       aria-busy="true"
       data-search-preview=""
     >
-      <div className="hidden lg:block" />
-      <div className="min-w-0 max-w-[655px] space-y-5">
+      {currentTab !== "images" ? <div className="hidden lg:block" /> : null}
+      <div
+        className={cn(
+          "min-w-0 space-y-5",
+          currentTab !== "images" && "max-w-[655px]",
+        )}
+      >
         <p className="text-sm text-[var(--text-soft-alt)]" role="status">
           {t("loadingMoreSources")}
         </p>
         <ResultList
           {...interfacePreferences}
-          tab="all"
+          tab={currentTab}
           results={preview.results}
         />
       </div>
@@ -434,13 +403,11 @@ function FirstWebResults({
 }
 
 function SearchResultsSection({
-  calculatorAnswer,
   currentQuery,
   currentTab,
   interfacePreferences,
   searchResults,
 }: {
-  calculatorAnswer?: string;
   currentQuery: string;
   currentTab: SearchTab;
   interfacePreferences: SearchInterfacePreferences;
@@ -459,6 +426,7 @@ function SearchResultsSection({
     state,
   } = searchResults;
   const hasResults = Boolean(activeData?.results.length);
+  const noEngines = activeData?.noEngines === true;
   const providerFailures = activeData?.providerFailures ?? [];
   const providerNames = useMemo(() => {
     const names: string[] = [];
@@ -478,14 +446,7 @@ function SearchResultsSection({
     return names;
   }, [activeData?.providerFailures]);
   const providerNameList = providerNames.join(", ");
-  const visibleAnswers = useMemo(
-    () =>
-      [...new Set([calculatorAnswer, ...(activeData?.answers ?? [])])].filter(
-        (answer): answer is string => Boolean(answer),
-      ),
-    [activeData?.answers, calculatorAnswer],
-  );
-  const hasSidebarContent = Boolean(activeData?.infoboxes.length);
+  const visibleAnswers = activeData?.answers ?? [];
   const hasProviderFailures = providerFailures.length > 0;
   const showLoadingFallback =
     currentQuery &&
@@ -535,7 +496,7 @@ function SearchResultsSection({
             currentTab === "images" && "overflow-x-hidden",
           )}
         >
-          {activeData ? (
+          {activeData && (hasResults || !visibleAnswers.length) ? (
             <p
               className={cn(
                 "text-sm text-[var(--text-soft-alt)]",
@@ -550,191 +511,198 @@ function SearchResultsSection({
             <div className={cn("space-y-4", resultsSectionClass)}>
               <ImageSuggestionStrip
                 suggestions={visibleImageSuggestions}
-                thumbnails={(activeData?.results ?? [])
-                  .slice(0, 16)
-                  .map((result) => result.thumbnailUrl)}
+                thumbnails={
+                  interfacePreferences.showThumbnails
+                    ? (activeData?.results ?? [])
+                        .slice(0, 16)
+                        .map((result) => result.thumbnailUrl)
+                    : []
+                }
                 pathname={pathname}
                 searchParams={searchParams}
               />
             </div>
           ) : null}
 
-          <div
-            className={cn(
-              "grid items-start gap-7",
-              hasSidebarContent &&
-                currentTab !== "images" &&
-                "xl:grid-cols-[minmax(0,882px)_minmax(320px,418px)]",
-            )}
-          >
-            <div className="space-y-7 min-w-0">
-              {visibleAnswers.length ? (
-                <div className={resultsSectionClass}>
-                  <SearchAnswers answers={visibleAnswers} />
-                </div>
-              ) : null}
+          <div className="space-y-7 min-w-0">
+            {visibleAnswers.length ? (
+              <div className={resultsSectionClass}>
+                <SearchAnswers answers={visibleAnswers} />
+              </div>
+            ) : null}
 
-              {state.status === "error" ? (
-                <Card
-                  className={cn(
-                    "rounded-[28px] border-destructive/20 bg-destructive/5 shadow-[0_1px_2px_rgba(28,31,38,0.04)]",
-                    resultsSectionClass,
-                  )}
-                >
-                  <CardContent className="flex items-start gap-3 p-6">
-                    <AlertTriangle className="mt-0.5 size-4 text-destructive" />
-                    <div className="space-y-1">
-                      <p className="font-medium text-destructive">
-                        {t("errorTitle")}
-                      </p>
-                      <p className="text-sm leading-6 text-muted-foreground">
-                        {state.message}
-                      </p>
-                    </div>
-                  </CardContent>
-                </Card>
-              ) : null}
+            {state.status === "error" ? (
+              <Card
+                className={cn(
+                  "rounded-[28px] border-destructive/20 bg-destructive/5 shadow-[0_1px_2px_rgba(28,31,38,0.04)]",
+                  resultsSectionClass,
+                )}
+              >
+                <CardContent className="flex items-start gap-3 p-6">
+                  <AlertTriangle className="mt-0.5 size-4 text-destructive" />
+                  <div className="space-y-1">
+                    <p className="font-medium text-destructive">
+                      {t("errorTitle")}
+                    </p>
+                    <p className="text-sm leading-6 text-muted-foreground">
+                      {state.message}
+                    </p>
+                  </div>
+                </CardContent>
+              </Card>
+            ) : null}
 
-              {!currentQuery ? (
-                <Card
-                  variant="panel"
-                  className={cn("max-w-[882px]", panelCardClassName)}
-                >
-                  <CardContent className="flex flex-col items-start gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="space-y-2">
-                      <p className="text-xs text-[var(--text-soft)]">
-                        {t("readyTitle")}
-                      </p>
-                      <p className="max-w-xl text-sm leading-7 text-[var(--text-body)]">
-                        {t("readyDescription")}
-                      </p>
-                    </div>
-                    <Button asChild variant="brand" className="rounded-full">
-                      <Link
-                        href="/search?q=site%3Agithub.com+searxng+api&tab=all"
-                        prefetch={false}
-                      >
-                        {t("tryExample")}
-                      </Link>
-                    </Button>
-                  </CardContent>
-                </Card>
-              ) : showLoadingFallback ? (
-                <LoadingResults
-                  className={resultsSectionClass}
+            {!currentQuery ? (
+              <Card
+                variant="panel"
+                className={cn("max-w-[882px]", panelCardClassName)}
+              >
+                <CardContent className="flex flex-col items-start gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="space-y-2">
+                    <p className="text-xs text-[var(--text-soft)]">
+                      {t("readyTitle")}
+                    </p>
+                    <p className="max-w-xl text-sm leading-7 text-[var(--text-body)]">
+                      {t("readyDescription")}
+                    </p>
+                  </div>
+                  <Button asChild variant="brand" className="rounded-full">
+                    <Link
+                      href="/search?q=site%3Agithub.com+AdminSearch&tab=all"
+                      prefetch={false}
+                    >
+                      {t("tryExample")}
+                    </Link>
+                  </Button>
+                </CardContent>
+              </Card>
+            ) : showLoadingFallback ? (
+              <LoadingResults
+                className={resultsSectionClass}
+                tab={currentTab}
+              />
+            ) : null}
+
+            {activeData && hasResults ? (
+              <div className={resultsSectionClass}>
+                <ResultList
+                  compactDensity={interfacePreferences.compactDensity}
+                  faviconResolver={interfacePreferences.faviconResolver}
+                  openInNewTab={interfacePreferences.openInNewTab}
+                  showFavicons={interfacePreferences.showFavicons}
+                  showThumbnails={interfacePreferences.showThumbnails}
                   tab={currentTab}
+                  results={activeData.results}
+                  urlFormatting={interfacePreferences.urlFormatting}
                 />
-              ) : null}
+              </div>
+            ) : null}
 
-              {activeData && hasResults ? (
-                <div className={resultsSectionClass}>
-                  <ResultList
-                    compactDensity={interfacePreferences.compactDensity}
-                    faviconResolver={interfacePreferences.faviconResolver}
-                    openInNewTab={interfacePreferences.openInNewTab}
-                    showFavicons={interfacePreferences.showFavicons}
-                    showThumbnails={interfacePreferences.showThumbnails}
-                    tab={currentTab}
-                    results={activeData.results}
-                    urlFormatting={interfacePreferences.urlFormatting}
-                  />
-                </div>
-              ) : null}
-
-              {currentQuery &&
-              activeData &&
-              !hasResults &&
-              !visibleAnswers.length &&
-              !activeData.infoboxes.length ? (
-                <Card
-                  className={cn(
-                    hasProviderFailures
-                      ? "rounded-[28px] border-amber-500/20 bg-amber-500/5 shadow-none"
-                      : emptyResultsCardClassName,
-                    resultsSectionClass,
-                  )}
-                >
-                  <CardContent className="flex items-start gap-3 p-6">
-                    {hasProviderFailures ? (
-                      <AlertTriangle className="mt-1 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
-                    ) : null}
-                    <div className="space-y-3">
-                      <p className="font-medium">
-                        {hasProviderFailures
+            {currentQuery &&
+            activeData &&
+            !hasResults &&
+            !visibleAnswers.length ? (
+              <Card
+                className={cn(
+                  hasProviderFailures
+                    ? "rounded-[28px] border-amber-500/20 bg-amber-500/5 shadow-none"
+                    : emptyResultsCardClassName,
+                  resultsSectionClass,
+                )}
+              >
+                <CardContent className="flex items-start gap-3 p-6">
+                  {hasProviderFailures ? (
+                    <AlertTriangle className="mt-1 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                  ) : null}
+                  <div className="space-y-3">
+                    <p className="font-medium">
+                      {noEngines
+                        ? t("noEngines")
+                        : hasProviderFailures
                           ? t("providersUnavailable")
                           : t("noResults")}
-                      </p>
-                      <p className="text-sm leading-7 text-[var(--text-body)]">
-                        {hasProviderFailures
+                    </p>
+                    <p className="text-sm leading-7 text-[var(--text-body)]">
+                      {noEngines
+                        ? t("noEnginesDescription")
+                        : hasProviderFailures
                           ? t("providersUnavailableDescription")
                           : t("noResultsDescription")}
+                    </p>
+                    {hasProviderFailures ? (
+                      <p className="text-xs leading-6 text-[var(--text-soft-alt)]">
+                        {t("unavailableProviders", {
+                          providers: providerNameList,
+                        })}
                       </p>
-                      {hasProviderFailures ? (
-                        <p className="text-xs leading-6 text-[var(--text-soft-alt)]">
-                          {t("unavailableProviders", {
-                            providers: providerNameList,
-                          })}
-                        </p>
-                      ) : null}
-                    </div>
-                  </CardContent>
-                </Card>
-              ) : null}
+                    ) : null}
+                    {hasProviderFailures || noEngines ? (
+                      <Link
+                        href={`/settings?engines=${getEngineGroupForTab(currentTab)}`}
+                        className="inline-flex text-sm text-primary hover:underline"
+                      >
+                        {t("chooseEngines")}
+                      </Link>
+                    ) : null}
+                  </div>
+                </CardContent>
+              </Card>
+            ) : null}
 
-              {state.status === "load-more-error" ? (
-                <div
-                  role="alert"
-                  className={cn(
-                    "flex items-center justify-between gap-4 text-sm text-destructive",
-                    resultsSectionClass,
-                  )}
+            {state.status === "load-more-error" ? (
+              <div
+                role="alert"
+                className={cn(
+                  "flex items-center justify-between gap-4 text-sm text-destructive",
+                  resultsSectionClass,
+                )}
+              >
+                {state.message}
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={
+                    state.expired
+                      ? () =>
+                          window.location.assign(
+                            buildHref(pathname, searchParams, {
+                              page: null,
+                              cursor: null,
+                            }),
+                          )
+                      : handleLoadMore
+                  }
+                  disabled={isLoadingMore}
                 >
-                  {state.message}
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={handleLoadMore}
-                    disabled={isLoadingMore}
-                  >
-                    {t("retry")}
-                  </Button>
-                </div>
-              ) : canLoadMore ? (
-                <div
-                  ref={infiniteScrollSentinelRef}
-                  className={cn(
-                    "relative flex items-center",
-                    resultsSectionClass,
-                  )}
+                  {t(state.expired ? "refreshResults" : "retry")}
+                </Button>
+              </div>
+            ) : canLoadMore ? (
+              <div
+                ref={infiniteScrollSentinelRef}
+                className={cn(
+                  "relative flex items-center",
+                  resultsSectionClass,
+                )}
+              >
+                <Separator className="flex-1 bg-[var(--surface-separator)]" />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="mx-4 size-10 shrink-0 cursor-pointer rounded-full border-transparent bg-[var(--control-bg)] shadow-none hover:bg-[var(--control-hover)] dark:hover:bg-[var(--control-hover)] focus-visible:border-transparent focus-visible:bg-[var(--control-active)] dark:focus-visible:bg-[var(--control-active)] focus-visible:ring-0"
+                  onClick={handleLoadMore}
+                  disabled={isLoadingMore}
+                  aria-label={t("loadMore")}
                 >
-                  <Separator className="flex-1 bg-[var(--surface-separator)]" />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="mx-4 size-10 shrink-0 cursor-pointer rounded-full border-transparent bg-[var(--control-bg)] shadow-none hover:bg-[var(--control-hover)] dark:hover:bg-[var(--control-hover)] focus-visible:border-transparent focus-visible:bg-[var(--control-active)] dark:focus-visible:bg-[var(--control-active)] focus-visible:ring-0"
-                    onClick={handleLoadMore}
-                    disabled={isLoadingMore}
-                    aria-label={t("loadMore")}
-                  >
-                    {isLoadingMore ? (
-                      <DashRing className="size-5 text-foreground" />
-                    ) : (
-                      <ChevronDown className="size-5" />
-                    )}
-                  </Button>
-                  <Separator className="flex-1 bg-[var(--surface-separator)]" />
-                </div>
-              ) : null}
-            </div>
-
-            {activeData && currentTab !== "images" ? (
-              <SearchSidebar
-                data={activeData}
-                openInNewTab={interfacePreferences.openInNewTab}
-                pathname={pathname}
-                searchParams={searchParams}
-              />
+                  {isLoadingMore ? (
+                    <DashRing className="size-5 text-foreground" />
+                  ) : (
+                    <ChevronDown className="size-5" />
+                  )}
+                </Button>
+                <Separator className="flex-1 bg-[var(--surface-separator)]" />
+              </div>
             ) : null}
           </div>
         </div>
@@ -747,14 +715,12 @@ type SearchPageResultsProps = {
   route: SearchPageState;
   initialSearchPromise?: Promise<InitialSearchResult>;
   interfacePreferences: SearchInterfacePreferences;
-  preferences: PersistedPreferences;
 };
 
 function SearchPageResults({
   route,
   initialSearchPromise,
   interfacePreferences,
-  preferences,
 }: SearchPageResultsProps) {
   const { currentQuery, currentTab } = route;
   const initialSearch = initialSearchPromise
@@ -766,10 +732,6 @@ function SearchPageResults({
     initialSearch?.status === "error" ? initialSearch.message : undefined;
   const initialRequestKey = initialSearch?.requestKey;
   const t = useTranslations("Search");
-  const [calculatorResult, setCalculatorResult] = useState<{
-    answer?: string;
-    query: string;
-  }>();
   const searchResults = useSearchResults({
     route,
     resultReuseMode: interfacePreferences.resultReuseMode,
@@ -780,45 +742,8 @@ function SearchPageResults({
     initialRequestKey,
   });
 
-  useEffect(() => {
-    if (
-      !preferences.settings.calculator ||
-      !looksLikeCalculatorExpression(currentQuery)
-    ) {
-      setCalculatorResult(undefined);
-      return;
-    }
-
-    let cancelled = false;
-
-    void import("@/features/search/lib/calculator")
-      .then(({ calculateAnswer }) => {
-        if (!cancelled) {
-          setCalculatorResult({
-            answer: calculateAnswer(currentQuery),
-            query: currentQuery,
-          });
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setCalculatorResult({ query: currentQuery });
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [currentQuery, preferences.settings.calculator]);
-
-  const calculatorAnswer =
-    preferences.settings.calculator && calculatorResult?.query === currentQuery
-      ? calculatorResult.answer
-      : undefined;
-
   return (
     <SearchResultsSection
-      calculatorAnswer={calculatorAnswer}
       currentQuery={currentQuery}
       currentTab={currentTab}
       interfacePreferences={interfacePreferences}
@@ -859,33 +784,45 @@ export function SearchPageClient({
   }, [currentQuery, interfacePreferences.queryInTitle, metadataT]);
 
   const loading = <SearchResultsLoadingFallback currentTab={currentTab} />;
+  const results = (
+    <Suspense
+      key={requestKey}
+      fallback={
+        previewPromise ? (
+          <Suspense fallback={loading}>
+            <FirstResults
+              currentTab={currentTab}
+              previewPromise={previewPromise}
+              requestKey={requestKey}
+              interfacePreferences={interfacePreferences}
+            />
+          </Suspense>
+        ) : (
+          loading
+        )
+      }
+    >
+      <SearchPageResults
+        route={route}
+        initialSearchPromise={initialSearchPromise}
+        interfacePreferences={interfacePreferences}
+      />
+    </Suspense>
+  );
   return (
     <main className="w-full flex-1 bg-background px-5 py-8 sm:px-8 lg:px-10">
       <div className="space-y-8">
         <SearchPageHeader {...route} />
-        <Suspense
-          key={requestKey}
-          fallback={
-            previewPromise && currentTab === "all" ? (
-              <Suspense fallback={loading}>
-                <FirstWebResults
-                  previewPromise={previewPromise}
-                  requestKey={requestKey}
-                  interfacePreferences={interfacePreferences}
-                />
-              </Suspense>
-            ) : (
-              loading
-            )
-          }
-        >
-          <SearchPageResults
-            route={route}
-            initialSearchPromise={initialSearchPromise}
-            interfacePreferences={interfacePreferences}
-            preferences={preferences}
-          />
-        </Suspense>
+        {currentTab === "images" ? (
+          <ImagePreviewRoot
+            key={requestKey}
+            openInNewTab={interfacePreferences.openInNewTab}
+          >
+            {results}
+          </ImagePreviewRoot>
+        ) : (
+          results
+        )}
       </div>
     </main>
   );

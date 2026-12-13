@@ -9,6 +9,8 @@ import path from "node:path";
 import { compile } from "css-select";
 import { z } from "zod";
 
+import { ENGINE_IDS } from "../../lib/search-providers.ts";
+import bingDefaults from "./config/bing.json" with { type: "json" };
 import braveDefaults from "./config/brave.json" with { type: "json" };
 import duckduckgoDefaults from "./config/duckduckgo.json" with { type: "json" };
 import mojeekDefaults from "./config/mojeek.json" with { type: "json" };
@@ -32,7 +34,7 @@ export const fieldSelectorSchema = z.object({
 });
 
 export const engineSelectorsSchema = z.object({
-  engine: z.enum(["duckduckgo", "brave", "startpage", "mojeek"]),
+  engine: z.enum(ENGINE_IDS),
   version: z.literal(1),
   result: z.object({
     /** One element per organic result. */
@@ -57,6 +59,7 @@ export type FieldSelector = z.infer<typeof fieldSelectorSchema>;
 export type EngineSelectors = z.infer<typeof engineSelectorsSchema>;
 
 const bundledDefaults: Record<EngineId, unknown> = {
+  bing: bingDefaults,
   brave: braveDefaults,
   duckduckgo: duckduckgoDefaults,
   mojeek: mojeekDefaults,
@@ -82,6 +85,7 @@ function selectorsOf(selector: string | string[] | undefined) {
 
 // Other extra fields contain plain text, URL prefixes or marker strings.
 const extraSelectorKeys: Record<EngineId, string[]> = {
+  bing: Object.keys(bingDefaults.extra),
   brave: ["goLinkTarget"],
   duckduckgo: ["nextPageFields", "challengeMarker"],
   mojeek: ["resultsCount", "altchaMarker", "captchaMarker"],

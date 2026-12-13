@@ -13,6 +13,7 @@ type ResultCardProps = {
   faviconResolver?: string;
   openInNewTab?: boolean;
   result: SearchResult;
+  news?: boolean;
   showFavicons?: boolean;
   urlFormatting?: UrlFormattingMode;
 };
@@ -76,6 +77,7 @@ export const ResultCard = memo(function ResultCard({
   faviconResolver = "google",
   openInNewTab = true,
   result,
+  news = false,
   showFavicons = true,
   urlFormatting = "pretty",
 }: ResultCardProps) {
@@ -85,7 +87,7 @@ export const ResultCard = memo(function ResultCard({
   return (
     <article className="max-w-4xl space-y-1 [contain-intrinsic-size:auto_160px] [content-visibility:auto]">
       <ResultSource
-        label={getPlatformLabel(meta.host)}
+        label={(news && result.author) || getPlatformLabel(meta.host)}
         meta={meta}
         showFavicon={showFavicons}
         url={result.url}
@@ -110,6 +112,14 @@ export const ResultCard = memo(function ResultCard({
             compactDensity ? "leading-5" : "leading-6",
           )}
         >
+          {news && result.publishedAt ? (
+            <time
+              dateTime={result.publishedAt}
+              className="text-muted-foreground"
+            >
+              {result.publishedAt.slice(0, 10)} ·{" "}
+            </time>
+          ) : null}
           {result.snippet}
         </p>
       ) : null}

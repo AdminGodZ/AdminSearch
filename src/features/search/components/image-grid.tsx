@@ -5,7 +5,15 @@ import { ExternalLink, Globe, X } from "lucide-react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { Dialog as DialogPrimitive } from "radix-ui";
-import { memo, useCallback, useRef, useState } from "react";
+import {
+  createContext,
+  memo,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useRef,
+  useState,
+} from "react";
 
 import { getFaviconUrl } from "@/features/search/components/result-source";
 import { formatResultEngineNames } from "@/features/search/lib/result-engines";
@@ -15,7 +23,6 @@ import { cn } from "@/lib/utils";
 type ImageGridProps = {
   compactDensity?: boolean;
   faviconResolver?: string;
-  openInNewTab?: boolean;
   results: SearchResult[];
   showFavicons?: boolean;
   showThumbnails?: boolean;
@@ -264,6 +271,7 @@ const ImageResultTile = memo(function ImageResultTile({
     <button
       type="button"
       aria-label={ariaLabel}
+      data-image-id={result.id}
       onClick={(event) => onSelect(result, event.currentTarget)}
       className="group flex min-w-0 cursor-pointer self-start flex-col overflow-hidden rounded-xl bg-[var(--surface-panel)] text-left transition-colors [contain-intrinsic-size:auto_240px] [content-visibility:auto] hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
     >
@@ -307,17 +315,18 @@ const ImageResultTile = memo(function ImageResultTile({
   );
 });
 
-export function ImageGrid({
-  compactDensity = false,
-  faviconResolver = "google",
-  openInNewTab = true,
-  results,
-  showFavicons = true,
-  showThumbnails = true,
-}: ImageGridProps) {
-  const t = useTranslations("Search");
-  const noPreviewLabel = t("noPreview");
-  const previewHiddenLabel = t("previewHidden");
+const SelectImageContext = createContext<
+  ImageResultTileProps["onSelect"] | null
+>(null);
+
+/** Keep an open preview alive when the provisional grid becomes the final grid. */
+export function ImagePreviewRoot({
+  children,
+  openInNewTab,
+}: {
+  children: ReactNode;
+  openInNewTab: boolean;
+}) {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selectedResult, setSelectedResult] = useState<SearchResult | null>(
     null,
@@ -334,32 +343,21 @@ export function ImageGrid({
 
   return (
     <DialogPrimitive.Root open={dialogOpen} onOpenChange={setDialogOpen}>
-      <div
-        className={cn(
-          "grid min-w-0 grid-cols-2 items-start sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-6",
-          compactDensity ? "gap-1.5" : "gap-2",
-        )}
-      >
-        {results.map((result) => (
-          <ImageResultTile
-            key={result.id}
-            ariaLabel={t("openImagePreview", { title: result.title })}
-            compactDensity={compactDensity}
-            faviconResolver={faviconResolver}
-            noPreviewLabel={noPreviewLabel}
-            onSelect={handleSelect}
-            previewHiddenLabel={previewHiddenLabel}
-            result={result}
-            showFavicons={showFavicons}
-            showThumbnails={showThumbnails}
-          />
-        ))}
-      </div>
-
+      <SelectImageContext.Provider value={handleSelect}>
+        {children}
+      </SelectImageContext.Provider>
       {selectedResult ? (
         <ImagePreviewDialog
           onCloseAutoFocus={() => {
-            openerRef.current?.focus();
+            const opener = openerRef.current;
+            if (opener?.isConnected) opener.focus();
+            else
+              (
+                document.querySelector<HTMLButtonElement>(
+                  `[data-image-id="${CSS.escape(selectedResult.id)}"]`,
+                ) ??
+                document.querySelector<HTMLButtonElement>("[data-image-id]")
+              )?.focus();
             openerRef.current = null;
             setSelectedResult(null);
           }}
@@ -368,5 +366,42 @@ export function ImageGrid({
         />
       ) : null}
     </DialogPrimitive.Root>
+  );
+}
+
+export function ImageGrid({
+  compactDensity = false,
+  faviconResolver = "google",
+  results,
+  showFavicons = true,
+  showThumbnails = true,
+}: ImageGridProps) {
+  const t = useTranslations("Search");
+  const noPreviewLabel = t("noPreview");
+  const previewHiddenLabel = t("previewHidden");
+  const handleSelect = useContext(SelectImageContext);
+  if (!handleSelect) throw new Error("ImageGrid requires ImagePreviewRoot");
+  return (
+    <div
+      className={cn(
+        "grid min-w-0 grid-cols-2 items-start sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-6",
+        compactDensity ? "gap-1.5" : "gap-2",
+      )}
+    >
+      {results.map((result) => (
+        <ImageResultTile
+          key={result.id}
+          ariaLabel={t("openImagePreview", { title: result.title })}
+          compactDensity={compactDensity}
+          faviconResolver={faviconResolver}
+          noPreviewLabel={noPreviewLabel}
+          onSelect={handleSelect}
+          previewHiddenLabel={previewHiddenLabel}
+          result={result}
+          showFavicons={showFavicons}
+          showThumbnails={showThumbnails}
+        />
+      ))}
+    </div>
   );
 }

@@ -19,7 +19,14 @@ type SearchState =
   | { status: "loading"; previous?: SearchResponse }
   | { status: "success"; data: SearchResponse }
   | { status: "error"; message: string; previous?: SearchResponse }
-  | { status: "load-more-error"; message: string; previous: SearchResponse };
+  | {
+      status: "load-more-error";
+      message: string;
+      previous: SearchResponse;
+      expired: boolean;
+    };
+
+class ExpiredResultsError extends Error {}
 
 async function fetchSearchPageData(
   paramsString: string,
@@ -50,6 +57,7 @@ async function fetchSearchPageData(
       ? errorPayload.message
       : fallbackMessage;
 
+  if (response.status === 410) throw new ExpiredResultsError(message);
   throw new Error(message);
 }
 
@@ -137,35 +145,36 @@ export function useSearchResults({
       return;
     }
 
-    if (
+    if (initialRequestKey === requestKey && initialError) {
+      setState({ status: "error", message: initialError });
+      return;
+    }
+    const initial =
       initialRequestKey === requestKey &&
       initialData &&
       searchDataMatchesCurrentView(initialData, currentTab, currentQuery)
-    ) {
-      writeSearchCache(resultReuseMode, searchCacheKey, initialData);
-      setState((previous) =>
-        previous.status === "success" && previous.data === initialData
-          ? previous
-          : { status: "success", data: initialData },
-      );
-      return;
-    }
-
-    const cachedData = readSearchCache(
-      resultReuseMode,
-      searchCacheKey,
-      requestedPage,
-    );
+        ? initialData
+        : undefined;
+    const cachedData = initial?.transient
+      ? undefined
+      : readSearchCache(resultReuseMode, searchCacheKey, requestedPage);
+    // A server render contains only the requested pages. Keep a previous
+    // visit's longer result list and the matching next-page cursor together.
     if (
       cachedData &&
+      (!initial || cachedData.page > initial.page) &&
       searchDataMatchesCurrentView(cachedData, currentTab, currentQuery)
     ) {
       setState({ status: "success", data: cachedData });
       return;
     }
-
-    if (initialRequestKey === requestKey && initialError) {
-      setState({ status: "error", message: initialError });
+    if (initial) {
+      writeSearchCache(resultReuseMode, searchCacheKey, initial);
+      setState((previous) =>
+        previous.status === "success" && previous.data === initial
+          ? previous
+          : { status: "success", data: initial },
+      );
       return;
     }
 
@@ -279,8 +288,15 @@ export function useSearchResults({
         return;
       }
 
+      const expired = error instanceof ExpiredResultsError;
+      if (expired)
+        writeSearchCache(resultReuseMode, searchCacheKey, {
+          ...activeData,
+          transient: true,
+        });
       setState({
         status: "load-more-error",
+        expired,
         message: error instanceof Error ? error.message : requestFailedMessage,
         previous: activeData,
       });

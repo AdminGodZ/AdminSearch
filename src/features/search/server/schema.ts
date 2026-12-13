@@ -33,14 +33,21 @@ export const searchRequestSchema = z.object({
       return Number(value);
     }, positiveInteger)
     .default(1),
-  language: z.preprocess((value) => {
-    if (typeof value !== "string") {
-      return undefined;
-    }
+  language: z.preprocess(
+    (value) => {
+      if (typeof value !== "string") {
+        return undefined;
+      }
 
-    const trimmed = value.trim();
-    return trimmed === "" || trimmed === "auto" ? undefined : trimmed;
-  }, z.string().min(2).max(16).optional()),
+      const trimmed = value.trim();
+      return trimmed === "" || trimmed === "auto" ? undefined : trimmed;
+    },
+    z
+      .string()
+      .max(16)
+      .regex(/^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/iu)
+      .optional(),
+  ),
   timeRange: z.preprocess((value) => {
     if (typeof value !== "string") {
       return undefined;

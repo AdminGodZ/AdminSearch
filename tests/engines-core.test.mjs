@@ -675,3 +675,87 @@ test("empty, failed and canceled requests never publish a preview", async () => 
   assert.equal(previews.length, 1);
   assert.equal(result.results[0].engines.length, 2);
 });
+
+test("overlapping selections share each live provider and reuse only matching fresh pages", async () => {
+  const gate = Promise.withResolvers();
+  let now = 0;
+  const { calls, metasearch } = createMetaSearch(
+    ["brave", "duckduckgo", "bing"].map((id) =>
+      fakeEngine(id, async () => {
+        await gate.promise;
+        return page([{ url: `https://${id}.test/`, title: id }]);
+      }),
+    ),
+    () => now,
+  );
+  const a = metasearch.search(query, { engines: ["brave", "bing"] });
+  const b = metasearch.search(query, { engines: ["bing", "duckduckgo"] });
+  gate.resolve();
+  const [left, right] = await Promise.all([a, b]);
+  assert.equal(calls.length, 3);
+  assert.equal(left.requestCount + right.requestCount, 3);
+  assert.deepEqual(left.results.map((r) => r.title).sort(), ["bing", "brave"]);
+  assert.deepEqual(right.results.map((r) => r.title).sort(), [
+    "bing",
+    "duckduckgo",
+  ]);
+  const subset = await metasearch.search(query, { engines: ["bing"] });
+  assert.equal(subset.requestCount, 0);
+  assert.deepEqual(
+    subset.results.map((r) => r.title),
+    ["bing"],
+  );
+  const other = await metasearch.search(
+    { ...query, safeSearch: 2 },
+    { engines: ["bing"] },
+  );
+  assert.equal(other.requestCount, 1);
+  assert.equal(
+    (await metasearch.search(query, { engines: ["brave"], bypassCache: true }))
+      .requestCount,
+    1,
+  );
+  now = 61000;
+  const expired = await metasearch.search(query, {
+    engines: ["bing", "brave", "duckduckgo"],
+  });
+  assert.equal(expired.requestCount, 3);
+});
+
+test("a burst shares the remaining capacity without lifting provider limits", async () => {
+  let now = 1;
+  const ids = ["duckduckgo", "brave", "mojeek", "startpage", "bing"];
+  const { metasearch, calls } = createMetaSearch(
+    ids.map((id) =>
+      fakeEngine(id, () =>
+        page([{ title: id, url: `https://${id}.example/` }]),
+      ),
+    ),
+    () => now,
+  );
+  const ask = (n) => metasearch.search({ ...query, query: `distinct ${n}` });
+  const burst = await Promise.all(Array.from({ length: 10 }, (_, i) => ask(i)));
+  assert.ok(burst.slice(0, 4).every((p) => p.results.length === 5));
+  assert.ok(burst.slice(4, 9).every((p) => p.results.length >= 2));
+  assert.equal(burst[9].allFailed, true);
+  assert.ok(burst[9].engines.every((run) => run.status === "busy"));
+  assert.equal(calls.length, 30);
+  for (const id of ids)
+    assert.equal(calls.filter((call) => call.startsWith(id)).length, 6);
+  assert.equal((await ask(1)).cache, "fresh");
+  now += 2000;
+  assert.equal((await ask(9)).allFailed, false);
+});
+test("provider page positions survive merging and distinguish cache entries", async () => {
+  const { metasearch, calls } = createMetaSearch([
+    fakeEngine("bing", () =>
+      page([{ title: "example", url: "https://example.test/" }], {
+        nextOffset: 30,
+      }),
+    ),
+  ]);
+  assert.deepEqual((await metasearch.search(query)).nextOffsets, { bing: 30 });
+  for (const bing of [30, 31, 30])
+    await metasearch.search({ ...query, page: 2, offsets: { bing } });
+  assert.equal(calls.length, 3);
+});

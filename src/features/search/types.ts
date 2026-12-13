@@ -34,39 +34,6 @@ export type SearchResult = {
   engines?: string[];
 };
 
-export type SearchInfobox = {
-  id: string;
-  title: string;
-  content?: string;
-  url?: string;
-  source?: string;
-  engine?: string;
-  imageUrl?: string;
-  attributes: SearchInfoboxAttribute[];
-  urls: SearchInfoboxUrl[];
-  relatedTopics: SearchInfoboxRelatedTopic[];
-};
-
-export type SearchInfoboxAttribute = {
-  label: string;
-  value?: string;
-  image?: {
-    src: string;
-    alt?: string;
-  };
-};
-
-export type SearchInfoboxUrl = {
-  title: string;
-  url: string;
-  official?: boolean;
-};
-
-export type SearchInfoboxRelatedTopic = {
-  name: string;
-  suggestions: string[];
-};
-
 export type SearchProviderFailure = {
   engine: string;
   reason: string;
@@ -78,10 +45,14 @@ export type SearchResponse = {
   page: number;
   totalResults?: number;
   requestDurationMs?: number;
+  /** Local answers involving time, randomness or the caller must not be persisted. */
+  transient?: boolean;
+  noEngines?: boolean;
   results: SearchResult[];
   suggestions: string[];
   answers: string[];
-  infoboxes: SearchInfobox[];
+  /** Reserved for API clients reading older responses. */
+  infoboxes: never[];
   providerFailures: SearchProviderFailure[];
   hasMore: boolean;
   nextPageCursor?: string;
@@ -103,17 +74,3 @@ export type InitialSearchResult =
       requestKey: string;
       message: string;
     };
-
-export type SearxRawResult = Record<string, unknown>;
-
-export type SearxResponse = {
-  query?: string;
-  number_of_results?: number;
-  results?: SearxRawResult[];
-  suggestions?: unknown[];
-  answers?: unknown[];
-  infoboxes?: unknown[];
-  unresponsive_engines?: unknown[];
-  /** Set by the native backend when no engine has a further page. */
-  exhausted?: boolean;
-};

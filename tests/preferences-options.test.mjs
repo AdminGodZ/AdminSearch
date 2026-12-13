@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import { registerHooks } from "node:module";
 import test from "node:test";
 
@@ -25,7 +24,6 @@ const {
   engineCatalog,
   faviconResolvers,
   getEngineGroupForTab,
-  getPluginPreferenceState,
   parsePreferencesCookie,
   preferencesCookieNeedsMigration,
   serializePreferencesCookie,
@@ -39,7 +37,7 @@ test("Vercel is the default palette without overriding saved themes or appearanc
   assert.equal(parsePreferencesCookie().settings.colorTheme, "vercel");
   assert.equal(parsePreferencesCookie().settings.theme, "light");
 
-  for (const version of [3, 4, 5]) {
+  for (const version of [3, 4, 5, 6]) {
     for (const colorTheme of [undefined, "unknown", "github", "linear"]) {
       const preferences = parsePreferencesCookie(
         encodeCookie({ version, settings: { colorTheme, theme: "dark" } }),
@@ -99,11 +97,6 @@ test("retired preference schemas migrate while Tor Check remains opt-in", () => 
   assert.deepEqual(parsePreferencesCookie(rewritten), parsed);
 
   assert.equal(defaultSettingsState.torCheck, false);
-  assert.ok(
-    getPluginPreferenceState(defaultSettingsState).disabledPlugins.includes(
-      "tor_check",
-    ),
-  );
 });
 
 test("invalid preference values fall back to defaults", () => {
@@ -143,59 +136,101 @@ test("search tabs map onto engine groups", () => {
   assert.equal(getEngineGroupForTab("news"), "news");
 });
 
-test("regular Google web search stays selectable while CSE remains the default", async () => {
-  const searxngSettings = await readFile(
-    new URL("../searxng/core-config/settings.yml", import.meta.url),
-    "utf8",
-  );
-
-  assert.ok(defaultEngineState.general.has("google cse"));
-  assert.ok(!defaultEngineState.general.has("google"));
-  assert.ok(!defaultEngineState.images.has("google images"));
-  assert.deepEqual(
-    [...defaultEngineState.videos],
-    ["youtube", "google videos"],
-  );
-  assert.match(
-    searxngSettings,
-    /- name: google\n {4}disabled: false\n {2}- name: google cse\n {4}disabled: false/u,
-  );
+test("every tab offers the same five providers with an independent selection", () => {
+  const expected = ["duckduckgo", "brave", "startpage", "mojeek", "bing"];
+  for (const group of ["general", "images", "videos", "news"]) {
+    assert.deepEqual(engineCatalog[group], expected);
+    assert.deepEqual([...defaultEngineState[group]], expected);
+  }
+  const prefs = parsePreferencesCookie();
+  prefs.engines.general.delete("bing");
+  assert.ok(prefs.engines.images.has("bing"));
+  assert.ok(defaultEngineState.general.has("bing"));
 });
 
-test("image defaults migrate retired providers and preserve supported choices and opt-outs", () => {
-  const expected = [
-    "duckduckgo images",
-    "brave.images",
-    "startpage images",
-    "mojeek images",
-  ];
-  assert.deepEqual(engineCatalog.images, expected);
-  assert.deepEqual([...defaultEngineState.images], expected);
-  for (const [images, want] of [
-    [["duckduckgo images", "google images"], expected],
-    [
-      [
-        "google cse images",
-        "startpage images",
-        "brave.images",
-        "duckduckgo images",
+test("stored provider choices migrate by category, including legacy defaults and opt-outs", () => {
+  const old = encodeCookie({
+    version: 4,
+    settings: { colorTheme: "linear", httpMethod: "post", imageProxy: true },
+    engines: {
+      general: [
+        "duckduckgo",
+        "ddg definitions",
+        "brave",
+        "google cse",
+        "startpage",
       ],
-      expected,
-    ],
-    [["mojeek images"], ["mojeek images"]],
-    [[], []],
-  ]) {
-    const old = encodeCookie({
+      images: ["google images", "duckduckgo images"],
+      videos: ["youtube", "google videos"],
+      news: ["brave.news", "mojeek news"],
+    },
+  });
+  const prefs = parsePreferencesCookie(old);
+  assert.deepEqual([...prefs.engines.images], ["bing", "brave"]);
+  for (const group of ["general", "videos"])
+    assert.deepEqual(prefs.engines[group], defaultEngineState[group]);
+  assert.deepEqual([...prefs.engines.news], ["brave", "mojeek"]);
+  assert.equal(prefs.settings.colorTheme, "linear");
+  const fresh = serializePreferencesCookie(prefs);
+  assert.equal(preferencesCookieNeedsMigration(fresh), false);
+  assert.doesNotMatch(
+    decodeURIComponent(fresh),
+    /httpMethod|imageProxy|google cse/u,
+  );
+  assert.deepEqual(parsePreferencesCookie(fresh), prefs);
+  const oldImages = (images) =>
+    parsePreferencesCookie(encodeCookie({ version: 5, engines: { images } }))
+      .engines.images;
+  assert.deepEqual(
+    [...oldImages(["brave.images", "startpage images"])],
+    ["brave", "startpage"],
+  );
+  assert.deepEqual([...oldImages([])], []);
+  assert.deepEqual(
+    oldImages([
+      "brave.images",
+      "startpage images",
+      "mojeek images",
+      "duckduckgo images",
+    ]),
+    defaultEngineState.images,
+  );
+  const current = parsePreferencesCookie(
+    encodeCookie({
+      version: 6,
+      engines: { images: ["brave", "startpage", "mojeek", "duckduckgo"] },
+    }),
+  );
+  assert.ok(!current.engines.images.has("bing"));
+});
+
+test("mixed old selections preserve the remaining providers instead of enabling every engine", () => {
+  const { engines } = parsePreferencesCookie(
+    encodeCookie({
       version: 4,
-      engines: { images },
-      settings: { colorTheme: "linear" },
-    });
-    const prefs = parsePreferencesCookie(old);
-    assert.equal(preferencesCookieNeedsMigration(old), true);
-    assert.deepEqual([...prefs.engines.images], want);
-    assert.equal(prefs.settings.colorTheme, "linear");
-    const rewritten = serializePreferencesCookie(prefs);
-    assert.equal(preferencesCookieNeedsMigration(rewritten), false);
-    assert.deepEqual(parsePreferencesCookie(rewritten), prefs);
+      engines: {
+        general: ["duckduckgo", "ddg definitions"],
+        news: ["brave.news", "reuters"],
+        videos: ["bing videos", "youtube"],
+        images: ["mojeek images", "qwant images"],
+      },
+    }),
+  );
+  assert.deepEqual([...engines.general], ["duckduckgo"]);
+  assert.deepEqual([...engines.news], ["brave"]);
+  assert.deepEqual([...engines.videos], ["bing"]);
+  assert.deepEqual([...engines.images], ["mojeek"]);
+});
+
+test("a removed suggestion provider cannot silently select another one", () => {
+  for (const autocomplete of ["off", "retired", "", null]) {
+    const { settings } = parsePreferencesCookie(
+      encodeCookie({ version: 4, settings: { autocomplete } }),
+    );
+    assert.equal(settings.autocomplete, "off");
   }
+  const prefs = parsePreferencesCookie(
+    encodeCookie({ version: 4, engines: { images: ["google images"] } }),
+  );
+  assert.deepEqual([...prefs.engines.images], ["bing", "brave"]);
 });

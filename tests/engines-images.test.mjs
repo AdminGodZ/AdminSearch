@@ -8,7 +8,12 @@ import {
   mojeekImages,
   startpageImages,
 } from "../src/server/engines/images.ts";
-import { getImageSearch, getMetaSearch } from "../src/server/engines/index.ts";
+import {
+  ENGINE_IDS,
+  getImageSearch,
+  getMetaSearch,
+  getSearchEngines,
+} from "../src/server/engines/index.ts";
 import { mergeRankedLists } from "../src/server/engines/merge.ts";
 import { MetaSearch } from "../src/server/engines/metasearch.ts";
 import { getBundledEngineSelectors } from "../src/server/engines/selectors.ts";
@@ -25,9 +30,22 @@ function ctx(engine) {
   };
 }
 
-test("web and image registries have exactly the same providers and independent health", () => {
+test("each tab has the five native providers and independent health", () => {
   assert.notEqual(getImageSearch().health, getMetaSearch().health);
-  assert.deepEqual(getImageSearch().engineIds, getMetaSearch().engineIds);
+  const tabs = ["all", "images", "videos", "news"];
+  assert.deepEqual(ENGINE_IDS, [
+    "duckduckgo",
+    "brave",
+    "startpage",
+    "mojeek",
+    "bing",
+  ]);
+  for (const tab of tabs)
+    assert.deepEqual(getSearchEngines(tab).engineIds, ENGINE_IDS);
+  assert.equal(
+    new Set(tabs.map((tab) => getSearchEngines(tab).health)).size,
+    4,
+  );
 });
 
 test("image request builders carry the query, safe search and supported pagination", () => {
@@ -175,7 +193,7 @@ test("multiple photos in one article survive rank fusion and browser pagination"
   );
 });
 
-test("the image backend never requests SearXNG, including failures and stale settings", async (t) => {
+test("only selected native providers are used, including failures and stale settings", async (t) => {
   const root = new URL("../src/", import.meta.url);
   const hooks = registerHooks({
     resolve(specifier, context, next) {
@@ -194,34 +212,27 @@ test("the image backend never requests SearXNG, including failures and stale set
       return next(specifier, context);
     },
   });
-  const key = Symbol.for("adminsearch.images");
-  const original = globalThis[key];
+  const registries = globalThis[Symbol.for("adminsearch.registries")];
+  const original = registries.images;
   const env = { ...process.env };
   t.after(() => {
     hooks.deregister();
-    globalThis[key] = original;
-    for (const k of [
-      "WEB_SEARCH_BACKEND",
-      "WEB_SEARCH_FALLBACK",
-      "RATE_LIMIT_REDIS_URL",
-      "SEARCH_CONTINUATION_REDIS_URL",
-    ]) {
+    registries.images = original;
+    for (const k of ["RATE_LIMIT_REDIS_URL", "SEARCH_CONTINUATION_REDIS_URL"]) {
       if (env[k] === undefined) delete process.env[k];
       else process.env[k] = env[k];
     }
   });
-  process.env.WEB_SEARCH_BACKEND = "searxng";
-  process.env.WEB_SEARCH_FALLBACK = "searxng";
   delete process.env.RATE_LIMIT_REDIS_URL;
   delete process.env.SEARCH_CONTINUATION_REDIS_URL;
   const mock = t.mock.method(globalThis, "fetch", async () => {
     throw Error("Unexpected outgoing request");
   });
-  const { fetchSearxResponse } = await import(
-    "../src/features/search/server/searx-client.ts"
+  const { fetchNativeResults } = await import(
+    "../src/features/search/server/native-search.ts"
   );
   const calls = [];
-  globalThis[key] = new MetaSearch({
+  registries.images = new MetaSearch({
     engines: [braveImages, mojeekImages],
     resetClient: () => {},
     fetch: async (id, request) => {
@@ -242,25 +253,28 @@ test("the image backend never requests SearXNG, including failures and stale set
   });
   const request = { tab: "images", q: "fable 5.2", page: 1 };
   const options = {
-    enabledEngines: ["brave.images", "mojeek images"],
+    enabledEngines: ["brave", "mojeek"],
     resultsPerPage: 2,
   };
-  const first = await fetchSearxResponse(request, options);
-  assert.equal(first.payload.results.length, 2);
-  assert.deepEqual(first.payload.unresponsive_engines, [
-    ["brave.images", "blocked (rate-limited)"],
+  const first = await fetchNativeResults(request, options);
+  assert.equal(first.results.length, 2);
+  assert.deepEqual(first.providerFailures, [
+    { engine: "brave", reason: "blocked (rate-limited)" },
   ]);
   assert.ok(first.nextPageCursor);
-  const next = await fetchSearxResponse(
+  const next = await fetchNativeResults(
     { ...request, page: 2, cursor: first.nextPageCursor },
     options,
   );
-  assert.equal(next.payload.results.length, 1);
-  assert.equal(next.payload.results[0].img_src, "https://www.mojeek.com/c.png");
+  assert.equal(next.results.length, 1);
+  assert.equal(next.results[0].imageUrl, "https://www.mojeek.com/c.png");
   assert.equal(next.hasMore, false);
-  for (const enabledEngines of [[], ["google images"], ["brave.images"]]) {
-    const empty = await fetchSearxResponse(request, { enabledEngines });
-    assert.equal(empty.payload.results.length, 0);
+  for (const enabledEngines of [[], ["google images"], ["brave"]]) {
+    const empty = await fetchNativeResults(request, {
+      enabledEngines,
+      resultsPerPage: 2,
+    });
+    assert.equal(empty.results.length, 0);
     assert.equal(empty.hasMore, false);
   }
   assert.deepEqual(calls.sort(), ["brave", "mojeek"]);

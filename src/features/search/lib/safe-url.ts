@@ -1,14 +1,14 @@
 const SAFE_WEB_PROTOCOLS = new Set(["http:", "https:"]);
 
 export function normalizeWebUrl(value: string | undefined) {
-  if (!value) {
+  if (typeof value !== "string" || !value || value.length > 8192) {
     return undefined;
   }
 
   try {
     const url = new URL(value);
 
-    if (!SAFE_WEB_PROTOCOLS.has(url.protocol)) {
+    if (!SAFE_WEB_PROTOCOLS.has(url.protocol) || url.username || url.password) {
       return undefined;
     }
 
@@ -16,15 +16,4 @@ export function normalizeWebUrl(value: string | undefined) {
   } catch {
     return undefined;
   }
-}
-
-/** Pagination and rendering must agree on which results have a usable link. */
-export function getResultUrl(result: Record<string, unknown>) {
-  for (const key of ["url", "img_src", "thumbnail_src"]) {
-    const value = result[key];
-    if (typeof value === "string" && value.trim()) {
-      return normalizeWebUrl(value);
-    }
-  }
-  return undefined;
 }

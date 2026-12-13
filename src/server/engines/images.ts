@@ -6,6 +6,7 @@ import { regionFor } from "./duckduckgo.ts";
 import { normalizeText, parseHtml, queryAll, queryOne } from "./html.ts";
 import { type MojeekSession, mojeekEngine } from "./mojeek.ts";
 import { type StartpageSession, startpageEngine } from "./startpage.ts";
+import { readPresenter } from "./startpage-presenter.ts";
 import {
   type BlockSignal,
   type Engine,
@@ -193,11 +194,6 @@ export const mojeekImages: Engine<MojeekSession> = {
   },
 };
 
-type StartpageImageGroup = {
-  display_type?: string;
-  results?: Record<string, unknown>[];
-};
-
 export const startpageImages: Engine<StartpageSession> = {
   ...startpageEngine,
   displayName: "Startpage Images",
@@ -208,24 +204,7 @@ export const startpageImages: Engine<StartpageSession> = {
   // Image pages carry JSON rather than the web tab's hidden pagination form.
   updateSession: undefined,
   parse(html) {
-    const marker = "React.createElement(UIStartpage.AppSerpImages, ";
-    const offset = html.indexOf(marker);
-    if (offset < 0)
-      throw new EngineParseError("startpage", "Missing image data");
-    const line = html.slice(offset + marker.length).split("\n", 1)[0];
-    let presenter: {
-      regions: { mainline: StartpageImageGroup[] };
-      pagination?: { current: number; pages: { number: number }[] };
-    };
-    try {
-      presenter = JSON.parse(line.slice(0, line.lastIndexOf("}") + 1)).render
-        .presenter;
-    } catch {
-      throw new EngineParseError("startpage", "Invalid image data");
-    }
-    const sections: StartpageImageGroup[] = presenter?.regions?.mainline;
-    if (!Array.isArray(sections))
-      throw new EngineParseError("startpage", "Missing image sections");
+    const { sections, hasMore, empty } = readPresenter(html, "Images");
     const results: EngineResult[] = [];
     const suggestions: string[] = [];
     let hasImageSection = false;
@@ -253,14 +232,13 @@ export const startpageImages: Engine<StartpageSession> = {
         });
       }
     }
-    const pages = presenter.pagination?.pages;
-    const hasMore =
-      Array.isArray(pages) &&
-      pages.some(
-        (p) => Number(p?.number) > Number(presenter.pagination?.current),
-      );
     return {
-      ...finish("startpage", results, hasMore, hasImageSection && count === 0),
+      ...finish(
+        "startpage",
+        results,
+        hasMore,
+        (hasImageSection || empty) && count === 0,
+      ),
       suggestions,
     };
   },

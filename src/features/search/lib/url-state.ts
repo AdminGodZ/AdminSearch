@@ -83,9 +83,9 @@ export function getSearchPageState(
   params.delete("page");
   params.delete("cursor");
   const queryStringWithoutPage = params.toString();
-  const runtime = createSearchRuntimeKey(preferences);
   const currentQuery = params.get("q")?.trim() ?? "";
   const currentTab = normalizeSearchTab(params.get("tab"));
+  const runtime = createSearchRuntimeKey(preferences, currentTab);
   const currentLanguage = params.get("language")?.trim() || undefined;
   const currentTimeRange = normalizeSearchTimeRange(params.get("timeRange"));
   const currentSafeSearch = normalizeSearchSafeSearch(params.get("safeSearch"));

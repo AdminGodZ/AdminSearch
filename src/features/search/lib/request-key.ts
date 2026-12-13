@@ -1,28 +1,29 @@
+import type { SearchTab } from "@/features/search/types";
 import type { PersistedPreferences } from "@/features/settings/lib/preferences";
 
-export const SEARCH_CACHE_VERSION = 5;
+export const SEARCH_CACHE_VERSION = 6;
 
-export function createSearchRuntimeKey(preferences: PersistedPreferences) {
+export function createSearchRuntimeKey(
+  preferences: PersistedPreferences,
+  tab: SearchTab = "all",
+) {
+  const { settings, engines } = preferences;
+  // Preferences for another tab cannot affect this request or its cache.
   return JSON.stringify({
-    engines: {
-      general: [...preferences.engines.general].sort(),
-      images: [...preferences.engines.images].sort(),
-      videos: [...preferences.engines.videos].sort(),
-      news: [...preferences.engines.news].sort(),
-    },
-    imageProxy: preferences.settings.imageProxy,
-    plugins: {
-      calculator: preferences.settings.calculator,
-      doiRewrite: preferences.settings.doiRewrite,
-      hashSearch: preferences.settings.hashSearch,
-      selfInfo: preferences.settings.selfInfo,
-      torCheck: preferences.settings.torCheck,
-      timeZone: preferences.settings.timeZone,
-      trackerCleaner: preferences.settings.trackerCleaner,
-      unitConverter: preferences.settings.unitConverter,
-    },
+    engines: [...engines[tab === "all" ? "general" : tab]].sort(),
+    trackerCleaner: settings.trackerCleaner,
+    answers:
+      tab === "all"
+        ? {
+            calculator: settings.calculator,
+            hashSearch: settings.hashSearch,
+            selfInfo: settings.selfInfo,
+            torCheck: settings.torCheck,
+            timeZone: settings.timeZone,
+            unitConverter: settings.unitConverter,
+          }
+        : undefined,
     resultsPerPage: preferences.settings.loadMoreCount,
-    httpMethod: preferences.settings.httpMethod,
     uiLanguage: preferences.settings.uiLanguage,
     searchCacheVersion: SEARCH_CACHE_VERSION,
   });

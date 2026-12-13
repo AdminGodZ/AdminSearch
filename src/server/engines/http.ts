@@ -28,9 +28,7 @@ type EngineClient = {
   jar: CookieJar;
 };
 
-// A block on an image endpoint must not discard the web session.
-type ClientKey = EngineId | `images:${EngineId}`;
-const clients = new Map<ClientKey, Promise<EngineClient>>();
+const clients = new Map<EngineId, Promise<EngineClient>>();
 
 async function createClient(): Promise<EngineClient> {
   // Imported lazily so parser tests and type-only users never load the
@@ -47,7 +45,7 @@ async function createClient(): Promise<EngineClient> {
   return { impit, jar };
 }
 
-function getClient(engine: ClientKey) {
+function getClient(engine: EngineId) {
   let client = clients.get(engine);
 
   if (!client) {
@@ -60,7 +58,7 @@ function getClient(engine: ClientKey) {
 }
 
 /** Drops an engine's cookies and connections, for example after a block. */
-export function resetEngineClient(engine: ClientKey) {
+export function resetEngineClient(engine: EngineId) {
   clients.delete(engine);
 }
 
@@ -82,7 +80,7 @@ function serializeCookies(cookies: Record<string, string> | undefined) {
 }
 
 export async function engineFetch(
-  engine: ClientKey,
+  engine: EngineId,
   request: EngineHttpRequest,
   options: EngineFetchOptions = {},
 ): Promise<EngineHttpResponse> {

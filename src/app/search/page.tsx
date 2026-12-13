@@ -54,17 +54,11 @@ async function SearchPageContent({ searchParams }: SearchPageProps) {
       getMessages(),
       getPersistedPreferences(),
     ]);
-  const {
-    currentQuery,
-    currentTab,
-    requestedPage,
-    queryStringWithoutPage,
-    requestKey,
-  } = getSearchPageState(toUrlSearchParams(resolvedSearchParams), preferences);
-  const preview =
-    currentQuery && currentTab === "all"
-      ? Promise.withResolvers<SearchPreview | null>()
-      : undefined;
+  const { currentQuery, requestedPage, queryStringWithoutPage, requestKey } =
+    getSearchPageState(toUrlSearchParams(resolvedSearchParams), preferences);
+  const preview = currentQuery
+    ? Promise.withResolvers<SearchPreview | null>()
+    : undefined;
   const initialSearchPromise = currentQuery
     ? loadInitialSearch({
         queryStringWithoutPage,

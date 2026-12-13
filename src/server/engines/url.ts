@@ -43,6 +43,16 @@ function isTrackingParam(name: string) {
   );
 }
 
+/** Strip only known tracking fields from a navigable web link when requested. */
+export function cleanResultUrl(url: URL): string {
+  for (const name of new Set(url.searchParams.keys())) {
+    if (isTrackingParam(name) && !AMP_QUERY_PARAMS.has(name.toLowerCase())) {
+      url.searchParams.delete(name);
+    }
+  }
+  return url.href;
+}
+
 /** Unwraps Google AMP cache URLs such as example-com.cdn.ampproject.org/c/s/example.com/a. */
 function unwrapAmpCache(url: URL): URL {
   if (!url.hostname.endsWith(".cdn.ampproject.org")) {

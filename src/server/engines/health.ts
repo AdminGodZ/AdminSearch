@@ -94,6 +94,20 @@ export class EngineHealth {
     return state;
   }
 
+  /** Whole tokens left for a new run, without consuming a probe or a token. */
+  available(engine: EngineId) {
+    const state = this.#get(engine);
+    const now = this.#now();
+    if (state.bannedUntil > now || state.probeInFlight) return 0;
+    return Math.floor(
+      Math.min(
+        BUCKET_CAPACITY,
+        state.tokens +
+          Math.max(0, now - state.tokensUpdatedAt) * BUCKET_REFILL_PER_MS,
+      ),
+    );
+  }
+
   /**
    * Decides whether an engine run may start now and, if so, takes a token.
    * The bucket counts engine runs (one per query and page), not HTTP

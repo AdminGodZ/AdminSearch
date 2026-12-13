@@ -1,0 +1,480 @@
+exports[`bing parse snapshot: web-de-schroedinger-katze.html 1`] = `
+{
+  "page": {
+    "results": [
+      {
+        "url": "https://de.wikipedia.org/wiki/Schr%C3%B6dingers_Katze",
+        "title": "Schrödingers Katze – Wikipedia"
+      },
+      {
+        "url": "https://studyflix.de/ingenieurwissenschaften/schrodingers-katze-3790",
+        "title": "Schrödingers Katze • einfach erklärt · Studyflix",
+        "snippet": "Schrödingers Katze ist keine bestimmte echte Katze, sondern eine erfundene Katze als Beispiel in einem Gedankenexperiment von …"
+      },
+      {
+        "url": "https://www.leifiphysik.de/atomphysik/quantenmech-atommodell/versuche/schroedingers-katze-ein-gedankenexperiment",
+        "title": "Schrödingers Katze – ein Gedankenexperiment | LEIFIphysik",
+        "snippet": "„Schrödingers Katze“ zeigt damit, dass quantenmechanische Gesetze nicht einfach auf Alltagssysteme übertragen werden dürfen. …"
+      },
+      {
+        "url": "https://www.helpster.de/schroedingers-katze-einfach-erklaert_63912",
+        "title": "Schrödingers Katze einfach erklärt - HELPSTER",
+        "snippet": "Schrödingers Katze ist ein Gedankenexperiment aus der Quantenphysik. Unser Experte erklärt, was es …"
+      },
+      {
+        "url": "https://flexikon.doccheck.com/de/Schr%C3%B6dingers_Katze",
+        "title": "Schrödingers Katze - DocCheck Flexikon",
+        "snippet": "Schrödingers Katze ist ein 1935 von Erwin Schrödinger formuliertes Gedankenexperiment der Quantenmechanik. …",
+        "publishedAt": "2026-09-26T00:00:00.000Z"
+      },
+      {
+        "url": "https://www.giga.de/filme/the-big-bang-theory-handlung-charaktere-videos-alle-infos-zur-serie/specials/schroedingers-katze-erklaerung-fuer-dummies/",
+        "title": "Schrödingers Katze: Erklärung für Dummies - GIGA",
+        "snippet": "Das Experiment um Schrödingers Katze funktioniert wie folgt: Eine Katze wird in eine Kiste …",
+        "publishedAt": "2015-02-13T00:00:00.000Z"
+      },
+      {
+        "url": "https://www.studysmarter.de/schule/physik/quantenmechanik/schroedingers-katze/",
+        "title": "Schrödingers Katze: Erklärung, Bedeutung, Lösung | StudySmarter",
+        "snippet": "Schrödingers Katze ist ein Gedankenexperiment, das die seltsamen Eigenschaften der Quantenmechanik …",
+        "publishedAt": "2022-05-18T00:00:00.000Z"
+      },
+      {
+        "url": "https://quanten.de/pdf/schroedingers_katze.pdf",
+        "title": "Schrödingers Katze – quanten",
+        "snippet": "Das Zeichen verbindet die Zustände von Atom und Katze zu einem gemeinsamen Zustand; Zählrohr, Hammer und Fläschchen …"
+      },
+      {
+        "url": "https://quanten.de/schroedingers_katze.html",
+        "title": "Schrödingers Katze einfach erklärt: Was das Experiment zeigt",
+        "snippet": "Schrödingers Katze einfach erklärt: Was das Gedankenexperiment von 1935 zeigt, warum die Katze nicht halb tot ist und was …"
+      },
+      {
+        "url": "https://studyflix.de/ingenieurwissenschaften/schrodingers-katze-3790/video",
+        "title": "Schrödingers Katze • einfach erklärt - Video · Studyflix",
+        "snippet": "Im Video „Schrödingers Katze“ erfährst du, was hinter dem berühmten Gedankenexperiment steckt. Du lernst den Aufbau mit der …"
+      }
+    ],
+    "suggestions": [
+      "Schrödingers Katze Erklärung",
+      "schrödingers katze gedankenexperiment",
+      "schrödingers katze quantenmechanik",
+      "schrödingers katze radioaktiver zerfall",
+      "schrödingers katze bedeutung",
+      "schrödingers katze einfach erklärt",
+      "schrödingers katze experiment einfach erklärt",
+      "schrödingers katze beurteilung"
+    ],
+    "hasMore": true
+  },
+  "servedPage": 1,
+  "offsets": [
+    [
+      2,
+      11
+    ],
+    [
+      3,
+      21
+    ]
+  ]
+}
+`;
+
+exports[`bing parse snapshot: web-empty-cold-session.html 1`] = `
+{
+  "page": {
+    "results": [],
+    "suggestions": [],
+    "hasMore": false,
+    "totalResults": 0
+  },
+  "offsets": []
+}
+`;
+
+exports[`bing parse snapshot: web-misspelled.html 1`] = `
+{
+  "page": {
+    "results": [
+      {
+        "url": "https://rust-lang.org/",
+        "title": "Rust Programming Language",
+        "snippet": "Rust is blazingly fast and memory-efficient: with no runtime or garbage collector, it can power performance-critical services, run on …"
+      },
+      {
+        "url": "https://en.wikipedia.org/wiki/Rust_(programming_language)",
+        "title": "Rust (programming language) - Wikipedia"
+      },
+      {
+        "url": "https://doc.rust-lang.org/book/",
+        "title": "The Rust Programming Language",
+        "snippet": "The Rust Programming Language by Steve Klabnik, Carol Nichols, and Chris Krycho, with contributions from the Rust Community …"
+      },
+      {
+        "url": "https://www.w3schools.com/rust/",
+        "title": "Rust Tutorial - W3Schools",
+        "snippet": "Rust is a popular programming language used to build everything from web servers to game engines. Rust is known for being very …"
+      },
+      {
+        "url": "https://rust-lang.org/learn/",
+        "title": "Learn Rust - Rust Programming Language",
+        "snippet": "Affectionately nicknamed “the book,” The Rust Programming Language will give you an overview of the language from first principles. …"
+      },
+      {
+        "url": "https://doc.rust-lang.org/rust-by-example/",
+        "title": "Introduction - Rust By Example",
+        "snippet": "Rust is a modern systems programming language focusing on safety, speed, and concurrency. It accomplishes these goals by being …"
+      },
+      {
+        "url": "https://rust-book.cs.brown.edu/title-page.html",
+        "title": "The Rust Programming Language - Brown University",
+        "snippet": "See the “Installation” section of Chapter 1 for instructions on installing or updating Rust, and see Appendix E for information on …"
+      },
+      {
+        "url": "https://www.howtogeek.com/what-is-the-rust-programming-language-and-how-to-get-started/",
+        "title": "What is Rust, and how do you get started programming with it?",
+        "snippet": "First created in 2006 by a Mozilla employee, Rust is a programming language that emphasizes speed and safety. I …",
+        "publishedAt": "2026-02-28T00:00:00.000Z"
+      },
+      {
+        "url": "https://www.geeksforgeeks.org/rust/introduction-to-rust-programming-language/",
+        "title": "Introduction to Rust Programming Language - GeeksforGeeks",
+        "snippet": "Rust is a blazing fast and memory-efficient static compiled language with a rich type system and ownership model. It …",
+        "publishedAt": "2025-07-23T00:00:00.000Z"
+      },
+      {
+        "url": "https://www.geeksforgeeks.org/rust/rust-the-programming-language-of-the-future/",
+        "title": "Rust: The Programming Language of the Future? - GeeksforGeeks",
+        "snippet": "The future programming language could be Rust, thanks to its unique features and increasing adoption rate. In a …",
+        "publishedAt": "2025-07-23T00:00:00.000Z"
+      }
+    ],
+    "suggestions": [
+      "rust programming language",
+      "rust coding language tutorial",
+      "rust vs c++ performance",
+      "rust for web development",
+      "rust concurrency basics",
+      "rust programming language book",
+      "rust programming language download",
+      "rust vs c++"
+    ],
+    "hasMore": true
+  },
+  "servedPage": 1,
+  "offsets": [
+    [
+      2,
+      11
+    ],
+    [
+      3,
+      21
+    ]
+  ]
+}
+`;
+
+exports[`bing parse snapshot: web-page2-served-page1.html 1`] = `
+{
+  "page": {
+    "results": [
+      {
+        "url": "https://rust-lang.org/",
+        "title": "Rust Programming Language",
+        "snippet": "Rust is blazingly fast and memory-efficient: with no runtime or garbage collector, it can power performance-critical services, run on …"
+      },
+      {
+        "url": "https://en.wikipedia.org/wiki/Rust_(programming_language)",
+        "title": "Rust (programming language) - Wikipedia",
+        "snippet": "Rust is a general-purpose programming language that emphasizes performance, type safety, concurrency, and memory safety. Rust …"
+      },
+      {
+        "url": "https://rust-lang.org/tools/install/",
+        "title": "Install Rust - Rust Programming Language",
+        "snippet": "To install Rust, if you are running a Unix such as WSL, Linux or macOS, run the following in your terminal, then follow the on-screen …"
+      },
+      {
+        "url": "https://doc.rust-lang.org/book/",
+        "title": "The Rust Programming Language",
+        "snippet": "The Rust Programming Language by Steve Klabnik, Carol Nichols, and Chris Krycho, with contributions from the Rust Community …"
+      },
+      {
+        "url": "https://www.w3schools.com/rust/",
+        "title": "Rust Tutorial - W3Schools",
+        "snippet": "Rust is a popular programming language used to build everything from web servers to game engines. Rust is known for being very …"
+      },
+      {
+        "url": "https://doc.rust-lang.org/stable/",
+        "title": "Rust Documentation",
+        "snippet": "Affectionately nicknamed “the book,” The Rust Programming Language will give you an overview of the language from first principles. …"
+      },
+      {
+        "url": "https://www.geeksforgeeks.org/rust/introduction-to-rust-programming-language/",
+        "title": "Introduction to Rust Programming Language - GeeksforGeeks",
+        "snippet": "Rust is a blazing fast and memory-efficient static compiled language with a rich type system and ownership model. It …",
+        "publishedAt": "2025-07-23T00:00:00.000Z"
+      },
+      {
+        "url": "https://de.wikipedia.org/wiki/Rust_(Programmiersprache)",
+        "title": "Rust (Programmiersprache) – Wikipedia",
+        "snippet": "Februar 2012 (englisch): „At Mozilla Summit 2010, we launched Rust, a new programming language motivated by safety and …"
+      },
+      {
+        "url": "https://rust-book.cs.brown.edu/title-page.html",
+        "title": "The Rust Programming Language",
+        "snippet": "See the “Installation” section of Chapter 1 for instructions on installing or updating Rust, and see Appendix E for information on …"
+      },
+      {
+        "url": "https://www.geeksforgeeks.org/rust/rust-basics/",
+        "title": "Rust Basics - GeeksforGeeks",
+        "snippet": "Rust is a multi-paradigm programming language like C++ syntax that was designed for performance and safety, …",
+        "publishedAt": "2025-07-23T00:00:00.000Z"
+      }
+    ],
+    "suggestions": [],
+    "hasMore": true,
+    "totalResults": 419000
+  },
+  "servedPage": 1,
+  "offsets": [
+    [
+      2,
+      11
+    ],
+    [
+      3,
+      21
+    ]
+  ]
+}
+`;
+
+exports[`bing parse snapshot: web-rust-page1.html 1`] = `
+{
+  "page": {
+    "results": [
+      {
+        "url": "https://rust-lang.org/",
+        "title": "Rust Programming Language",
+        "snippet": "Rust is blazingly fast and memory-efficient: with no runtime or garbage collector, it can power performance-critical services, run on …"
+      },
+      {
+        "url": "https://en.wikipedia.org/wiki/Rust_(programming_language)",
+        "title": "Rust (programming language) - Wikipedia",
+        "snippet": "Rust is a general-purpose programming language that emphasizes performance, type safety, concurrency, and memory safety. Rust …"
+      },
+      {
+        "url": "https://rust-lang.org/tools/install/",
+        "title": "Install Rust - Rust Programming Language",
+        "snippet": "To install Rust, if you are running a Unix such as WSL, Linux or macOS, run the following in your terminal, then follow the on-screen …"
+      },
+      {
+        "url": "https://doc.rust-lang.org/book/",
+        "title": "The Rust Programming Language",
+        "snippet": "The Rust Programming Language by Steve Klabnik, Carol Nichols, and Chris Krycho, with contributions from the Rust Community …"
+      },
+      {
+        "url": "https://www.w3schools.com/rust/",
+        "title": "Rust Tutorial - W3Schools",
+        "snippet": "Rust is a popular programming language used to build everything from web servers to game engines. Rust is known for being very …"
+      },
+      {
+        "url": "https://www.geeksforgeeks.org/rust/introduction-to-rust-programming-language/",
+        "title": "Introduction to Rust Programming Language - GeeksforGeeks",
+        "snippet": "Rust is a blazing fast and memory-efficient static compiled language with a rich type system and ownership model. It …",
+        "publishedAt": "2025-07-23T00:00:00.000Z"
+      },
+      {
+        "url": "https://doc.rust-lang.org/book/ch00-00-introduction.html",
+        "title": "Introduction - The Rust Programming Language",
+        "snippet": "The Rust programming language helps you write faster, more reliable software. High-level ergonomics and low-level control are often …"
+      },
+      {
+        "url": "https://en.wikipedia.org/wiki/Outline_of_the_Rust_programming_language",
+        "title": "Outline of the Rust programming language - Wikipedia",
+        "snippet": "The following outline is provided as an overview of and topical guide to Rust: Rust is a multi-paradigm programming language …"
+      },
+      {
+        "url": "https://rust-book.cs.brown.edu/title-page.html",
+        "title": "The Rust Programming Language - Brown University",
+        "snippet": "See the “Installation” section of Chapter 1 for instructions on installing or updating Rust, and see Appendix E for information on …"
+      },
+      {
+        "url": "https://github.com/rust-lang/rust",
+        "title": "rust-lang / rust: Empowering everyone to build reliable and ... - GitHub",
+        "snippet": "This is the main source code repository for Rust. It contains the compiler, standard library, and documentation."
+      }
+    ],
+    "suggestions": [],
+    "hasMore": true,
+    "totalResults": 1010000
+  },
+  "servedPage": 1,
+  "offsets": [
+    [
+      2,
+      11
+    ],
+    [
+      3,
+      21
+    ]
+  ]
+}
+`;
+
+exports[`bing parse snapshot: web-rust-page2.html 1`] = `
+{
+  "page": {
+    "results": [
+      {
+        "url": "https://doc.rust-lang.org/stable/book/ch00-00-introduction.html",
+        "title": "Introduction - The Rust Programming Language",
+        "snippet": "Introduction Note: This edition of the book is the same as The Rust Programming Language available in print and ebook format from …"
+      },
+      {
+        "url": "https://www.w3schools.com/rust/",
+        "title": "Rust Tutorial - W3Schools",
+        "snippet": "Rust is a popular programming language used to build everything from web servers to game engines."
+      },
+      {
+        "url": "https://stackoverflow.blog/2020/01/20/what-is-rust-and-why-is-it-so-popular/",
+        "title": "What is Rust and why is it so popular? - Stack Overflow",
+        "snippet": "The short answer is that Rust solves pain points present in many other languages, providing a solid step forward with …",
+        "publishedAt": "2020-01-20T00:00:00.000Z"
+      },
+      {
+        "url": "https://www.howtogeek.com/what-is-the-rust-programming-language-and-how-to-get-started/",
+        "title": "What is Rust, and how do you get started programming with it?",
+        "snippet": "Rust is a fast, safe programming language First created in 2006 by a Mozilla employee, Rust is a programming …",
+        "publishedAt": "2026-02-28T00:00:00.000Z"
+      },
+      {
+        "url": "https://doc.rust-lang.org/book/index.html",
+        "title": "The Rust Programming Language",
+        "snippet": "The Rust Programming Language by Steve Klabnik, Carol Nichols, and Chris Krycho, with contributions from the Rust Community …"
+      },
+      {
+        "url": "https://doc.rust-lang.org/book/ch01-00-getting-started.html",
+        "title": "Getting Started - The Rust Programming Language",
+        "snippet": "The Rust Programming Language Getting Started Let’s start your Rust journey! There’s a lot to learn, but every journey starts …"
+      }
+    ],
+    "suggestions": [
+      "rust programming language book",
+      "rust programming language download",
+      "rust vs c++",
+      "rust programming language examples",
+      "rust programming language tutorial",
+      "rust programming language history",
+      "rust programming language wiki",
+      "rust foundation"
+    ],
+    "hasMore": true,
+    "totalResults": 1020000
+  },
+  "servedPage": 2,
+  "offsets": [
+    [
+      3,
+      25
+    ],
+    [
+      4,
+      39
+    ]
+  ]
+}
+`;
+
+exports[`bing parse snapshot: web-time-range-year.html 1`] = `
+{
+  "page": {
+    "results": [
+      {
+        "url": "https://blog.rust-lang.org/2026/11/12/Rust-1.100.0/",
+        "title": "Announcing Rust 1.100.0 | Rust Blog",
+        "snippet": "This release brings about the stabilization of the core parts of allocator_api, enabling library authors to define custom …",
+        "publishedAt": "2026-11-12T00:00:00.000Z"
+      },
+      {
+        "url": "https://releases.rs/docs/1.100.0/",
+        "title": "1.100.0 | Rust Changelogs - releases.rs",
+        "snippet": "Breakage introduced as a result of correcting this can be fixed by passing -Ctarget-feature=+d32 to Rust. On ARM …",
+        "publishedAt": "2026-09-25T00:00:00.000Z"
+      },
+      {
+        "url": "https://blog.rust-lang.org/2026/11/27/Rust-1.100.1/",
+        "title": "Announcing Rust 1.100.1 | Rust Blog - blog.rust-lang.org",
+        "snippet": "The Rust team has published a new point release of Rust, 1.100.1. Rust is a programming language that is …",
+        "publishedAt": "2026-11-27T00:00:00.000Z"
+      },
+      {
+        "url": "https://en.wikipedia.org/wiki/Rust_(programming_language)",
+        "title": "Rust (programming language) - Wikipedia",
+        "snippet": "The first stable release, Rust 1.0, was published in May 2015. The project has been sponsored by the Rust Foundation since …"
+      },
+      {
+        "url": "https://doc.rust-lang.org/stable/releases.html?pubDate=20260122",
+        "title": "Rust Release Notes",
+        "snippet": "Refer to Rust’s platform support page for more information on Rust’s tiered platform support.",
+        "publishedAt": "2026-01-22T00:00:00.000Z"
+      },
+      {
+        "url": "https://releases.rs/docs/1.98.0/",
+        "title": "1.98.0 | Rust Changelogs - releases.rs",
+        "snippet": "Allow shortening lifetime of &mut when unsize-coercing, even in an invariant position. For example, you can now coerce …",
+        "publishedAt": "2026-07-03T00:00:00.000Z"
+      },
+      {
+        "url": "https://rust.facepunch.com/changes/",
+        "title": "Changes - Rust",
+        "snippet": "The only aim in Rust is to survive. Everything wants you to die - the island’s wildlife and other inhabitants, the …",
+        "publishedAt": "2026-12-04T00:00:00.000Z"
+      },
+      {
+        "url": "https://rust.facepunch.com/news/",
+        "title": "News - Rust",
+        "snippet": "This month's update brings Rust's biggest player overhaul in years, featuring new player models and animations, a …",
+        "publishedAt": "2026-12-03T00:00:00.000Z"
+      },
+      {
+        "url": "https://tecadmin.net/rust-1-100-released-whats-new/",
+        "title": "Rust 1.100 Released: Never Type, Allocators & What's New - TecAdmin",
+        "snippet": "Rust 1.100.0 was released on 12 November 2026, and it closes one of the longest-running stories in the language: …",
+        "publishedAt": "2026-11-14T00:00:00.000Z"
+      },
+      {
+        "url": "https://www.infoq.com/news/2026/11/rust-1-100-never-types/",
+        "title": "Rust 1.100 Ships the Never Type after Ten Years and Five Failed ...",
+        "snippet": "The Rust team has released Rust 1.100.0, the language's first three-digit stable version, with a release that finally …",
+        "publishedAt": "2026-11-25T00:00:00.000Z"
+      }
+    ],
+    "suggestions": [
+      "when did rust release",
+      "rust release liquid",
+      "rust release date 2013",
+      "rust release game",
+      "rust release build",
+      "most recent rust update",
+      "rust original release date",
+      "rust latest update"
+    ],
+    "hasMore": true
+  },
+  "servedPage": 1,
+  "offsets": [
+    [
+      2,
+      11
+    ],
+    [
+      3,
+      21
+    ]
+  ]
+}
+`;

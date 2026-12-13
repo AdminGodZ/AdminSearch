@@ -78,13 +78,17 @@ export function mergeRankedLists(
       existing.bestRank = Math.min(existing.bestRank, rank);
       if (existing.imageUrl && result.imageUrl) {
         existing.imageUrl = preferUrl(existing.imageUrl, result.imageUrl);
-        existing.thumbnailUrl ??= result.thumbnailUrl;
         existing.resolution ??= result.resolution;
         if (contribution > existing.sourceWeight) existing.url = result.url;
       } else {
         existing.url = preferUrl(existing.url, result.url);
       }
       existing.publishedAt ??= result.publishedAt;
+      existing.thumbnailUrl ??= result.thumbnailUrl;
+      existing.author ??= result.author;
+      existing.duration ??= result.duration;
+      existing.source ??= result.source;
+      existing.views ??= result.views;
 
       // Title and snippet come from the engine that ranked the page highest;
       // a missing snippet is filled from any engine.

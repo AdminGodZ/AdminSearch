@@ -1,0 +1,370 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import {
+  AUTOCOMPLETE_USER_AGENT,
+  createAutocompleteService,
+  parseRetryAfter,
+} from "../src/features/search/server/autocomplete-service.ts";
+
+function openSearch(query, suggestions, init = {}) {
+  return Response.json([query, suggestions], init);
+}
+
+function createRecordingFetcher(respond) {
+  const calls = [];
+  const fetcher = async (url, init) => {
+    calls.push({ url, init });
+    return respond(url, init, calls.length);
+  };
+  return { calls, fetcher };
+}
+
+test("only the selected provider is contacted, with a plain honest request", async () => {
+  const { calls, fetcher } = createRecordingFetcher((url) =>
+    openSearch(url.searchParams.get("q"), ["rust lang", "rust book"]),
+  );
+  const service = createAutocompleteService({ fetcher });
+
+  assert.deepEqual(
+    await service.getSuggestions({ provider: "brave", query: " rust " }),
+    ["rust lang", "rust book"],
+  );
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url.hostname, "search.brave.com");
+  assert.equal(calls[0].url.searchParams.get("q"), "rust");
+
+  const { init } = calls[0];
+  assert.equal(init.redirect, "manual");
+  assert.equal(init.credentials, "omit");
+  assert.equal(init.headers["user-agent"], AUTOCOMPLETE_USER_AGENT);
+  assert.deepEqual(Object.keys(init.headers).sort(), ["accept", "user-agent"]);
+  assert.ok(init.signal instanceof AbortSignal);
+});
+
+test("the cache is per provider and never answers for another provider", async () => {
+  const { calls, fetcher } = createRecordingFetcher((url) =>
+    openSearch("q", [`from ${url.hostname}`]),
+  );
+  const service = createAutocompleteService({ fetcher });
+
+  assert.deepEqual(
+    await service.getSuggestions({ provider: "bing", query: "privacy" }),
+    ["from www.bing.com"],
+  );
+  assert.deepEqual(
+    await service.getSuggestions({ provider: "bing", query: "PRIVACY" }),
+    ["from www.bing.com"],
+  );
+  assert.deepEqual(
+    await service.getSuggestions({ provider: "startpage", query: "privacy" }),
+    ["from www.startpage.com"],
+  );
+  assert.deepEqual(
+    calls.map(({ url }) => url.hostname),
+    ["www.bing.com", "www.startpage.com"],
+  );
+});
+
+test("cache entries expire and each provider cache is bounded", async () => {
+  let currentTime = 0;
+  const { calls, fetcher } = createRecordingFetcher((url) =>
+    openSearch("q", [`${url.searchParams.get("q")} result`]),
+  );
+  const service = createAutocompleteService({
+    cacheMaxEntriesPerProvider: 2,
+    cacheTtlMs: 100,
+    fetcher,
+    now: () => currentTime,
+  });
+  const get = (query) => service.getSuggestions({ provider: "kagi", query });
+
+  await get("alpha");
+  currentTime = 99;
+  await get("alpha");
+  assert.equal(calls.length, 1);
+  currentTime = 100;
+  await get("alpha");
+  assert.equal(calls.length, 2);
+
+  await get("bravo");
+  await get("alpha");
+  await get("charlie");
+  assert.equal(calls.length, 4);
+  await get("alpha");
+  assert.equal(calls.length, 4, "recently used entry survives");
+  await get("bravo");
+  assert.equal(calls.length, 5, "least recently used entry was evicted");
+});
+
+test("concurrent identical queries share one upstream request", async () => {
+  let finish;
+  const { calls, fetcher } = createRecordingFetcher(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const service = createAutocompleteService({ fetcher });
+  const first = service.getSuggestions({ provider: "google", query: "Rust" });
+  const second = service.getSuggestions({
+    provider: "google",
+    query: " rust ",
+  });
+
+  assert.equal(calls.length, 1);
+  finish(openSearch("rust", ["rust lang"]));
+  assert.deepEqual(await first, ["rust lang"]);
+  assert.deepEqual(await second, ["rust lang"]);
+});
+
+test("one caller leaving keeps the shared request; the last one cancels it", async () => {
+  let finish;
+  const { calls, fetcher } = createRecordingFetcher(
+    (_url, init) =>
+      new Promise((resolve, reject) => {
+        finish = resolve;
+        init.signal.addEventListener("abort", () => reject(init.signal.reason));
+      }),
+  );
+  const service = createAutocompleteService({ fetcher });
+  const firstController = new AbortController();
+  const secondController = new AbortController();
+  const first = service.getSuggestions({
+    provider: "duckduckgo",
+    query: "privacy",
+    signal: firstController.signal,
+  });
+  const second = service.getSuggestions({
+    provider: "duckduckgo",
+    query: "privacy",
+    signal: secondController.signal,
+  });
+  const upstreamSignal = calls[0].init.signal;
+
+  firstController.abort(new DOMException("gone", "AbortError"));
+  await assert.rejects(first, { name: "AbortError" });
+  assert.equal(upstreamSignal.aborted, false);
+
+  secondController.abort(new DOMException("gone too", "AbortError"));
+  await assert.rejects(second, { name: "AbortError" });
+  assert.equal(upstreamSignal.aborted, true);
+
+  // A late upstream answer for the canceled flight is not cached.
+  finish(openSearch("privacy", ["stale"]));
+  await new Promise((resolve) => setImmediate(resolve));
+  const fresh = service.getSuggestions({
+    provider: "duckduckgo",
+    query: "privacy",
+  });
+  assert.equal(calls.length, 2);
+  finish(openSearch("privacy", ["fresh"]));
+  assert.deepEqual(await fresh, ["fresh"]);
+});
+
+test("an already canceled caller never starts an upstream request", async () => {
+  const { calls, fetcher } = createRecordingFetcher(() =>
+    openSearch("q", ["x"]),
+  );
+  const service = createAutocompleteService({ fetcher });
+  const controller = new AbortController();
+  controller.abort();
+
+  await assert.rejects(
+    service.getSuggestions({
+      provider: "qwant",
+      query: "privacy",
+      signal: controller.signal,
+    }),
+    { name: "AbortError" },
+  );
+  assert.equal(calls.length, 0);
+});
+
+test("invalid query lengths never reach a provider", async () => {
+  const { calls, fetcher } = createRecordingFetcher(() =>
+    openSearch("q", ["x"]),
+  );
+  const service = createAutocompleteService({ fetcher });
+
+  assert.deepEqual(
+    await service.getSuggestions({ provider: "bing", query: " a " }),
+    [],
+  );
+  assert.deepEqual(
+    await service.getSuggestions({ provider: "bing", query: "x".repeat(129) }),
+    [],
+  );
+  assert.equal(calls.length, 0);
+});
+
+test("slow providers time out to no suggestions, which are not cached", async () => {
+  let hang = true;
+  const { calls, fetcher } = createRecordingFetcher((_url, init) =>
+    hang
+      ? new Promise((_resolve, reject) => {
+          init.signal.addEventListener("abort", () =>
+            reject(init.signal.reason),
+          );
+        })
+      : openSearch("q", ["late"]),
+  );
+  const service = createAutocompleteService({ fetcher, timeoutMs: 20 });
+
+  assert.deepEqual(
+    await service.getSuggestions({ provider: "wikipedia", query: "slow" }),
+    [],
+  );
+  hang = false;
+  assert.deepEqual(
+    await service.getSuggestions({ provider: "wikipedia", query: "slow" }),
+    ["late"],
+  );
+  assert.equal(calls.length, 2);
+});
+
+test("unexpected responses yield no suggestions and are not cached", async () => {
+  const bodies = [
+    () =>
+      new Response("<html>challenge</html>", {
+        headers: { "content-type": "text/html" },
+      }),
+    () =>
+      new Response(null, {
+        status: 302,
+        headers: { location: "https://elsewhere.example/" },
+      }),
+    () =>
+      new Response("{not json", {
+        headers: { "content-type": "application/json" },
+      }),
+    () =>
+      new Response(JSON.stringify(["q", ["x".repeat(100)]]), {
+        headers: {
+          "content-type": "application/json",
+          "content-length": "999999",
+        },
+      }),
+    () =>
+      new Response(`["q",["${"y".repeat(70_000)}"]]`, {
+        headers: { "content-type": "application/json" },
+      }),
+    () =>
+      new Response("[]", {
+        status: 500,
+        headers: { "content-type": "application/json" },
+      }),
+  ];
+  let index = 0;
+  const { calls, fetcher } = createRecordingFetcher(() => bodies[index]());
+  const service = createAutocompleteService({ fetcher });
+
+  for (index = 0; index < bodies.length; index += 1) {
+    assert.deepEqual(
+      await service.getSuggestions({ provider: "bing", query: "broken" }),
+      [],
+      `response ${index}`,
+    );
+  }
+  assert.equal(calls.length, bodies.length);
+});
+
+test("anti-hijacking prefixes and declared charsets are handled", async () => {
+  const latin1 = Buffer.from('["mün",["münchen"]]', "latin1");
+  const responses = [
+    new Response(`)]}'\n["q",["prefixed"]]`, {
+      headers: { "content-type": "text/javascript; charset=UTF-8" },
+    }),
+    new Response(latin1, {
+      headers: { "content-type": "text/javascript; charset=ISO-8859-1" },
+    }),
+  ];
+  const { fetcher } = createRecordingFetcher(
+    (_url, _init, count) => responses[count - 1],
+  );
+  const service = createAutocompleteService({ fetcher });
+
+  assert.deepEqual(
+    await service.getSuggestions({ provider: "google", query: "pre" }),
+    ["prefixed"],
+  );
+  assert.deepEqual(
+    await service.getSuggestions({ provider: "google", query: "mün" }),
+    ["münchen"],
+  );
+});
+
+test("upstream refusals pause that provider only, honouring Retry-After within bounds", async () => {
+  let currentTime = 1_000;
+  let refuse = true;
+  const { calls, fetcher } = createRecordingFetcher((url) =>
+    refuse && url.hostname === "duckduckgo.com"
+      ? new Response("slow down", {
+          status: 429,
+          headers: { "retry-after": "120" },
+        })
+      : openSearch("q", [`ok ${url.hostname}`]),
+  );
+  const service = createAutocompleteService({
+    cooldownMs: 30_000,
+    fetcher,
+    maxCooldownMs: 300_000,
+    now: () => currentTime,
+  });
+
+  assert.deepEqual(
+    await service.getSuggestions({ provider: "duckduckgo", query: "one" }),
+    [],
+  );
+  assert.equal(service.getCooldownMs("duckduckgo"), 120_000);
+  assert.deepEqual(
+    await service.getSuggestions({ provider: "duckduckgo", query: "two" }),
+    [],
+  );
+  assert.equal(calls.length, 1, "no request while cooling down");
+  assert.deepEqual(
+    await service.getSuggestions({ provider: "brave", query: "two" }),
+    ["ok search.brave.com"],
+    "other providers are unaffected",
+  );
+
+  currentTime += 120_000;
+  refuse = false;
+  assert.deepEqual(
+    await service.getSuggestions({ provider: "duckduckgo", query: "two" }),
+    ["ok duckduckgo.com"],
+  );
+});
+
+test("cooldowns use the minimum without Retry-After and clamp long ones", async () => {
+  let status = 403;
+  let retryAfter;
+  const { fetcher } = createRecordingFetcher(
+    () =>
+      new Response("", {
+        status,
+        headers: retryAfter ? { "retry-after": retryAfter } : {},
+      }),
+  );
+  const service = createAutocompleteService({
+    cooldownMs: 10_000,
+    fetcher,
+    maxCooldownMs: 60_000,
+    now: () => 0,
+  });
+
+  await service.getSuggestions({ provider: "startpage", query: "blocked" });
+  assert.equal(service.getCooldownMs("startpage"), 10_000);
+
+  status = 503;
+  retryAfter = "86400";
+  await service.getSuggestions({ provider: "qwant", query: "blocked" });
+  assert.equal(service.getCooldownMs("qwant"), 60_000);
+});
+
+test("Retry-After accepts seconds and HTTP dates", () => {
+  assert.equal(parseRetryAfter("30", 0), 30_000);
+  assert.equal(parseRetryAfter(new Date(90_000).toUTCString(), 30_000), 60_000);
+  assert.equal(parseRetryAfter("soon", 0), undefined);
+  assert.equal(parseRetryAfter(null, 0), undefined);
+});
