@@ -189,6 +189,40 @@ test("EngineHealth ignores requests admitted before the current ban", () => {
   assert.equal(health.admit("duckduckgo").allowed, false);
 });
 
+test("a failed probe never shortens a tab ban", () => {
+  let now = 1_000_000;
+  const health = new EngineHealth(() => now);
+  const first = health.admit("brave");
+  health.recordFailure("brave", first.ticket, "blocked", "c", "captcha");
+  now = Date.parse(health.snapshot("brave").bannedUntil) + 1;
+
+  const probe = health.admit("brave");
+  assert.equal(probe.probe, true);
+  health.recordFailure("brave", probe.ticket, "timeout", "timed out");
+  const banned = health.snapshot("brave");
+  assert.equal(banned.banLevel, 2);
+  assert.ok(
+    Date.parse(banned.bannedUntil) - now >= 20 * 60_000,
+    "the captcha base is kept",
+  );
+});
+
+test("the late report of an expired tab probe cannot undo its replacement", () => {
+  let now = 1_000_000;
+  const health = new EngineHealth(() => now);
+  const first = health.admit("brave");
+  health.recordFailure("brave", first.ticket, "blocked", "c", "captcha");
+  now = Date.parse(health.snapshot("brave").bannedUntil) + 1;
+  const stale = health.admit("brave");
+  now += 61_000;
+  const replacement = health.admit("brave");
+  assert.equal(replacement.allowed, true, "the lease expired");
+  health.recordSuccess("brave", 100, replacement.ticket);
+
+  health.recordFailure("brave", stale.ticket, "blocked", "c", "captcha");
+  assert.equal(health.snapshot("brave").state, "ok");
+});
+
 test("engine backoff including jitter stays within six hours", () => {
   let now = 1_000;
   const health = new EngineHealth(() => now);

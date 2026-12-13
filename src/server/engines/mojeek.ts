@@ -42,7 +42,7 @@ import type {
   ParsedEnginePage,
   TimeRange,
 } from "./types.ts";
-import { EngineParseError } from "./types.ts";
+import { EngineBlockedError, EngineParseError } from "./types.ts";
 
 const ORIGIN = "https://www.mojeek.com";
 const ENDPOINT = `${ORIGIN}/search`;
@@ -62,15 +62,26 @@ const ALTCHA_MAX_NUMBER = 10_000;
 const ALTCHA_SOLVE_TIMEOUT_MS = 2_500;
 // After a failed attempt, report the block instead of re-solving at once.
 const ALTCHA_RETRY_AFTER_MS = 5 * 60_000;
+// A request sent before a verification finished can still come back
+// challenged. Within this window (longer than any engine request may take)
+// it retries once with the new cookie instead of verifying again.
+const ALTCHA_RECENT_MS = 15_000;
+
+/** Cookies that keep a verified client verified, persisted across restarts. */
+export const MOJEEK_PERSISTED_COOKIES: readonly string[] = ["chllg"];
 
 /**
  * Mojeek keeps no per-query state; the session only coordinates solving its
- * ALTCHA challenge (at most one solve in flight per process).
+ * ALTCHA challenge. Mojeek bans a network that verifies repeatedly, so the
+ * app hands one session to every Mojeek tab: at most one solve in flight and
+ * one cool-down per process.
  */
 export type MojeekSession = {
   altcha: {
     inflight?: Promise<boolean>;
     failedAt?: number;
+    /** When the latest verification succeeded. */
+    verifiedAt?: number;
     lastSolveMs?: number;
     lastFailure?: string;
   };
@@ -282,6 +293,19 @@ export function isAltchaPage(body: string, selectors: EngineSelectors) {
 type FetchPage = (request: EngineHttpRequest) => Promise<EngineHttpResponse>;
 
 /**
+ * A 429 or 403 from the verification endpoints is a network block like one
+ * from search: it must reach the engine-wide breaker, not end as a captcha.
+ */
+function throwIfNetworkBlock(response: EngineHttpResponse, endpoint: string) {
+  if (response.status === 429 || response.status === 403) {
+    throw new EngineBlockedError("mojeek", {
+      kind: response.status === 429 ? "rate-limited" : "forbidden",
+      detail: `HTTP ${response.status} (${endpoint} endpoint)`,
+    });
+  }
+}
+
+/**
  * Fetches, solves and submits one ALTCHA challenge. Resolves to true once
  * Mojeek confirms the solution (its `chllg` cookie is then in the jar).
  */
@@ -302,6 +326,7 @@ async function passAltcha(
     method: "GET",
     headers: xhrHeaders,
   });
+  throwIfNetworkBlock(challengeResponse, "challenge");
 
   if (challengeResponse.status !== 200) {
     session.altcha.lastFailure = `challenge HTTP ${challengeResponse.status}`;
@@ -332,6 +357,7 @@ async function passAltcha(
     },
     form: { altcha: encodeAltchaPayload(challenge, solution) },
   });
+  throwIfNetworkBlock(verify, "verify");
   let verdict: unknown;
 
   try {
@@ -457,6 +483,15 @@ export const mojeekEngine: Engine<MojeekSession> = {
       return state.inflight;
     }
 
+    // Sent before the latest verification finished: retry once with the
+    // cookie it earned. A retry that is challenged again is a block.
+    if (
+      state.verifiedAt !== undefined &&
+      Date.now() - state.verifiedAt < ALTCHA_RECENT_MS
+    ) {
+      return Promise.resolve(true);
+    }
+
     if (
       state.failedAt !== undefined &&
       Date.now() - state.failedAt < ALTCHA_RETRY_AFTER_MS
@@ -472,10 +507,12 @@ export const mojeekEngine: Engine<MojeekSession> = {
         }
         throw error;
       })
-      // Network errors and timeouts propagate without a cool-down; a
-      // rejected or unsolvable challenge pauses solving for a while.
+      // Network errors, timeouts and blocks propagate without a cool-down
+      // (a block bans the engine anyway); a rejected or unsolvable challenge
+      // pauses solving for a while.
       .then((cleared) => {
         state.failedAt = cleared ? undefined : Date.now();
+        if (cleared) state.verifiedAt = Date.now();
         return cleared;
       })
       .finally(() => {

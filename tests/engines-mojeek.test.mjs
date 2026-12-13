@@ -13,7 +13,10 @@ import {
   sinceFor,
 } from "../src/server/engines/mojeek.ts";
 import { getBundledEngineSelectors } from "../src/server/engines/selectors.ts";
-import { EngineParseError } from "../src/server/engines/types.ts";
+import {
+  EngineBlockedError,
+  EngineParseError,
+} from "../src/server/engines/types.ts";
 
 // All fixtures are live captures from 2026-12-12 (requests sent with
 // date=1). altcha-challenge.html is the proof-of-work page Mojeek serves
@@ -505,3 +508,55 @@ test("mojeek clearChallenge treats a malformed challenge as not cleared", async 
   );
   assert.match(ctx.session.altcha.lastFailure ?? "", /ALTCHA/u);
 });
+
+test("mojeek clearChallenge retries with a fresh verification instead of verifying again", async () => {
+  const ctx = context();
+  const { calls, fetchPage } = stubFetch();
+  const page = response(fixture("altcha-challenge.html"));
+
+  assert.equal(await mojeekEngine.clearChallenge(page, ctx, fetchPage), true);
+  assert.equal(calls.length, 2);
+  assert.equal(typeof ctx.session.altcha.verifiedAt, "number");
+
+  // A request sent before that verification comes back challenged.
+  assert.equal(await mojeekEngine.clearChallenge(page, ctx, fetchPage), true);
+  assert.equal(calls.length, 2, "no second verification");
+});
+
+for (const [endpoint, code, kind] of [
+  ["challenge", 429, "rate-limited"],
+  ["challenge", 403, "forbidden"],
+  ["verify", 429, "rate-limited"],
+  ["verify", 403, "forbidden"],
+]) {
+  test(`mojeek clearChallenge reports a ${code} from /captcha/${endpoint} as a network block`, async () => {
+    const ctx = context();
+    const calls = [];
+    const fetchPage = async (request) => {
+      calls.push(request.url);
+      const path = new URL(request.url).pathname;
+      const body = path === "/captcha/challenge" ? challengeJson : "";
+      return {
+        ...response(body, path === `/captcha/${endpoint}` ? code : 200),
+        url: request.url,
+      };
+    };
+    const page = response(fixture("altcha-challenge.html"));
+    const waiters = await Promise.allSettled([
+      mojeekEngine.clearChallenge(page, ctx, fetchPage),
+      mojeekEngine.clearChallenge(page, ctx, fetchPage),
+    ]);
+
+    for (const waiter of waiters) {
+      assert.equal(waiter.status, "rejected");
+      assert.ok(waiter.reason instanceof EngineBlockedError);
+      assert.equal(waiter.reason.signal.kind, kind);
+      assert.equal(
+        waiter.reason.signal.detail,
+        `HTTP ${code} (${endpoint} endpoint)`,
+      );
+    }
+    assert.equal(calls.length, endpoint === "challenge" ? 1 : 2);
+    assert.equal(ctx.session.altcha.inflight, undefined);
+  });
+}

@@ -1,10 +1,13 @@
 // Fans a query out to the selected engines in parallel, merges what comes
 // back, and shields upstreams with a result cache (stale-while-revalidate),
 // singleflight for identical in-flight queries, and per-engine health.
+// Engine-wide bans and opt-in cookies live in an EngineSharedState that the
+// app hands to every tab's MetaSearch.
 
 import { LRUCache } from "lru-cache";
 
-import { EngineHealth } from "./health.ts";
+import { EngineSharedState } from "./engine-state.ts";
+import { EngineHealth, type FailureKind } from "./health.ts";
 import { createPageParser } from "./html.ts";
 import {
   acceptLanguageFor,
@@ -14,6 +17,7 @@ import {
 import { type MergedResult, mergeRankedLists } from "./merge.ts";
 import { type EngineSelectors, getEngineSelectors } from "./selectors.ts";
 import {
+  type BlockKind,
   type Engine,
   EngineBlockedError,
   type EngineHttpRequest,
@@ -87,6 +91,11 @@ type RegisteredEngine = Engine<any>;
 
 export type MetaSearchConfig = {
   engines: RegisteredEngine[];
+  /** Tab name for log lines, for example "news". */
+  label?: string;
+  /** Process-wide state shared by every tab; a private one by default. */
+  shared?: EngineSharedState;
+  /** Overrides health tracking; it then ignores `shared` bans. */
   health?: EngineHealth;
   fetch?: FetchFn;
   resetClient?: (engine: EngineId) => void;
@@ -94,6 +103,8 @@ export type MetaSearchConfig = {
   engineTimeoutMs?: number;
   cacheEntries?: number;
   now?: () => number;
+  /** Receives ban and recovery lines; console by default. */
+  log?: (level: "warn" | "info", line: string) => void;
 };
 
 type CacheEntry = {
@@ -121,6 +132,34 @@ function createCacheKey(query: EngineQuery, engines: EngineId[]) {
   ]);
 }
 
+/**
+ * Block details are logged only when they cannot carry a URL (some engines
+ * put an upstream path, possibly with the query, into the detail).
+ */
+const LOGGABLE_DETAIL = /^[A-Za-z0-9 .,()-]{1,80}$/u;
+
+/**
+ * Ends a run whose engine was banned engine-wide after the run was
+ * admitted: nothing more is sent and nothing more is recorded.
+ */
+class EngineSuspendedError extends Error {
+  constructor(engine: EngineId) {
+    super(`${engine} suspended engine-wide during the run`);
+    this.name = "EngineSuspendedError";
+  }
+}
+
+const SUSPENDED_REASON = "suspended after being blocked";
+
+function formatDuration(ms: number) {
+  const seconds = Math.max(0, Math.round(ms / 1000));
+  return seconds < 120 ? `${seconds} s` : `${Math.round(seconds / 60)} min`;
+}
+
+const defaultLog = (level: "warn" | "info", line: string) => {
+  console[level](line);
+};
+
 function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
@@ -139,7 +178,11 @@ function raceSignal<T>(promise: Promise<T>, signal: AbortSignal | undefined) {
     return promise;
   }
 
-  signal.throwIfAborted();
+  if (signal.aborted) {
+    // Nobody else may be listening; never leave a rejection unhandled.
+    promise.catch(() => undefined);
+    throw signal.reason;
+  }
 
   return new Promise<T>((resolve, reject) => {
     const onAbort = () => reject(signal.reason);
@@ -172,6 +215,9 @@ export class MetaSearch {
   readonly #selectors: (engine: EngineId) => EngineSelectors;
   readonly #engineTimeoutMs: number;
   readonly #now: () => number;
+  readonly #label: string;
+  readonly #shared: EngineSharedState;
+  readonly #log: (level: "warn" | "info", line: string) => void;
   readonly health: EngineHealth;
 
   constructor(config: MetaSearchConfig) {
@@ -193,7 +239,11 @@ export class MetaSearch {
       ttlAutopurge: true,
     });
     this.#now = config.now ?? Date.now;
-    this.health = config.health ?? new EngineHealth(this.#now);
+    this.#label = config.label ?? "default";
+    this.#log = config.log ?? defaultLog;
+    this.#shared = config.shared ?? new EngineSharedState({ now: this.#now });
+    this.health =
+      config.health ?? new EngineHealth(this.#now, this.#shared.blocks);
     this.#fetch = config.fetch ?? engineFetch;
     this.#resetClient = config.resetClient;
     this.#selectors = config.selectors ?? getEngineSelectors;
@@ -462,6 +512,11 @@ export class MetaSearch {
       return { engine: id, status: "skipped", reason: "unknown engine" };
     }
 
+    // The first request of a process waits briefly for a stored ban or
+    // verification cookie.
+    const hydration = this.#shared.ready(id);
+    if (hydration) await hydration;
+
     const admission = this.health.admit(id);
 
     if (!admission.allowed) {
@@ -471,10 +526,11 @@ export class MetaSearch {
         reason:
           admission.reason === "rate-limited"
             ? "local rate limit"
-            : "suspended after being blocked",
+            : SUSPENDED_REASON,
       };
     }
 
+    const { ticket } = admission;
     const started = performance.now();
     const signal = AbortSignal.timeout(this.#engineTimeoutMs);
     const fetchOptions: EngineFetchOptions = {
@@ -482,8 +538,21 @@ export class MetaSearch {
       signal,
       timeoutMs: this.#engineTimeoutMs,
     };
+    // An engine-wide ban that starts while this run is between requests
+    // stops it: every request sent during a ban extends the ban.
+    let suspended = false;
+    const ensureAdmitted = () => {
+      if (
+        suspended ||
+        this.health.blocks.get(id).epoch !== ticket.sharedEpoch
+      ) {
+        suspended = true;
+        throw new EngineSuspendedError(id);
+      }
+    };
     const fetchPage = (request: EngineHttpRequest) => {
       signal.throwIfAborted();
+      ensureAdmitted();
       counter.requests += 1;
       return raceSignal(this.#fetch(id, request, fetchOptions), signal);
     };
@@ -491,12 +560,22 @@ export class MetaSearch {
     // (singleflight inside the engine), so their requests get their own
     // deadline instead of the initiating query's; every caller still waits
     // no longer than its own budget.
-    const sharedFetchPage = (request: EngineHttpRequest) => {
+    const sharedFetchPage = async (request: EngineHttpRequest) => {
+      ensureAdmitted();
       counter.requests += 1;
       return this.#fetch(id, request, {
         ...fetchOptions,
         signal: AbortSignal.timeout(SHARED_WORK_TIMEOUT_MS),
       });
+    };
+    // Shared work can outlive this run's deadline; cookies it earns are
+    // persisted when it settles, not only by a later run.
+    const persistAfter = <T>(work: T) => {
+      if (work instanceof Promise) {
+        const persist = () => this.#shared.saveCookies(id);
+        work.then(persist, persist);
+      }
+      return work;
     };
 
     try {
@@ -509,7 +588,9 @@ export class MetaSearch {
         signal,
       };
       await raceSignal(
-        Promise.resolve(engine.prepare?.(query, ctx, sharedFetchPage)),
+        Promise.resolve(
+          persistAfter(engine.prepare?.(query, ctx, sharedFetchPage)),
+        ),
         signal,
       );
       let request = engine.buildRequest(query, ctx);
@@ -526,7 +607,7 @@ export class MetaSearch {
         block?.kind === "captcha" &&
         engine.clearChallenge &&
         (await raceSignal(
-          engine.clearChallenge(response, ctx, sharedFetchPage),
+          persistAfter(engine.clearChallenge(response, ctx, sharedFetchPage)),
           signal,
         ))
       ) {
@@ -553,9 +634,18 @@ export class MetaSearch {
             signal,
           )
         : engine.parse(response.body, query, ctx);
+      // An engine may swallow a refused follow-up request (Brave's link
+      // resolution does); the run still ends as suspended.
+      if (suspended) throw new EngineSuspendedError(id);
       engine.updateSession?.(response, query, ctx, page);
       const latencyMs = Math.round(performance.now() - started);
-      this.health.recordSuccess(id, latencyMs, admission.ticket);
+
+      if (this.health.recordSuccess(id, latencyMs, ticket)) {
+        this.#log(
+          "info",
+          `[engines] ${id}: engine-wide ban lifted by a successful probe (tab ${this.#label})`,
+        );
+      }
 
       return {
         engine: id,
@@ -567,13 +657,20 @@ export class MetaSearch {
     } catch (error) {
       const latencyMs = Math.round(performance.now() - started);
 
+      if (suspended || error instanceof EngineSuspendedError) {
+        // The ban already covers this run: record nothing, hold no probe.
+        this.health.release(id, ticket);
+        return { engine: id, status: "skipped", reason: SUSPENDED_REASON };
+      }
+
       if (error instanceof EngineBlockedError) {
-        const applied = this.health.recordFailure(
+        const applied = this.#recordFailure(
           id,
-          admission.ticket,
+          ticket,
           "blocked",
           error.message,
           error.signal.kind,
+          error.signal.detail,
         );
 
         // The shared HTTP pool belongs to every tab. Keep its connections
@@ -588,7 +685,7 @@ export class MetaSearch {
       }
 
       if (error instanceof EngineParseError) {
-        this.health.recordFailure(id, admission.ticket, "parse", error.message);
+        this.#recordFailure(id, ticket, "parse", error.message);
         return {
           engine: id,
           status: "parse-error",
@@ -598,27 +695,63 @@ export class MetaSearch {
       }
 
       if (signal.aborted || isTimeout(error)) {
-        this.health.recordFailure(
-          id,
-          admission.ticket,
-          "timeout",
-          errorMessage(error),
-        );
+        this.#recordFailure(id, ticket, "timeout", errorMessage(error));
         return { engine: id, status: "timeout", reason: "timeout", latencyMs };
       }
 
-      this.health.recordFailure(
-        id,
-        admission.ticket,
-        "error",
-        errorMessage(error),
-      );
+      this.#recordFailure(id, ticket, "error", errorMessage(error));
       return {
         engine: id,
         status: "error",
         reason: errorMessage(error).slice(0, 200),
         latencyMs,
       };
+    } finally {
+      this.#shared.saveCookies(id);
     }
+  }
+
+  /**
+   * Records a failure and logs a ban it starts. Only the block kind and a
+   * block detail without URL characters are logged: error messages and some
+   * details can contain URLs with the user's query.
+   */
+  #recordFailure(
+    id: EngineId,
+    ticket: Parameters<EngineHealth["recordFailure"]>[1],
+    kind: FailureKind,
+    message: string,
+    blockKind?: BlockKind,
+    detail?: string,
+  ) {
+    const blocks = this.health.blocks;
+    const epoch = blocks.get(id).epoch;
+    const applied = this.health.recordFailure(
+      id,
+      ticket,
+      kind,
+      message,
+      blockKind,
+    );
+
+    if (applied) {
+      const engineWide = blocks.get(id).epoch !== epoch;
+      const until = engineWide
+        ? blocks.get(id).bannedUntil
+        : Date.parse(this.health.snapshot(id).bannedUntil ?? "");
+      const blocked = blockKind ?? "unexpected";
+      const reason =
+        kind !== "blocked"
+          ? kind
+          : detail && LOGGABLE_DETAIL.test(detail)
+            ? `${blocked}: ${detail}`
+            : blocked;
+      this.#log(
+        "warn",
+        `[engines] ${id} suspended ${engineWide ? "on every tab" : "on this tab"} for ${formatDuration(until - this.#now())} (tab ${this.#label}, ${reason})`,
+      );
+    }
+
+    return applied;
   }
 }

@@ -9,7 +9,8 @@
 
 import { LRUCache } from "lru-cache";
 import { BRAVE_MAX_PAGE, braveCookies, detectBraveBlock } from "./brave.ts";
-import { parseResultDate, regionFor } from "./duckduckgo.ts";
+import { browserLaneAvailable } from "./browser.ts";
+import { duckBrowserPage, parseResultDate, regionFor } from "./duckduckgo.ts";
 import { normalizeText } from "./html.ts";
 import { acceptLanguageFor } from "./http.ts";
 import { type MojeekSession, mojeekEngine } from "./mojeek.ts";
@@ -376,6 +377,8 @@ export const duckduckgoVideos: Engine<DuckVideoSession> = {
     offsets: new LRUCache({ max: 500, ttl: 5 * 60_000 }),
   }),
   async prepare(query, { session }, fetchPage) {
+    // The browser lane loads the search page itself; no token to fetch.
+    if (browserLaneAvailable()) return;
     const key = duckTokenKey(query);
     if (session.tokens.has(key)) return;
     const params = new URLSearchParams({
@@ -396,6 +399,19 @@ export const duckduckgoVideos: Engine<DuckVideoSession> = {
     session.tokens.set(key, token);
   },
   buildRequest(query, { session }) {
+    if (browserLaneAvailable()) {
+      const n = page(query);
+      const refetch: Record<string, string> = {};
+      if (n > 1)
+        refetch.s = String(
+          query.offsets?.duckduckgo ??
+            session.offsets.get(duckPageKey(query, n)) ??
+            (n - 1) * 60,
+        );
+      if (query.timeRange)
+        refetch.f = `publishedAfter:${DDG_TIME[query.timeRange]},,,`;
+      return duckBrowserPage(query, "videos", { refetch });
+    }
     const vqd = session.tokens.get(duckTokenKey(query));
     if (!vqd)
       throw new EngineParseError("duckduckgo", "Expired video query token");
@@ -697,8 +713,21 @@ export const startpageVideos: Engine<StartpageSession> = {
 // --- Mojeek ----------------------------------------------------------------
 const WEB_FALLBACK_MAX_PAGE = 5;
 
+/**
+ * Mojeek has no video search. Asked for "<query> video" its web index
+ * mostly returns articles, which the video filter then drops; restricted to
+ * YouTube it returns watch pages. A query that already names a site is
+ * left as the user wrote it.
+ */
+export function mojeekVideoQuery(query: string) {
+  const trimmed = query.trim();
+  return /(?:^|\s)-?site:/iu.test(trimmed)
+    ? videoWebQuery(trimmed)
+    : `${trimmed} site:youtube.com`;
+}
+
 function asVideoQuery(query: EngineQuery): EngineQuery {
-  return { ...query, query: videoWebQuery(query.query) };
+  return { ...query, query: mojeekVideoQuery(query.query) };
 }
 
 export const mojeekVideos: Engine<MojeekSession> = {

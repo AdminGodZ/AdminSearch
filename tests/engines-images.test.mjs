@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import test from "node:test";
 import { mergeSearchResponses } from "../src/features/search/lib/response.ts";
+import { resetBrowserLaneAvailability } from "../src/server/engines/browser.ts";
 import {
   braveImages,
   duckduckgoImages,
@@ -18,6 +19,9 @@ import { mergeRankedLists } from "../src/server/engines/merge.ts";
 import { MetaSearch } from "../src/server/engines/metasearch.ts";
 import { getBundledEngineSelectors } from "../src/server/engines/selectors.ts";
 import { EngineParseError } from "../src/server/engines/types.ts";
+
+// These tests cover the plain HTTP path, whatever the machine has installed.
+resetBrowserLaneAvailability(false);
 
 const query = { query: "fable 5.2", page: 1, safeSearch: 2, language: "de" };
 const source = "https://example.org/article";
