@@ -216,6 +216,56 @@ function vqdKey(query: EngineQuery) {
   return JSON.stringify([query.query, regionFor(query.language)]);
 }
 
+const BROWSER_FEEDS = {
+  images: "/i.js",
+  videos: "/v.js",
+  news: "/news.js",
+};
+
+/**
+ * A vertical's search page as a request for the real-browser lane (see
+ * browser.ts). DuckDuckGo's image, video and news feeds expect a value the
+ * page's own script computes in a real rendering engine; a plain request is
+ * answered with a challenge (always for images, often for the others from
+ * a hosting network). The page gets region and safe search as its normal
+ * URL parameters, and the feed response it receives is parsed as before.
+ * `refetch` changes parameters on the page's feed request (offset, filter).
+ */
+export function duckBrowserPage(
+  query: EngineQuery,
+  vertical: keyof typeof BROWSER_FEEDS,
+  options: {
+    params?: Record<string, string>;
+    refetch?: Record<string, string>;
+  } = {},
+): EngineHttpRequest {
+  const params = new URLSearchParams({
+    q: query.query,
+    ...(vertical === "news"
+      ? { iar: "news", ia: "news" }
+      : { iax: vertical, ia: vertical }),
+    kl: regionFor(query.language),
+    kp: ["-2", "-1", "1"][query.safeSearch] ?? "-1",
+    ...options.params,
+  });
+  const refetch =
+    options.refetch && Object.keys(options.refetch).length
+      ? options.refetch
+      : undefined;
+
+  return {
+    method: "GET",
+    url: `https://duckduckgo.com/?${params}`,
+    browser: {
+      capture: BROWSER_FEEDS[vertical],
+      // The feed already carries every thumbnail URL; loading them in the
+      // tab would only cost time and memory.
+      blockHosts: ["external-content.duckduckgo.com"],
+      refetch,
+    },
+  };
+}
+
 /**
  * Offsets DDG uses for cold pagination: page 2 starts at 10, then 15 more
  * per page. `dc` is the 1-based index of the first result on the page.

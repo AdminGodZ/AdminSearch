@@ -176,3 +176,30 @@ test("compressed multibyte bodies are decoded", async () => {
 
   assert.equal(response.body, "Käsespätzle ü");
 });
+
+test("every copy of the module shares one cookie jar per engine", async () => {
+  // The app can load the engine modules more than once (route bundles).
+  const first = await import("../src/server/engines/http.ts?graph=first");
+  const second = await import("../src/server/engines/http.ts?graph=second");
+  assert.notEqual(first.exportEngineCookies, second.exportEngineCookies);
+  first.resetEngineClient("mojeek");
+
+  const cookie = {
+    key: "chllg",
+    value: "shared",
+    domain: "www.mojeek.com",
+    path: "/",
+    expires: new Date(Date.now() + 86_400_000).toISOString(),
+    hostOnly: true,
+  };
+  assert.equal(
+    await first.importEngineCookies("mojeek", [cookie], ["chllg"]),
+    1,
+  );
+  const seen = await second.exportEngineCookies("mojeek", ["chllg"]);
+  assert.deepEqual(
+    seen.map(({ value }) => value),
+    ["shared"],
+  );
+  second.resetEngineClient("mojeek");
+});

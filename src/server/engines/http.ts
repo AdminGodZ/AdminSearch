@@ -7,7 +7,7 @@
 // its own keep-alive connection pool.
 
 import type { Impit } from "impit";
-import { CookieJar } from "tough-cookie";
+import { Cookie, CookieJar } from "tough-cookie";
 
 import { discardBody, readLimitedBody } from "../response-body.ts";
 import type {
@@ -28,7 +28,14 @@ type EngineClient = {
   jar: CookieJar;
 };
 
-const clients = new Map<EngineId, Promise<EngineClient>>();
+// Process-wide like the engine runtime in index.ts: the app can load this
+// module more than once, and every copy must use the same cookie jars.
+const clientsKey = Symbol.for("adminsearch.engine-http-clients");
+const processWide = globalThis as typeof globalThis & {
+  [clientsKey]?: Map<EngineId, Promise<EngineClient>>;
+};
+processWide[clientsKey] ??= new Map();
+const clients = processWide[clientsKey];
 
 async function createClient(): Promise<EngineClient> {
   // Imported lazily so parser tests and type-only users never load the
@@ -60,6 +67,64 @@ function getClient(engine: EngineId) {
 /** Drops an engine's cookies and connections, for example after a block. */
 export function resetEngineClient(engine: EngineId) {
   clients.delete(engine);
+}
+
+/** A cookie as tough-cookie serializes it. Values are credentials: never log. */
+export type StoredCookie = Record<string, unknown>;
+
+function isLive(cookie: Cookie, now: number) {
+  return (cookie.expiryTime() ?? Number.POSITIVE_INFINITY) > now;
+}
+
+/** Unexpired cookies with one of `names` from an engine's jar. */
+export async function exportEngineCookies(
+  engine: EngineId,
+  names: readonly string[],
+): Promise<StoredCookie[]> {
+  const { jar } = await getClient(engine);
+  const now = Date.now();
+  const cookies = await jar.store.getAllCookies();
+  return cookies
+    .filter((cookie) => names.includes(cookie.key) && isLive(cookie, now))
+    .map((cookie) => cookie.toJSON() as StoredCookie);
+}
+
+/**
+ * Puts stored cookies with one of `names` into an engine's jar, unless the
+ * jar already holds a cookie of that name (a newer one from this process).
+ * Returns how many were added.
+ */
+export async function importEngineCookies(
+  engine: EngineId,
+  cookies: readonly unknown[],
+  names: readonly string[],
+): Promise<number> {
+  const { jar } = await getClient(engine);
+  const now = Date.now();
+  const present = new Set(
+    (await jar.store.getAllCookies()).map((cookie) => cookie.key),
+  );
+  let added = 0;
+
+  for (const value of cookies) {
+    const cookie = Cookie.fromJSON(value);
+
+    if (
+      !cookie?.domain ||
+      !cookie.path ||
+      !names.includes(cookie.key) ||
+      present.has(cookie.key) ||
+      !isLive(cookie, now)
+    ) {
+      continue;
+    }
+
+    await jar.store.putCookie(cookie);
+    present.add(cookie.key);
+    added += 1;
+  }
+
+  return added;
 }
 
 export type EngineFetchOptions = {

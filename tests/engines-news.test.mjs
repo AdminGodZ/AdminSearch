@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { ANUBIS_PASS_PATH } from "../src/server/engines/anubis.ts";
+import { resetBrowserLaneAvailability } from "../src/server/engines/browser.ts";
 import { MetaSearch } from "../src/server/engines/metasearch.ts";
+import { mojeekEngine } from "../src/server/engines/mojeek.ts";
 import {
   braveNews,
   duckduckgoNews,
@@ -9,10 +12,14 @@ import {
   startpageNews,
 } from "../src/server/engines/news.ts";
 import { getBundledEngineSelectors } from "../src/server/engines/selectors.ts";
+import { startpageEngine } from "../src/server/engines/startpage.ts";
 import {
   EngineBlockedError,
   EngineParseError,
 } from "../src/server/engines/types.ts";
+
+// These tests cover the plain HTTP path, whatever the machine has installed.
+resetBrowserLaneAvailability(false);
 
 const engines = [duckduckgoNews, braveNews, startpageNews, mojeekNews];
 const query = {
@@ -283,6 +290,50 @@ test("Brave reads direct news links only and distinguishes Next from Previous", 
   );
 });
 
+test("Startpage reads the Airfind news feed and links the article itself", () => {
+  const wrapped = (target) =>
+    `https://api.airfind.com/stats/adrequest/v1?clientid=1&type=click&provider=prg&redirectURL=${encodeURIComponent(target)}&brand=startpage.udog`;
+  const item = {
+    title: "Final report",
+    clickUrl: wrapped("https://sports.example/final?id=7&ref=a"),
+    source: "Sports Desk",
+    publishTime: "2026-12-11T08:25:00.000Z",
+    thumbnailUrl: "/av/proxy-image?piurl=x",
+    isSponsored: false,
+  };
+  const page = parse(
+    startpageNews,
+    startpageBody([
+      { display_type: "news-opera", results: [] },
+      {
+        display_type: "news-airfind",
+        results: [
+          item,
+          { ...item, clickUrl: wrapped("javascript:alert(1)") },
+          { ...item, clickUrl: "https://api.airfind.com/stats/adrequest/v1" },
+          {
+            ...item,
+            clickUrl: wrapped("https://ad.example/"),
+            isSponsored: true,
+          },
+          { ...item, clickUrl: wrapped("https://www.startpage.com/do/x") },
+        ],
+      },
+    ]),
+  );
+
+  assert.deepEqual(page.results, [
+    {
+      url: "https://sports.example/final?id=7&ref=a",
+      title: "Final report",
+      snippet: undefined,
+      source: "Sports Desk",
+      thumbnailUrl: "https://www.startpage.com/av/proxy-image?piurl=x",
+      publishedAt: "2026-12-11T08:25:00.000Z",
+    },
+  ]);
+});
+
 function startpageBody(mainline, current = 1) {
   const presenter = {
     regions: { mainline },
@@ -438,21 +489,112 @@ test("Challenges stop each news provider after one request, including warm-ups",
   const registry = new MetaSearch({
     engines,
     resetClient: () => {},
+    log: () => {},
     fetch: async (id, request) => {
       calls.push(id);
       return response(request.url, blocks[id], id === "duckduckgo" ? 202 : 200);
     },
   });
   const result = await registry.search(query);
-  assert.deepEqual(calls.sort(), Object.keys(blocks).sort());
+  // Startpage and Mojeek make one attempt at their proof-of-work (the
+  // challenge here never clears) and never retry the search itself.
+  assert.deepEqual(calls.sort(), [
+    "brave",
+    "duckduckgo",
+    "mojeek",
+    "mojeek",
+    "startpage",
+    "startpage",
+  ]);
   assert.equal(result.allFailed, true);
   assert.equal(result.results.length, 0);
   for (const run of result.engines)
     assert.equal(run.reason, "blocked (captcha)", run.engine);
-  for (const engine of engines) {
+  for (const engine of [duckduckgoNews, braveNews]) {
     assert.equal(engine.clearChallenge, undefined);
     assert.equal(engine.resolve, undefined);
   }
+  assert.equal(startpageNews.prepare, startpageEngine.prepare);
+  assert.equal(startpageNews.clearChallenge, startpageEngine.clearChallenge);
+  assert.equal(mojeekNews.clearChallenge, mojeekEngine.clearChallenge);
+});
+
+test("Startpage news solves an Anubis challenge on the news request and retries it", async () => {
+  // The real challenge with a difficulty low enough for unit tests.
+  const challenge = fixture("startpage/anubis-challenge.html").replaceAll(
+    '"difficulty":6',
+    '"difficulty":2',
+  );
+  const news = startpageBody([
+    {
+      display_type: "news-bing",
+      results: [{ clickUrl: article, title: "Storm", source: "The Paper" }],
+    },
+  ]);
+  const calls = [];
+  let searches = 0;
+  const registry = new MetaSearch({
+    engines: [startpageNews],
+    resetClient: () => {},
+    log: () => {},
+    fetch: async (_id, request) => {
+      const url = new URL(request.url);
+      calls.push(`${request.method} ${url.pathname}`);
+      // An accepted solution redirects back to the challenged page.
+      if (url.pathname === ANUBIS_PASS_PATH)
+        return response("https://www.startpage.com/sp/search", news);
+      if (request.method === "GET")
+        return response(request.url, '<input name="sc" value="test">');
+      searches += 1;
+      return response(request.url, searches === 1 ? challenge : news);
+    },
+  });
+  const result = await registry.search(query);
+  assert.equal(result.engines[0].status, "ok");
+  assert.equal(result.results[0].url, article);
+  assert.deepEqual(calls, [
+    "GET /",
+    "POST /sp/search",
+    `GET ${ANUBIS_PASS_PATH}`,
+    "POST /sp/search",
+  ]);
+});
+
+test("Mojeek news solves the ALTCHA page on the news feed and retries it", async () => {
+  const card = `<article><h2><a href="${article}">Wind &amp; rain</a></h2>
+    <p class="s">A storm report</p></article>`;
+  const news = `<div class="results news-results"><section class="news-search-result">${card}</section></div>`;
+  const calls = [];
+  let verified = false;
+  const registry = new MetaSearch({
+    engines: [mojeekNews],
+    resetClient: () => {},
+    log: () => {},
+    fetch: async (_id, request) => {
+      const url = new URL(request.url);
+      calls.push(`${request.method} ${url.pathname}`);
+      if (url.pathname === "/captcha/challenge")
+        return response(request.url, fixture("mojeek/captcha-challenge.json"));
+      if (url.pathname === "/captcha/verify") {
+        verified = true;
+        return response(request.url, '{"ok":true,"verified":true}');
+      }
+      assert.equal(url.searchParams.get("fmt"), "news");
+      return response(
+        request.url,
+        verified ? news : fixture("mojeek/altcha-challenge.html"),
+      );
+    },
+  });
+  const result = await registry.search(query);
+  assert.equal(result.engines[0].status, "ok");
+  assert.equal(result.results[0].url, article);
+  assert.deepEqual(calls, [
+    "GET /search",
+    "GET /captcha/challenge",
+    "POST /captcha/verify",
+    "GET /search",
+  ]);
 });
 
 test("A partial news search merges article metadata and advances only providers with another page", async () => {

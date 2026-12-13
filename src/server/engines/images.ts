@@ -2,7 +2,8 @@
 // separate: different photos often share the same source page.
 import { LRUCache } from "lru-cache";
 import { braveCookies } from "./brave.ts";
-import { regionFor } from "./duckduckgo.ts";
+import { browserLaneAvailable } from "./browser.ts";
+import { duckBrowserPage, regionFor } from "./duckduckgo.ts";
 import { normalizeText, parseHtml, queryAll, queryOne } from "./html.ts";
 import { type MojeekSession, mojeekEngine } from "./mojeek.ts";
 import { type StartpageSession, startpageEngine } from "./startpage.ts";
@@ -11,6 +12,7 @@ import {
   type BlockSignal,
   type Engine,
   EngineBlockedError,
+  type EngineHttpRequest,
   type EngineHttpResponse,
   type EngineId,
   EngineParseError,
@@ -254,6 +256,23 @@ function duckKey(query: EngineQuery) {
   ]);
 }
 
+const DUCK_TIME_FILTER = {
+  day: "Day",
+  week: "Week",
+  month: "Month",
+  year: "Year",
+};
+
+/** DuckDuckGo's image search page for the browser lane. */
+export function duckBrowserRequest(query: EngineQuery): EngineHttpRequest {
+  return duckBrowserPage(query, "images", {
+    params: query.timeRange
+      ? { iaf: `time:${DUCK_TIME_FILTER[query.timeRange]}` }
+      : undefined,
+    refetch: query.page > 1 ? { s: String((query.page - 1) * 100) } : undefined,
+  });
+}
+
 export const duckduckgoImages: Engine<DuckImageSession> = {
   ...imageDefaults,
   id: "duckduckgo",
@@ -262,6 +281,8 @@ export const duckduckgoImages: Engine<DuckImageSession> = {
     tokens: new LRUCache({ max: 100, ttl: 5 * 60_000 }),
   }),
   async prepare(query, { session }, fetchPage) {
+    // The browser lane loads the search page itself; no token to fetch.
+    if (browserLaneAvailable()) return;
     const key = duckKey(query);
     if (session.tokens.has(key)) return;
     const params = new URLSearchParams({
@@ -282,6 +303,7 @@ export const duckduckgoImages: Engine<DuckImageSession> = {
     session.tokens.set(key, token);
   },
   buildRequest(query, { session }) {
+    if (browserLaneAvailable()) return duckBrowserRequest(query);
     const vqd = session.tokens.get(duckKey(query));
     if (!vqd)
       throw new EngineParseError("duckduckgo", "Expired image query token");

@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { resetBrowserLaneAvailability } from "../src/server/engines/browser.ts";
 import { getBundledEngineSelectors } from "../src/server/engines/selectors.ts";
 import { EngineParseError } from "../src/server/engines/types.ts";
 import {
   braveVideos,
   duckduckgoVideos,
+  mojeekVideoQuery,
   mojeekVideos,
   normalizeDuration,
   normalizeViews,
@@ -12,6 +14,9 @@ import {
   startpageVideos,
   videoWebQuery,
 } from "../src/server/engines/videos.ts";
+
+// These tests cover the plain HTTP path, whatever the machine has installed.
+resetBrowserLaneAvailability(false);
 
 const query = { query: "sourdough starter", page: 1, safeSearch: 1 };
 const watch = "https://www.youtube.com/watch?v=AAAAAAAAAAA";
@@ -359,7 +364,20 @@ test("Mojeek filters web hits and Startpage uses its own video category", () => 
   const mojeek = new URL(
     mojeekVideos.buildRequest({ ...query, page: 2 }, ctx(mojeekVideos)).url,
   );
-  assert.equal(mojeek.searchParams.get("q"), "sourdough starter video");
+  // Mojeek's web index is asked for YouTube pages; an explicit site stays.
+  assert.equal(
+    mojeek.searchParams.get("q"),
+    "sourdough starter site:youtube.com",
+  );
+  assert.equal(mojeekVideoQuery(" bread "), "bread site:youtube.com");
+  assert.equal(
+    mojeekVideoQuery("bread site:vimeo.com"),
+    "bread site:vimeo.com video",
+  );
+  assert.equal(
+    mojeekVideoQuery("bread videos -site:example.org"),
+    "bread videos -site:example.org",
+  );
   assert.equal(mojeek.searchParams.get("s"), "11");
   const context = ctx(startpageVideos);
   const sp = startpageVideos.buildRequest(query, context);
