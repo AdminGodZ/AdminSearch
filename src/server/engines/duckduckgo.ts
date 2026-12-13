@@ -260,7 +260,7 @@ export function duckBrowserPage(
       capture: BROWSER_FEEDS[vertical],
       // The feed already carries every thumbnail URL; loading them in the
       // tab would only cost time and memory.
-      block: ["*://external-content.duckduckgo.com/*"],
+      blockHosts: ["external-content.duckduckgo.com"],
       refetch,
     },
   };

@@ -30,12 +30,14 @@ const BLOCK_BASE_BAN_MS: Record<BlockKind, number> = {
 const ERROR_BASE_BAN_MS = 30_000;
 const ERRORS_BEFORE_BAN = 3;
 const MAX_BAN_MS = 6 * 60 * 60_000;
+/** Higher levels change nothing: the ban is capped at MAX_BAN_MS anyway. */
+export const MAX_BAN_LEVEL = 32;
 
 /** Bucket: a short burst is fine, sustained traffic is paced. */
 const BUCKET_CAPACITY = 6;
 const BUCKET_REFILL_PER_MS = 1 / 2_000;
-/** A shared probe that never reports back frees its slot after this long. */
-const SHARED_PROBE_LEASE_MS = 60_000;
+/** A probe that never reports back frees its slot after this long. */
+const PROBE_LEASE_MS = 60_000;
 
 /** Block kinds that ban the whole network, so every tab of an engine. */
 export function isNetworkBlock(kind: BlockKind | undefined) {
@@ -68,7 +70,12 @@ type HealthState = {
   consecutiveFailures: number;
   bannedUntil: number;
   banLevel: number;
+  /** Base of the current ban; an escalation never shortens it. */
+  banBaseMs: number;
   probeInFlight: boolean;
+  probeStartedAt: number;
+  /** Generation of the latest probe grant; only that probe may report. */
+  probeId: number;
   /** Incremented whenever a ban starts. */
   epoch: number;
   tokens: number;
@@ -79,9 +86,11 @@ type HealthState = {
 export type AdmissionTicket = {
   epoch: number;
   probe: boolean;
+  probeId?: number;
   /** Engine-wide epoch, see `EngineBlocks`. */
   sharedEpoch?: number;
   sharedProbe?: boolean;
+  sharedProbeId?: number;
 };
 
 export type EngineBlockState = {
@@ -90,6 +99,8 @@ export type EngineBlockState = {
   kind: BlockKind;
   probeInFlight: boolean;
   probeStartedAt: number;
+  /** Generation of the latest probe grant; only that probe may report. */
+  probeId: number;
   /** Incremented whenever a ban starts or is restored. */
   epoch: number;
   /** Incremented on every change, including a lifted ban. */
@@ -139,6 +150,7 @@ export class EngineBlocks {
         kind: "forbidden",
         probeInFlight: false,
         probeStartedAt: 0,
+        probeId: 0,
         epoch: 0,
         version: 0,
       };
@@ -148,13 +160,21 @@ export class EngineBlocks {
     return state;
   }
 
-  /** Starts a ban, or doubles it after a failed probe. */
+  /**
+   * Starts a ban, or doubles it after a failed probe. An escalation keeps
+   * the longer base of the previous and the new kind.
+   */
   ban(engine: EngineId, now: number, kind: BlockKind) {
     const state = this.get(engine);
-    const until = banUntil(now, BLOCK_BASE_BAN_MS[kind], state.banLevel);
+    const base =
+      state.banLevel > 0 &&
+      BLOCK_BASE_BAN_MS[state.kind] > BLOCK_BASE_BAN_MS[kind]
+        ? state.kind
+        : kind;
+    const until = banUntil(now, BLOCK_BASE_BAN_MS[base], state.banLevel);
     state.bannedUntil = Math.max(state.bannedUntil, until);
-    state.banLevel += 1;
-    state.kind = kind;
+    state.banLevel = Math.min(MAX_BAN_LEVEL, state.banLevel + 1);
+    state.kind = base;
     state.probeInFlight = false;
     state.epoch += 1;
     state.version += 1;
@@ -174,7 +194,10 @@ export class EngineBlocks {
   restore(engine: EngineId, block: PersistedBlock) {
     const state = this.get(engine);
     state.bannedUntil = Math.max(state.bannedUntil, block.bannedUntil);
-    state.banLevel = Math.max(state.banLevel, block.banLevel);
+    state.banLevel = Math.min(
+      MAX_BAN_LEVEL,
+      Math.max(state.banLevel, block.banLevel),
+    );
     state.kind = block.kind;
     state.probeInFlight = false;
     state.epoch += 1;
@@ -213,10 +236,31 @@ export class EngineHealth {
     this.blocks = blocks;
   }
 
-  #sharedProbeBusy(shared: EngineBlockState, now: number) {
+  #probeBusy(
+    slot: { probeInFlight: boolean; probeStartedAt: number },
+    now: number,
+  ) {
+    return slot.probeInFlight && now - slot.probeStartedAt < PROBE_LEASE_MS;
+  }
+
+  /**
+   * Whether a ticket may still change this tab's state: admitted in the
+   * current epoch and, for a probe, holding the latest probe grant.
+   */
+  #tabCurrent(state: HealthState, ticket: AdmissionTicket) {
     return (
-      shared.probeInFlight &&
-      now - shared.probeStartedAt < SHARED_PROBE_LEASE_MS
+      ticket.epoch === state.epoch &&
+      (!ticket.probe ||
+        (state.probeInFlight && ticket.probeId === state.probeId))
+    );
+  }
+
+  /** The same for the engine-wide ban. */
+  #sharedCurrent(shared: EngineBlockState, ticket: AdmissionTicket) {
+    return (
+      ticket.sharedEpoch === shared.epoch &&
+      (!ticket.sharedProbe ||
+        (shared.probeInFlight && ticket.sharedProbeId === shared.probeId))
     );
   }
 
@@ -229,7 +273,10 @@ export class EngineHealth {
         consecutiveFailures: 0,
         bannedUntil: 0,
         banLevel: 0,
+        banBaseMs: 0,
         probeInFlight: false,
+        probeStartedAt: 0,
+        probeId: 0,
         epoch: 0,
         tokens: BUCKET_CAPACITY,
         tokensUpdatedAt: this.#now(),
@@ -247,9 +294,9 @@ export class EngineHealth {
     const now = this.#now();
     if (
       state.bannedUntil > now ||
-      state.probeInFlight ||
+      this.#probeBusy(state, now) ||
       shared.bannedUntil > now ||
-      this.#sharedProbeBusy(shared, now)
+      this.#probeBusy(shared, now)
     )
       return 0;
     return Math.floor(
@@ -284,8 +331,8 @@ export class EngineHealth {
     const sharedProbe = shared.banLevel > 0;
 
     if (
-      (probe && state.probeInFlight) ||
-      (sharedProbe && this.#sharedProbeBusy(shared, now))
+      (probe && this.#probeBusy(state, now)) ||
+      (sharedProbe && this.#probeBusy(shared, now))
     ) {
       return { allowed: false, reason: "probing" };
     }
@@ -306,13 +353,18 @@ export class EngineHealth {
 
     state.tokens -= 1;
 
+    // Each grant gets a new generation, so the late report of a probe whose
+    // lease expired cannot decide over its replacement.
     if (probe) {
       state.probeInFlight = true;
+      state.probeStartedAt = now;
+      state.probeId += 1;
     }
 
     if (sharedProbe) {
       shared.probeInFlight = true;
       shared.probeStartedAt = now;
+      shared.probeId += 1;
     }
 
     return {
@@ -321,10 +373,26 @@ export class EngineHealth {
       ticket: {
         epoch: state.epoch,
         probe,
+        probeId: probe ? state.probeId : undefined,
         sharedEpoch: shared.epoch,
         sharedProbe,
+        sharedProbeId: sharedProbe ? shared.probeId : undefined,
       },
     };
+  }
+
+  /** Frees the probe slots a ticket holds, for a run that ends unreported. */
+  release(engine: EngineId, ticket: AdmissionTicket) {
+    const state = this.#get(engine);
+    const shared = this.blocks.get(engine);
+
+    if (ticket.probe && this.#tabCurrent(state, ticket)) {
+      state.probeInFlight = false;
+    }
+
+    if (ticket.sharedProbe && this.#sharedCurrent(shared, ticket)) {
+      shared.probeInFlight = false;
+    }
   }
 
   /** Returns true when this success lifted an engine-wide ban. */
@@ -343,19 +411,20 @@ export class EngineHealth {
     state.successRate += SUCCESS_ALPHA * (1 - state.successRate);
     // While an engine-wide ban is armed only its probe carries the current
     // epoch; anything admitted before the ban must not lift it.
-    const lifted = ticket.sharedEpoch === shared.epoch && shared.banLevel > 0;
+    const lifted = this.#sharedCurrent(shared, ticket) && shared.banLevel > 0;
 
     if (lifted) {
       this.blocks.lift(engine);
     }
 
-    if (ticket.epoch !== state.epoch) {
-      // Admitted before the current ban: it must not lift it.
+    if (!this.#tabCurrent(state, ticket)) {
+      // Admitted before the current ban, or a superseded probe.
       return lifted;
     }
 
     state.consecutiveFailures = 0;
     state.banLevel = 0;
+    state.banBaseMs = 0;
     state.bannedUntil = 0;
     state.probeInFlight = false;
     state.lastError = undefined;
@@ -383,7 +452,7 @@ export class EngineHealth {
     // A network-level block bans the engine on every tab; a failed shared
     // probe (of any kind) doubles that ban.
     if (
-      ticket.sharedEpoch === shared.epoch &&
+      this.#sharedCurrent(shared, ticket) &&
       (network || ticket.sharedProbe)
     ) {
       this.blocks.ban(
@@ -394,8 +463,9 @@ export class EngineHealth {
       sharedBan = true;
     }
 
-    if (ticket.epoch !== state.epoch) {
-      // A ban that started after this request was admitted already covers it.
+    if (!this.#tabCurrent(state, ticket)) {
+      // A ban that started after this request was admitted already covers
+      // it, or a newer probe decides instead.
       return sharedBan;
     }
 
@@ -419,9 +489,14 @@ export class EngineHealth {
       return sharedBan;
     }
 
+    if (state.banLevel > 0) {
+      baseMs = Math.max(baseMs, state.banBaseMs);
+    }
+
     const until = banUntil(now, baseMs, state.banLevel);
     state.bannedUntil = Math.max(state.bannedUntil, until);
-    state.banLevel += 1;
+    state.banLevel = Math.min(MAX_BAN_LEVEL, state.banLevel + 1);
+    state.banBaseMs = baseMs;
     state.epoch += 1;
     return true;
   }

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { ANUBIS_PASS_PATH } from "../src/server/engines/anubis.ts";
+import { resetBrowserLaneAvailability } from "../src/server/engines/browser.ts";
 import { MetaSearch } from "../src/server/engines/metasearch.ts";
 import { mojeekEngine } from "../src/server/engines/mojeek.ts";
 import {
@@ -16,6 +17,9 @@ import {
   EngineBlockedError,
   EngineParseError,
 } from "../src/server/engines/types.ts";
+
+// These tests cover the plain HTTP path, whatever the machine has installed.
+resetBrowserLaneAvailability(false);
 
 const engines = [duckduckgoNews, braveNews, startpageNews, mojeekNews];
 const query = {

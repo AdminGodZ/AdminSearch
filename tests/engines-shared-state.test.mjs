@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { EngineSharedState } from "../src/server/engines/engine-state.ts";
+import { EngineHealth } from "../src/server/engines/health.ts";
 import {
   exportEngineCookies,
   importEngineCookies,
@@ -58,7 +59,14 @@ function fakeEngine(id) {
 }
 
 /** Two tabs of one process, each with its own MetaSearch and health. */
-function twoTabs({ respond, store, cookies, persistedCookies } = {}) {
+function twoTabs({
+  respond,
+  store,
+  cookies,
+  persistedCookies,
+  makeEngine = fakeEngine,
+  engineTimeoutMs,
+} = {}) {
   const clock = { now: 1_000_000 };
   const now = () => clock.now;
   const shared = new EngineSharedState({
@@ -71,10 +79,11 @@ function twoTabs({ respond, store, cookies, persistedCookies } = {}) {
   const logs = [];
   const tab = (label) =>
     new MetaSearch({
-      engines: [fakeEngine("mojeek"), fakeEngine("brave")],
+      engines: [makeEngine("mojeek", label), makeEngine("brave", label)],
       label,
       shared,
       now,
+      engineTimeoutMs,
       selectors: () => ({}),
       log: (level, line) => logs.push({ level, line }),
       fetch: async (id, request) => {
@@ -104,6 +113,36 @@ function memoryStore() {
 
 const runOf = (result, engine) =>
   result.engines.find((run) => run.engine === engine);
+const tick = () => new Promise((resolve) => setImmediate(resolve));
+const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const chllg = (value, expiresAt = 1_000_000 + 30 * 24 * 60 * 60_000) => ({
+  key: "chllg",
+  value,
+  domain: "www.mojeek.com",
+  path: "/",
+  expires: new Date(expiresAt).toISOString(),
+  hostOnly: true,
+});
+
+/** A cookie jar stub for EngineSharedState; `jar` is the live content. */
+function fakeCookies(jar = []) {
+  const counts = { export: 0, import: 0 };
+  return {
+    jar,
+    counts,
+    access: {
+      export: async (_engine, names) => {
+        counts.export += 1;
+        return jar.filter((cookie) => names.includes(cookie.key));
+      },
+      import: async (_engine, cookies) => {
+        counts.import += 1;
+        jar.push(...cookies);
+        return cookies.length;
+      },
+    },
+  };
+}
 
 test("a forbidden block on one tab suspends the engine on every tab", async () => {
   const { calls, logs, all, news } = twoTabs({
@@ -209,7 +248,6 @@ test("a failed shared probe doubles the ban for every tab", async () => {
 test("requests admitted before a shared ban neither lift nor escalate it", async () => {
   const { shared } = twoTabs();
   let now = 0;
-  const { EngineHealth } = await import("../src/server/engines/health.ts");
   const a = new EngineHealth(() => now, shared.blocks);
   const b = new EngineHealth(() => now, shared.blocks);
   const early = b.admit("mojeek");
@@ -588,3 +626,538 @@ test("the app's runtime shares network bans for Mojeek only", async () => {
   for (const engine of ["duckduckgo", "brave", "startpage", "bing"])
     assert.equal(runtime.shared.blocks.covers(engine), false, engine);
 });
+
+test("a stored ban applies while the cookie read still hangs", async () => {
+  const bannedUntil = 1_000_000 + 10 * 60_000;
+  const { calls, all } = twoTabs({
+    persistedCookies: { mojeek: ["chllg"] },
+    cookies: fakeCookies().access,
+    store: {
+      get: async (key) =>
+        key === "mojeek:block"
+          ? JSON.stringify({ bannedUntil, banLevel: 1, kind: "forbidden" })
+          : new Promise(() => {}),
+      set: async () => undefined,
+    },
+  });
+
+  const result = await all.search(query, { engines: ["mojeek"] });
+  assert.equal(runOf(result, "mojeek").status, "skipped");
+  assert.deepEqual(calls, [], "no request while the stored ban applies");
+  assert.equal(all.health.blocks.get("mojeek").bannedUntil, bannedUntil);
+});
+
+test("a stored cookie applies while the ban read still hangs", async () => {
+  const events = [];
+  const { all } = twoTabs({
+    persistedCookies: { mojeek: ["chllg"] },
+    cookies: {
+      export: async () => [],
+      import: async (_engine, cookies) => {
+        events.push(`import ${cookies.map(({ key }) => key)}`);
+        return cookies.length;
+      },
+    },
+    store: {
+      get: async (key) =>
+        key === "mojeek:cookies"
+          ? JSON.stringify({ cookies: [chllg("stored")] })
+          : new Promise(() => {}),
+      set: async () => undefined,
+    },
+    respond: (id) => {
+      events.push(`fetch ${id}`);
+      return ok();
+    },
+  });
+
+  await all.search(query, { engines: ["mojeek"] });
+  assert.deepEqual(events, ["import chllg", "fetch mojeek"]);
+});
+
+/**
+ * Tab "all" runs an engine whose warm-up (or challenge solve) is held until
+ * `release`; tab "news" meanwhile gets a 403 that bans Mojeek everywhere.
+ */
+function banDuringRun({ step }) {
+  const gate = Promise.withResolvers();
+  const makeEngine = (id, label) => {
+    const engine = fakeEngine(id);
+    if (id !== "mojeek" || label !== "all") return engine;
+    if (step === "warm-up") {
+      engine.prepare = async (_query, _ctx, sharedFetch) => {
+        await sharedFetch({ method: "GET", url: "https://mojeek.test/warm" });
+        await sharedFetch({ method: "GET", url: "https://mojeek.test/warm2" });
+      };
+    } else {
+      engine.clearChallenge = async (_response, _ctx, sharedFetch) => {
+        await gate.promise;
+        if (step === "solve") {
+          await sharedFetch({
+            method: "GET",
+            url: "https://mojeek.test/captcha/challenge",
+          });
+        }
+        return true;
+      };
+    }
+    return engine;
+  };
+  const tabs = twoTabs({
+    makeEngine,
+    respond: (_id, label, request) => {
+      if (request.url.endsWith("/warm")) return gate.promise.then(() => ok());
+      if (label === "news") return status(403);
+      return step === "warm-up" ? ok() : status(200, "challenge");
+    },
+  });
+  return { ...tabs, release: () => gate.resolve() };
+}
+
+for (const step of ["warm-up", "retry", "solve"]) {
+  test(`a run admitted before an engine-wide ban sends nothing more (${step})`, async () => {
+    const { calls, logs, all, news, release } = banDuringRun({ step });
+    const running = all.search(query, { engines: ["mojeek"] });
+    await tick();
+    const blocked = await news.search(
+      { ...query, query: "other" },
+      { engines: ["mojeek"] },
+    );
+    assert.equal(runOf(blocked, "mojeek").status, "blocked");
+    const sent = calls.length;
+    release();
+
+    const run = runOf(await running, "mojeek");
+    assert.equal(run.status, "skipped");
+    assert.equal(run.reason, "suspended after being blocked");
+    assert.equal(calls.length, sent, "no request after the ban started");
+    assert.equal(all.health.blocks.get("mojeek").banLevel, 1);
+    assert.equal(all.health.snapshot("mojeek").consecutiveFailures, 0);
+    assert.equal(logs.length, 1, "the suspended run records no failure");
+  });
+}
+
+test("a probe suspended by an engine-wide ban frees its probe slots", async () => {
+  const { clock, shared, all, news, release } = banDuringRun({
+    step: "warm-up",
+  });
+  // A captcha ban on this tab only; its probe is the next run.
+  const first = all.health.admit("mojeek");
+  all.health.recordFailure(
+    "mojeek",
+    first.ticket,
+    "blocked",
+    "captcha",
+    "captcha",
+  );
+  clock.now = Date.parse(all.health.snapshot("mojeek").bannedUntil) + 1;
+
+  const probing = all.search(query, { engines: ["mojeek"] });
+  await tick();
+  assert.equal(all.health.admit("mojeek").reason, "probing");
+  await news.search({ ...query, query: "other" }, { engines: ["mojeek"] });
+  release();
+  assert.equal(runOf(await probing, "mojeek").status, "skipped");
+
+  // Once the engine-wide ban is over, this tab probes again at once.
+  shared.blocks.lift("mojeek");
+  const next = all.health.admit("mojeek");
+  assert.equal(next.allowed, true);
+  assert.equal(next.ticket.probe, true);
+});
+
+test("the late result of an expired probe cannot undo its replacement", () => {
+  let now = 1_000_000;
+  const shared = new EngineSharedState({ now: () => now });
+  const a = new EngineHealth(() => now, shared.blocks);
+  const b = new EngineHealth(() => now, shared.blocks);
+  const first = a.admit("mojeek");
+  a.recordFailure("mojeek", first.ticket, "blocked", "403", "forbidden");
+  now = shared.blocks.get("mojeek").bannedUntil + 1;
+
+  const stale = a.admit("mojeek");
+  assert.equal(stale.ticket.sharedProbe, true);
+  now += 61_000;
+  const replacement = b.admit("mojeek");
+  assert.equal(replacement.allowed, true, "the lease expired");
+  assert.equal(b.recordSuccess("mojeek", 100, replacement.ticket), true);
+
+  assert.equal(
+    a.recordFailure("mojeek", stale.ticket, "timeout", "timed out"),
+    false,
+  );
+  assert.equal(shared.blocks.get("mojeek").banLevel, 0);
+  assert.equal(b.admit("mojeek").allowed, true);
+});
+
+test("a stale probe's success does not decide while its replacement runs", () => {
+  let now = 1_000_000;
+  const shared = new EngineSharedState({ now: () => now });
+  const a = new EngineHealth(() => now, shared.blocks);
+  const first = a.admit("mojeek");
+  a.recordFailure("mojeek", first.ticket, "blocked", "403", "forbidden");
+  now = shared.blocks.get("mojeek").bannedUntil + 1;
+  const stale = a.admit("mojeek");
+  now += 61_000;
+  const replacement = a.admit("mojeek");
+
+  assert.equal(a.recordSuccess("mojeek", 100, stale.ticket), false);
+  assert.equal(shared.blocks.get("mojeek").banLevel, 1);
+  a.recordFailure("mojeek", replacement.ticket, "blocked", "403", "forbidden");
+  assert.equal(shared.blocks.get("mojeek").banLevel, 2);
+});
+
+test("a probe of both a tab ban and the engine-wide ban leases the tab slot too", () => {
+  let now = 1_000_000;
+  const shared = new EngineSharedState({ now: () => now });
+  const tab = new EngineHealth(() => now, shared.blocks);
+  const other = new EngineHealth(() => now, shared.blocks);
+  const captcha = tab.admit("mojeek");
+  tab.recordFailure("mojeek", captcha.ticket, "blocked", "c", "captcha");
+  const forbidden = other.admit("mojeek");
+  other.recordFailure("mojeek", forbidden.ticket, "blocked", "f", "forbidden");
+  now =
+    Math.max(
+      shared.blocks.get("mojeek").bannedUntil,
+      Date.parse(tab.snapshot("mojeek").bannedUntil),
+    ) + 1;
+
+  const lost = tab.admit("mojeek");
+  assert.equal(lost.ticket.probe, true);
+  assert.equal(lost.ticket.sharedProbe, true);
+  assert.equal(tab.admit("mojeek").reason, "probing");
+  // The probe never reports back.
+  now += 61_000;
+  assert.equal(tab.admit("mojeek").allowed, true);
+});
+
+test("a failed probe never shortens an engine-wide ban", () => {
+  let now = 1_000_000;
+  const shared = new EngineSharedState({ now: () => now });
+  const health = new EngineHealth(() => now, shared.blocks);
+  const first = health.admit("mojeek");
+  health.recordFailure("mojeek", first.ticket, "blocked", "403", "forbidden");
+  const firstLength = shared.blocks.get("mojeek").bannedUntil - now;
+  assert.ok(firstLength >= 10 * 60_000);
+  now = shared.blocks.get("mojeek").bannedUntil + 1;
+
+  const probe = health.admit("mojeek");
+  health.recordFailure(
+    "mojeek",
+    probe.ticket,
+    "blocked",
+    "429",
+    "rate-limited",
+  );
+  const second = shared.blocks.get("mojeek");
+  assert.equal(second.banLevel, 2);
+  assert.ok(second.bannedUntil - now >= 20 * 60_000, "ten-minute base kept");
+  assert.equal(second.kind, "forbidden");
+});
+
+test("the ban level is capped so an escalated ban survives a restart", async () => {
+  const store = memoryStore();
+  const now = 1_000_000;
+  const shared = new EngineSharedState({ store, now: () => now });
+  for (let i = 0; i < 40; i += 1) shared.blocks.ban("mojeek", now, "forbidden");
+  await shared.flush();
+  assert.ok(JSON.parse(store.data.get("mojeek:block").value).banLevel <= 32);
+
+  const restarted = new EngineSharedState({ store, now: () => now + 1 });
+  await restarted.ready("mojeek");
+  const restored = restarted.blocks.get("mojeek");
+  assert.ok(restored.banLevel >= 32);
+  assert.ok(restored.bannedUntil > now + 60 * 60_000, "still banned");
+});
+
+test("cookies from shared challenge work are persisted when it settles", async () => {
+  const store = memoryStore();
+  const cookies = fakeCookies();
+  const makeEngine = (id) => {
+    const engine = fakeEngine(id);
+    // The solve outlives the run's deadline.
+    engine.clearChallenge = async () => {
+      await delay(100);
+      cookies.jar.push(chllg("late"));
+      return true;
+    };
+    return engine;
+  };
+  const { shared, all } = twoTabs({
+    store,
+    makeEngine,
+    engineTimeoutMs: 30,
+    cookies: cookies.access,
+    persistedCookies: { mojeek: ["chllg"] },
+    respond: () => status(200, "challenge"),
+  });
+
+  const result = await all.search(query, { engines: ["mojeek"] });
+  assert.equal(runOf(result, "mojeek").status, "timeout");
+  await shared.flush();
+  assert.equal(store.data.has("mojeek:cookies"), false);
+
+  await delay(150);
+  await shared.flush();
+  const saved = store.data.get("mojeek:cookies");
+  assert.ok(saved, "persisted without another search");
+  assert.equal(JSON.parse(saved.value).cookies[0].value, "late");
+});
+
+test("a cookie the jar lost is removed from the store too", async () => {
+  const store = memoryStore();
+  const cookies = fakeCookies([chllg("old")]);
+  const { shared, all } = twoTabs({
+    store,
+    cookies: cookies.access,
+    persistedCookies: { mojeek: ["chllg"] },
+  });
+  await all.search(query, { engines: ["mojeek"] });
+  await shared.flush();
+  assert.equal(
+    JSON.parse(store.data.get("mojeek:cookies").value).cookies.length,
+    1,
+  );
+
+  cookies.jar.length = 0;
+  await all.search({ ...query, query: "again" }, { engines: ["mojeek"] });
+  await shared.flush();
+  const saved = store.data.get("mojeek:cookies");
+  assert.deepEqual(JSON.parse(saved.value).cookies, []);
+  assert.ok(saved.ttlMs >= 1_000 && saved.ttlMs <= 60_000);
+
+  const restarted = fakeCookies();
+  const after = new EngineSharedState({
+    store,
+    cookies: restarted.access,
+    persistedCookies: { mojeek: ["chllg"] },
+  });
+  await after.ready("mojeek");
+  assert.deepEqual(restarted.jar, [], "nothing comes back");
+});
+
+test("store writes for one key never overlap and keep only the latest value", async () => {
+  const sets = [];
+  let open = 0;
+  let maxOpen = 0;
+  const store = {
+    get: async () => null,
+    set(key, value) {
+      const done = Promise.withResolvers();
+      open += 1;
+      maxOpen = Math.max(maxOpen, open);
+      sets.push({ key, value, done });
+      return done.promise.finally(() => {
+        open -= 1;
+      });
+    },
+  };
+  const shared = new EngineSharedState({ store, now: () => 1_000_000 });
+
+  shared.blocks.ban("mojeek", 1_000_000, "forbidden");
+  shared.blocks.lift("mojeek");
+  shared.blocks.ban("mojeek", 1_000_000, "rate-limited");
+  assert.equal(sets.length, 1, "one write in flight");
+
+  sets[0].done.resolve();
+  await tick();
+  assert.equal(sets.length, 2, "the pending value follows");
+  const latest = JSON.parse(sets[1].value);
+  assert.equal(latest.banLevel, 1);
+  assert.equal(latest.kind, "rate-limited");
+  sets[1].done.resolve();
+  await shared.flush();
+  assert.equal(sets.length, 2, "older pending values were dropped");
+  assert.equal(maxOpen, 1);
+});
+
+test("cookie saves behind a hanging store stay bounded", async () => {
+  let release;
+  const sets = [];
+  const store = {
+    get: async () => null,
+    set(key) {
+      sets.push(key);
+      return new Promise((resolve) => {
+        release = resolve;
+      });
+    },
+  };
+  const cookies = fakeCookies([chllg("one")]);
+  const shared = new EngineSharedState({
+    store,
+    now: () => 1_000_000,
+    cookies: cookies.access,
+    persistedCookies: { mojeek: ["chllg"] },
+  });
+
+  shared.saveCookies("mojeek");
+  await tick();
+  cookies.jar.splice(0, 1, chllg("two"));
+  for (let i = 0; i < 1_000; i += 1) shared.saveCookies("mojeek");
+  await tick();
+  assert.equal(sets.length, 1);
+  assert.equal(cookies.counts.export, 1);
+
+  release();
+  await tick();
+  release();
+  await shared.flush();
+  assert.equal(cookies.counts.export, 2, "one pending save, not a queue");
+  assert.equal(sets.length, 2);
+});
+
+test("ban log lines never carry a block detail that could hold a URL", async () => {
+  const makeEngine = (id) => {
+    const engine = fakeEngine(id);
+    engine.detectBlock = (response) =>
+      response.status === 403
+        ? {
+            kind: "forbidden",
+            detail: "challenge page (HTTP 403 /search?q=secret+query)",
+          }
+        : response.status === 200 && response.body === "challenge"
+          ? { kind: "captcha", detail: "challenge page (HTTP 200)" }
+          : null;
+    return engine;
+  };
+  const { logs, all, news } = twoTabs({
+    makeEngine,
+    respond: (_id, label) =>
+      label === "all" ? status(403) : status(200, "challenge"),
+  });
+
+  await all.search(query, { engines: ["mojeek"] });
+  await news.search(query, { engines: ["brave"] });
+  assert.equal(logs.length, 2);
+  assert.match(logs[0].line, /\(tab all, forbidden\)$/u);
+  assert.doesNotMatch(logs[0].line, /secret|search|\//u);
+  assert.match(
+    logs[1].line,
+    /\(tab news, captcha: challenge page \(HTTP 200\)\)$/u,
+  );
+});
+
+const mojeekFixture = (name) =>
+  readFileSync(
+    new URL(`./fixtures/engines/mojeek/${name}`, import.meta.url),
+    "utf8",
+  );
+
+/** Two "all" tabs on one runtime with a scripted Mojeek. */
+function mojeekTabs(serve) {
+  const runtime = createEngineRuntime();
+  const paths = [];
+  const fetch = async (_id, request) => {
+    const url = new URL(request.url);
+    paths.push(`${request.method} ${url.pathname}`);
+    const reply = (body, code = 200) => ({
+      status: code,
+      url: request.url,
+      headers: new Headers(),
+      body,
+    });
+    return serve(url, reply);
+  };
+  const options = { fetch, log: () => {} };
+  return {
+    runtime,
+    paths,
+    tabs: [
+      createTabSearch("all", runtime, options),
+      createTabSearch("all", runtime, options),
+    ],
+    count: (path) => paths.filter((entry) => entry === path).length,
+  };
+}
+
+for (const retry of ["served", "challenged again"]) {
+  test(`a request challenged after another verified retries instead of verifying (${retry})`, async () => {
+    let verified = false;
+    const lateChallenge = Promise.withResolvers();
+    const { tabs, count } = mojeekTabs(async (url, reply) => {
+      if (url.pathname === "/captcha/challenge")
+        return reply(mojeekFixture("captcha-challenge.json"));
+      if (url.pathname === "/captcha/verify") {
+        verified = true;
+        return reply('{"ok":true,"verified":true}');
+      }
+      const late = url.searchParams.get("q") === "late";
+      if (!verified) {
+        // Sent before the verification; its answer arrives after it.
+        if (late) await lateChallenge.promise;
+        return reply(mojeekFixture("altcha-challenge.html"));
+      }
+      return late && retry === "challenged again"
+        ? reply(mojeekFixture("altcha-challenge.html"))
+        : reply(mojeekFixture("rust-page1.html"));
+    });
+
+    const late = tabs[1].search(
+      { ...query, query: "late" },
+      { engines: ["mojeek"] },
+    );
+    await tick();
+    const first = await tabs[0].search(query, { engines: ["mojeek"] });
+    assert.equal(runOf(first, "mojeek").status, "ok");
+    lateChallenge.resolve();
+
+    const run = runOf(await late, "mojeek");
+    assert.equal(count("POST /captcha/verify"), 1, "verified once");
+    assert.equal(count("GET /captcha/challenge"), 1);
+    assert.equal(count("GET /search"), 4, "one retry each");
+    if (retry === "served") assert.equal(run.status, "ok");
+    else assert.equal(run.reason, "blocked (captcha)");
+  });
+}
+
+for (const [endpoint, code, kind] of [
+  ["challenge", 429, "rate-limited"],
+  ["verify", 403, "forbidden"],
+]) {
+  test(`a ${code} from Mojeek's ${endpoint} endpoint bans Mojeek on every tab`, async () => {
+    const unhandled = [];
+    const onUnhandled = (reason) => unhandled.push(reason);
+    process.on("unhandledRejection", onUnhandled);
+    let arrived = 0;
+    const bothArrived = Promise.withResolvers();
+    const { runtime, tabs, paths } = mojeekTabs(async (url, reply) => {
+      if (url.pathname === "/captcha/challenge")
+        return endpoint === "challenge"
+          ? reply("", code)
+          : reply(mojeekFixture("captcha-challenge.json"));
+      if (url.pathname === "/captcha/verify") return reply("", code);
+      arrived += 1;
+      if (arrived === 2) bothArrived.resolve();
+      await bothArrived.promise;
+      return reply(mojeekFixture("altcha-challenge.html"));
+    });
+
+    try {
+      const runs = await Promise.all(
+        tabs.map((tab, index) =>
+          tab.search({ ...query, query: `q${index}` }, { engines: ["mojeek"] }),
+        ),
+      );
+      for (const result of runs)
+        assert.equal(runOf(result, "mojeek").reason, `blocked (${kind})`);
+      const block = runtime.shared.blocks.get("mojeek");
+      assert.equal(block.banLevel, 1, "one ban, not one per waiter");
+      assert.equal(block.kind, kind);
+
+      const sent = paths.length;
+      const later = await createTabSearch("all", runtime, {
+        fetch: async () => {
+          throw new Error("must not be called");
+        },
+        log: () => {},
+      }).search({ ...query, query: "later" }, { engines: ["mojeek"] });
+      assert.equal(runOf(later, "mojeek").status, "skipped");
+      assert.equal(paths.length, sent);
+      await delay(10);
+      assert.deepEqual(unhandled, []);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+}

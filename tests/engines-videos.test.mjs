@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { resetBrowserLaneAvailability } from "../src/server/engines/browser.ts";
 import { getBundledEngineSelectors } from "../src/server/engines/selectors.ts";
 import { EngineParseError } from "../src/server/engines/types.ts";
 import {
@@ -13,6 +14,9 @@ import {
   startpageVideos,
   videoWebQuery,
 } from "../src/server/engines/videos.ts";
+
+// These tests cover the plain HTTP path, whatever the machine has installed.
+resetBrowserLaneAvailability(false);
 
 const query = { query: "sourdough starter", page: 1, safeSearch: 1 };
 const watch = "https://www.youtube.com/watch?v=AAAAAAAAAAA";

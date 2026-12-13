@@ -28,7 +28,14 @@ type EngineClient = {
   jar: CookieJar;
 };
 
-const clients = new Map<EngineId, Promise<EngineClient>>();
+// Process-wide like the engine runtime in index.ts: the app can load this
+// module more than once, and every copy must use the same cookie jars.
+const clientsKey = Symbol.for("adminsearch.engine-http-clients");
+const processWide = globalThis as typeof globalThis & {
+  [clientsKey]?: Map<EngineId, Promise<EngineClient>>;
+};
+processWide[clientsKey] ??= new Map();
+const clients = processWide[clientsKey];
 
 async function createClient(): Promise<EngineClient> {
   // Imported lazily so parser tests and type-only users never load the

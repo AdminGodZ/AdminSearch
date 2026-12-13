@@ -1,14 +1,22 @@
 // Real-browser lane for the few endpoints that only answer a genuine
-// browser. DuckDuckGo's image feed checks a value its own page script
-// computes in the rendering engine; an HTTP client cannot produce it and a
-// headless browser is turned away. The lane loads the search page in an
-// unmodified Chromium (on a virtual display where the host has no screen)
-// and hands back the response the page itself received. Nothing is patched,
-// spoofed or injected: the page runs exactly as it does for a person.
+// browser. DuckDuckGo's image, video and news feeds check a value the search
+// page's own script computes in the rendering engine; an HTTP client cannot
+// produce it and a headless browser is turned away. The lane loads the
+// search page in an unmodified Chromium (on a virtual display where the host
+// has no screen) and hands back the response the page itself received.
+// Nothing is patched, spoofed or injected: the page runs exactly as it does
+// for a person.
 //
 // The lane is opt-in through ENGINE_BROWSER_PATH (the container image sets
 // it). The browser starts on first use, serves a few tabs at a time, and
 // exits after a quiet period so an idle app holds no browser in memory.
+//
+// Containment. Containers rarely allow Chromium's own sandbox, so the
+// browser is kept on a short leash instead: it resolves no host other than
+// the engine's (a resolver rule for the whole process), every request a tab
+// makes is checked against the same allowlist before it leaves (redirects
+// included), and it starts with a minimal environment that holds none of
+// the app's configuration.
 
 import { type ChildProcess, spawn } from "node:child_process";
 import {
@@ -22,6 +30,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Writable } from "node:stream";
+import { StringDecoder } from "node:string_decoder";
 
 import { type EngineFetchOptions, engineFetch } from "./http.ts";
 import type {
@@ -30,16 +39,22 @@ import type {
   EngineId,
 } from "./types.ts";
 
-/** Hosts the lane may open. It never browses anywhere else. */
-const ALLOWED_HOSTS = new Set(["duckduckgo.com"]);
+/** The one site the lane serves. Tabs open only pages on this host. */
+const SITE = "duckduckgo.com";
 const DEFAULT_TIMEOUT_MS = 5_000;
 const LAUNCH_TIMEOUT_MS = 15_000;
 const DEFAULT_IDLE_MS = 60_000;
 const CLOSE_GRACE_MS = 3_000;
+/** How long a finished or abandoned tab may take to confirm it is gone. */
+const TAB_CLEANUP_MS = 2_000;
 const PROFILE_PREFIX = "adminsearch-browser-";
 const STALE_PROFILE_MS = 60 * 60_000;
 const MAX_TABS = 2;
+/** Feeds are a few hundred kilobytes; anything far larger is refused. */
+const MAX_ENCODED_BYTES = 2 * 1024 * 1024;
 const MAX_BODY_CHARS = 4 * 1024 * 1024;
+/** Backstop for one protocol message (a base64 body plus its envelope). */
+const MAX_FRAME_CHARS = 24 * 1024 * 1024;
 const WINDOW = { width: 1366, height: 768 };
 
 type Env = Record<string, string | undefined>;
@@ -55,14 +70,18 @@ type CdpMessage = {
 
 type CdpListener = (message: CdpMessage) => void;
 
-type Browser = {
+export type LaneBrowser = {
   send(
     method: string,
     params?: Record<string, unknown>,
     sessionId?: string,
   ): Promise<Record<string, unknown>>;
   listen(sessionId: string, listener: CdpListener): () => void;
+  /** Asks the browser to exit, then kills it after a grace period. */
   close(): void;
+  /** Ends the browser at once; pending commands are rejected. */
+  kill(): void;
+  /** Resolves once the browser process is gone. */
   closed: Promise<void>;
 };
 
@@ -99,21 +118,48 @@ export function browserLaneConfig(
   };
 }
 
-let availability: boolean | undefined;
+// On globalThis like the engine registries: the app can load this module
+// more than once and must still run a single browser.
+const laneKey = Symbol.for("adminsearch.browser-lane");
+type LaneGlobal = typeof globalThis & {
+  [laneKey]?: { available?: boolean; lane?: BrowserLane };
+};
+
+function laneState() {
+  const store = globalThis as LaneGlobal;
+  store[laneKey] ??= {};
+  return store[laneKey];
+}
 
 /** True when a browser is configured and its executable exists. */
 export function browserLaneAvailable() {
-  if (availability === undefined) {
+  const state = laneState();
+
+  if (state.available === undefined) {
     const config = browserLaneConfig();
-    availability = Boolean(config && existsSync(config.executable));
+    state.available = Boolean(config && existsSync(config.executable));
   }
 
-  return availability;
+  return state.available;
 }
 
-/** Only for tests: forget the cached availability check. */
+/** Only for tests: set or forget the cached availability check. */
 export function resetBrowserLaneAvailability(value?: boolean) {
-  availability = value;
+  laneState().available = value;
+}
+
+/** True for https URLs on the engine's site or one of its subdomains. */
+export function isLaneUrl(value: string | URL | undefined | null) {
+  const url = typeof value === "string" ? URL.parse(value) : value;
+
+  return Boolean(
+    url &&
+      url.protocol === "https:" &&
+      url.port === "" &&
+      !url.username &&
+      !url.password &&
+      (url.hostname === SITE || url.hostname.endsWith(`.${SITE}`)),
+  );
 }
 
 function waitForExit(child: ChildProcess) {
@@ -125,6 +171,12 @@ function waitForExit(child: ChildProcess) {
 
     child.once("exit", () => resolve());
     child.once("error", () => resolve());
+  });
+}
+
+function delay(ms: number) {
+  return new Promise<void>((resolve) => {
+    setTimeout(resolve, ms).unref();
   });
 }
 
@@ -152,6 +204,22 @@ function sweepStaleProfiles() {
   }
 }
 
+/**
+ * What the browser and the display get to see of the app's environment:
+ * nothing but the search path, locale and time zone. Connection strings and
+ * other settings of the app stay out of a process that runs page scripts.
+ */
+function childEnv(extra: Record<string, string>) {
+  const env: Record<string, string> = {};
+
+  for (const name of ["PATH", "LANG", "LC_ALL", "TZ"]) {
+    const value = process.env[name];
+    if (value) env[name] = value;
+  }
+
+  return { ...env, ...extra } as NodeJS.ProcessEnv;
+}
+
 /** Starts Xvfb on a free display and resolves to its number. */
 async function startDisplay(xvfb: string) {
   try {
@@ -172,7 +240,7 @@ async function startDisplay(xvfb: string) {
       "-nolisten",
       "tcp",
     ],
-    { stdio: ["ignore", "ignore", "ignore", "pipe"] },
+    { stdio: ["ignore", "ignore", "ignore", "pipe"], env: childEnv({}) },
   );
   const display = await new Promise<string>((resolve, reject) => {
     let text = "";
@@ -188,7 +256,7 @@ async function startDisplay(xvfb: string) {
     child.once("error", fail);
     child.once("exit", () => fail(new Error("virtual display exited")));
     child.stdio[3]?.on("data", (chunk: Buffer) => {
-      text += chunk.toString("utf8");
+      text += chunk.toString("latin1");
 
       if (text.includes("\n")) {
         clearTimeout(timer);
@@ -207,56 +275,87 @@ async function startDisplay(xvfb: string) {
  * Starts the browser and speaks the DevTools protocol over a private pipe
  * (no listening debug port).
  */
-async function launchBrowser(config: BrowserLaneConfig): Promise<Browser> {
-  const needsDisplay =
-    process.platform === "linux" && !process.env.DISPLAY && config.xvfb;
-  const display = needsDisplay
-    ? await startDisplay(config.xvfb as string)
-    : undefined;
+async function launchBrowser(config: BrowserLaneConfig): Promise<LaneBrowser> {
   sweepStaleProfiles();
-  const profile = mkdtempSync(join(tmpdir(), PROFILE_PREFIX));
-  const args = [
-    `--user-data-dir=${profile}`,
-    "--remote-debugging-pipe",
-    `--window-size=${WINDOW.width},${WINDOW.height}`,
-    "--no-first-run",
-    "--no-default-browser-check",
-    // No traffic of its own: an idle app must be able to sleep.
-    "--disable-background-networking",
-    "--disable-component-update",
-    "--disable-sync",
-    "--disable-default-apps",
-    "--disable-dev-shm-usage",
-    "--mute-audio",
-    "--password-store=basic",
-    "--lang=en-US",
-    "--disk-cache-size=16777216",
-    // Resource limits only; none of these changes what a page can observe
-    // about the rendering engine. Measured: about 320 MB while it runs.
-    "--renderer-process-limit=1",
-    "--disable-extensions",
-    "--disable-gpu",
-    "--disable-features=SpareRendererForSitePerProcess,Translate,MediaRouter,OptimizationHints,BackForwardCache",
-    ...config.extraArgs,
-    "about:blank",
-  ];
+  // One cleanup covers everything started so far, whichever step fails.
+  const started: { profile?: string; display?: ChildProcess } = {};
+  const discard = () => {
+    started.display?.kill("SIGKILL");
+    if (started.profile) removeProfile(started.profile);
+  };
 
-  if (config.noSandbox) {
-    args.unshift("--no-sandbox");
+  try {
+    const profile = mkdtempSync(join(tmpdir(), PROFILE_PREFIX));
+    started.profile = profile;
+    const inherited = process.env.DISPLAY;
+    const display =
+      process.platform === "linux" && !inherited && config.xvfb
+        ? await startDisplay(config.xvfb)
+        : undefined;
+    started.display = display?.child;
+    const args = [
+      `--user-data-dir=${profile}`,
+      "--remote-debugging-pipe",
+      `--window-size=${WINDOW.width},${WINDOW.height}`,
+      // The whole process resolves the engine's hosts and nothing else.
+      `--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE ${SITE}, EXCLUDE *.${SITE}`,
+      "--no-first-run",
+      "--no-default-browser-check",
+      // No traffic of its own: an idle app must be able to sleep.
+      "--disable-background-networking",
+      "--disable-component-update",
+      "--disable-sync",
+      "--disable-default-apps",
+      "--disable-dev-shm-usage",
+      "--mute-audio",
+      "--password-store=basic",
+      "--lang=en-US",
+      "--disk-cache-size=16777216",
+      // Resource limits only; none of these changes what a page can observe
+      // about the rendering engine. Measured: about 320 MB while it runs.
+      "--renderer-process-limit=1",
+      "--disable-extensions",
+      "--disable-gpu",
+      "--disable-features=SpareRendererForSitePerProcess,Translate,MediaRouter,OptimizationHints,BackForwardCache",
+      ...config.extraArgs,
+      "about:blank",
+    ];
+
+    if (config.noSandbox) {
+      args.unshift("--no-sandbox");
+    }
+
+    const child = spawn(config.executable, args, {
+      stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"],
+      env: childEnv({
+        ...(display
+          ? { DISPLAY: display.display }
+          : inherited
+            ? { DISPLAY: inherited }
+            : {}),
+        // Everything the browser writes stays in its throwaway profile, so
+        // a read-only container with a writable temp directory is enough.
+        HOME: profile,
+        XDG_CONFIG_HOME: join(profile, ".config"),
+        XDG_CACHE_HOME: join(profile, ".cache"),
+      }),
+    });
+
+    return await connectBrowser(child, discard);
+  } catch (error) {
+    discard();
+    throw error;
   }
+}
 
-  const child = spawn(config.executable, args, {
-    stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"],
-    env: {
-      ...process.env,
-      ...(display ? { DISPLAY: display.display } : {}),
-      // Everything the browser writes stays in its throwaway profile, so a
-      // read-only container with a writable temp directory is enough.
-      HOME: profile,
-      XDG_CONFIG_HOME: join(profile, ".config"),
-      XDG_CACHE_HOME: join(profile, ".cache"),
-    },
-  });
+/**
+ * Wires the protocol pipe of a started browser (descriptor 3 to it, 4 from
+ * it). `discard` removes what was created for it once it is gone.
+ */
+export async function connectBrowser(
+  child: ChildProcess,
+  discard: () => void,
+): Promise<LaneBrowser> {
   const toBrowser = child.stdio[3] as Writable;
   const fromBrowser = child.stdio[4];
   const pending = new Map<
@@ -267,6 +366,7 @@ async function launchBrowser(config: BrowserLaneConfig): Promise<Browser> {
     }
   >();
   const listeners = new Map<string, Set<CdpListener>>();
+  const decoder = new StringDecoder("utf8");
   let nextId = 0;
   let buffered = "";
   let dead = false;
@@ -280,10 +380,9 @@ async function launchBrowser(config: BrowserLaneConfig): Promise<Browser> {
     }
 
     pending.clear();
-    display?.child.kill("SIGKILL");
-    removeProfile(profile);
+    discard();
     // Child processes of a killed browser can still write for a moment.
-    setTimeout(() => removeProfile(profile), 2_000).unref();
+    setTimeout(discard, 2_000).unref();
   };
   const kill = () => {
     child.kill("SIGKILL");
@@ -297,14 +396,21 @@ async function launchBrowser(config: BrowserLaneConfig): Promise<Browser> {
     cleanup();
   });
 
-  toBrowser.on("error", () => undefined);
-  fromBrowser?.on("error", () => undefined);
+  // A broken pipe leaves a browser nobody can talk to.
+  toBrowser.on("error", kill);
+  fromBrowser?.on("error", kill);
   fromBrowser?.on("data", (chunk: Buffer) => {
-    buffered += chunk.toString("utf8");
+    // The decoder keeps a character that is split across two chunks whole.
+    buffered += decoder.write(chunk);
 
     for (;;) {
       const end = buffered.indexOf("\0");
-      if (end < 0) break;
+
+      if (end < 0) {
+        if (buffered.length > MAX_FRAME_CHARS) kill();
+        break;
+      }
+
       const raw = buffered.slice(0, end);
       buffered = buffered.slice(end + 1);
       let message: CdpMessage;
@@ -332,7 +438,7 @@ async function launchBrowser(config: BrowserLaneConfig): Promise<Browser> {
     }
   });
 
-  const browser: Browser = {
+  const browser: LaneBrowser = {
     send(method, params = {}, sessionId) {
       if (dead) {
         return Promise.reject(new Error("browser exited"));
@@ -363,6 +469,7 @@ async function launchBrowser(config: BrowserLaneConfig): Promise<Browser> {
       timer.unref();
       void closed.then(() => clearTimeout(timer));
     },
+    kill,
     closed,
   };
 
@@ -424,13 +531,16 @@ type NetworkResponse = {
 /** The parts of the lane a page load needs; replaceable in tests. */
 export type BrowserLaneOptions = {
   config?: BrowserLaneConfig;
-  launch?: (config: BrowserLaneConfig) => Promise<Browser>;
+  launch?: (config: BrowserLaneConfig) => Promise<LaneBrowser>;
+  /** Grace period for a tab to confirm it is closed. */
+  tabCleanupMs?: number;
 };
 
 export class BrowserLane {
   readonly #config: BrowserLaneConfig;
-  readonly #launch: (config: BrowserLaneConfig) => Promise<Browser>;
-  #browser?: Promise<Browser>;
+  readonly #launch: (config: BrowserLaneConfig) => Promise<LaneBrowser>;
+  readonly #tabCleanupMs: number;
+  #browser?: Promise<LaneBrowser>;
   #idleTimer?: NodeJS.Timeout;
   #active = 0;
   readonly #queue: (() => void)[] = [];
@@ -444,6 +554,7 @@ export class BrowserLane {
 
     this.#config = config;
     this.#launch = options.launch ?? launchBrowser;
+    this.#tabCleanupMs = options.tabCleanupMs ?? TAB_CLEANUP_MS;
   }
 
   /** Starts the browser unless it is already running or starting. */
@@ -540,7 +651,7 @@ export class BrowserLane {
       throw new Error("not a browser request");
     }
 
-    if (target.protocol !== "https:" || !ALLOWED_HOSTS.has(target.hostname)) {
+    if (!isLaneUrl(target) || target.hostname !== SITE) {
       throw new Error(`browser lane does not open ${target.hostname}`);
     }
 
@@ -554,18 +665,48 @@ export class BrowserLane {
     clearTimeout(this.#idleTimer);
     // Started before waiting for a slot and never tied to one request's
     // deadline: a cold start that outlives this request serves the next one.
-    const launching = this.#ensure();
-    launching.catch(() => undefined);
+    this.#ensure().catch(() => undefined);
     await this.#acquire(signal);
+    let tab:
+      | { browser: LaneBrowser; work: Promise<EngineHttpResponse> }
+      | undefined;
 
     try {
-      const browser = await raceAbort(launching, signal);
-      return await raceAbort(
-        loadAndCapture(browser, target, plan, signal),
-        signal,
-      );
+      // Asked again now: the browser may have been replaced while queued.
+      const browser = await raceAbort(this.#ensure(), signal);
+      const work = loadAndCapture(browser, target, plan, signal);
+      tab = { browser, work };
+      return await raceAbort(work, signal);
     } finally {
-      this.#release();
+      // The slot stays taken until the tab is confirmed gone; a caller that
+      // gave up has already been answered by then.
+      void this.#retire(tab).then(() => this.#release());
+    }
+  }
+
+  /**
+   * Waits for a tab's work to unwind (it closes its own tab). A browser
+   * that does not get there in time is not trusted any more and is killed,
+   * which unwinds the work at once.
+   */
+  async #retire(
+    tab:
+      | { browser: LaneBrowser; work: Promise<EngineHttpResponse> }
+      | undefined,
+  ) {
+    if (!tab) return;
+    const settled = tab.work.then(
+      () => true,
+      () => true,
+    );
+    const inTime = await Promise.race([
+      settled,
+      delay(this.#tabCleanupMs).then(() => false),
+    ]);
+
+    if (!inTime) {
+      tab.browser.kill();
+      await settled;
     }
   }
 }
@@ -592,43 +733,93 @@ function raceAbort<T>(promise: Promise<T>, signal: AbortSignal) {
   });
 }
 
+/**
+ * Reads a response in the page with a size limit, so an oversized answer
+ * is dropped while it streams instead of after it was buffered.
+ */
+function refetchExpression(url: string) {
+  return `(async () => {
+  const response = await fetch(${JSON.stringify(url)}, { credentials: "include" });
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let body = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    body += decoder.decode(value, { stream: true });
+    if (body.length > ${MAX_BODY_CHARS}) {
+      await reader.cancel();
+      throw new Error("response too large");
+    }
+  }
+  return JSON.stringify({ status: response.status, body: body + decoder.decode() });
+})()`;
+}
+
 async function loadAndCapture(
-  browser: Browser,
+  browser: LaneBrowser,
   target: URL,
   plan: NonNullable<EngineHttpRequest["browser"]>,
   signal: AbortSignal,
 ): Promise<EngineHttpResponse> {
-  const { targetId } = (await browser.send("Target.createTarget", {
-    url: "about:blank",
-  })) as { targetId: string };
   // Filled in by protocol events while the page loads.
   const page: {
+    targetId?: string;
     mainRequestId?: string;
     wanted?: { requestId: string; response: NetworkResponse };
     failure?: Error;
     wake?: () => void;
     stopListening?: () => void;
   } = {};
-  const settled = new Set<string>();
-
-  // The tab is closed however this ends, also when the caller gave up.
-  const closeTab = () => {
-    page.stopListening?.();
-    browser.send("Target.closeTarget", { targetId }).catch(() => undefined);
+  const sizes = new Map<string, number>();
+  const blocked = new Set(plan.blockHosts ?? []);
+  const fail = (error: Error) => {
+    page.failure ??= error;
     page.wake?.();
   };
-  signal.addEventListener("abort", closeTab, { once: true });
+  const onAbort = () => fail(abortError(signal));
+  // Waiting for an event must end when the browser dies or the caller
+  // leaves, not only when the next event arrives.
+  signal.addEventListener("abort", onAbort, { once: true });
+  void browser.closed.then(() => fail(new Error("browser exited")));
+  const check = () => {
+    if (page.failure) throw page.failure;
+    signal.throwIfAborted();
+  };
 
   try {
+    check();
+    const created = (await browser.send("Target.createTarget", {
+      url: "about:blank",
+    })) as { targetId: string };
+    page.targetId = created.targetId;
+    check();
     const { sessionId } = (await browser.send("Target.attachToTarget", {
-      targetId,
+      targetId: created.targetId,
       flatten: true,
     })) as { sessionId: string };
+    check();
     const send = (method: string, params?: Record<string, unknown>) =>
       browser.send(method, params, sessionId);
 
     page.stopListening = browser.listen(sessionId, ({ method, params }) => {
       const requestId = params?.requestId as string | undefined;
+
+      if (method === "Fetch.requestPaused" && requestId) {
+        // Every request of the tab passes here before it leaves, redirects
+        // included: the engine's own https hosts go on, the rest is dropped.
+        const url = URL.parse(
+          String((params?.request as { url?: unknown })?.url),
+        );
+        const allowed = isLaneUrl(url) && !blocked.has(url?.hostname ?? "");
+        send(
+          allowed ? "Fetch.continueRequest" : "Fetch.failRequest",
+          allowed
+            ? { requestId }
+            : { requestId, errorReason: "BlockedByClient" },
+        ).catch(() => undefined);
+        return;
+      }
 
       if (method === "Network.responseReceived" && requestId) {
         const response = params?.response as NetworkResponse;
@@ -637,53 +828,65 @@ async function loadAndCapture(
         if (params?.type === "Document" && page.mainRequestId === undefined) {
           page.mainRequestId = requestId;
 
-          if (response.status !== 200) {
+          if (!isLaneUrl(url) || url?.hostname !== SITE) {
+            fail(new Error("browser left the search site"));
+          } else if (response.status !== 200) {
             page.wanted = { requestId, response };
           }
         } else if (
           !page.wanted &&
-          url &&
-          ALLOWED_HOSTS.has(url.hostname) &&
+          isLaneUrl(url) &&
+          url?.hostname === SITE &&
           url.pathname === plan.capture
         ) {
           page.wanted = { requestId, response };
         }
       } else if (method === "Network.loadingFinished" && requestId) {
-        settled.add(requestId);
+        sizes.set(requestId, Number(params?.encodedDataLength) || 0);
       } else if (method === "Network.loadingFailed" && requestId) {
         if (
           requestId === page.mainRequestId ||
-          requestId === page.wanted?.requestId
+          requestId === page.wanted?.requestId ||
+          page.mainRequestId === undefined
         ) {
-          page.failure = new Error("browser request failed");
+          fail(new Error("browser request failed"));
         }
       } else if (method === "Inspector.targetCrashed") {
-        page.failure = new Error("browser tab crashed");
+        fail(new Error("browser tab crashed"));
       }
 
       page.wake?.();
     });
 
     await send("Network.enable");
+    await send("Fetch.enable", { patterns: [{ urlPattern: "*" }] });
+    check();
+    const navigation = (await send("Page.navigate", {
+      url: target.href,
+    })) as { errorText?: string };
 
-    if (plan.block?.length) {
-      await send("Network.setBlockedURLs", { urls: plan.block });
+    if (navigation.errorText) {
+      throw new Error("browser could not load the page");
     }
 
-    await send("Page.navigate", { url: target.href });
-
-    while (!(page.wanted && settled.has(page.wanted.requestId))) {
-      signal.throwIfAborted();
-      if (page.failure) throw page.failure;
+    while (!(page.wanted && sizes.has(page.wanted.requestId))) {
+      check();
       await new Promise<void>((resolve) => {
         page.wake = resolve;
       });
     }
 
+    check();
     const captured = page.wanted;
+
+    if ((sizes.get(captured.requestId) ?? 0) > MAX_ENCODED_BYTES) {
+      throw new Error("browser response too large");
+    }
+
     const { body, base64Encoded } = (await send("Network.getResponseBody", {
       requestId: captured.requestId,
     })) as { body: string; base64Encoded: boolean };
+    check();
     let response: EngineHttpResponse = {
       status: captured.response.status,
       url: captured.response.url,
@@ -707,12 +910,18 @@ async function loadAndCapture(
         url.searchParams.set(name, value);
       }
 
-      const { result } = (await send("Runtime.evaluate", {
-        expression: `fetch(${JSON.stringify(url.href)}, { credentials: "include" }).then(async (r) => JSON.stringify({ status: r.status, body: (await r.text()).slice(0, ${MAX_BODY_CHARS}) }))`,
+      const evaluated = (await send("Runtime.evaluate", {
+        expression: refetchExpression(url.href),
         awaitPromise: true,
         returnByValue: true,
-      })) as { result?: { value?: unknown } };
-      const again = JSON.parse(String(result?.value)) as {
+      })) as { result?: { value?: unknown }; exceptionDetails?: unknown };
+      check();
+
+      if (evaluated.exceptionDetails) {
+        throw new Error("browser request failed");
+      }
+
+      const again = JSON.parse(String(evaluated.result?.value)) as {
         status: number;
         body: string;
       };
@@ -726,17 +935,24 @@ async function loadAndCapture(
 
     return response;
   } finally {
-    signal.removeEventListener("abort", closeTab);
-    closeTab();
+    signal.removeEventListener("abort", onAbort);
+    page.stopListening?.();
+
+    // The caller's slot is released only after this: the tab must be gone.
+    // Killing the browser rejects this command, so the wait cannot hang.
+    if (page.targetId) {
+      await browser
+        .send("Target.closeTarget", { targetId: page.targetId })
+        .catch(() => undefined);
+    }
   }
 }
 
-let sharedLane: BrowserLane | undefined;
-
 /** Process-wide lane; the browser behind it starts on first use. */
 export function getBrowserLane() {
-  sharedLane ??= new BrowserLane();
-  return sharedLane;
+  const state = laneState();
+  state.lane ??= new BrowserLane();
+  return state.lane;
 }
 
 /**

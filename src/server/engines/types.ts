@@ -54,8 +54,11 @@ export type EngineHttpRequest = {
      * repeats it once and that answer is returned (paging, filters).
      */
     refetch?: Record<string, string>;
-    /** URL patterns the tab does not load, for example thumbnails. */
-    block?: string[];
+    /**
+     * Hosts of the engine the tab does not load from (thumbnails). Every
+     * host outside the engine's own site is refused in any case.
+     */
+    blockHosts?: string[];
   };
 };
 
