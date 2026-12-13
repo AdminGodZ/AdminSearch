@@ -138,6 +138,12 @@ export function useSyncedPreferences(initialPreferences: PersistedPreferences) {
       }
     }
 
+    // A document restored from the back-forward cache missed changes
+    // broadcast while it was suspended, including suggestion opt-outs.
+    function handlePageShow(event: PageTransitionEvent) {
+      if (event.persisted) syncPreferencesFromBrowser();
+    }
+    window.addEventListener("pageshow", handlePageShow);
     window.addEventListener(SETTINGS_SYNC_EVENT, syncPreferencesFromBrowser);
     window.addEventListener("storage", handleStorage);
 
@@ -147,6 +153,7 @@ export function useSyncedPreferences(initialPreferences: PersistedPreferences) {
         syncPreferencesFromBrowser,
       );
       window.removeEventListener("storage", handleStorage);
+      window.removeEventListener("pageshow", handlePageShow);
     };
   }, []);
 

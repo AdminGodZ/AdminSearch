@@ -24,6 +24,7 @@ const {
   engineCatalog,
   faviconResolvers,
   getEngineGroupForTab,
+  getAutocompleteScope,
   parsePreferencesCookie,
   preferencesCookieNeedsMigration,
   serializePreferencesCookie,
@@ -233,4 +234,20 @@ test("a removed suggestion provider cannot silently select another one", () => {
     encodeCookie({ version: 4, engines: { images: ["google images"] } }),
   );
   assert.deepEqual([...prefs.engines.images], ["bing", "brave"]);
+});
+
+test("a suggestion cache belongs to the selected provider and locale and disappears when off", () => {
+  const scope = (autocomplete, locale = "en") =>
+    getAutocompleteScope({ autocomplete, locale });
+  assert.equal(scope("off"), null);
+  assert.equal(scope("retired"), null);
+  for (const provider of autocompleteProviders) {
+    assert.ok(scope(provider));
+    assert.notEqual(scope(provider, "de-CH"), scope(provider, "de"));
+    assert.notEqual(scope(provider, "en"), scope(provider, "en-US"));
+  }
+  assert.equal(
+    new Set(autocompleteProviders.map((id) => scope(id))).size,
+    autocompleteProviders.length,
+  );
 });
