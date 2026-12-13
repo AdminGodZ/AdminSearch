@@ -35,6 +35,7 @@ import {
 } from "./html.ts";
 import {
   type Engine,
+  EngineBlockedError,
   EngineParseError,
   type EngineQuery,
   type EngineResult,
@@ -123,6 +124,22 @@ function withFilters(
 
 // --- Images ------------------------------------------------------------------
 
+// The scroll endpoint sometimes sends only its empty image bootstrap,
+// even for a query where the main results page contains pictures. Only
+// recognize this specific response, never an arbitrary script-only page.
+const MAX_EMPTY_FRAGMENT_LENGTH = 16_384;
+function isEmptyImageFragment(html: string, document: Document) {
+  return (
+    html.length < MAX_EMPTY_FRAGMENT_LENGTH &&
+    html.includes("Multimedia:ImageResultsBOPPA") &&
+    /classList\.add\(["']b_rdy["']\)/u.test(html) &&
+    !queryOne(
+      document,
+      ".dgControl, a.iusc, #dg_nr, form, iframe, input, img, noscript",
+    )
+  );
+}
+
 /**
  * Parses one image batch. Returns the page and the offset Bing names for
  * the next batch.
@@ -196,7 +213,10 @@ export function parseBingImages(
       nextFirst !== undefined,
       // Every card filtered out, an empty grid, or no markup at all.
       cards.length === 0
-        ? grid !== null || !html.trim()
+        ? grid !== null ||
+            !html.trim() ||
+            queryOne(document, "#dg_nr") !== null ||
+            isEmptyImageFragment(html, document)
         : filtered === cards.length,
       "image",
     ),
@@ -233,6 +253,27 @@ export const bingImages: Engine<BingSession> = {
   },
 
   detectBlock: detectBingBlock,
+
+  async resolve(html, query, ctx, fetchPage) {
+    if (
+      normalizePage(query.page) === 1 &&
+      html.length < MAX_EMPTY_FRAGMENT_LENGTH &&
+      isEmptyImageFragment(html, documentOf(html, ctx))
+    ) {
+      // Confirm only the first batch. Do not repeat a failed request, drop
+      // the user's filters or retry a refusal. This shares the run deadline.
+      const original = bingImages.buildRequest(query, ctx);
+      const url = new URL(original.url);
+      url.pathname = "/images/search";
+      for (const key of ["async", "first", "count"])
+        url.searchParams.delete(key);
+      const response = await fetchPage({ ...original, url: url.href });
+      const block = detectBingBlock(response, ctx);
+      if (block) throw new EngineBlockedError("bing", block);
+      return bingImages.parse(response.body, query, ctx);
+    }
+    return bingImages.parse(html, query, ctx);
+  },
 
   parse(html, query, ctx) {
     const { page, nextFirst } = parseBingImages(html, query, ctx);
