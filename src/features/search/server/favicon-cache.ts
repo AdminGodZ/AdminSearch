@@ -1,7 +1,9 @@
+import { discardBody, readLimitedBody } from "../../../server/response-body.ts";
+
 export type FaviconResolver = "duckduckgo" | "google" | "kagi" | "yandex";
 
 export type FaviconPayload = {
-  body: ArrayBuffer;
+  body: Uint8Array<ArrayBuffer>;
   contentType: string;
 };
 
@@ -77,6 +79,32 @@ export function normalizeFaviconContentType(value: string | null) {
   return contentType?.toLowerCase().startsWith("image/")
     ? contentType
     : undefined;
+}
+
+const MAX_FAVICON_BYTES = 256 * 1024;
+
+export async function readFaviconPayload(
+  response: Response,
+  resolver: FaviconResolver,
+): Promise<FaviconPayload | null> {
+  const contentType = normalizeFaviconContentType(
+    response.headers.get("content-type"),
+  );
+  const declaredLength = Number(response.headers.get("content-length"));
+  if (!response.ok || !contentType || declaredLength > MAX_FAVICON_BYTES) {
+    await discardBody(response.body);
+    return null;
+  }
+
+  try {
+    const body = await readLimitedBody(response.body, MAX_FAVICON_BYTES);
+    return isUsableFaviconPayload(resolver, body.byteLength)
+      ? { body, contentType }
+      : null;
+  } catch {
+    // A truncated, oversized or timed-out icon is a cacheable miss.
+    return null;
+  }
 }
 
 export function createFaviconCache({

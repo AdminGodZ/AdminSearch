@@ -26,7 +26,7 @@ export function ThemeToggle({ className }: ThemeToggleProps) {
       size="header"
       onClick={toggleTheme}
       className={cn(
-        "w-auto min-w-0 cursor-pointer justify-center whitespace-nowrap",
+        "w-auto min-w-0 cursor-pointer justify-center whitespace-nowrap max-sm:w-10 max-sm:px-0",
         className,
       )}
     >
@@ -36,8 +36,8 @@ export function ThemeToggle({ className }: ThemeToggleProps) {
       <span className="hidden items-center justify-center dark:flex">
         <Moon className="size-4" />
       </span>
-      <span className="dark:hidden">{t("light")}</span>
-      <span className="hidden dark:inline">{t("dark")}</span>
+      <span className="max-sm:sr-only dark:hidden">{t("light")}</span>
+      <span className="hidden max-sm:sr-only dark:inline">{t("dark")}</span>
     </Button>
   );
 }

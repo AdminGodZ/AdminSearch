@@ -9,6 +9,8 @@ import path from "node:path";
 import { compile } from "css-select";
 import { z } from "zod";
 
+import { ENGINE_IDS } from "../../lib/search-providers.ts";
+import bingDefaults from "./config/bing.json" with { type: "json" };
 import braveDefaults from "./config/brave.json" with { type: "json" };
 import duckduckgoDefaults from "./config/duckduckgo.json" with { type: "json" };
 import mojeekDefaults from "./config/mojeek.json" with { type: "json" };
@@ -16,8 +18,8 @@ import startpageDefaults from "./config/startpage.json" with { type: "json" };
 import type { EngineId } from "./types.ts";
 
 const selectorList = z.union([
-  z.string().min(1),
-  z.array(z.string().min(1)).min(1),
+  z.string().trim().min(1),
+  z.array(z.string().trim().min(1)).min(1),
 ]);
 
 /**
@@ -32,13 +34,13 @@ export const fieldSelectorSchema = z.object({
 });
 
 export const engineSelectorsSchema = z.object({
-  engine: z.enum(["duckduckgo", "brave", "startpage", "mojeek"]),
+  engine: z.enum(ENGINE_IDS),
   version: z.literal(1),
   result: z.object({
     /** One element per organic result. */
     container: selectorList,
     /** Blocks matching any of these (or containing a match) are skipped. */
-    exclude: z.array(z.string().min(1)).default([]),
+    exclude: z.array(z.string().trim().min(1)).default([]),
     title: fieldSelectorSchema,
     url: fieldSelectorSchema,
     snippet: fieldSelectorSchema.optional(),
@@ -57,6 +59,7 @@ export type FieldSelector = z.infer<typeof fieldSelectorSchema>;
 export type EngineSelectors = z.infer<typeof engineSelectorsSchema>;
 
 const bundledDefaults: Record<EngineId, unknown> = {
+  bing: bingDefaults,
   brave: braveDefaults,
   duckduckgo: duckduckgoDefaults,
   mojeek: mojeekDefaults,
@@ -70,6 +73,7 @@ type SelectorState = {
 
 const state = new Map<EngineId, SelectorState>();
 let watcherStarted = false;
+let retryWatcherAt = 0;
 
 function selectorsOf(selector: string | string[] | undefined) {
   return selector === undefined
@@ -78,6 +82,15 @@ function selectorsOf(selector: string | string[] | undefined) {
       ? selector
       : [selector];
 }
+
+// Other extra fields contain plain text, URL prefixes or marker strings.
+const extraSelectorKeys: Record<EngineId, string[]> = {
+  bing: Object.keys(bingDefaults.extra),
+  brave: ["goLinkTarget"],
+  duckduckgo: ["nextPageFields", "challengeMarker"],
+  mojeek: ["resultsCount", "altchaMarker", "captchaMarker"],
+  startpage: ["scInput", "anubisMarker", "captchaMarker"],
+};
 
 /** Every CSS selector in a config, for syntax validation. */
 function allSelectors(config: EngineSelectors) {
@@ -97,6 +110,9 @@ function allSelectors(config: EngineSelectors) {
       .filter((selector) => selector !== ":scope"),
     ...selectorsOf(config.noResults),
     ...selectorsOf(config.nextPage),
+    ...extraSelectorKeys[config.engine].flatMap((key) =>
+      selectorsOf(config.extra[key]),
+    ),
   ];
 }
 
@@ -110,6 +126,9 @@ export function parseEngineSelectors(
   // reload time instead of breaking the engine on the next query.
   for (const selector of allSelectors(parsed)) {
     try {
+      if (!selector.trim()) {
+        throw new Error("empty selector");
+      }
       compile(selector);
     } catch (error) {
       throw new Error(
@@ -140,8 +159,11 @@ function readOverride(engine: EngineId, dir: string) {
 
   try {
     text = readFileSync(file, "utf8");
-  } catch {
-    return undefined;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return undefined;
+    }
+    throw error;
   }
 
   return {
@@ -175,27 +197,39 @@ function loadInitial(engine: EngineId): SelectorState {
 }
 
 function startWatcher() {
+  if (watcherStarted || Date.now() < retryWatcherAt) {
+    return;
+  }
   const dir = getOverrideDirectory();
 
-  if (watcherStarted || !dir) {
+  if (!dir) {
     return;
   }
 
-  watcherStarted = true;
+  function watchFailed(error: unknown) {
+    watcherStarted = false;
+    retryWatcherAt = Date.now() + 60_000;
+    console.error(`[engines] cannot watch ${dir}:`, error);
+  }
 
   try {
     const watcher = watch(dir, (_event, filename) => {
-      const name = filename?.toString().replace(/\.json$/u, "");
+      const name = filename?.toString().match(/^(.+)\.json$/u)?.[1];
 
-      if (!name || !(name in bundledDefaults)) {
+      if (!name || !Object.hasOwn(bundledDefaults, name)) {
         return;
       }
 
       reloadEngineSelectors(name as EngineId);
     });
+    watcher.on("error", (error) => {
+      watcher.close();
+      watchFailed(error);
+    });
     watcher.unref();
+    watcherStarted = true;
   } catch (error) {
-    console.error(`[engines] cannot watch ${dir}:`, error);
+    watchFailed(error);
   }
 }
 
@@ -234,9 +268,9 @@ export function getEngineSelectors(engine: EngineId): EngineSelectors {
   if (!entry) {
     entry = loadInitial(engine);
     state.set(engine, entry);
-    startWatcher();
   }
 
+  startWatcher();
   return entry.current;
 }
 

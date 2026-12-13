@@ -30,7 +30,6 @@ export function ResultList({
       <ImageGrid
         compactDensity={compactDensity}
         faviconResolver={faviconResolver}
-        openInNewTab={openInNewTab}
         results={results}
         showFavicons={showFavicons}
         showThumbnails={showThumbnails}
@@ -62,6 +61,7 @@ export function ResultList({
       {results.map((result) => (
         <ResultCard
           key={result.id}
+          news={tab === "news"}
           compactDensity={compactDensity}
           faviconResolver={faviconResolver}
           openInNewTab={openInNewTab}

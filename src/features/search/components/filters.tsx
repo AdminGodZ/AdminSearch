@@ -51,6 +51,8 @@ export function Filters({ language, timeRange, safeSearch }: FiltersProps) {
     { value: "fr", label: common("languages.fr") },
     { value: "es", label: common("languages.es") },
     { value: "it", label: common("languages.it") },
+    { value: "en-US", label: common("languages.enUS") },
+    { value: "de-CH", label: common("languages.deCH") },
   ];
   const timeRanges: FilterOption[] = [
     { value: "any", label: common("timeRanges.any") },

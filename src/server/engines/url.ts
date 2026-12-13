@@ -43,6 +43,16 @@ function isTrackingParam(name: string) {
   );
 }
 
+/** Strip only known tracking fields from a navigable web link when requested. */
+export function cleanResultUrl(url: URL): string {
+  for (const name of new Set(url.searchParams.keys())) {
+    if (isTrackingParam(name) && !AMP_QUERY_PARAMS.has(name.toLowerCase())) {
+      url.searchParams.delete(name);
+    }
+  }
+  return url.href;
+}
+
 /** Unwraps Google AMP cache URLs such as example-com.cdn.ampproject.org/c/s/example.com/a. */
 function unwrapAmpCache(url: URL): URL {
   if (!url.hostname.endsWith(".cdn.ampproject.org")) {
@@ -92,8 +102,8 @@ export function normalizeUrlKey(input: string): string | undefined {
     .toLowerCase()
     .replace(/\.$/u, "")
     .replace(/^(www\d?|m|amp)\./u, "");
-  const port =
-    url.port && url.port !== "80" && url.port !== "443" ? `:${url.port}` : "";
+  // URL already strips the default port for the input scheme.
+  const port = url.port ? `:${url.port}` : "";
 
   const params = [...url.searchParams.entries()]
     .filter(([name]) => !isTrackingParam(name))
@@ -112,15 +122,7 @@ export function normalizeUrlKey(input: string): string | undefined {
     // Keep the encoded form when it is not valid percent-encoding.
   }
 
-  pathname = pathname.replace(/\/+$/u, "") || "";
+  pathname = pathname.replace(/\/+$/u, "");
 
   return `${host}${port}${pathname}${search}`;
-}
-
-export function getHostname(input: string): string | undefined {
-  try {
-    return new URL(input).hostname.toLowerCase();
-  } catch {
-    return undefined;
-  }
 }

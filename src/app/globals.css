@@ -63,7 +63,10 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-:root,
+:root {
+  --radius: 0.625rem;
+}
+
 :root[data-color-theme="github"] {
   color-scheme: light;
   --background: #ffffff;
@@ -84,7 +87,6 @@
   --border: #d0d7de;
   --input: #d0d7de;
   --ring: #0969da;
-  --radius: 0.625rem;
   --control-bg: #f6f8fa;
   --control-hover: #afb8c133;
   --control-active: #afb8c133;
@@ -159,6 +161,7 @@
   --scrollbar-thumb-hover: #9f9f9f;
 }
 
+:root,
 :root[data-color-theme="vercel"] {
   color-scheme: light;
   --background: #ffffff;
@@ -570,7 +573,6 @@ html.dark body {
   background-color: var(--background);
 }
 
-:root.dark,
 :root.dark[data-color-theme="github"] {
   color-scheme: dark;
   --background: #0d1117;
@@ -663,6 +665,7 @@ html.dark body {
   --scrollbar-thumb-hover: #4a4a4a;
 }
 
+:root.dark,
 :root.dark[data-color-theme="vercel"] {
   color-scheme: dark;
   --background: #000000;

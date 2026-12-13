@@ -26,6 +26,7 @@ type InFlightRequest = {
   controller: AbortController;
   promise: Promise<string[]>;
   settled: boolean;
+  stale: boolean;
   subscribers: Set<symbol>;
 };
 
@@ -47,11 +48,16 @@ function parseSuggestions(payload: unknown, maxSuggestions: number) {
     return [];
   }
 
-  return payload.suggestions
-    .filter(
-      (item): item is string => typeof item === "string" && item.trim() !== "",
-    )
-    .slice(0, maxSuggestions);
+  const suggestions = new Set<string>();
+  for (const item of payload.suggestions) {
+    if (suggestions.size >= maxSuggestions) {
+      break;
+    }
+    if (typeof item === "string" && item.trim()) {
+      suggestions.add(item.trim());
+    }
+  }
+  return [...suggestions];
 }
 
 function getAbortReason(signal: AbortSignal) {
@@ -122,7 +128,11 @@ export function createAutocompleteClient({
     }
   }
 
-  async function fetchSuggestions(query: string, signal: AbortSignal) {
+  async function fetchSuggestions(
+    query: string,
+    signal: AbortSignal,
+    isStale: () => boolean,
+  ) {
     const response = await fetcher(
       `/api/autocomplete?q=${encodeURIComponent(query)}`,
       {
@@ -136,15 +146,25 @@ export function createAutocompleteClient({
     }
 
     const payload: unknown = await response.json();
+    // A late response must not overwrite a newer request for the same query.
+    signal.throwIfAborted();
     const suggestions = parseSuggestions(payload, maxSuggestions);
-    writeCachedSuggestions(query, suggestions);
+
+    if (!isStale()) {
+      writeCachedSuggestions(query, suggestions);
+    }
+
     return suggestions;
   }
 
   function createInFlightRequest(query: string, key: string) {
     const controller = new AbortController();
     let entry: InFlightRequest;
-    const promise = fetchSuggestions(query, controller.signal).finally(() => {
+    const promise = fetchSuggestions(
+      query,
+      controller.signal,
+      () => entry.stale,
+    ).finally(() => {
       entry.settled = true;
 
       if (inFlightRequests.get(key) === entry) {
@@ -156,6 +176,7 @@ export function createAutocompleteClient({
       controller,
       promise,
       settled: false,
+      stale: false,
       subscribers: new Set(),
     };
     inFlightRequests.set(key, entry);
@@ -266,7 +287,22 @@ export function createAutocompleteClient({
     return subscribeToRequest(entry, signal);
   }
 
+  /**
+   * Drops cached suggestions and detaches in-flight requests, for example
+   * after the provider preference changed. Pending callers still settle.
+   */
+  function clear() {
+    cache.clear();
+
+    for (const entry of inFlightRequests.values()) {
+      entry.stale = true;
+    }
+
+    inFlightRequests.clear();
+  }
+
   return {
+    clear,
     getCachedSuggestions,
     requestSuggestions,
   };

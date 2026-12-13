@@ -1,39 +1,60 @@
 import { createHash } from "node:crypto";
 
-import type { SearxRawResult, SearxResponse } from "@/features/search/types";
+import type { SearchProviderFailure } from "@/features/search/types";
+import type { EngineResult, PageOffsets } from "@/server/engines/types";
+import { type EngineId, isEngineId } from "../../../lib/search-providers.ts";
+import { normalizeUrlKey } from "../../../server/engines/url.ts";
 
-const MAX_BUFFERED_RESULTS = 200;
+export type PageResult = EngineResult & { engines: EngineId[] };
+export type NativePage = {
+  results: PageResult[];
+  suggestions: string[];
+  providerFailures: SearchProviderFailure[];
+  totalAvailable?: number;
+  nextEngines: EngineId[];
+  nextOffsets?: PageOffsets;
+  retryable?: boolean;
+  exhausted: boolean;
+};
+
+const MAX_BUFFERED_RESULTS = 384;
 const MAX_SEEN_RESULTS = 4_096;
 const MAX_RESULTS_PER_PAGE = 100;
 
-export type SearxPaginationState = {
+export type PaginationState = {
   version: 1;
   nextUpstreamPage: number;
+  nextEngines?: EngineId[];
+  nextOffsets?: PageOffsets;
   seenResultHashes: string[];
   seenResultCount: number;
-  bufferedResults: SearxRawResult[];
+  bufferedResults: PageResult[];
   totalAvailable?: number;
   exhausted: boolean;
 };
 
-type ConsumeSearxResultPageOptions = {
-  fetchPage: (upstreamPage: number) => Promise<SearxResponse>;
+type ConsumeResultPageOptions = {
+  fetchPage: (
+    upstreamPage: number,
+    engines?: EngineId[],
+    offsets?: PageOffsets,
+  ) => Promise<NativePage>;
   maxPageFetches?: number;
   maxUpstreamPages: number;
   resultsPerPage: number;
-  state: SearxPaginationState;
+  state: PaginationState;
 };
 
-export type ConsumedSearxResultPage = {
-  firstPayload?: SearxResponse;
+export type ConsumedResultPage = {
+  firstPayload?: NativePage;
   hasMore: boolean;
   numberOfResults: number;
-  results: SearxRawResult[];
-  state: SearxPaginationState;
-  unresponsiveEngines: unknown[];
+  results: PageResult[];
+  state: PaginationState;
+  providerFailures: SearchProviderFailure[];
 };
 
-export function createSearxPaginationState(): SearxPaginationState {
+export function createPaginationState(): PaginationState {
   return {
     version: 1,
     nextUpstreamPage: 1,
@@ -44,20 +65,33 @@ export function createSearxPaginationState(): SearxPaginationState {
   };
 }
 
-export function isSearxPaginationState(
-  value: unknown,
-): value is SearxPaginationState {
+export function isPaginationState(value: unknown): value is PaginationState {
   if (!value || typeof value !== "object") {
     return false;
   }
 
-  const state = value as Partial<SearxPaginationState>;
+  const state = value as Partial<PaginationState>;
 
   return (
     state.version === 1 &&
     Number.isInteger(state.nextUpstreamPage) &&
     Number(state.nextUpstreamPage) >= 1 &&
     Number(state.nextUpstreamPage) <= 100 &&
+    (state.nextEngines === undefined ||
+      (Array.isArray(state.nextEngines) &&
+        state.nextEngines.every(isEngineId))) &&
+    (state.nextOffsets === undefined ||
+      (state.nextOffsets !== null &&
+        typeof state.nextOffsets === "object" &&
+        !Array.isArray(state.nextOffsets) &&
+        Object.entries(state.nextOffsets).every(
+          ([id, offset]) =>
+            isEngineId(id) &&
+            state.nextEngines?.includes(id) &&
+            Number.isSafeInteger(offset) &&
+            offset > 0 &&
+            offset <= 100_000,
+        ))) &&
     Array.isArray(state.seenResultHashes) &&
     state.seenResultHashes.length <= MAX_SEEN_RESULTS &&
     state.seenResultHashes.every(
@@ -79,25 +113,11 @@ export function isSearxPaginationState(
   );
 }
 
-function readRawResultUrl(result: SearxRawResult) {
-  const keys = ["dedupe_key", "url", "img_src", "thumbnail_src"] as const;
-
-  for (const key of keys) {
-    const value = result[key];
-
-    if (typeof value === "string" && value.trim() !== "") {
-      return value;
-    }
-  }
-
-  return undefined;
-}
-
 function hashResultUrl(url: string) {
   return createHash("sha256").update(url).digest("base64url");
 }
 
-function cloneState(state: SearxPaginationState): SearxPaginationState {
+function cloneState(state: PaginationState): PaginationState {
   return {
     ...state,
     seenResultHashes: [...state.seenResultHashes],
@@ -110,9 +130,9 @@ function validateOptions({
   maxUpstreamPages,
   resultsPerPage,
   state,
-}: Omit<ConsumeSearxResultPageOptions, "fetchPage">) {
-  if (!isSearxPaginationState(state)) {
-    throw new TypeError("Invalid SearX pagination state");
+}: Omit<ConsumeResultPageOptions, "fetchPage">) {
+  if (!isPaginationState(state)) {
+    throw new TypeError("Invalid search pagination state");
   }
 
   if (
@@ -120,11 +140,11 @@ function validateOptions({
     resultsPerPage < 1 ||
     resultsPerPage > MAX_RESULTS_PER_PAGE
   ) {
-    throw new RangeError("Invalid SearX result page size");
+    throw new RangeError("Invalid search result page size");
   }
 
   if (!Number.isInteger(maxUpstreamPages) || maxUpstreamPages < 1) {
-    throw new RangeError("Invalid SearX upstream page limit");
+    throw new RangeError("Invalid search upstream page limit");
   }
 
   if (
@@ -133,17 +153,17 @@ function validateOptions({
       maxPageFetches < 1 ||
       maxPageFetches > maxUpstreamPages)
   ) {
-    throw new RangeError("Invalid SearX per-request page limit");
+    throw new RangeError("Invalid search per-request page limit");
   }
 }
 
-export async function consumeSearxResultPage({
+export async function consumeResultPage({
   fetchPage,
   maxPageFetches,
   maxUpstreamPages,
   resultsPerPage,
   state: inputState,
-}: ConsumeSearxResultPageOptions): Promise<ConsumedSearxResultPage> {
+}: ConsumeResultPageOptions): Promise<ConsumedResultPage> {
   validateOptions({
     maxPageFetches,
     maxUpstreamPages,
@@ -153,9 +173,9 @@ export async function consumeSearxResultPage({
 
   const state = cloneState(inputState);
   const seenResultHashes = new Set(state.seenResultHashes);
-  let firstPayload: SearxResponse | undefined;
+  let firstPayload: NativePage | undefined;
   let fetchedPageCount = 0;
-  const unresponsiveEngines: unknown[] = [];
+  const providerFailures: SearchProviderFailure[] = [];
 
   while (
     state.bufferedResults.length < resultsPerPage &&
@@ -167,44 +187,55 @@ export async function consumeSearxResultPage({
       break;
     }
 
-    const payload = await fetchPage(state.nextUpstreamPage);
+    const payload = await fetchPage(
+      state.nextUpstreamPage,
+      state.nextEngines,
+      state.nextOffsets,
+    );
+    if (payload.retryable) {
+      // A network failure cannot consume a provider page. Deliver any
+      // buffered results now, then resume the exact same page on retry.
+      firstPayload ??= payload;
+      providerFailures.push(...payload.providerFailures);
+      break;
+    }
     fetchedPageCount += 1;
     firstPayload ??= payload;
     state.nextUpstreamPage += 1;
+    state.nextEngines = payload.nextEngines;
+    state.nextOffsets = payload.nextOffsets;
 
-    if (Array.isArray(payload.unresponsive_engines)) {
-      unresponsiveEngines.push(...payload.unresponsive_engines);
+    if (Array.isArray(payload.providerFailures)) {
+      providerFailures.push(...payload.providerFailures);
     }
 
     if (
-      typeof payload.number_of_results === "number" &&
-      Number.isFinite(payload.number_of_results) &&
-      payload.number_of_results > 0
+      typeof payload.totalAvailable === "number" &&
+      Number.isFinite(payload.totalAvailable) &&
+      payload.totalAvailable > 0
     ) {
-      state.totalAvailable = payload.number_of_results;
+      state.totalAvailable = payload.totalAvailable;
     }
 
     const pageResults = Array.isArray(payload.results) ? payload.results : [];
 
-    if (pageResults.length === 0) {
-      state.exhausted = true;
-      break;
-    }
-
+    let hasUsableLinks = false;
     for (const result of pageResults) {
-      const url = readRawResultUrl(result);
-
-      if (url) {
-        const resultHash = hashResultUrl(url);
-
-        if (seenResultHashes.has(resultHash)) {
-          continue;
-        }
-
-        seenResultHashes.add(resultHash);
-        state.seenResultHashes.push(resultHash);
+      if (!result || typeof result !== "object" || Array.isArray(result)) {
+        continue;
       }
 
+      // Preserve multiple assets on one source page in an image search.
+      const key = normalizeUrlKey(result.imageUrl ?? result.url);
+      if (!key) continue;
+      hasUsableLinks = true;
+      const resultHash = hashResultUrl(key);
+      if (seenResultHashes.has(resultHash)) {
+        continue;
+      }
+
+      seenResultHashes.add(resultHash);
+      state.seenResultHashes.push(resultHash);
       state.bufferedResults.push(result);
       state.seenResultCount += 1;
 
@@ -218,14 +249,12 @@ export async function consumeSearxResultPage({
     }
 
     if (
+      !hasUsableLinks ||
       payload.exhausted === true ||
+      state.nextUpstreamPage > maxUpstreamPages ||
       (state.totalAvailable !== undefined &&
         state.seenResultCount >= state.totalAvailable)
     ) {
-      state.exhausted = true;
-    }
-
-    if (state.nextUpstreamPage > maxUpstreamPages) {
       state.exhausted = true;
     }
   }
@@ -239,6 +268,6 @@ export async function consumeSearxResultPage({
     numberOfResults: state.totalAvailable ?? state.seenResultCount,
     results,
     state,
-    unresponsiveEngines,
+    providerFailures,
   };
 }

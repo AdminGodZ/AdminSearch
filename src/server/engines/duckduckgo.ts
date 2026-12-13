@@ -272,12 +272,13 @@ export function parseResultDate(value: string | undefined) {
 function readNextPageForm(
   html: string,
   selectors: EngineSelectors,
+  parse = parseHtml,
 ): DuckDuckGoPageForm | undefined {
   if (!selectors.nextPage) {
     return undefined;
   }
 
-  const form = queryOne(parseHtml(html), selectors.nextPage);
+  const form = queryOne(parse(html), selectors.nextPage);
 
   if (!form) {
     return undefined;
@@ -438,8 +439,12 @@ export const duckduckgoEngine: Engine<DuckDuckGoSession> = {
     return null;
   },
 
-  parse(html, _query, { selectors }): ParsedEnginePage {
-    const document = parseHtml(html);
+  parse(
+    html,
+    _query,
+    { selectors, parseHtml: parse = parseHtml },
+  ): ParsedEnginePage {
+    const document = parse(html);
     const results: EngineResult[] = [];
     const blocks = extractResultBlocks(document, selectors);
 
@@ -484,13 +489,13 @@ export const duckduckgoEngine: Engine<DuckDuckGoSession> = {
     };
   },
 
-  updateSession(response, query, { session, selectors }) {
+  updateSession(response, query, { session, selectors, parseHtml: parse }) {
     try {
       if (response.status !== 200) {
         return;
       }
 
-      const next = readNextPageForm(response.body, selectors);
+      const next = readNextPageForm(response.body, selectors, parse);
 
       if (!next) {
         return;

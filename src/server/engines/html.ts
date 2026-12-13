@@ -33,6 +33,18 @@ export function parseHtml(html: string): Document {
   return parseDocument(html, { decodeEntities: true });
 }
 
+/** Share one read-only DOM across detection, parsing and pagination for a
+ * single engine run. A retry replaces the previous body and its document. */
+export function createPageParser() {
+  let previous: { body: string; document: Document } | undefined;
+  return (body: string) => {
+    if (previous?.body !== body) {
+      previous = { body, document: parseHtml(body) };
+    }
+    return previous.document;
+  };
+}
+
 function toList(selector: string | string[]) {
   return Array.isArray(selector) ? selector : [selector];
 }

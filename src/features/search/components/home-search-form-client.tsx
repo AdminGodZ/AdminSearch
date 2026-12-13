@@ -25,14 +25,12 @@ export function HomeSearchFormClient({
 
   return (
     <SearchForm
-      action="/search"
       defaultQuery=""
       tab={defaults.defaultTab}
       language={defaults.language}
       timeRange={defaults.timeRange}
       safeSearch={defaults.safeSearch}
       size="hero"
-      variant="landing"
       placeholder={t("searchPlaceholder")}
     />
   );

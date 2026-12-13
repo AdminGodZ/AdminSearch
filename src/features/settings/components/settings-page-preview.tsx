@@ -16,7 +16,6 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-
 import { useThemeTransition } from "@/components/providers/use-theme-transition";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,6 +27,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { formatEngineName } from "@/features/search/lib/result-engines";
 import {
   autocompleteProviders,
   cloneEngineState,
@@ -37,7 +37,6 @@ import {
   engineCatalog,
   engineGroupKeys,
   faviconResolvers,
-  normalizeHttpMethod,
   normalizeResultReuseMode,
   normalizeUrlFormattingMode,
   type SettingsState,
@@ -104,6 +103,7 @@ const settingsToastId = "settings-unsaved-changes";
 const settingsToastWidth = "min(calc(100vw - 2rem), 660px)";
 const providerLabels: Record<string, string> = {
   bing: "Bing",
+  mojeek: "Mojeek",
   brave: "Brave",
   duckduckgo: "DuckDuckGo",
   google: "Google",
@@ -259,6 +259,7 @@ function EngineRows({ groupKey, filter, selected, onToggle }: EngineRowsProps) {
     <div className="divide-y divide-[var(--surface-panel-border)]">
       {engines.map((engine) => {
         const checked = selected.has(engine);
+        const label = formatEngineName(engine);
 
         return (
           <div
@@ -266,12 +267,14 @@ function EngineRows({ groupKey, filter, selected, onToggle }: EngineRowsProps) {
             className="flex min-h-14 items-center justify-between gap-4 py-3"
           >
             <p className="min-w-0 truncate text-[14.5px] font-medium text-[var(--text-strong)]">
-              {engine}
+              {label}
             </p>
             <Toggle
               checked={checked}
               onToggle={() => onToggle(engine)}
-              label={t(checked ? "disableEngine" : "enableEngine", { engine })}
+              label={t(checked ? "disableEngine" : "enableEngine", {
+                engine: label,
+              })}
             />
           </div>
         );
@@ -479,10 +482,13 @@ function GeneralSettingsSection({
           <SettingSelect
             value={settings.autocomplete}
             onValueChange={(value) => updateSetting("autocomplete", value)}
-            options={autocompleteProviders.map((value) => ({
-              value,
-              label: providerLabels[value],
-            }))}
+            options={[
+              { value: "off", label: t("general.autocompleteOff") },
+              ...autocompleteProviders.map((value) => ({
+                value,
+                label: providerLabels[value],
+              })),
+            ]}
           />
         </SettingRow>
         <SettingRow
@@ -496,21 +502,6 @@ function GeneralSettingsSection({
               value,
               label: providerLabels[value],
             }))}
-          />
-        </SettingRow>
-        <SettingRow
-          label={t("general.httpMethodLabel")}
-          description={t("general.httpMethodDescription")}
-        >
-          <SettingSelect
-            value={normalizeHttpMethod(settings.httpMethod)}
-            onValueChange={(value) =>
-              updateSetting("httpMethod", normalizeHttpMethod(value))
-            }
-            options={[
-              { value: "get", label: "GET" },
-              { value: "post", label: "POST" },
-            ]}
           />
         </SettingRow>
         <SettingRow
@@ -540,14 +531,6 @@ function GeneralSettingsSection({
               { value: "cache", label: t("general.cacheVisited") },
             ]}
           />
-        </SettingRow>
-        <SettingRow
-          label={t("general.engineTokensLabel")}
-          description={t("general.engineTokensDescription")}
-        >
-          <p className="max-w-[320px] text-right text-[13px] leading-6 text-[var(--text-soft)]">
-            {t("general.engineTokensHint")}
-          </p>
         </SettingRow>
       </div>
     </div>
@@ -685,20 +668,8 @@ function PrivacySettingsSection({
       <SectionHeader title={meta.label} description={meta.description} />
       <div className="divide-y divide-[var(--surface-panel-border)]">
         <ToggleSettingRow
-          messageKey="privacy.imageProxy"
-          setting="imageProxy"
-          settings={settings}
-          updateSetting={updateSetting}
-        />
-        <ToggleSettingRow
           messageKey="privacy.trackerCleaner"
           setting="trackerCleaner"
-          settings={settings}
-          updateSetting={updateSetting}
-        />
-        <ToggleSettingRow
-          messageKey="privacy.doiRewrite"
-          setting="doiRewrite"
           settings={settings}
           updateSetting={updateSetting}
         />
@@ -752,7 +723,7 @@ function EnginesSettingsSection({
       <div
         role="tablist"
         aria-label={t("engines.categoriesAria")}
-        className="flex gap-0 overflow-x-auto border-b border-[var(--surface-panel-border)]"
+        className="grid grid-cols-2 gap-x-3 border-b border-[var(--surface-panel-border)] sm:flex sm:gap-0 sm:overflow-x-auto"
       >
         {engineGroupKeys.map((key, index) => {
           const meta = engineGroupMeta[key];
@@ -766,7 +737,7 @@ function EnginesSettingsSection({
           return (
             <div key={key} className="flex shrink-0 items-center">
               {index > 0 ? (
-                <span className="mx-5 h-5 w-px bg-[var(--surface-panel-border)]" />
+                <span className="mx-5 hidden h-5 w-px bg-[var(--surface-panel-border)] sm:block" />
               ) : null}
               <button
                 type="button"
@@ -774,13 +745,13 @@ function EnginesSettingsSection({
                 aria-selected={isActive}
                 onClick={() => onActiveGroupChange(key)}
                 className={cn(
-                  "inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 border-b-2 px-0 text-[14px] font-medium transition-colors",
+                  "inline-flex h-11 min-w-0 cursor-pointer items-center gap-1.5 border-b-2 px-0 text-[13px] sm:shrink-0 sm:gap-2 sm:text-[14px] font-medium transition-colors",
                   isActive
                     ? "border-foreground text-[var(--text-strong)]"
                     : "border-transparent text-[var(--text-soft)] hover:text-[var(--text-strong)]",
                 )}
               >
-                <Icon className="size-4" aria-hidden />
+                <Icon className="size-4 max-[355px]:hidden" aria-hidden />
                 <span>{meta.title}</span>
                 <span className="text-[12px] text-[var(--text-soft)]">
                   {selectedEngineCount}/{availableEngines.length}
@@ -877,11 +848,13 @@ function SpecialSettingsSection({
 }
 
 type SettingsPagePreviewProps = {
+  initialEngineGroup?: EngineGroupKey;
   initialEngines: EngineState;
   initialSettings: SettingsState;
 };
 
 export function SettingsPagePreview({
+  initialEngineGroup,
   initialEngines,
   initialSettings,
 }: SettingsPagePreviewProps) {
@@ -899,10 +872,13 @@ export function SettingsPagePreview({
   const [savedEngines, setSavedEngines] = useState<EngineState>(() =>
     cloneEngineState(initialEngines),
   );
-  const [activeSection, setActiveSection] = useState<SectionId>("general");
+  const [activeSection, setActiveSection] = useState<SectionId>(
+    initialEngineGroup ? "engines" : "general",
+  );
   const [engineFilter, setEngineFilter] = useState("");
-  const [activeEngineGroup, setActiveEngineGroup] =
-    useState<EngineGroupKey>("general");
+  const [activeEngineGroup, setActiveEngineGroup] = useState<EngineGroupKey>(
+    initialEngineGroup ?? "general",
+  );
   const navSections = navSectionDefinitions.map((section) => ({
     ...section,
     label: t(`nav.${section.id}.label`),
@@ -1109,7 +1085,7 @@ export function SettingsPagePreview({
 
   return (
     <section className="relative mx-auto flex w-full max-w-[1360px] flex-1 flex-col px-6 pt-10 pb-32 sm:px-8 lg:px-10">
-      <div className="grid gap-10 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-0">
+      <div className="grid grid-cols-1 gap-10 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-0">
         <SettingsSidebar
           activeSection={activeSection}
           navSections={navSections}

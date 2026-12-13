@@ -5,49 +5,6 @@ x-runtime-hardening: &runtime-hardening
     - no-new-privileges:true
 
 services:
-  searxng-core:
-    <<: *runtime-hardening
-    build:
-      context: .
-      dockerfile: searxng/Dockerfile
-      pull: true
-    pull_policy: build
-    restart: unless-stopped
-    read_only: true
-    tmpfs:
-      - /tmp:size=64m,mode=1777
-      - /run:size=16m,mode=755
-    mem_limit: 768m
-    pids_limit: 256
-    ports:
-      - "127.0.0.1:8080:8080"
-    dns:
-      - ${SEARXNG_DNS_1:-45.90.28.0}
-      - ${SEARXNG_DNS_2:-45.90.30.0}
-    environment:
-      SEARXNG_PORT: 8080
-      SEARXNG_BIND_ADDRESS: 0.0.0.0
-      SEARXNG_SECRET: ${SEARXNG_SECRET:?Set SEARXNG_SECRET to a generated random value}
-      SEARXNG_OUTGOING_PROXY_URLS: ${SEARXNG_OUTGOING_PROXY_URLS:-}
-      SEARXNG_OUTGOING_RETRIES: ${SEARXNG_OUTGOING_RETRIES:-1}
-      SEARXNG_OUTGOING_EXTRA_PROXY_TIMEOUT: ${SEARXNG_OUTGOING_EXTRA_PROXY_TIMEOUT:-10}
-    volumes:
-      - ./searxng/core-config:/etc/searxng
-      - searxng-cache:/var/cache/searxng
-    depends_on:
-      valkey:
-        condition: service_healthy
-    healthcheck:
-      test:
-        [
-          "CMD-SHELL",
-          'python -c "import sys, urllib.request; sys.exit(0 if urllib.request.urlopen(''http://127.0.0.1:8080/'', timeout=5).status < 500 else 1)"',
-        ]
-      interval: 30s
-      timeout: 10s
-      retries: 5
-      start_period: 45s
-
   valkey:
     <<: *runtime-hardening
     cap_add:
@@ -92,6 +49,7 @@ services:
     read_only: true
     tmpfs:
       - /tmp:size=64m,mode=1777
+      - /app/.next/cache:size=32m,uid=1000,gid=1000,mode=0750
     mem_limit: 512m
     pids_limit: 256
     environment:
@@ -99,13 +57,7 @@ services:
       PORT: 3000
       HOSTNAME: 0.0.0.0
       NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-https://localhost}
-      SEARXNG_INTERNAL_URL: http://searxng-core:8080
-      WEB_SEARCH_BACKEND: ${WEB_SEARCH_BACKEND:-native}
-      WEB_SEARCH_FALLBACK: ${WEB_SEARCH_FALLBACK:-searxng}
       ENGINE_SELECTORS_DIR: ${ENGINE_SELECTORS_DIR:-}
-      SEARXNG_ENGINE_TOKENS: ${SEARXNG_ENGINE_TOKENS:-}
-      SEARXNG_UPDATE_CHECK_TTL_MS: ${SEARXNG_UPDATE_CHECK_TTL_MS:-21600000}
-      SEARXNG_UPDATE_CHECK_TIMEOUT_MS: ${SEARXNG_UPDATE_CHECK_TIMEOUT_MS:-5000}
       RATE_LIMIT_REDIS_URL: redis://valkey:6379
       SEARCH_CONTINUATION_REDIS_URL: redis://valkey:6379
       SEARCH_CONTINUATION_TTL_MS: ${SEARCH_CONTINUATION_TTL_MS:-300000}
@@ -120,8 +72,6 @@ services:
     expose:
       - "3000"
     depends_on:
-      searxng-core:
-        condition: service_healthy
       valkey:
         condition: service_healthy
     healthcheck:
@@ -172,4 +122,3 @@ services:
 volumes:
   caddy-config:
   caddy-data:
-  searxng-cache:

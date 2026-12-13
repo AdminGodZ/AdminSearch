@@ -17,11 +17,62 @@ registerHooks({
   },
 });
 
-const { getSearxngBaseUrl, readIntegerEnv } = await import(
-  "../src/server/env.ts"
+const { readIntegerEnv } = await import("../src/server/env.ts");
+const {
+  applySearchPreferenceDefaults,
+  createSearchPageParams,
+  getSearchPageState,
+  normalizeSearchTimeRange,
+} = await import("../src/features/search/lib/url-state.ts");
+const { parseSearchRequest } = await import(
+  "../src/features/search/server/schema.ts"
 );
-const { applySearchPreferenceDefaults, normalizeSearchTimeRange } =
-  await import("../src/features/search/lib/url-state.ts");
+const { createDefaultPreferences } = await import(
+  "../src/features/settings/lib/preferences.ts"
+);
+
+test("the displayed query, filters and API agree on the first repeated value", () => {
+  const params = new URLSearchParams(
+    "q=first&q=second&tab=news&tab=images&safeSearch=2&safeSearch=0&language=de&language=en&page=2&page=5&cursor=stale",
+  );
+  const route = getSearchPageState(params, createDefaultPreferences());
+  const request = parseSearchRequest(params);
+  assert.equal(request.q, "first");
+  assert.equal(route.currentQuery, request.q);
+  assert.equal(route.currentTab, request.tab);
+  assert.equal(route.currentSafeSearch, request.safeSearch);
+  assert.equal(route.currentLanguage, request.language);
+  assert.equal(route.requestedPage, request.page);
+  assert.doesNotMatch(route.queryStringWithoutPage, /page=|cursor=/u);
+  assert.equal(params.get("cursor"), "stale");
+});
+
+test("search pages share cached results within a locale but use distinct request keys", () => {
+  const preferences = createDefaultPreferences();
+  const page = (n) =>
+    getSearchPageState(new URLSearchParams(`q=rust&page=${n}`), preferences);
+  const first = page(1);
+  assert.equal(first.searchCacheKey, page(2).searchCacheKey);
+  assert.notEqual(first.requestKey, page(2).requestKey);
+  preferences.settings.uiLanguage = "de";
+  assert.notEqual(first.searchCacheKey, page(1).searchCacheKey);
+});
+
+test("only the cursor returned for the requested page can be reused", () => {
+  const query = "q=rust&safeSearch=2&page=9&cursor=old";
+  assert.equal(
+    createSearchPageParams(query, 1, "old").toString(),
+    "q=rust&safeSearch=2",
+  );
+  assert.equal(
+    createSearchPageParams(query, 2).toString(),
+    "q=rust&safeSearch=2&page=2",
+  );
+  assert.equal(
+    createSearchPageParams(query, 2, "next").toString(),
+    "q=rust&safeSearch=2&page=2&cursor=next",
+  );
+});
 
 function withEnv(name, value, run) {
   const previous = process.env[name];
@@ -61,15 +112,19 @@ test("integer env values fall back when malformed or out of range", () => {
   assert.equal(read(" 30000 "), 30_000);
 });
 
-test("the SearXNG base URL drops trailing slashes and ignores empty values", () => {
-  assert.equal(
-    withEnv("SEARXNG_INTERNAL_URL", "http://searxng:8080//", getSearxngBaseUrl),
-    "http://searxng:8080",
-  );
-  assert.equal(
-    withEnv("SEARXNG_INTERNAL_URL", "", getSearxngBaseUrl),
-    "http://127.0.0.1:8080",
-  );
+test("a language tag must be safe to send in a language header", () => {
+  for (const value of ["en-US", "de-CH", "fr", "all"]) {
+    assert.equal(
+      parseSearchRequest(new URLSearchParams({ q: "x", language: value }))
+        .language,
+      value,
+    );
+  }
+  for (const value of ["en;xx", "en\r\ninvalid", "fr xx", "xx-"]) {
+    assert.throws(() =>
+      parseSearchRequest(new URLSearchParams({ q: "x", language: value })),
+    );
+  }
 });
 
 test("explicit auto language and any time range override saved defaults", () => {
@@ -96,4 +151,18 @@ test("explicit auto language and any time range override saved defaults", () => 
   );
   assert.equal(normalizeSearchTimeRange("any"), "any");
   assert.equal(normalizeSearchTimeRange("week"), undefined);
+});
+
+test("regional defaults are preserved for provider market selection", () => {
+  const prefs = createDefaultPreferences();
+  for (const locale of ["en-US", "de-CH"]) {
+    prefs.settings.locale = locale;
+    const route = getSearchPageState(new URLSearchParams("q=water"), prefs);
+    assert.equal(route.currentLanguage, locale);
+    assert.equal(
+      parseSearchRequest(new URLSearchParams(route.queryStringWithoutPage))
+        .language,
+      locale,
+    );
+  }
 });

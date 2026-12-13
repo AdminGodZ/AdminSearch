@@ -7,8 +7,12 @@ import test from "node:test";
 const overrideDir = mkdtempSync(path.join(tmpdir(), "adminsearch-selectors-"));
 process.env.ENGINE_SELECTORS_DIR = overrideDir;
 
-const { getBundledEngineSelectors, getEngineSelectors, reloadEngineSelectors } =
-  await import("../src/server/engines/selectors.ts");
+const {
+  getBundledEngineSelectors,
+  getEngineSelectors,
+  parseEngineSelectors,
+  reloadEngineSelectors,
+} = await import("../src/server/engines/selectors.ts");
 
 test.after(() => rmSync(overrideDir, { recursive: true, force: true }));
 
@@ -20,10 +24,32 @@ function writeOverride(engine, value) {
 }
 
 test("bundled selector configs are valid for every engine", () => {
-  for (const engine of ["duckduckgo", "brave", "startpage", "mojeek"]) {
+  for (const engine of ["duckduckgo", "brave", "startpage", "mojeek", "bing"]) {
     const selectors = getBundledEngineSelectors(engine);
     assert.equal(selectors.engine, engine);
     assert.notEqual(selectors.result.container, "TODO");
+  }
+});
+
+test("engine-specific CSS is validated separately from non-selector extras", () => {
+  for (const [id, key] of Object.entries({
+    bing: "imageCard",
+    brave: "goLinkTarget",
+    duckduckgo: "nextPageFields",
+    startpage: "scInput",
+    mojeek: "resultsCount",
+  })) {
+    const config = getBundledEngineSelectors(id);
+    for (const bad of ["div[", "   "]) {
+      assert.throws(
+        () =>
+          parseEngineSelectors(id, {
+            ...config,
+            extra: { ...config.extra, [key]: bad },
+          }),
+        /invalid CSS selector/u,
+      );
+    }
   }
 });
 

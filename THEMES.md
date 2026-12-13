@@ -1,7 +1,8 @@
 # Theme implementation status
 
 AdminSearch keeps appearance mode (`light`, `dark`, or `system`) separate from
-the named color theme. GitHub remains the default named theme.
+the named color theme. Vercel is the default for new visitors and for
+preferences with a missing or invalid color theme. Saved themes are preserved.
 
 The catalog below was verified against OpenAI desktop app `26.715.72359` on
 July 24, 2026. The same theme assets are used by the macOS and Windows desktop
@@ -15,7 +16,7 @@ apps.
 | Codex        | Light, Dark   | Implemented                             |
 | Dracula      | Dark          | Planned                                 |
 | Everforest   | Light, Dark   | Planned                                 |
-| GitHub       | Light, Dark   | Implemented, default                    |
+| GitHub       | Light, Dark   | Implemented                             |
 | Gruvbox      | Light, Dark   | Planned                                 |
 | Linear       | Light, Dark   | Implemented                             |
 | Lobster      | Dark          | Planned                                 |
@@ -34,7 +35,7 @@ apps.
 | Solarized    | Light, Dark   | Planned                                 |
 | Temple       | Dark          | Planned                                 |
 | Tokyo Night  | Dark          | Implemented, with adapted light palette |
-| Vercel       | Light, Dark   | Implemented                             |
+| Vercel       | Light, Dark   | Implemented, default                    |
 | VS Code Plus | Light, Dark   | Planned                                 |
 | Xcode        | Light, Dark   | Implemented                             |
 
