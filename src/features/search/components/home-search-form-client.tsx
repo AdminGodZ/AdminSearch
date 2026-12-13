@@ -5,6 +5,7 @@ import { useMemo } from "react";
 
 import { SearchForm } from "@/features/search/components/search-form";
 import {
+  getAutocompleteScope,
   getSearchPreferenceDefaults,
   type PersistedPreferences,
 } from "@/features/settings/lib/preferences";
@@ -25,6 +26,7 @@ export function HomeSearchFormClient({
 
   return (
     <SearchForm
+      autocompleteScope={getAutocompleteScope(preferences.settings)}
       defaultQuery=""
       tab={defaults.defaultTab}
       language={defaults.language}

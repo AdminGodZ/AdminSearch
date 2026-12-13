@@ -37,6 +37,7 @@ import type {
   SearchTab,
 } from "@/features/search/types";
 import {
+  getAutocompleteScope,
   getEngineGroupForTab,
   getSearchInterfacePreferences,
   type PersistedPreferences,
@@ -257,12 +258,13 @@ function SearchAnswers({ answers }: { answers: string[] }) {
 }
 
 function SearchPageHeader({
+  autocompleteScope,
   currentQuery,
   currentTab,
   currentLanguage,
   currentTimeRange,
   currentSafeSearch,
-}: SearchPageState) {
+}: SearchPageState & { autocompleteScope: string | null }) {
   const t = useTranslations("Search");
 
   return (
@@ -283,6 +285,7 @@ function SearchPageHeader({
           <Header className="w-auto lg:order-last lg:justify-self-end" />
           <div className="min-w-0 w-full">
             <SearchForm
+              autocompleteScope={autocompleteScope}
               defaultQuery={currentQuery}
               tab={currentTab}
               language={currentLanguage}
@@ -812,7 +815,10 @@ export function SearchPageClient({
   return (
     <main className="w-full flex-1 bg-background px-5 py-8 sm:px-8 lg:px-10">
       <div className="space-y-8">
-        <SearchPageHeader {...route} />
+        <SearchPageHeader
+          {...route}
+          autocompleteScope={getAutocompleteScope(preferences.settings)}
+        />
         {currentTab === "images" ? (
           <ImagePreviewRoot
             key={requestKey}

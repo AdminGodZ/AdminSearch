@@ -396,6 +396,16 @@ export function serializePreferencesCookie(
   return encodeURIComponent(JSON.stringify(payload));
 }
 
+/** A provider or locale change invalidates suggestions without resetting the input. */
+export function getAutocompleteScope({
+  autocomplete,
+  locale,
+}: Pick<SettingsState, "autocomplete" | "locale">) {
+  if (!autocompleteProviders.some((provider) => provider === autocomplete))
+    return null;
+  return `${autocomplete}/${locale}`;
+}
+
 export function getSearchPreferenceDefaults(
   settings: SettingsState,
 ): SearchPreferenceDefaults {
