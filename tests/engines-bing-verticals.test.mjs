@@ -996,3 +996,79 @@ test("a resumed video cursor takes priority over a fresh session's estimated pag
   );
   assert.equal(url.searchParams.get("first"), "30");
 });
+
+const emptyImageFragment = `<script>_w.rms.js({'A:rms:answers:Multimedia:ImageResultsBOPPA':'/rp/example.js'});</script>
+<div><script type="text/rms">_d.body.classList.add("b_rdy");</script></div>`;
+async function imageBatch(responses, overrides = {}) {
+  const calls = [];
+  const search = new MetaSearch({
+    engines: [bingImages],
+    selectors: () => selectors,
+    fetch: async (_id, request) => {
+      calls.push(request);
+      const next = responses.shift();
+      assert.ok(next, "no unplanned network calls");
+      return typeof next === "string" ? response(next, 200, request.url) : next;
+    },
+  });
+  return { result: await search.search(query(overrides)), calls };
+}
+test("an empty first Bing image fragment is confirmed once with the same filters", async () => {
+  const { calls, result } = await imageBatch(
+    [emptyImageFragment, fixture("images-red-panda-page1.html")],
+    { safeSearch: 2, timeRange: "day", language: "de-CH" },
+  );
+  assert.equal(calls.length, 2);
+  const first = new URL(calls[0].url),
+    second = new URL(calls[1].url);
+  assert.equal(first.pathname, "/images/async");
+  assert.equal(second.pathname, "/images/search");
+  assert.equal(second.origin, "https://www.bing.com");
+  for (const key of ["q", "qft", "adlt"])
+    assert.equal(second.searchParams.get(key), first.searchParams.get(key));
+  for (const key of ["async", "first", "count"])
+    assert.equal(second.searchParams.has(key), false);
+  assert.deepEqual(calls[0].cookies, calls[1].cookies);
+  assert.equal(result.results.length, 34);
+  assert.deepEqual(result.nextOffsets, { bing: 36 });
+  assert.equal(result.requestCount, 2);
+});
+test("Bing's no-images page and exhausted batches are successful empty responses", async () => {
+  for (const [items, overrides] of [
+    [[emptyImageFragment, '<div id="dg_nr">No images</div>'], {}],
+    [[emptyImageFragment], { page: 2 }],
+    [['<div id="dg_nr">No images</div>'], {}],
+  ]) {
+    const expected = items.length;
+    const { result, calls } = await imageBatch(items, overrides);
+    assert.equal(calls.length, expected);
+    assert.equal(result.engines[0].status, "ok");
+    assert.equal(result.results.length, 0);
+    assert.equal(result.hasMore, false);
+  }
+});
+test("unrecognized pages and provider refusals cannot trigger image retries", async () => {
+  for (const [responses, status] of [
+    [[response(emptyImageFragment, 429)], "blocked"],
+    [
+      [`${emptyImageFragment}<form action="/turing/captcha"></form>`],
+      "blocked",
+    ],
+    [['<script>_d.body.classList.add("b_rdy");</script>'], "parse-error"],
+    [[emptyImageFragment, response("", 403)], "blocked"],
+    [[emptyImageFragment, "<p>Unexpected layout</p>"], "parse-error"],
+  ]) {
+    const expected = responses.length;
+    const { result, calls } = await imageBatch(responses);
+    assert.equal(calls.length, expected);
+    assert.equal(result.engines[0].status, status);
+  }
+});
+
+test("an image placeholder is never accepted as an empty video feed", () => {
+  assert.throws(
+    () =>
+      bingVideos.parse(emptyImageFragment, videoQuery(), context(bingVideos)),
+    EngineParseError,
+  );
+});

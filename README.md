@@ -116,7 +116,8 @@ and agreement. Results can change order once as the full page arrives.
 - **Images** keeps a photo's URL separate from its source page. Multiple
   images in one article are preserved. The grid loads thumbnails first.
   Brave and Mojeek supply a single batch. Other providers support paging
-  when they return valid continuations.
+  when they return valid continuations. A known empty first image fragment
+  from Bing gets one confirmation on its regular results page.
 - **Videos** returns links to individual videos. Mojeek uses its web index
   with a video query and filters out channels, search pages and non-video
   links. Other adapters use provider video results.
