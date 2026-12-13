@@ -109,6 +109,29 @@ test("307 keeps the method and body", async () => {
   assert.equal(requests[1].body, "q=rust");
 });
 
+test("the admission check runs before every hop and can stop a redirect", async () => {
+  let checks = 0;
+  await assert.rejects(
+    engineFetch(
+      "duckduckgo",
+      { method: "GET", url: `${origin}/login` },
+      {
+        checkAdmission: () => {
+          checks += 1;
+          if (checks > 1) throw new Error("suspended");
+        },
+      },
+    ),
+    /suspended/,
+  );
+  assert.equal(checks, 2);
+  assert.deepEqual(
+    requests.map(({ url }) => url),
+    ["/login"],
+    "the redirect target is never requested",
+  );
+});
+
 test("redirect loops stop with an error", async () => {
   await assert.rejects(
     engineFetch("duckduckgo", { method: "GET", url: `${origin}/loop` }),

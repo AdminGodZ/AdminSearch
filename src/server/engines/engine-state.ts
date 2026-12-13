@@ -256,15 +256,13 @@ export class EngineSharedState {
         ? cookieTtl(cookies, this.#now())
         : COOKIE_TOMBSTONE_TTL_MS;
       if (ttl < 1_000) return;
+      // The previous fingerprint stays until the store confirms the
+      // replacement: after a failed write a later save retries, including
+      // the empty set that removes a lost cookie from the store.
+      await call(() =>
+        store.set(cookieKey(engine), JSON.stringify({ cookies }), ttl),
+      );
       this.#savedCookies.set(engine, print);
-
-      try {
-        await call(() =>
-          store.set(cookieKey(engine), JSON.stringify({ cookies }), ttl),
-        );
-      } catch {
-        this.#savedCookies.delete(engine);
-      }
     });
   }
 
@@ -289,7 +287,9 @@ export class EngineSharedState {
           this.#savedCookies.set(engine, fingerprint(stored));
         })
       : undefined;
-    await Promise.all([block, cookies]);
+    // Each part is awaited on its own: a failing cookie import must not end
+    // the wait before a stored ban arrives.
+    await Promise.allSettled([block, cookies]);
   }
 
   #saveBlock(engine: EngineId, block: PersistedBlock) {

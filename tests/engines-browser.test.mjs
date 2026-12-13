@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { EventEmitter } from "node:events";
+import { Readable, Writable } from "node:stream";
 import test from "node:test";
 import {
   BrowserLane,
@@ -42,6 +43,8 @@ function fakeBrowser(script = {}) {
   const listeners = new Map();
   const open = new Set();
   const stalled = [];
+  const closeListeners = new Set();
+  const intercepted = new Set();
   let nextTarget = 0;
   let dead = false;
   let resolveClosed;
@@ -49,13 +52,19 @@ function fakeBrowser(script = {}) {
     resolveClosed = resolve;
   });
   const emit = (sessionId, method, params) => {
+    // Paused requests only exist for a tab that asked to intercept them.
+    if (method.startsWith("Fetch.") && !intercepted.has(sessionId)) return;
     for (const listener of listeners.get(sessionId) ?? [])
       listener({ sessionId, method, params });
   };
   const end = () => {
+    if (dead) return;
     dead = true;
     for (const reject of stalled) reject(new Error("browser exited"));
-    resolveClosed();
+    for (const listener of [...closeListeners]) listener();
+    closeListeners.clear();
+    // As with a real process, the exit is seen a little later.
+    setTimeout(resolveClosed, 5);
   };
   const browser = {
     sent,
@@ -64,7 +73,16 @@ function fakeBrowser(script = {}) {
     peakOpen: 0,
     closeCalls: 0,
     killCalls: 0,
+    closeListeners,
     closed,
+    onClose(listener) {
+      if (dead) {
+        listener();
+        return () => {};
+      }
+      closeListeners.add(listener);
+      return () => closeListeners.delete(listener);
+    },
     crash: end,
     close() {
       browser.closeCalls += 1;
@@ -101,9 +119,12 @@ function fakeBrowser(script = {}) {
         return { sessionId: `s-${params.targetId}` };
 
       if (method === "Target.closeTarget") {
+        if (script.closeFails) throw new Error("No target with given id");
         open.delete(params.targetId);
         return {};
       }
+
+      if (method === "Fetch.enable") intercepted.add(sessionId);
 
       if (method === "Page.navigate") {
         if (script.navigationError) return { errorText: "net::ERR_FAILED" };
@@ -147,6 +168,11 @@ function fakeBrowser(script = {}) {
               headers: { "content-type": "application/json" },
             },
           });
+          emit(sessionId, "Network.dataReceived", {
+            requestId: "feed",
+            dataLength: script.feedDecoded ?? 20_000,
+          });
+          if (script.feedDecoded > 4 * 1024 * 1024) return;
           emit(sessionId, "Network.loadingFinished", {
             requestId: "feed",
             encodedDataLength: script.feedBytes ?? 9_000,
@@ -256,9 +282,19 @@ test("the lane returns the response the page received and closes the tab", async
   assert.equal(new URL(response.url).pathname, "/i.js");
   assert.equal(response.headers.get("content-type"), "application/json");
   // Requests are checked before the page is asked to load anything.
-  assert.ok(
-    methods(browser).indexOf("Fetch.enable") <
-      methods(browser).indexOf("Page.navigate"),
+  const intercepting = methods(browser).indexOf("Fetch.enable");
+  assert.ok(intercepting >= 0, "the tab intercepts its requests");
+  assert.ok(intercepting < methods(browser).indexOf("Page.navigate"));
+  assert.deepEqual(browser.sent[intercepting].params, {
+    patterns: [{ urlPattern: "*" }],
+  });
+  // The browser keeps no more of a response than the lane accepts.
+  assert.deepEqual(
+    browser.sent.find(({ method }) => method === "Network.enable").params,
+    {
+      maxResourceBufferSize: 4 * 1024 * 1024,
+      maxTotalBufferSize: 32 * 1024 * 1024,
+    },
   );
   assert.equal(browser.open.size, 0);
   // Nothing is evaluated in the page for a plain first page.
@@ -372,6 +408,8 @@ test("a later page repeats the page's own request with the new offset", async ()
   assert.match(evaluate.params.expression, /i\.js\?o=json&q=test.*&s=100/u);
   // The answer is read with a size limit while it streams.
   assert.match(evaluate.params.expression, /getReader\(\)/u);
+  // A redirect is refused: the answer comes from the address that was asked.
+  assert.match(evaluate.params.expression, /redirect: "error"/u);
   assert.equal(evaluate.params.awaitPromise, true);
   await lane.close();
 });
@@ -402,6 +440,66 @@ test("an oversized feed is refused before its body is read", async () => {
 
   await assert.rejects(lane.fetch(pageRequest()), /too large/u);
   assert.equal(methods(browsers[0]).includes("Network.getResponseBody"), false);
+  await lane.close();
+});
+
+test("a small compressed feed that unpacks into a large one is refused", async () => {
+  // Counted while it arrives, so the body is never asked for.
+  const arriving = laneWith({ feedBytes: 9_000, feedDecoded: 5 * 1024 * 1024 });
+
+  await assert.rejects(arriving.lane.fetch(pageRequest()), /too large/u);
+  assert.equal(
+    methods(arriving.browsers[0]).includes("Network.getResponseBody"),
+    false,
+  );
+  await arriving.lane.close();
+
+  // A body that is too long anyway is an error, never a cut-off result.
+  const returned = laneWith({ feedBody: "x".repeat(4 * 1024 * 1024 + 1) });
+
+  await assert.rejects(returned.lane.fetch(pageRequest()), /too large/u);
+  await returned.lane.close();
+});
+
+test("finished requests leave nothing behind on the browser", async () => {
+  let hold = false;
+  const { lane, browsers } = laneWith({
+    beforeFeed: () => (hold ? new Promise(() => {}) : undefined),
+  });
+
+  for (let index = 0; index < 5; index += 1) await lane.fetch(pageRequest());
+
+  // One that gives up half way counts as finished too.
+  hold = true;
+  await assert.rejects(lane.fetch(pageRequest(), { timeoutMs: 20 }), {
+    name: "TimeoutError",
+  });
+  await tick(5);
+  // Only the lane itself still watches for the browser to end.
+  assert.equal(browsers[0].closeListeners.size, 1);
+  await lane.close();
+});
+
+test("a browser that cannot confirm a tab is closed is ended and replaced", async () => {
+  const browsers = [];
+  const lane = new BrowserLane({
+    config,
+    launch: async () => {
+      const browser = fakeBrowser(
+        browsers.length === 0 ? { closeFails: true } : {},
+      );
+      browsers.push(browser);
+      return browser;
+    },
+  });
+
+  // The request itself is answered; its tab is what cannot be confirmed.
+  assert.equal((await lane.fetch(pageRequest())).status, 200);
+  await tick(5);
+  assert.equal(browsers[0].killCalls, 1);
+  assert.equal((await lane.fetch(pageRequest())).status, 200);
+  assert.equal(browsers.length, 2);
+  assert.equal(browsers[1].open.size, 0);
   await lane.close();
 });
 
@@ -552,15 +650,28 @@ test("a browser that stops answering is killed and replaced instead of holding t
     lane.fetch(pageRequest(), { timeoutMs: 20 }),
     lane.fetch(pageRequest(), { timeoutMs: 20 }),
   ];
+  // Already waiting for a slot when the browser is given up on: they must
+  // not be handed the browser that is being killed.
+  const queued = [
+    lane.fetch(pageRequest(), { timeoutMs: 2_000 }),
+    lane.fetch(pageRequest(), { timeoutMs: 2_000 }),
+  ];
 
   for (const request of stuck)
     await assert.rejects(request, { name: "TimeoutError" });
 
-  const response = await lane.fetch(pageRequest(), { timeoutMs: 2_000 });
+  const responses = await Promise.all(queued);
 
-  assert.equal(response.status, 200);
+  assert.deepEqual(
+    responses.map(({ status }) => status),
+    [200, 200],
+  );
   assert.ok(browsers[0].killCalls >= 1);
   assert.equal(browsers.length, 2);
+  assert.equal(
+    browsers[0].sent.filter(({ method }) => method === "Page.navigate").length,
+    0,
+  );
   await lane.close();
 });
 
@@ -601,22 +712,30 @@ test("a browser that exits is replaced on the next request", async () => {
   await lane.close();
 });
 
-test("a failed start is retried, once by the same request and again by the next", async () => {
-  let attempts = 0;
-  const lane = new BrowserLane({
-    config,
-    launch: async () => {
-      attempts += 1;
-      if (attempts <= 2) throw new Error("no display");
-      return fakeBrowser();
-    },
-  });
+test("a failed start fails the requests that waited for it and the next request tries again", async () => {
+  // Whether the start fails at once or a moment later makes no difference.
+  for (const failLater of [false, true]) {
+    let attempts = 0;
+    const lane = new BrowserLane({
+      config,
+      launch: async () => {
+        attempts += 1;
+        if (attempts === 1) {
+          if (failLater) await tick(5);
+          throw new Error("no display");
+        }
+        return fakeBrowser();
+      },
+    });
+    const first = [1, 2, 3].map(() => lane.fetch(pageRequest()));
 
-  await assert.rejects(lane.fetch(pageRequest()), /no display/u);
-  assert.equal(attempts, 2);
-  assert.equal((await lane.fetch(pageRequest())).status, 200);
-  assert.equal(attempts, 3);
-  await lane.close();
+    for (const request of first) await assert.rejects(request, /no display/u);
+
+    assert.equal(attempts, 1);
+    assert.equal((await lane.fetch(pageRequest())).status, 200);
+    assert.equal(attempts, 2);
+    await lane.close();
+  }
 });
 
 test("the browser stops after the idle period and restarts on demand", async () => {
@@ -631,84 +750,105 @@ test("the browser stops after the idle period and restarts on demand", async () 
   await lane.close();
 });
 
-// A child process that speaks the protocol pipe the way the browser does:
-// descriptor 3 carries commands to it, descriptor 4 its answers.
-function pipeChild(source) {
-  return spawn(process.execPath, ["-e", source], {
-    stdio: ["ignore", "ignore", "inherit", "pipe", "pipe"],
+/**
+ * Stands in for the browser process on the protocol pipe: the test decides
+ * exactly which bytes arrive in which chunk.
+ */
+function pipeChild() {
+  const child = new EventEmitter();
+  const fromBrowser = new Readable({ read() {} });
+  const commands = [];
+  let text = "";
+  const toBrowser = new Writable({
+    write(chunk, _encoding, done) {
+      text += chunk;
+      for (;;) {
+        const end = text.indexOf("\0");
+        if (end < 0) break;
+        const command = JSON.parse(text.slice(0, end));
+        text = text.slice(end + 1);
+        commands.push(command);
+        child.emit("command", command);
+      }
+      done();
+    },
   });
+  child.stdio = [null, null, null, toBrowser, fromBrowser];
+  child.exitCode = null;
+  child.signalCode = null;
+  child.killed = [];
+  child.kill = (signal) => {
+    child.killed.push(signal);
+    if (child.signalCode === null) {
+      child.signalCode = signal;
+      setImmediate(() => child.emit("exit", null, signal));
+    }
+    return true;
+  };
+  child.commands = commands;
+  // Each chunk arrives as its own read, one turn of the loop apart.
+  child.deliver = async (chunks) => {
+    for (const chunk of chunks) {
+      fromBrowser.push(chunk);
+      await tick();
+    }
+  };
+  child.answer = (id, result) =>
+    Buffer.from(`${JSON.stringify({ id, result })}\0`);
+  // The version request that proves the pipe works is answered at once.
+  child.once("command", ({ id }) => fromBrowser.push(child.answer(id, {})));
+  return child;
 }
 
 test("protocol messages survive characters split across chunks", async () => {
-  const child = pipeChild(`
-    const fs = require("node:fs");
-    const reply = (id, result) => Buffer.from(JSON.stringify({ id, result }) + "\\0");
-    let seen = "";
-    fs.createReadStream(null, { fd: 3 }).on("data", (chunk) => {
-      seen += chunk;
-      for (;;) {
-        const end = seen.indexOf("\\0");
-        if (end < 0) break;
-        const message = JSON.parse(seen.slice(0, end));
-        seen = seen.slice(end + 1);
-        if (message.method === "Browser.close") process.exit(0);
-        const bytes = reply(message.id, { text: "Zürich 東京 🙂" });
-        // One byte at a time: every multi-byte character is split.
-        let offset = 0;
-        const step = () => {
-          if (offset >= bytes.length) return;
-          fs.writeSync(4, bytes.subarray(offset, offset + 1));
-          offset += 1;
-          setImmediate(step);
-        };
-        step();
-      }
-    });
-  `);
+  const child = pipeChild();
   let discarded = 0;
   const browser = await connectBrowser(child, () => {
     discarded += 1;
   });
+  const pending = browser.send("Echo.text");
+  const bytes = child.answer(child.commands.at(-1).id, {
+    text: "Zürich 東京 🙂",
+  });
 
-  assert.deepEqual(await browser.send("Echo.text"), { text: "Zürich 東京 🙂" });
-  browser.close();
+  // One byte per chunk: every multi-byte character is split.
+  await child.deliver([...bytes].map((byte) => Buffer.from([byte])));
+  assert.deepEqual(await pending, { text: "Zürich 東京 🙂" });
+
+  let ended = 0;
+  browser.onClose(() => {
+    ended += 1;
+  });
+  browser.kill();
+  // Known at once, before the process is gone.
+  assert.equal(ended, 1);
   await browser.closed;
   assert.ok(discarded >= 1);
   await assert.rejects(browser.send("Echo.text"), /browser exited/u);
 });
 
-test("a browser that floods the pipe without ending a message is killed", async () => {
-  const child = pipeChild(`
-    const fs = require("node:fs");
-    let seen = "";
-    let first = true;
-    fs.createReadStream(null, { fd: 3 }).on("data", (chunk) => {
-      seen += chunk;
-      const end = seen.indexOf("\\0");
-      if (end < 0) return;
-      const message = JSON.parse(seen.slice(0, end));
-      seen = seen.slice(end + 1);
-      if (first) {
-        first = false;
-        fs.writeSync(4, JSON.stringify({ id: message.id, result: {} }) + "\\0");
-        return;
-      }
-      const block = Buffer.alloc(1024 * 1024, 0x61);
-      const flood = () => {
-        try { fs.writeSync(4, block); } catch { return; }
-        setImmediate(flood);
-      };
-      flood();
-    });
-  `);
-  const browser = await connectBrowser(child, () => {});
+test("a browser that floods the pipe is killed, whether or not the message ends", async () => {
+  const megabyte = Buffer.alloc(1024 * 1024, 0x61);
 
-  await assert.rejects(
-    browser.send("Network.getResponseBody"),
-    /browser exited/u,
-  );
-  await browser.closed;
-  assert.equal(child.signalCode, "SIGKILL");
+  for (const complete of [false, true]) {
+    const child = pipeChild();
+    const browser = await connectBrowser(child, () => {});
+    const pending = browser.send("Network.getResponseBody");
+    const id = child.commands.at(-1).id;
+    const chunks = [Buffer.from(`{"id":${id},"result":{"body":"`)];
+
+    // Still under the limit after these.
+    for (let index = 0; index < 23; index += 1) chunks.push(megabyte);
+    // The end of the message arrives in the chunk that crosses the limit.
+    chunks.push(
+      Buffer.concat([megabyte, megabyte, Buffer.from(complete ? '"}}\0' : "")]),
+    );
+    const refused = assert.rejects(pending, /browser exited/u);
+    await child.deliver(chunks);
+    await refused;
+    await browser.closed;
+    assert.deepEqual(child.killed, ["SIGKILL"]);
+  }
 });
 
 test("DuckDuckGo Images asks the lane for the search page when it is available", (t) => {
