@@ -32,7 +32,9 @@ export function mergeSearchResponses(
   const mergedResults: SearchResult[] = [];
 
   for (const result of [...current.results, ...next.results]) {
-    const existingIndex = resultIndexes.get(result.url);
+    const key =
+      result.kind === "image" ? (result.imageUrl ?? result.url) : result.url;
+    const existingIndex = resultIndexes.get(key);
 
     if (existingIndex !== undefined) {
       mergedResults[existingIndex] = mergeDuplicateResult(
@@ -42,7 +44,7 @@ export function mergeSearchResponses(
       continue;
     }
 
-    resultIndexes.set(result.url, mergedResults.length);
+    resultIndexes.set(key, mergedResults.length);
     mergedResults.push(result);
   }
 

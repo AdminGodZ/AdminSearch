@@ -43,7 +43,7 @@ export const colorThemes = [
 export type ColorTheme = (typeof colorThemes)[number]["value"];
 
 export const DEFAULT_APPEARANCE_MODE: AppearanceMode = "light";
-export const DEFAULT_COLOR_THEME: ColorTheme = "github";
+export const DEFAULT_COLOR_THEME: ColorTheme = "vercel";
 export const COLOR_THEME_ATTRIBUTE = "data-color-theme";
 
 export function isAppearanceMode(value: string): value is AppearanceMode {

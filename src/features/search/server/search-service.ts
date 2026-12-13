@@ -3,22 +3,18 @@ import "server-only";
 import { getTranslations } from "next-intl/server";
 import { ZodError } from "zod";
 
+import { isPrivateQuery } from "@/features/search/lib/private-queries";
 import { parseSearchRequest } from "@/features/search/server/schema";
 import {
   createSearchTiming,
   type SearchTiming,
 } from "@/features/search/server/search-timing";
+import type { SearchResponse, SearchResult } from "@/features/search/types";
 import {
-  fetchSearxResponse,
-  SearchUpstreamError,
-} from "@/features/search/server/searx-client";
-import { transformSearxResponse } from "@/features/search/server/transform";
-import type { SearchResponse } from "@/features/search/types";
-import {
-  getSearchRuntimePreferences,
+  getEnabledEnginesForTab,
+  getResultsPerPage,
   type PersistedPreferences,
 } from "@/features/settings/lib/preferences";
-import { getConfiguredEngineTokens } from "@/features/settings/server/engine-tokens";
 import { getPersistedPreferences } from "@/features/settings/server/preferences";
 import {
   getClientIpFromHeaders,
@@ -27,6 +23,14 @@ import {
   type RequestHeaders,
 } from "@/server/client-ip";
 import { checkRateLimit, createRateLimitHeaders } from "@/server/rate-limit";
+import { instantAnswer } from "./instant-answers";
+import {
+  ExpiredContinuationError,
+  emptySearch,
+  fetchNativeResults,
+  SearchBusyError,
+  SearchUpstreamError,
+} from "./native-search";
 
 type SearchErrorPayload = {
   message: string;
@@ -50,6 +54,7 @@ type ExecuteSearchOptions = {
   searchParams: URLSearchParams;
   requestHeaders: RequestHeaders;
   preferences?: PersistedPreferences;
+  onFirstResults?: (results: SearchResult[]) => void;
   signal?: AbortSignal;
   timing?: SearchTiming;
 };
@@ -73,6 +78,7 @@ async function executeTimedSearch({
   searchParams,
   requestHeaders,
   preferences,
+  onFirstResults,
   signal,
   timing,
 }: ExecuteSearchOptions & {
@@ -83,7 +89,10 @@ async function executeTimedSearch({
     timing.measureAsync("prepare", () => getTranslations("ApiErrors")),
     timing.measureAsync("rate-limit", () => checkRateLimit(clientIp)),
   ]);
-  const rateLimitHeaders = createRateLimitHeaders(rateLimit);
+  const rateLimitHeaders = {
+    ...createRateLimitHeaders(rateLimit),
+    "cache-control": "private, no-store",
+  };
 
   if (!rateLimit.allowed) {
     return {
@@ -98,57 +107,39 @@ async function executeTimedSearch({
 
   try {
     signal?.throwIfAborted();
-    const preparedSearch = await timing.measureAsync("prepare", async () => {
-      const searchRequest = parseSearchRequest(searchParams);
-      const [resolvedPreferences, searchT] = await Promise.all([
-        preferences ?? getPersistedPreferences(),
-        getTranslations("Search"),
-      ]);
-      const runtimePreferences = getSearchRuntimePreferences(
-        resolvedPreferences.settings,
-        resolvedPreferences.engines,
-        searchRequest.tab,
-      );
-
-      return {
-        runtimePreferences,
-        searchRequest,
-        searchT,
-      };
-    });
-    const { runtimePreferences, searchRequest, searchT } = preparedSearch;
-    const selfInfoEnabled =
-      runtimePreferences.enabledPlugins.includes("self_info");
-    const clientIpEnabled =
-      selfInfoEnabled ||
-      runtimePreferences.enabledPlugins.includes("tor_check");
-    const upstreamResponse = await timing.measureAsync("upstream", () =>
-      fetchSearxResponse(searchRequest, {
-        ...runtimePreferences,
-        clientIp: clientIpEnabled
-          ? getForwardableClientIp(clientIp)
-          : undefined,
-        engineTokens: getConfiguredEngineTokens(),
-        onUpstreamRequest: timing.recordUpstreamRequest,
-        signal,
-        userAgent: selfInfoEnabled
-          ? getForwardableUserAgentFromHeaders(requestHeaders)
-          : undefined,
-      }),
+    const request = timing.measureSync("prepare", () =>
+      parseSearchRequest(searchParams),
     );
+    const { settings, engines } =
+      preferences ??
+      (await timing.measureAsync("prepare", getPersistedPreferences));
+    const answer =
+      request.tab === "all" || isPrivateQuery(request.q)
+        ? await instantAnswer(request.q, {
+            settings,
+            clientIp: getForwardableClientIp(clientIp),
+            userAgent: getForwardableUserAgentFromHeaders(requestHeaders),
+          })
+        : undefined;
     signal?.throwIfAborted();
-    const payload = timing.measureSync("transform", () =>
-      transformSearxResponse(upstreamResponse.payload, searchRequest, {
-        hasMore: upstreamResponse.hasMore,
-        labels: {
-          instantAnswer: (number) => searchT("instantAnswer", { number }),
-          untitledImage: searchT("untitledImage"),
-          untitledResult: searchT("untitledResult"),
-        },
-        nextPageCursor: upstreamResponse.nextPageCursor,
-        resultsPerPage: runtimePreferences.resultsPerPage,
-      }),
-    );
+    const payload =
+      answer !== undefined
+        ? {
+            ...emptySearch(request),
+            answers: request.page === 1 ? [answer] : [],
+            transient: true,
+          }
+        : await timing.measureAsync("upstream", () =>
+            fetchNativeResults(request, {
+              enabledEngines: getEnabledEnginesForTab(engines, request.tab),
+              resultsPerPage: getResultsPerPage(settings),
+              cleanTracking: settings.trackerCleaner,
+              onFirstResults,
+              onEnginePage: timing.recordEnginePage,
+              signal,
+            }),
+          );
+    signal?.throwIfAborted();
     payload.requestDurationMs = timing.getElapsedDuration();
 
     return {
@@ -173,13 +164,29 @@ async function executeTimedSearch({
       };
     }
 
+    if (error instanceof ExpiredContinuationError) {
+      return {
+        ok: false,
+        payload: { message: t("cursorExpired") },
+        status: 410,
+        headers: rateLimitHeaders,
+      };
+    }
+    if (error instanceof SearchBusyError) {
+      return {
+        ok: false,
+        payload: { message: t("searchBusy") },
+        status: 503,
+        headers: { ...rateLimitHeaders, "retry-after": "2" },
+      };
+    }
     if (error instanceof SearchUpstreamError) {
       return {
         ok: false,
         payload: {
-          message: t(error.code),
+          message: t("backendUnavailable"),
         },
-        status: error.statusCode,
+        status: 503,
         headers: rateLimitHeaders,
       };
     }

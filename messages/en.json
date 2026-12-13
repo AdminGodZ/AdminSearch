@@ -1,6 +1,6 @@
 {
   "Metadata": {
-    "description": "A custom public search frontend powered by a private SearXNG backend.",
+    "description": "Search the web, images, videos and news with AdminSearch. Choose your own mix of five search engines.",
     "searchTitle": "Search",
     "settingsTitle": "Settings",
     "privacyTitle": "Privacy"
@@ -61,25 +61,13 @@
   },
   "Footer": {
     "copyright": "© 2026 AdminSearch",
-    "tagline": "Self-hosted metasearch powered by SearXNG.",
+    "tagline": "Self-hosted metasearch across five engines.",
     "sourceCode": "Source code",
     "sourceCodeAria": "Source code (opens in a new tab)",
     "privacy": "Privacy"
   },
-  "SearxngVersion": {
-    "unknown": "unknown",
-    "checkingLabel": "SearXNG checking",
-    "latest": "Latest version.",
-    "updateAvailable": "Update available: {version}",
-    "checkFailed": "Could not check latest upstream version",
-    "checking": "Checking latest upstream version"
-  },
   "Home": {
     "searchPlaceholder": "Search AdminSearch"
-  },
-  "SearchForm": {
-    "defaultPlaceholder": "Search the web or switch to images…",
-    "submit": "Search"
   },
   "SearchInput": {
     "label": "Search query",
@@ -102,18 +90,6 @@
     "requestFailed": "Search request failed.",
     "scrollSuggestionsLeft": "Scroll suggestions left",
     "scrollSuggestionsRight": "Scroll suggestions right",
-    "quickAnswer": "Quick answer",
-    "overview": "Overview",
-    "keyFacts": "Key facts",
-    "links": "Links",
-    "showMore": "Show more",
-    "showLess": "Show less",
-    "showMoreFacts": "{count, plural, one {Show # more fact} other {Show # more facts}}",
-    "showFewerFacts": "Show fewer facts",
-    "showMoreLinks": "Show {count, number} more",
-    "showFewerLinks": "Show fewer links",
-    "showMoreRelated": "Show more related searches",
-    "showFewerRelated": "Show fewer related searches",
     "searchPlaceholder": "Search AdminSearch",
     "resultTypes": {
       "all": "results",
@@ -122,6 +98,7 @@
       "news": "news results"
     },
     "showing": "Showing {count, number} {type}",
+    "loadingMoreSources": "Searching more sources…",
     "showingWithDuration": "Showing {count, number} {type} ({duration}s)",
     "providersUnavailableStatus": "Search could not be completed",
     "providersUnavailableStatusWithDuration": "Search could not be completed ({duration}s)",
@@ -131,14 +108,13 @@
     "tryExample": "Try an example",
     "noResults": "No results found.",
     "noResultsDescription": "Try a broader query, switch to another tab, or reduce your filters.",
-    "providersUnavailable": "Search providers did not respond.",
-    "providersUnavailableDescription": "AdminSearch could not complete this query because the selected providers did not respond. This does not mean there are no matching pages. Try again shortly or select other search engines.",
+    "providersUnavailable": "Search engines temporarily unavailable",
+    "providersUnavailableDescription": "No engine returned usable results. A provider may have blocked or timed out on the request. You can try again later or choose other engines for this tab.",
     "unavailableProviders": "Unavailable providers: {providers}",
     "loadMore": "Load more results",
     "previewHidden": "Preview hidden",
     "noPreview": "No preview",
     "noThumbnail": "No thumbnail",
-    "videoPreviewTitle": "{title} preview",
     "openImagePreview": "Open a larger preview of {title}",
     "imagePreviewDescription": "Full-size image preview and source details.",
     "closeImagePreview": "Close image preview",
@@ -152,9 +128,11 @@
     "imageViews": "Views",
     "imageEngine": "Search engine",
     "imageMetadata": "Details",
-    "untitledImage": "Untitled image",
-    "untitledResult": "Untitled result",
-    "instantAnswer": "Instant answer {number}"
+    "retry": "Retry",
+    "chooseEngines": "Choose search engines",
+    "noEngines": "No search engines enabled",
+    "noEnginesDescription": "Select at least one search engine for this tab in Settings.",
+    "refreshResults": "Refresh results"
   },
   "Settings": {
     "title": "Settings",
@@ -177,7 +155,7 @@
       },
       "privacy": {
         "label": "Privacy",
-        "description": "Proxying, tracker cleaning, and local storage."
+        "description": "Tracking parameters and local storage."
       },
       "engines": {
         "label": "Engines",
@@ -191,15 +169,15 @@
     "engineGroups": {
       "general": {
         "title": "General",
-        "description": "Web search and direct-answer style sources."
+        "description": "Web results"
       },
       "images": {
         "title": "Images",
-        "description": "Image search providers and alternates."
+        "description": "Image results"
       },
       "videos": {
         "title": "Videos",
-        "description": "Video result backends, including optional alternates."
+        "description": "Video results"
       },
       "news": {
         "title": "News",
@@ -211,7 +189,7 @@
     "disableEngine": "Disable {engine}",
     "general": {
       "searchLocaleLabel": "Search locale",
-      "searchLocaleDescription": "Locale-style values so region-aware engines can be added later.",
+      "searchLocaleDescription": "Preferred language and region where supported.",
       "defaultTabLabel": "Default tab",
       "defaultTabDescription": "The landing tab for a new search.",
       "safeSearchLabel": "SafeSearch",
@@ -219,11 +197,9 @@
       "timeRangeLabel": "Default time range",
       "timeRangeDescription": "Applied automatically until you override it from the search page.",
       "autocompleteLabel": "Autocomplete",
-      "autocompleteDescription": "Suggestion backend used while typing.",
+      "autocompleteDescription": "While you type, AdminSearch requests suggestions from this provider.",
       "faviconResolverLabel": "Favicon resolver",
       "faviconResolverDescription": "Which upstream resolver fetches favicons for result rows.",
-      "httpMethodLabel": "HTTP method",
-      "httpMethodDescription": "How AdminSearch sends search requests to the SearXNG backend.",
       "loadMoreLabel": "Load more size",
       "loadMoreDescription": "Batch size for appended results when loading more.",
       "resultCount": "{count, plural, one {# result} other {# results}}",
@@ -231,9 +207,7 @@
       "resultReuseDescription": "Choose whether revisiting an already loaded search view fetches again or restores cached results for 30 minutes.",
       "fetchFresh": "Fetch fresh results",
       "cacheVisited": "Cache visited results",
-      "engineTokensLabel": "Engine tokens",
-      "engineTokensDescription": "Private engine tokens are read from the server environment and are never stored in browser settings.",
-      "engineTokensHint": "Configure SEARXNG_ENGINE_TOKENS on the server."
+      "autocompleteOff": "Off"
     },
     "interface": {
       "uiLanguageLabel": "UI language",
@@ -258,24 +232,20 @@
       "queryTitleDescription": "Include the current search query in the browser tab title."
     },
     "privacy": {
-      "imageProxyLabel": "Image proxy",
-      "imageProxyDescription": "Proxy remote result images through the backend instead of loading directly from origin sites.",
       "trackerCleanerLabel": "Tracker URL cleaner",
       "trackerCleanerDescription": "Strip known tracking parameters from outgoing result URLs.",
-      "doiRewriteLabel": "Open Access DOI rewrite",
-      "doiRewriteDescription": "Prefer open-access DOI mirrors when available.",
       "storeDefaultsLabel": "Store defaults locally",
       "storeDefaultsDescription": "Persist settings across browser restarts. Disable this to keep them only for the current browser session."
     },
     "engines": {
       "title": "Engines",
-      "description": "Pick which engines run for each search category. Based on the engines enabled in your SearXNG config.",
+      "description": "Choose the engines AdminSearch queries directly for each tab. Selections are independent.",
       "filterPlaceholder": "Filter engines…",
       "categoriesAria": "Engine categories"
     },
     "special": {
       "title": "Special queries",
-      "description": "Inline helpers that answer simple questions inside search results.",
+      "description": "AdminSearch answers supported commands locally, without running a web search.",
       "alwaysAvailable": "Always available",
       "statisticsLabel": "Statistics functions",
       "statisticsDescription": "Compute min, max, average, sum, product, or range. For example: avg 123 548 2.04 24.2.",
@@ -286,9 +256,9 @@
       "unitConverterLabel": "Unit converter",
       "unitConverterDescription": "Convert between units directly from queries.",
       "hashLookupLabel": "Hash lookup",
-      "hashLookupDescription": "Convert text to MD5, SHA-1, SHA-224, SHA-256, SHA-384, or SHA-512 digests.",
+      "hashLookupDescription": "Use “sha256 example” to calculate a digest. MD5 and SHA-1, SHA-224, SHA-256, SHA-384 and SHA-512 are supported.",
       "torCheckLabel": "Tor check",
-      "torCheckDescription": "Report whether the request address is a Tor exit node.",
+      "torCheckDescription": "Enter “tor check” to compare your IP locally against the Tor Project exit list.",
       "selfInfoLabel": "Self info",
       "selfInfoDescription": "Show your IP for \"ip\" and browser user agent for \"user-agent\".",
       "timeZoneLabel": "Time zone",
@@ -297,30 +267,28 @@
   },
   "Privacy": {
     "title": "Privacy",
-    "intro": "AdminSearch is designed to minimize data collection while providing search through a private SearXNG backend.",
+    "intro": "AdminSearch requires no account and uses no client-side analytics or advertising trackers.",
     "searchRequestsTitle": "Search requests",
-    "searchRequestsBody": "Search and autocomplete terms are sent to the AdminSearch server and then to its private SearXNG service. SearXNG contacts the selected external search providers and returns their results. AdminSearch does not require an account and does not include client-side analytics or advertising trackers.",
+    "searchRequestsBody": "AdminSearch sends searches directly to providers enabled for that tab. The server temporarily caches queries and results and may store pagination data in Redis or Valkey. If autocomplete is enabled, text is sent to your chosen suggestion provider as you type. Hash commands stay on the AdminSearch server and are excluded from suggestions. Search URLs may appear in your browser history and hosting logs, so avoid entering secrets.",
     "browserStorageTitle": "Browser storage",
     "browserStorageBody": "Preferences are stored in a first-party cookie for up to one year, or for the current session if persistent storage is disabled. Language and storage choices use local or session storage. If result reuse is enabled, recent search results can be kept in session storage for up to 30 minutes. The cookie is sent only to AdminSearch; local and session storage stay on your device. All of this data can be removed through your browser's site data controls.",
     "rateLimitingTitle": "Rate limiting",
     "rateLimitingBody": "The server may use your IP address as part of a temporary Redis/Valkey rate-limit key. The key expires after the configured rate-limit window, which is one minute by default. AdminSearch does not maintain a separate account database or server-side search history.",
     "externalContentTitle": "External content",
-    "externalContentBody": "Favicons are fetched by the AdminSearch server from Google, DuckDuckGo, Kagi, or Yandex. Result thumbnails are loaded from their source, and optional video previews can connect your browser to providers such as YouTube, Vimeo, Dailymotion, or Odysee. Favicons and thumbnails can be disabled in settings.",
+    "externalContentBody": "AdminSearch fetches favicons from your chosen provider. Your browser may load images and thumbnails from third parties. When you use the optional Tor check, AdminSearch downloads the public exit list and compares your address locally.",
     "hostingTitle": "Hosting",
     "hostingBody": "The maintained deployment is hosted on Railway in Amsterdam. Railway processes the network and technical request data needed to operate the service, and infrastructure logs may include request metadata. Self-hosted AdminSearch instances may use different providers, logging, and retention settings.",
     "sourceTitle": "Source and questions",
     "sourceBody": "AdminSearch is open source. You can review the code or contact the maintainer through the <link>GitHub repository</link>.",
-    "lastUpdated": "Last updated: August 14, 2026"
+    "lastUpdated": "Last updated on December 13, 2026"
   },
   "ApiErrors": {
     "tooManySearchRequests": "Too many search requests. Please try again shortly.",
     "invalidSearchParameters": "Invalid search parameters.",
     "unexpectedSearchError": "Unexpected search error.",
-    "backendTimedOut": "The search backend timed out.",
-    "backendUnavailable": "The search backend is unavailable.",
-    "backendError": "The search backend returned an error.",
-    "backendInvalidJson": "The search backend returned invalid JSON.",
-    "backendEmptyBody": "The search backend returned an empty body.",
-    "tooManyAutocompleteRequests": "Too many autocomplete requests. Please try again shortly."
+    "backendUnavailable": "The search engines could not load more results. Please try again.",
+    "tooManyAutocompleteRequests": "Too many autocomplete requests. Please try again shortly.",
+    "searchBusy": "The search service is busy. Try again in a few seconds.",
+    "cursorExpired": "This result set has expired. Refresh the search to continue."
   }
 }

@@ -1,4 +1,4 @@
-// biome-ignore-all lint/performance/noImgElement: Video thumbnails use unbounded third-party URLs supplied by SearXNG.
+// biome-ignore-all lint/performance/noImgElement: Video thumbnails use unbounded third-party media URLs.
 "use client";
 
 import { useTranslations } from "next-intl";

@@ -1,6 +1,6 @@
 {
   "Metadata": {
-    "description": "Eine öffentliche Suchoberfläche mit einem privaten SearXNG-Backend.",
+    "description": "Mit AdminSearch im Web, in Bildern, Videos und Nachrichten suchen. Wähle deine Suchmaschinen für jeden Bereich aus.",
     "searchTitle": "Suche",
     "settingsTitle": "Einstellungen",
     "privacyTitle": "Datenschutz"
@@ -61,25 +61,13 @@
   },
   "Footer": {
     "copyright": "© 2026 AdminSearch",
-    "tagline": "Selbst gehostete Metasuche mit SearXNG.",
+    "tagline": "Selbst gehostete Metasuche mit fünf Suchmaschinen.",
     "sourceCode": "Quellcode",
     "sourceCodeAria": "Quellcode (öffnet einen neuen Tab)",
     "privacy": "Datenschutz"
   },
-  "SearxngVersion": {
-    "unknown": "unbekannt",
-    "checkingLabel": "SearXNG wird geprüft",
-    "latest": "Aktuelle Version.",
-    "updateAvailable": "Update verfügbar: {version}",
-    "checkFailed": "Die aktuelle Upstream-Version konnte nicht geprüft werden",
-    "checking": "Die aktuelle Upstream-Version wird geprüft"
-  },
   "Home": {
     "searchPlaceholder": "AdminSearch durchsuchen"
-  },
-  "SearchForm": {
-    "defaultPlaceholder": "Web durchsuchen oder zur Bildersuche wechseln…",
-    "submit": "Suchen"
   },
   "SearchInput": {
     "label": "Suchanfrage",
@@ -102,18 +90,6 @@
     "requestFailed": "Die Suchanfrage ist fehlgeschlagen.",
     "scrollSuggestionsLeft": "Vorschläge nach links scrollen",
     "scrollSuggestionsRight": "Vorschläge nach rechts scrollen",
-    "quickAnswer": "Schnellantwort",
-    "overview": "Überblick",
-    "keyFacts": "Kerndaten",
-    "links": "Links",
-    "showMore": "Mehr anzeigen",
-    "showLess": "Weniger anzeigen",
-    "showMoreFacts": "{count, plural, one {# weiteren Fakt anzeigen} other {# weitere Fakten anzeigen}}",
-    "showFewerFacts": "Weniger Fakten anzeigen",
-    "showMoreLinks": "{count, number} weitere anzeigen",
-    "showFewerLinks": "Weniger Links anzeigen",
-    "showMoreRelated": "Weitere verwandte Suchanfragen anzeigen",
-    "showFewerRelated": "Weniger verwandte Suchanfragen anzeigen",
     "searchPlaceholder": "AdminSearch durchsuchen",
     "resultTypes": {
       "all": "Ergebnisse",
@@ -122,6 +98,7 @@
       "news": "Nachrichtenergebnisse"
     },
     "showing": "{count, number} {type} werden angezeigt",
+    "loadingMoreSources": "Weitere Quellen werden durchsucht…",
     "showingWithDuration": "{count, number} {type} werden angezeigt ({duration}s)",
     "providersUnavailableStatus": "Suche konnte nicht abgeschlossen werden",
     "providersUnavailableStatusWithDuration": "Suche konnte nicht abgeschlossen werden ({duration}s)",
@@ -131,14 +108,13 @@
     "tryExample": "Beispiel ausprobieren",
     "noResults": "Keine Ergebnisse gefunden.",
     "noResultsDescription": "Versuche eine allgemeinere Suchanfrage, wechsle den Tab oder reduziere deine Filter.",
-    "providersUnavailable": "Suchanbieter haben nicht geantwortet.",
-    "providersUnavailableDescription": "AdminSearch konnte diese Suchanfrage nicht abschließen, weil die ausgewählten Anbieter nicht geantwortet haben. Das bedeutet nicht, dass es keine passenden Seiten gibt. Versuche es gleich noch einmal oder wähle andere Suchmaschinen aus.",
+    "providersUnavailable": "Suchmaschinen vorübergehend nicht verfügbar",
+    "providersUnavailableDescription": "Keine Suchmaschine hat verwendbare Ergebnisse geliefert. Möglicherweise wurde die Anfrage blockiert oder das Zeitlimit überschritten. Versuche es später erneut oder wähle andere Suchmaschinen für diesen Bereich.",
     "unavailableProviders": "Nicht verfügbare Anbieter: {providers}",
     "loadMore": "Weitere Ergebnisse laden",
     "previewHidden": "Vorschau ausgeblendet",
     "noPreview": "Keine Vorschau",
     "noThumbnail": "Kein Vorschaubild",
-    "videoPreviewTitle": "Vorschau für {title}",
     "openImagePreview": "Größere Vorschau von {title} öffnen",
     "imagePreviewDescription": "Große Bildvorschau und Details zur Quelle.",
     "closeImagePreview": "Bildvorschau schließen",
@@ -152,9 +128,11 @@
     "imageViews": "Aufrufe",
     "imageEngine": "Suchmaschine",
     "imageMetadata": "Details",
-    "untitledImage": "Bild ohne Titel",
-    "untitledResult": "Ergebnis ohne Titel",
-    "instantAnswer": "Sofortantwort {number}"
+    "retry": "Erneut versuchen",
+    "chooseEngines": "Suchmaschinen auswählen",
+    "noEngines": "Keine Suchmaschinen aktiviert",
+    "noEnginesDescription": "Wähle in den Einstellungen mindestens eine Suchmaschine für diesen Bereich aus.",
+    "refreshResults": "Ergebnisse aktualisieren"
   },
   "Settings": {
     "title": "Einstellungen",
@@ -177,7 +155,7 @@
       },
       "privacy": {
         "label": "Datenschutz",
-        "description": "Proxy, Tracking-Bereinigung und lokaler Speicher."
+        "description": "Tracking-Parameter und lokaler Speicher."
       },
       "engines": {
         "label": "Suchmaschinen",
@@ -191,15 +169,15 @@
     "engineGroups": {
       "general": {
         "title": "Allgemein",
-        "description": "Websuche und Quellen mit Direktantworten."
+        "description": "Webergebnisse"
       },
       "images": {
         "title": "Bilder",
-        "description": "Anbieter und Alternativen für die Bildersuche."
+        "description": "Bildergebnisse"
       },
       "videos": {
         "title": "Videos",
-        "description": "Videoquellen einschließlich optionaler Alternativen."
+        "description": "Videoergebnisse"
       },
       "news": {
         "title": "Nachrichten",
@@ -211,7 +189,7 @@
     "disableEngine": "{engine} deaktivieren",
     "general": {
       "searchLocaleLabel": "Suchregion",
-      "searchLocaleDescription": "Regionswerte für Suchmaschinen mit regionaler Unterstützung.",
+      "searchLocaleDescription": "Bevorzugte Sprache und Region, sofern unterstützt.",
       "defaultTabLabel": "Standard-Tab",
       "defaultTabDescription": "Der anfänglich ausgewählte Tab für eine neue Suche.",
       "safeSearchLabel": "SafeSearch",
@@ -219,11 +197,9 @@
       "timeRangeLabel": "Standardzeitraum",
       "timeRangeDescription": "Wird automatisch angewendet, bis du ihn auf der Suchseite überschreibst.",
       "autocompleteLabel": "Suchvorschläge",
-      "autocompleteDescription": "Anbieter für Vorschläge während der Eingabe.",
+      "autocompleteDescription": "Während der Eingabe fragt AdminSearch bei diesem Anbieter nach Suchvorschlägen.",
       "faviconResolverLabel": "Favicon-Anbieter",
       "faviconResolverDescription": "Der externe Dienst, der Favicons für Ergebniszeilen lädt.",
-      "httpMethodLabel": "HTTP-Methode",
-      "httpMethodDescription": "So sendet AdminSearch Suchanfragen an das SearXNG-Backend.",
       "loadMoreLabel": "Größe beim Nachladen",
       "loadMoreDescription": "Anzahl der zusätzlich geladenen Ergebnisse.",
       "resultCount": "{count, plural, one {# Ergebnis} other {# Ergebnisse}}",
@@ -231,9 +207,7 @@
       "resultReuseDescription": "Lege fest, ob eine bereits besuchte Suche erneut abgerufen oder bis zu 30 Minuten aus dem Cache wiederhergestellt wird.",
       "fetchFresh": "Neue Ergebnisse abrufen",
       "cacheVisited": "Besuchte Ergebnisse zwischenspeichern",
-      "engineTokensLabel": "Suchmaschinen-Tokens",
-      "engineTokensDescription": "Private Tokens werden aus der Serverumgebung gelesen und nie in den Browsereinstellungen gespeichert.",
-      "engineTokensHint": "SEARXNG_ENGINE_TOKENS auf dem Server konfigurieren."
+      "autocompleteOff": "Aus"
     },
     "interface": {
       "uiLanguageLabel": "Oberflächensprache",
@@ -258,24 +232,20 @@
       "queryTitleDescription": "Die aktuelle Suchanfrage im Titel des Browser-Tabs anzeigen."
     },
     "privacy": {
-      "imageProxyLabel": "Bild-Proxy",
-      "imageProxyDescription": "Externe Ergebnisbilder über das Backend laden statt direkt von den Ursprungsseiten.",
       "trackerCleanerLabel": "Tracking-Parameter entfernen",
       "trackerCleanerDescription": "Bekannte Tracking-Parameter aus ausgehenden Ergebnis-URLs entfernen.",
-      "doiRewriteLabel": "Open-Access-DOI umschreiben",
-      "doiRewriteDescription": "Wenn verfügbar, offene DOI-Spiegel bevorzugen.",
       "storeDefaultsLabel": "Standardwerte lokal speichern",
       "storeDefaultsDescription": "Einstellungen über Browser-Neustarts hinweg speichern. Deaktiviere dies, um sie nur für die aktuelle Sitzung zu behalten."
     },
     "engines": {
       "title": "Suchmaschinen",
-      "description": "Wähle die Suchmaschinen für jede Kategorie aus. Grundlage sind die in deiner SearXNG-Konfiguration aktivierten Suchmaschinen.",
+      "description": "Wähle für jeden Bereich separat aus, welche Suchmaschinen AdminSearch direkt abfragt.",
       "filterPlaceholder": "Suchmaschinen filtern…",
       "categoriesAria": "Suchmaschinenkategorien"
     },
     "special": {
       "title": "Spezialanfragen",
-      "description": "Direkte Helfer für einfache Fragen innerhalb der Suchergebnisse.",
+      "description": "Unterstützte Befehle beantwortet AdminSearch direkt, ohne eine Websuche zu starten.",
       "alwaysAvailable": "Immer verfügbar",
       "statisticsLabel": "Statistikfunktionen",
       "statisticsDescription": "Berechne Minimum, Maximum, Durchschnitt, Summe, Produkt oder Spannweite. Beispiel: avg 123 548 2.04 24.2.",
@@ -286,9 +256,9 @@
       "unitConverterLabel": "Einheitenumrechner",
       "unitConverterDescription": "Einheiten direkt über Suchanfragen umrechnen.",
       "hashLookupLabel": "Hash-Suche",
-      "hashLookupDescription": "Wandle Text in MD5-, SHA-1-, SHA-224-, SHA-256-, SHA-384- oder SHA-512-Hashes um.",
+      "hashLookupDescription": "Gib z. B. „sha256 Beispiel“ ein. Unterstützt werden MD5, SHA-1, SHA-224, SHA-256, SHA-384 und SHA-512.",
       "torCheckLabel": "Tor-Prüfung",
-      "torCheckDescription": "Zeige an, ob die Anfrageadresse ein Tor-Ausgangsknoten ist.",
+      "torCheckDescription": "Gib „tor check“ ein, um deine IP lokal mit der Exit-Liste des Tor-Projekts abzugleichen.",
       "selfInfoLabel": "Instanzinformationen",
       "selfInfoDescription": "Zeige deine IP mit \"ip\" und den Browser-User-Agent mit \"user-agent\" an.",
       "timeZoneLabel": "Zeitzone",
@@ -297,30 +267,28 @@
   },
   "Privacy": {
     "title": "Datenschutz",
-    "intro": "AdminSearch wurde entwickelt, um die Datenerfassung zu minimieren und Suchanfragen über ein privates SearXNG-Backend bereitzustellen.",
+    "intro": "AdminSearch erfordert kein Benutzerkonto und verwendet weder clientseitige Analysen noch Werbetracker.",
     "searchRequestsTitle": "Suchanfragen",
-    "searchRequestsBody": "Suchbegriffe und Eingaben für Suchvorschläge werden an den AdminSearch-Server und anschließend an dessen privaten SearXNG-Dienst gesendet. SearXNG fragt die ausgewählten externen Suchanbieter ab und gibt deren Ergebnisse zurück. AdminSearch benötigt kein Benutzerkonto und enthält weder clientseitige Analysen noch Werbetracker.",
+    "searchRequestsBody": "AdminSearch sendet Suchanfragen direkt an die für den jeweiligen Bereich aktivierten Anbieter. Der Server speichert Suchbegriffe und Ergebnisse vorübergehend im Arbeitsspeicher sowie Daten zum Nachladen gegebenenfalls in Redis oder Valkey. Bei aktiver Autovervollständigung geht Text während der Eingabe an den ausgewählten Anbieter. Hash-Befehle verarbeitet nur der AdminSearch-Server. Such-URLs können im Browserverlauf und in Hosting-Protokollen erscheinen. Gib daher keine Geheimnisse ein.",
     "browserStorageTitle": "Browserspeicher",
     "browserStorageBody": "Einstellungen werden bis zu einem Jahr in einem Erstanbieter-Cookie gespeichert oder nur für die aktuelle Sitzung, wenn dauerhafter Speicher deaktiviert ist. Sprache und Speichermodus verwenden lokalen oder Sitzungsspeicher. Wenn die Wiederverwendung von Ergebnissen aktiviert ist, können aktuelle Suchergebnisse bis zu 30 Minuten im Sitzungsspeicher verbleiben. Das Cookie wird nur an AdminSearch gesendet; lokaler und Sitzungsspeicher bleiben auf deinem Gerät. Alle diese Daten können über die Websitedaten-Einstellungen deines Browsers entfernt werden.",
     "rateLimitingTitle": "Anfragenbegrenzung",
     "rateLimitingBody": "Der Server kann deine IP-Adresse als Teil eines temporären Redis-/Valkey-Schlüssels zur Anfragenbegrenzung verwenden. Der Schlüssel läuft nach dem konfigurierten Zeitfenster ab, standardmäßig nach einer Minute. AdminSearch führt weder eine separate Kontodatenbank noch einen serverseitigen Suchverlauf.",
     "externalContentTitle": "Externe Inhalte",
-    "externalContentBody": "Favicons werden vom AdminSearch-Server über Google, DuckDuckGo, Kagi oder Yandex abgerufen. Ergebnisvorschaubilder werden von ihrer Quelle geladen. Optionale Videovorschauen können deinen Browser mit Anbietern wie YouTube, Vimeo, Dailymotion oder Odysee verbinden. Favicons und Vorschaubilder können in den Einstellungen deaktiviert werden.",
+    "externalContentBody": "AdminSearch ruft Favicons beim ausgewählten Anbieter ab. Dein Browser kann Bilder und Vorschaubilder von Drittanbietern laden. Bei der optionalen Tor-Prüfung lädt AdminSearch die öffentliche Exit-Liste herunter und vergleicht deine Adresse lokal.",
     "hostingTitle": "Hosting",
     "hostingBody": "Die betreute Bereitstellung wird bei Railway in Amsterdam gehostet. Railway verarbeitet die für den Betrieb erforderlichen Netzwerk- und technischen Anfragedaten. Infrastrukturprotokolle können Anfrage-Metadaten enthalten. Selbst gehostete AdminSearch-Instanzen können andere Anbieter sowie andere Protokollierungs- und Aufbewahrungseinstellungen verwenden.",
     "sourceTitle": "Quellcode und Fragen",
     "sourceBody": "AdminSearch ist quelloffen. Du kannst den Code einsehen oder den Maintainer über das <link>GitHub-Repository</link> kontaktieren.",
-    "lastUpdated": "Letzte Aktualisierung: 14. August 2026"
+    "lastUpdated": "Zuletzt aktualisiert am 13. Dezember 2026"
   },
   "ApiErrors": {
     "tooManySearchRequests": "Zu viele Suchanfragen. Bitte versuche es in Kürze erneut.",
     "invalidSearchParameters": "Ungültige Suchparameter.",
     "unexpectedSearchError": "Unerwarteter Suchfehler.",
-    "backendTimedOut": "Zeitüberschreitung beim Such-Backend.",
-    "backendUnavailable": "Das Such-Backend ist nicht verfügbar.",
-    "backendError": "Das Such-Backend hat einen Fehler zurückgegeben.",
-    "backendInvalidJson": "Das Such-Backend hat ungültiges JSON zurückgegeben.",
-    "backendEmptyBody": "Das Such-Backend hat eine leere Antwort zurückgegeben.",
-    "tooManyAutocompleteRequests": "Zu viele Anfragen für Suchvorschläge. Bitte versuche es in Kürze erneut."
+    "backendUnavailable": "Die Suchmaschinen konnten keine weiteren Ergebnisse laden. Bitte versuche es erneut.",
+    "tooManyAutocompleteRequests": "Zu viele Anfragen für Suchvorschläge. Bitte versuche es in Kürze erneut.",
+    "searchBusy": "Die Suche ist ausgelastet. Versuche es in ein paar Sekunden erneut.",
+    "cursorExpired": "Diese Ergebnisse sind abgelaufen. Aktualisiere die Suche, um fortzufahren."
   }
 }

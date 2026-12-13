@@ -94,6 +94,20 @@ export class EngineHealth {
     return state;
   }
 
+  /** Whole tokens left for a new run, without consuming a probe or a token. */
+  available(engine: EngineId) {
+    const state = this.#get(engine);
+    const now = this.#now();
+    if (state.bannedUntil > now || state.probeInFlight) return 0;
+    return Math.floor(
+      Math.min(
+        BUCKET_CAPACITY,
+        state.tokens +
+          Math.max(0, now - state.tokensUpdatedAt) * BUCKET_REFILL_PER_MS,
+      ),
+    );
+  }
+
   /**
    * Decides whether an engine run may start now and, if so, takes a token.
    * The bucket counts engine runs (one per query and page), not HTTP
@@ -169,17 +183,14 @@ export class EngineHealth {
     const state = this.#get(engine);
     const now = this.#now();
     state.successRate += SUCCESS_ALPHA * (0 - state.successRate);
-    state.lastError = message;
-
-    if (ticket.probe) {
-      state.probeInFlight = false;
-    }
 
     if (ticket.epoch !== state.epoch) {
       // A ban that started after this request was admitted already covers it.
       return false;
     }
 
+    state.lastError = message;
+    state.probeInFlight = false;
     state.consecutiveFailures += 1;
 
     let baseMs: number | undefined;
@@ -196,7 +207,8 @@ export class EngineHealth {
 
     const banMs = Math.min(MAX_BAN_MS, baseMs * 2 ** state.banLevel);
     // Up to 10% jitter so a restarted process does not probe in lockstep.
-    const until = now + banMs + Math.floor(Math.random() * banMs * 0.1);
+    const jitter = Math.floor(Math.random() * banMs * 0.1);
+    const until = now + Math.min(MAX_BAN_MS, banMs + jitter);
     state.bannedUntil = Math.max(state.bannedUntil, until);
     state.banLevel += 1;
     state.epoch += 1;

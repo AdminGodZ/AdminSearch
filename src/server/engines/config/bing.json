@@ -1,0 +1,43 @@
+{
+  "engine": "bing",
+  "version": 1,
+  "result": {
+    "container": ["#b_results > li.b_algo", "li.b_algo"],
+    "exclude": [".b_ad", ".sb_add", ".b_adSlug"],
+    "title": { "selector": ["h2 > a[href]", "h2 a[href]"] },
+    "url": {
+      "selector": ["h2 > a[href]", "h2 a[href]"],
+      "attr": "href"
+    },
+    "snippet": {
+      "selector": [
+        ".b_caption > p",
+        ".b_caption p",
+        "p[class*=\"b_lineclamp\"]",
+        ".b_algoSlug",
+        ".b_caption .b_factrow",
+        ".b_snippet"
+      ]
+    },
+    "date": { "selector": [".b_caption p .news_dt", ".news_dt"] }
+  },
+  "suggestions": {
+    "selector": [
+      ".sp_requery a, #rs_root .b_suggestionText, .richrsrailsuggestion_text, .b_rs li a"
+    ]
+  },
+  "noResults": ["#b_results > li.b_no", "li.b_no"],
+  "nextPage": [".b_pag a.sb_pagN[href]", "a.sb_pagN[href]"],
+  "extra": {
+    "captchaMarker": "form[action*='/turing/captcha'], form[action*='captcha/challenge'], #b_captcha, .b_captcha, #turing-challenge, .cf-turnstile, .g-recaptcha, .h-captcha, iframe[src*='captcha'], iframe[src*='challenges.cloudflare.com']",
+    "resultsCount": "#b_tween_searchResults .sb_count, .sb_count",
+    "currentPage": ".b_pag a.sb_pagS",
+    "pageLink": ".b_pag a[href*=\"first=\"]",
+    "snippetTrim": "a.b_algoReadMore",
+    "imageGrid": "#mmComponent_images_1, .dgControl",
+    "imageCard": "a.iusc[m]",
+    "videoGrid": ".dg_b[end]",
+    "videoCard": ".mc_vtvc[mmeta]",
+    "newsCard": ".newsitem[url], .news-card[data-url]"
+  }
+}

@@ -2,7 +2,7 @@
 // server-rendered HTML. No warm-up token and no pagination state: page N is
 // addressed by the 1-based result offset `s`.
 //
-// Quirks, partly learned from SearXNG's engine history:
+// Provider-specific behavior
 // - `s=0` on the first page is treated as a bot and blocked, so page 1
 //   sends no offset at all.
 // - Language and region bias (`lb`, `arc`) must be cookies; as URL

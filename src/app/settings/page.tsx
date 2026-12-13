@@ -6,6 +6,7 @@ import { Footer } from "@/components/site/footer";
 import { PageHeader } from "@/components/site/page-header";
 import { Toaster } from "@/components/ui/sonner";
 import { SettingsPagePreview } from "@/features/settings/components/settings-page-preview";
+import { engineGroupKeys } from "@/features/settings/lib/preferences";
 import { getPersistedPreferences } from "@/features/settings/server/preferences";
 import {
   pickClientMessages,
@@ -18,11 +19,19 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("settingsTitle") };
 }
 
-export default async function SettingsPage() {
-  const [messages, preferences] = await Promise.all([
+export default async function SettingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ engines?: string }>;
+}) {
+  const [messages, preferences, params] = await Promise.all([
     getMessages(),
     getPersistedPreferences(),
+    searchParams,
   ]);
+  const initialEngineGroup = engineGroupKeys.find(
+    (key) => key === params.engines,
+  );
 
   return (
     <>
@@ -36,6 +45,8 @@ export default async function SettingsPage() {
           )}
         >
           <SettingsPagePreview
+            key={initialEngineGroup ?? "settings"}
+            initialEngineGroup={initialEngineGroup}
             initialSettings={preferences.settings}
             initialEngines={preferences.engines}
           />

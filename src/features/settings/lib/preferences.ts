@@ -11,6 +11,7 @@ import {
   DEFAULT_APPEARANCE_MODE,
   DEFAULT_COLOR_THEME,
 } from "@/features/settings/lib/themes";
+import { ENGINE_IDS, isEngineId } from "@/lib/search-providers";
 
 export { autocompleteProviders, faviconResolvers };
 
@@ -19,9 +20,9 @@ export const UI_LANGUAGE_STORAGE_KEY = "adminsearch-language";
 export const SETTINGS_PERSIST_MODE_STORAGE_KEY = "adminsearch-settings-persist";
 export const SETTINGS_SYNC_EVENT = "adminsearch:settings-sync";
 export const SETTINGS_SYNC_STORAGE_KEY = "adminsearch-settings-sync";
-const SETTINGS_COOKIE_VERSION = 4;
+const SETTINGS_COOKIE_VERSION = 6;
 // Older cookie versions share the current shape and are rewritten on read.
-const MIGRATABLE_SETTINGS_COOKIE_VERSIONS = new Set([1, 2, 3]);
+const MIGRATABLE_SETTINGS_COOKIE_VERSIONS = new Set([1, 2, 3, 4, 5]);
 
 export type SettingsState = {
   locale: string;
@@ -30,7 +31,6 @@ export type SettingsState = {
   timeRange: string;
   autocomplete: string;
   faviconResolver: string;
-  httpMethod: string;
   loadMoreCount: string;
   resultReuseMode: string;
   urlFormatting: string;
@@ -43,9 +43,7 @@ export type SettingsState = {
   showThumbnails: boolean;
   compactDensity: boolean;
   queryInTitle: boolean;
-  imageProxy: boolean;
   trackerCleaner: boolean;
-  doiRewrite: boolean;
   storeDefaultsLocally: boolean;
   calculator: boolean;
   unitConverter: boolean;
@@ -56,7 +54,6 @@ export type SettingsState = {
 };
 
 export type ResultReuseMode = "fresh" | "cache";
-export type HttpMethod = "get" | "post";
 export type UrlFormattingMode = "pretty" | "full" | "host";
 
 export type EngineGroupKey = "general" | "images" | "videos" | "news";
@@ -82,7 +79,6 @@ export const defaultSettingsState: SettingsState = {
   timeRange: "any",
   autocomplete: "google",
   faviconResolver: "google",
-  httpMethod: "get",
   loadMoreCount: "20",
   resultReuseMode: "fresh",
   urlFormatting: "pretty",
@@ -95,9 +91,7 @@ export const defaultSettingsState: SettingsState = {
   showThumbnails: true,
   compactDensity: false,
   queryInTitle: false,
-  imageProxy: false,
   trackerCleaner: false,
-  doiRewrite: false,
   storeDefaultsLocally: true,
   calculator: true,
   unitConverter: true,
@@ -107,82 +101,18 @@ export const defaultSettingsState: SettingsState = {
   timeZone: true,
 };
 
-export const engineCatalog: Record<EngineGroupKey, string[]> = {
-  general: [
-    "bing",
-    "brave",
-    "duckduckgo",
-    "google",
-    "google cse",
-    "mojeek",
-    "qwant",
-    "startpage",
-    "yahoo",
-    "ddg definitions",
-    "wikidata",
-    "wikipedia",
-    "wolframalpha",
-    "yandex",
-  ],
-  images: [
-    "bing images",
-    "brave.images",
-    "google images",
-    "google cse images",
-    "mojeek images",
-    "qwant images",
-    "startpage images",
-    "duckduckgo images",
-    "yandex images",
-  ],
-  videos: [
-    "bing videos",
-    "brave.videos",
-    "google videos",
-    "qwant videos",
-    "duckduckgo videos",
-    "dailymotion",
-    "youtube",
-  ],
-  news: [
-    "mojeek news",
-    "startpage news",
-    "wikinews",
-    "bing news",
-    "brave.news",
-    "duckduckgo news",
-    "google news",
-    "qwant news",
-    "reuters",
-    "yahoo news",
-  ],
+export const engineCatalog: Record<EngineGroupKey, readonly string[]> = {
+  general: ENGINE_IDS,
+  images: ENGINE_IDS,
+  videos: ENGINE_IDS,
+  news: ENGINE_IDS,
 };
 
 export const defaultEngineState: EngineState = {
-  general: new Set([
-    "duckduckgo",
-    "ddg definitions",
-    "brave",
-    "google cse",
-    "mojeek",
-    "startpage",
-  ]),
-  images: new Set([
-    "duckduckgo images",
-    "brave.images",
-    "google cse images",
-    "startpage images",
-  ]),
-  videos: new Set(["youtube", "google videos"]),
-  news: new Set([
-    "google news",
-    "startpage news",
-    "wikinews",
-    "brave.news",
-    "duckduckgo news",
-    "reuters",
-    "yahoo news",
-  ]),
+  general: new Set(ENGINE_IDS),
+  images: new Set(ENGINE_IDS),
+  videos: new Set(ENGINE_IDS),
+  news: new Set(ENGINE_IDS),
 };
 
 export type PersistedPreferences = {
@@ -195,18 +125,6 @@ export type SearchPreferenceDefaults = {
   language?: string;
   safeSearch: 0 | 1 | 2;
   timeRange?: "day" | "month" | "year";
-};
-
-export type SearchRuntimePreferences = {
-  autocomplete: string;
-  disabledPlugins: string[];
-  enabledEngines: string[];
-  enabledPlugins: string[];
-  engineTokens?: string[];
-  faviconResolver: string;
-  httpMethod: HttpMethod;
-  imageProxy: boolean;
-  resultsPerPage: number;
 };
 
 export type SearchInterfacePreferences = Pick<
@@ -222,17 +140,6 @@ export type SearchInterfacePreferences = Pick<
   resultReuseMode: ResultReuseMode;
   urlFormatting: UrlFormattingMode;
 };
-
-const PLUGIN_SETTING_MAP = {
-  calculator: "calculator",
-  hash_plugin: "hashSearch",
-  self_info: "selfInfo",
-  tor_check: "torCheck",
-  unit_converter: "unitConverter",
-  time_zone: "timeZone",
-  tracker_url_remover: "trackerCleaner",
-  oa_doi_rewrite: "doiRewrite",
-} as const satisfies Record<string, keyof SettingsState>;
 
 export const searchLanguageOptions = [
   "auto",
@@ -250,9 +157,8 @@ const stringSettingOptions = {
   defaultTab: ["all", "images", "videos", "news"],
   safeSearch: ["0", "1", "2"],
   timeRange: ["any", "day", "month", "year"],
-  autocomplete: autocompleteProviders,
+  autocomplete: [...autocompleteProviders, "off"],
   faviconResolver: faviconResolvers,
-  httpMethod: ["get", "post"],
   loadMoreCount: ["10", "20", "30", "40"],
   resultReuseMode: ["fresh", "cache"],
   urlFormatting: ["pretty", "full", "host"],
@@ -275,21 +181,85 @@ export function cloneEngineState(source: EngineState): EngineState {
   };
 }
 
+// Match whole historical presets, never just a single retired provider.
+// A custom selection keeps its compatible members. Opt-outs stay empty.
+const oldPresets: Record<EngineGroupKey, string[][]> = {
+  general: [
+    ["duckduckgo", "ddg definitions", "brave", "google", "startpage"],
+    ["duckduckgo", "ddg definitions", "brave", "google cse", "startpage"],
+    [
+      "duckduckgo",
+      "ddg definitions",
+      "brave",
+      "google cse",
+      "mojeek",
+      "startpage",
+    ],
+  ],
+  images: [
+    ["duckduckgo images", "brave.images", "google images", "startpage images"],
+    [
+      "duckduckgo images",
+      "brave.images",
+      "google cse images",
+      "startpage images",
+    ],
+    ["duckduckgo images", "brave.images", "mojeek images", "startpage images"],
+  ],
+  videos: [["youtube"], ["youtube", "google videos"]],
+  news: [
+    [
+      "google news",
+      "startpage news",
+      "wikinews",
+      "brave.news",
+      "duckduckgo news",
+      "reuters",
+      "yahoo news",
+    ],
+  ],
+};
+
 function sanitizeEngineSelection(
   group: EngineGroupKey,
   storedValue: unknown,
-  fallback: Set<string>,
-) {
-  if (!Array.isArray(storedValue)) {
-    return new Set(fallback);
-  }
-
-  return new Set(
-    storedValue.filter(
-      (engine): engine is string =>
-        typeof engine === "string" && engineCatalog[group].includes(engine),
-    ),
+  legacy: boolean,
+): Set<string> {
+  if (!Array.isArray(storedValue)) return new Set(defaultEngineState[group]);
+  const stored = new Set(
+    storedValue.filter((value): value is string => typeof value === "string"),
   );
+  if (
+    legacy &&
+    oldPresets[group].some(
+      (preset) =>
+        preset.length === stored.size && preset.every((id) => stored.has(id)),
+    )
+  ) {
+    return new Set(defaultEngineState[group]);
+  }
+  const enabled = new Set<string>();
+  for (const value of stored) {
+    const id =
+      legacy && group !== "general"
+        ? value.replace(/[. ](images|videos|news)$/u, "")
+        : value;
+    if (isEngineId(id)) enabled.add(id);
+  }
+  // Migrate image configurations that only had retired sources, or the
+  // previously unavailable Google + DuckDuckGo image combination.
+  if (
+    legacy &&
+    group === "images" &&
+    stored.size > 0 &&
+    (enabled.size === 0 ||
+      (stored.size === 2 &&
+        stored.has("duckduckgo images") &&
+        stored.has("google images")))
+  ) {
+    return new Set(["bing", "brave"]);
+  }
+  return enabled;
 }
 
 function sanitizeSettings(stored: Partial<Record<string, unknown>>) {
@@ -311,6 +281,8 @@ function sanitizeSettings(stored: Partial<Record<string, unknown>>) {
 
     if (allowed.includes(trimmed)) {
       settings[key] = trimmed;
+    } else if (key === "autocomplete" && value !== undefined) {
+      settings.autocomplete = "off";
     }
   }
 
@@ -321,10 +293,6 @@ export function normalizeResultReuseMode(
   value: string | undefined,
 ): ResultReuseMode {
   return value === "cache" ? "cache" : "fresh";
-}
-
-export function normalizeHttpMethod(value: string | undefined): HttpMethod {
-  return value === "post" ? "post" : "get";
 }
 
 export function normalizeUrlFormattingMode(
@@ -370,32 +338,17 @@ export function parsePreferencesCookie(
     return defaults;
   }
 
-  const engines = payload.engines ?? {};
-
+  const stored = payload.engines ?? {};
+  for (const group of engineGroupKeys) {
+    defaults.engines[group] = sanitizeEngineSelection(
+      group,
+      stored[group],
+      payload.version !== SETTINGS_COOKIE_VERSION,
+    );
+  }
   return {
     settings: sanitizeSettings(payload.settings ?? {}),
-    engines: {
-      general: sanitizeEngineSelection(
-        "general",
-        engines.general,
-        defaults.engines.general,
-      ),
-      images: sanitizeEngineSelection(
-        "images",
-        engines.images,
-        defaults.engines.images,
-      ),
-      videos: sanitizeEngineSelection(
-        "videos",
-        engines.videos,
-        defaults.engines.videos,
-      ),
-      news: sanitizeEngineSelection(
-        "news",
-        engines.news,
-        defaults.engines.news,
-      ),
-    },
+    engines: defaults.engines,
   };
 }
 
@@ -446,13 +399,6 @@ export function serializePreferencesCookie(
 export function getSearchPreferenceDefaults(
   settings: SettingsState,
 ): SearchPreferenceDefaults {
-  const baseLanguage =
-    settings.locale === "auto"
-      ? undefined
-      : settings.locale.includes("-")
-        ? settings.locale.split("-")[0]
-        : settings.locale;
-
   return {
     defaultTab:
       settings.defaultTab === "images" ||
@@ -460,7 +406,7 @@ export function getSearchPreferenceDefaults(
       settings.defaultTab === "news"
         ? settings.defaultTab
         : "all",
-    language: baseLanguage,
+    language: settings.locale === "auto" ? undefined : settings.locale,
     safeSearch:
       settings.safeSearch === "1" ? 1 : settings.safeSearch === "2" ? 2 : 0,
     timeRange:
@@ -488,43 +434,6 @@ export function getResultsPerPage(settings: SettingsState) {
 
 export function getEnabledEnginesForTab(engines: EngineState, tab: SearchTab) {
   return [...engines[getEngineGroupForTab(tab)]];
-}
-
-export function getPluginPreferenceState(settings: SettingsState) {
-  const enabledPlugins: string[] = [];
-  const disabledPlugins: string[] = [];
-
-  for (const [pluginId, settingKey] of Object.entries(PLUGIN_SETTING_MAP)) {
-    if (settings[settingKey]) {
-      enabledPlugins.push(pluginId);
-    } else {
-      disabledPlugins.push(pluginId);
-    }
-  }
-
-  return {
-    enabledPlugins,
-    disabledPlugins,
-  };
-}
-
-export function getSearchRuntimePreferences(
-  settings: SettingsState,
-  engines: EngineState,
-  tab: SearchTab,
-): SearchRuntimePreferences {
-  const pluginState = getPluginPreferenceState(settings);
-
-  return {
-    autocomplete: settings.autocomplete,
-    disabledPlugins: pluginState.disabledPlugins,
-    enabledEngines: getEnabledEnginesForTab(engines, tab),
-    enabledPlugins: pluginState.enabledPlugins,
-    faviconResolver: settings.faviconResolver,
-    httpMethod: normalizeHttpMethod(settings.httpMethod),
-    imageProxy: settings.imageProxy,
-    resultsPerPage: getResultsPerPage(settings),
-  };
 }
 
 export function getSearchInterfacePreferences(

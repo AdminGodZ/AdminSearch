@@ -9,6 +9,8 @@ export const autocompleteProviders = [
   "wikipedia",
 ] as const;
 
+export type AutocompleteProviderId = (typeof autocompleteProviders)[number];
+
 export const faviconResolvers = [
   "google",
   "duckduckgo",

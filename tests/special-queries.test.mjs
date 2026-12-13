@@ -1,10 +1,9 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import test from "node:test";
-
 import { extractAnswerTexts } from "../src/features/search/lib/answer-texts.ts";
 import { calculateAnswer } from "../src/features/search/lib/calculator.ts";
 import { looksLikeCalculatorExpression } from "../src/features/search/lib/calculator-query.ts";
+import { instantAnswer } from "../src/features/search/server/instant-answers.ts";
 import {
   getClientIp,
   getClientIpFromHeaders,
@@ -13,7 +12,7 @@ import {
   getForwardableUserAgentFromHeaders,
 } from "../src/server/client-ip.ts";
 
-test("calculator matches SearXNG's normalized answer format", () => {
+test("calculator formats normalized expressions", () => {
   assert.equal(calculateAnswer("1+1"), "1 + 1 = 2");
   assert.equal(
     calculateAnswer("gcd(48, 18) + lcm(4, 5)"),
@@ -87,7 +86,7 @@ test("math-like invalid expressions remain safe calculator misses", () => {
   assert.equal(calculateAnswer("1 ++"), undefined);
 });
 
-test("answer extraction supports legacy strings and typed SearXNG answers", () => {
+test("answer extraction supports strings and typed answers", () => {
   assert.deepEqual(
     extractAnswerTexts([
       "legacy answer",
@@ -127,30 +126,90 @@ test("self-info forwards only valid, bounded request metadata", () => {
   assert.equal(getClientIpFromHeaders(request.headers), getClientIp(request));
 });
 
-test("special-query settings expose every reference module and plugin", async () => {
-  const [messagesSource, searxSettings] = await Promise.all([
-    readFile(new URL("../messages/en.json", import.meta.url), "utf8"),
-    readFile(
-      new URL("../searxng/core-config/settings.yml", import.meta.url),
-      "utf8",
-    ),
-  ]);
-  const special = JSON.parse(messagesSource).Settings.special;
+const options = {
+  settings: {
+    selfInfo: true,
+    unitConverter: true,
+    hashSearch: true,
+    calculator: true,
+    timeZone: true,
+    uiLanguage: "en",
+  },
+  clientIp: "192.0.2.1",
+  userAgent: "Example browser",
+  now: new Date("2026-01-01T10:00:00.000Z"),
+};
 
-  for (const key of [
-    "statisticsLabel",
-    "randomLabel",
-    "hashLookupLabel",
-    "torCheckLabel",
-    "calculatorLabel",
-    "selfInfoLabel",
-    "timeZoneLabel",
-  ]) {
-    assert.equal(typeof special[key], "string", key);
-  }
-
-  assert.match(
-    searxSettings,
-    /searx\.plugins\.tor_check\.SXNGPlugin:\s+active: false/u,
+test("recognized local commands answer directly", async () => {
+  assert.equal(await instantAnswer("ip", options), options.clientIp);
+  assert.equal(await instantAnswer("user-agent", options), options.userAgent);
+  assert.equal(await instantAnswer("avg 1 2 3", options), "avg = 2");
+  assert.equal(await instantAnswer("range -10 5 20", options), "range = 30");
+  assert.equal(
+    await instantAnswer("sha256 hello", options),
+    "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824",
   );
+  assert.equal(await instantAnswer("1+1", options), "1 + 1 = 2");
+  assert.equal(await instantAnswer("100 cm to m", options), "100 cm = 1 m");
+  assert.match(
+    await instantAnswer("time Berlin", options),
+    /^Europe\/Berlin .*11:00:00/u,
+  );
+  assert.match(await instantAnswer("random uuid", options), /^[a-f0-9-]{36}$/u);
+  assert.equal((await instantAnswer("random string 20", options)).length, 20);
+  assert.equal(await instantAnswer("random number 20 20", options), "20");
+});
+
+test("disabled helpers and ordinary terms fall through to normal search", async () => {
+  for (const query of [
+    "ip",
+    "user-agent",
+    "1+1",
+    "time Berlin",
+    "tor check",
+    "3 km in m",
+  ]) {
+    assert.equal(
+      await instantAnswer(query, { ...options, settings: {} }),
+      undefined,
+      query,
+    );
+  }
+  for (const query of [
+    "pi",
+    "42",
+    "random",
+    "weather",
+    "1 ++",
+    "avg 10",
+    "time travel",
+    "fable 5.2",
+    "2026-12-13",
+    "800-555-0123",
+    "978-0-13-110362-7",
+  ]) {
+    assert.equal(await instantAnswer(query, options), undefined, query);
+  }
+});
+
+test("a disabled hash helper never releases command text to a provider", async () => {
+  const { isPrivateQuery } = await import(
+    "../src/features/search/lib/private-queries.ts"
+  );
+  for (const prefix of [
+    "md5",
+    "sha-1",
+    "sha224",
+    "SHA256",
+    "sha-384",
+    "sha512",
+  ]) {
+    const query = `${prefix} paper airplane`;
+    assert.equal(isPrivateQuery(query), true);
+    assert.equal(
+      await instantAnswer(query, { ...options, settings: {} }),
+      "Hash calculation is disabled.",
+    );
+  }
+  assert.equal(isPrivateQuery("sha256"), false);
 });

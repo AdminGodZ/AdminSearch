@@ -7,7 +7,7 @@ import {
   mergeProviderFailures,
 } from "../src/features/search/lib/provider-failures.ts";
 
-test("SearXNG provider failures are normalized without treating malformed data as outages", () => {
+test("provider failures are normalized without treating malformed data as outages", () => {
   assert.deepEqual(
     extractProviderFailures([
       ["duckduckgo", "CAPTCHA"],

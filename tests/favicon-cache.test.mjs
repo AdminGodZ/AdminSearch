@@ -7,15 +7,51 @@ import {
   normalizeFaviconAuthority,
   normalizeFaviconContentType,
   normalizeFaviconResolver,
+  readFaviconPayload,
   resolveFaviconResolver,
 } from "../src/features/search/server/favicon-cache.ts";
 
 function faviconPayload(size = 8, contentType = "image/png") {
   return {
-    body: new ArrayBuffer(size),
+    body: new Uint8Array(size),
     contentType,
   };
 }
+
+test("favicon downloads enforce the byte limit on the stream and handle read failures", async () => {
+  const headers = { "content-type": "image/png" };
+  const exact = new Uint8Array(256 * 1024);
+  const icon = await readFaviconPayload(
+    new Response(exact, { headers }),
+    "google",
+  );
+  assert.equal(icon.body.byteLength, exact.length);
+  assert.equal(icon.contentType, "image/png");
+  let canceled = false;
+  const oversized = new ReadableStream({
+    start(controller) {
+      controller.enqueue(exact);
+      controller.enqueue(new Uint8Array(1));
+    },
+    cancel() {
+      canceled = true;
+    },
+  });
+  assert.equal(
+    await readFaviconPayload(new Response(oversized, { headers }), "google"),
+    null,
+  );
+  assert.equal(canceled, true);
+  const interrupted = new ReadableStream({
+    start(controller) {
+      controller.error(new Error("download interrupted"));
+    },
+  });
+  assert.equal(
+    await readFaviconPayload(new Response(interrupted, { headers }), "google"),
+    null,
+  );
+});
 
 test("explicit favicon resolvers skip preference loading", async () => {
   let preferenceReads = 0;

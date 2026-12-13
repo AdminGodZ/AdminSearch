@@ -173,6 +173,45 @@ test("degraded provider responses are not cached and evict an older entry", () =
   assert.equal(getStoredIndex(storage), undefined);
 });
 
+test("deferred cache eviction cannot resurrect a stale page from session storage", () => {
+  const storage = new MemoryStorage();
+  const scheduled = [];
+  const cache = createSearchResultCache({
+    storage,
+    schedulePersistence: (flush) => scheduled.push(flush),
+  });
+  cache.write("cache", "key", createResponse());
+  scheduled.shift()();
+  cache.write(
+    "cache",
+    "key",
+    createResponse({
+      providerFailures: [{ engine: "brave", reason: "timeout" }],
+    }),
+  );
+  assert.equal(cache.read("cache", "key", 1), undefined);
+  scheduled.shift()();
+  assert.equal(getStoredIndex(storage), undefined);
+});
+
+test("a malformed stored page is discarded even if its byte count matches", () => {
+  const storage = new MemoryStorage();
+  const cache = createSearchResultCache({ storage });
+  cache.write("cache", "key", createResponse());
+  const entry = [...storage.values.keys()].find((key) =>
+    key.includes(":entry:"),
+  );
+  storage.values.set(
+    entry,
+    storage.values.get(entry).replace('"results":[]', '"results":{}'),
+  );
+  assert.equal(
+    createSearchResultCache({ storage }).read("cache", "key", 1),
+    undefined,
+  );
+  assert.equal(storage.values.has(entry), false);
+});
+
 test("expired and oldest entries are removed from bounded storage", () => {
   let currentTime = 1_000;
   const storage = new MemoryStorage();
@@ -286,4 +325,55 @@ test("oversized entries stay memory-only and quota failures are not retried", ()
 
   assert.equal(entryAttempts, 1);
   assert.equal(getStoredIndex(quotaStorage), undefined);
+});
+
+test("a multi-page result with a partial failure remains reusable for at most a minute", () => {
+  let time = 10;
+  const storage = new MemoryStorage();
+  const cache = () => createSearchResultCache({ now: () => time, storage });
+  const data = createResponse({
+    page: 2,
+    results: [
+      {
+        id: "ok",
+        title: "Result",
+        url: "https://example.test/",
+        engines: ["bing"],
+      },
+    ],
+    providerFailures: [{ engine: "brave", reason: "timeout" }],
+  });
+  cache().write("cache", "key", data);
+  time += 10_000;
+  assert.deepEqual(cache().read("cache", "key", 1), data);
+  time += 50_001;
+  assert.equal(cache().read("cache", "key", 1), undefined);
+  assert.equal(getStoredIndex(storage), undefined);
+});
+
+test("a transient answer evicts a previous result and is never persisted", () => {
+  const storage = new MemoryStorage();
+  const cache = createSearchResultCache({ storage });
+  cache.write("cache", "key", createResponse());
+  cache.write(
+    "cache",
+    "key",
+    createResponse({ transient: true, answers: ["caller information"] }),
+  );
+  assert.equal(cache.read("cache", "key", 1), undefined);
+  assert.equal(storage.values.size, 0);
+});
+
+test("malformed metadata and unsafe links in restored results get discarded", () => {
+  for (const item of [
+    null,
+    { id: "bad", title: "bad", url: "javascript:alert()" },
+    { id: "bad", url: "https://example.test", title: "bad", engines: [null] },
+  ]) {
+    const storage = new MemoryStorage();
+    const cache = createSearchResultCache({ storage });
+    cache.write("cache", "key", createResponse({ results: [item] }));
+    const restored = createSearchResultCache({ storage });
+    assert.equal(restored.read("cache", "key", 1), undefined);
+  }
 });

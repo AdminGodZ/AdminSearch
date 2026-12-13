@@ -32,6 +32,14 @@ test("normalizeUrlKey folds scheme, www, tracking params, AMP and trailing slash
   );
   assert.equal(normalizeUrlKey("javascript:alert(1)"), undefined);
   assert.equal(normalizeUrlKey("not a url"), undefined);
+  assert.notEqual(
+    normalizeUrlKey("http://example.com:443"),
+    normalizeUrlKey("https://example.com"),
+  );
+  assert.notEqual(
+    normalizeUrlKey("https://example.com:80"),
+    normalizeUrlKey("http://example.com"),
+  );
 });
 
 test("mergeRankedLists fuses ranks, deduplicates and records engines", () => {
@@ -175,9 +183,30 @@ test("EngineHealth ignores requests admitted before the current ban", () => {
     "a shared failure is not counted twice",
   );
   assert.equal(health.snapshot("duckduckgo").banLevel, 1);
+  assert.equal(health.snapshot("duckduckgo").lastError, "captcha");
   assert.equal(health.snapshot("duckduckgo").bannedUntil, bannedUntil);
   now += 1;
   assert.equal(health.admit("duckduckgo").allowed, false);
+});
+
+test("engine backoff including jitter stays within six hours", () => {
+  let now = 1_000;
+  const health = new EngineHealth(() => now);
+  const sixHours = 6 * 60 * 60_000;
+  for (let i = 0; i < 9; i++) {
+    const admission = health.admit("brave");
+    assert.equal(admission.allowed, true);
+    health.recordFailure(
+      "brave",
+      admission.ticket,
+      "blocked",
+      "captcha",
+      "captcha",
+    );
+    const expires = Date.parse(health.snapshot("brave").bannedUntil);
+    assert.ok(expires - now <= sixHours);
+    now = expires;
+  }
 });
 
 test("EngineHealth bans after repeated errors and paces with a token bucket", () => {
@@ -251,6 +280,62 @@ const page = (results, extra = {}) => ({
 });
 
 const query = { query: "rust", page: 1, safeSearch: 1 };
+
+test("a selector failure is isolated and never leaves a probe stuck", async () => {
+  let now = 0;
+  const metasearch = new MetaSearch({
+    engines: [fakeEngine("brave"), fakeEngine("mojeek")],
+    now: () => now,
+    selectors(id) {
+      if (id === "brave") throw new Error("invalid config");
+      return {};
+    },
+    fetch: async () => page([{ url: "https://ok.test", title: "OK" }]),
+  });
+  const { health } = metasearch;
+  health.recordFailure(
+    "brave",
+    health.admit("brave").ticket,
+    "blocked",
+    "blocked",
+  );
+  now += 120_000;
+  const result = await metasearch.search(query);
+  assert.equal(result.results.length, 1);
+  assert.equal(result.allFailed, false);
+  assert.equal(
+    result.engines.find((run) => run.engine === "brave").status,
+    "error",
+  );
+  assert.equal(health.snapshot("brave").state, "banned");
+});
+
+test("the last supported page never advertises another page", async () => {
+  const engine = fakeEngine("brave", () =>
+    page([{ url: "https://ok.test/", title: "OK" }]),
+  );
+  engine.maxPage = 1;
+  const { metasearch } = createMetaSearch([engine]);
+  assert.equal((await metasearch.search(query)).hasMore, false);
+});
+
+test("a transport ignoring cancellation cannot stall the other engines", async () => {
+  const metasearch = new MetaSearch({
+    engines: [fakeEngine("brave"), fakeEngine("mojeek")],
+    selectors: () => ({}),
+    engineTimeoutMs: 30,
+    fetch: async (id) =>
+      id === "brave"
+        ? new Promise(() => {})
+        : page([{ url: "https://ok.test/", title: "OK" }]),
+  });
+  const result = await metasearch.search(query);
+  assert.equal(result.results.length, 1);
+  assert.equal(
+    result.engines.find((run) => run.engine === "brave").status,
+    "timeout",
+  );
+});
 
 test("MetaSearch merges engines and reports failures per engine", async () => {
   const { metasearch } = createMetaSearch([
@@ -527,4 +612,150 @@ test("MetaSearch bounds each caller by its own deadline during shared challenge 
     "did not wait for the shared solve",
   );
   releaseSolve();
+});
+
+test("previews reach early and late subscribers without delaying or replacing the final merge", async () => {
+  const slow = Promise.withResolvers();
+  const { calls, metasearch } = createMetaSearch([
+    fakeEngine("brave", () => slow.promise),
+    fakeEngine("duckduckgo", () =>
+      page([{ url: "https://fast.test", title: "First" }]),
+    ),
+  ]);
+  const first = Promise.withResolvers();
+  const pending = metasearch.search(query, { onFirstResults: first.resolve });
+  const early = await first.promise;
+  assert.deepEqual(
+    early.map((r) => r.title),
+    ["First"],
+  );
+  const late = Promise.withResolvers();
+  const joined = metasearch.search(query, { onFirstResults: late.resolve });
+  assert.deepEqual(await late.promise, early);
+  slow.resolve(page([{ url: "https://slow.test", title: "Second" }]));
+  const [a, b] = await Promise.all([pending, joined]);
+  assert.equal(calls.length, 2);
+  assert.equal(a.results.length, 2);
+  assert.deepEqual(a.results, b.results);
+  assert.equal(b.requestCount, 0);
+  let previews = 0;
+  const cached = await metasearch.search(query, {
+    onFirstResults: () => previews++,
+  });
+  assert.equal(cached.cache, "fresh");
+  assert.equal(cached.results.length, 2);
+  assert.equal(previews, 0);
+});
+
+test("empty, failed and canceled requests never publish a preview", async () => {
+  const gate = Promise.withResolvers();
+  const { metasearch } = createMetaSearch([
+    fakeEngine("mojeek", () => page([])),
+    fakeEngine("duckduckgo", () => {
+      throw new Error("offline");
+    }),
+    fakeEngine("brave", () => gate.promise),
+    fakeEngine("startpage", () => gate.promise),
+  ]);
+  const controller = new AbortController();
+  const previews = [];
+  const all = metasearch.search(query, {
+    onFirstResults: (items) => previews.push(items),
+  });
+  const canceled = metasearch.search(query, {
+    signal: controller.signal,
+    onFirstResults: (items) => previews.push(items),
+  });
+  controller.abort();
+  await assert.rejects(canceled, { name: "AbortError" });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(previews.length, 0);
+  gate.resolve(page([{ url: "https://result.test", title: "OK" }]));
+  const result = await all;
+  assert.equal(previews.length, 1);
+  assert.equal(result.results[0].engines.length, 2);
+});
+
+test("overlapping selections share each live provider and reuse only matching fresh pages", async () => {
+  const gate = Promise.withResolvers();
+  let now = 0;
+  const { calls, metasearch } = createMetaSearch(
+    ["brave", "duckduckgo", "bing"].map((id) =>
+      fakeEngine(id, async () => {
+        await gate.promise;
+        return page([{ url: `https://${id}.test/`, title: id }]);
+      }),
+    ),
+    () => now,
+  );
+  const a = metasearch.search(query, { engines: ["brave", "bing"] });
+  const b = metasearch.search(query, { engines: ["bing", "duckduckgo"] });
+  gate.resolve();
+  const [left, right] = await Promise.all([a, b]);
+  assert.equal(calls.length, 3);
+  assert.equal(left.requestCount + right.requestCount, 3);
+  assert.deepEqual(left.results.map((r) => r.title).sort(), ["bing", "brave"]);
+  assert.deepEqual(right.results.map((r) => r.title).sort(), [
+    "bing",
+    "duckduckgo",
+  ]);
+  const subset = await metasearch.search(query, { engines: ["bing"] });
+  assert.equal(subset.requestCount, 0);
+  assert.deepEqual(
+    subset.results.map((r) => r.title),
+    ["bing"],
+  );
+  const other = await metasearch.search(
+    { ...query, safeSearch: 2 },
+    { engines: ["bing"] },
+  );
+  assert.equal(other.requestCount, 1);
+  assert.equal(
+    (await metasearch.search(query, { engines: ["brave"], bypassCache: true }))
+      .requestCount,
+    1,
+  );
+  now = 61000;
+  const expired = await metasearch.search(query, {
+    engines: ["bing", "brave", "duckduckgo"],
+  });
+  assert.equal(expired.requestCount, 3);
+});
+
+test("a burst shares the remaining capacity without lifting provider limits", async () => {
+  let now = 1;
+  const ids = ["duckduckgo", "brave", "mojeek", "startpage", "bing"];
+  const { metasearch, calls } = createMetaSearch(
+    ids.map((id) =>
+      fakeEngine(id, () =>
+        page([{ title: id, url: `https://${id}.example/` }]),
+      ),
+    ),
+    () => now,
+  );
+  const ask = (n) => metasearch.search({ ...query, query: `distinct ${n}` });
+  const burst = await Promise.all(Array.from({ length: 10 }, (_, i) => ask(i)));
+  assert.ok(burst.slice(0, 4).every((p) => p.results.length === 5));
+  assert.ok(burst.slice(4, 9).every((p) => p.results.length >= 2));
+  assert.equal(burst[9].allFailed, true);
+  assert.ok(burst[9].engines.every((run) => run.status === "busy"));
+  assert.equal(calls.length, 30);
+  for (const id of ids)
+    assert.equal(calls.filter((call) => call.startsWith(id)).length, 6);
+  assert.equal((await ask(1)).cache, "fresh");
+  now += 2000;
+  assert.equal((await ask(9)).allFailed, false);
+});
+test("provider page positions survive merging and distinguish cache entries", async () => {
+  const { metasearch, calls } = createMetaSearch([
+    fakeEngine("bing", () =>
+      page([{ title: "example", url: "https://example.test/" }], {
+        nextOffset: 30,
+      }),
+    ),
+  ]);
+  assert.deepEqual((await metasearch.search(query)).nextOffsets, { bing: 30 });
+  for (const bing of [30, 31, 30])
+    await metasearch.search({ ...query, page: 2, offsets: { bing } });
+  assert.equal(calls.length, 3);
 });
