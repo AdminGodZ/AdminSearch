@@ -27,8 +27,6 @@ import {
 } from "./mojeek.ts";
 import {
   detectStartpageBlock,
-  extractScToken,
-  SC_TTL_MS,
   type StartpageSession,
   startpageEngine,
 } from "./startpage.ts";
@@ -299,18 +297,10 @@ export const startpageNews: Engine<StartpageSession> = {
   displayName: "Startpage News",
   weight: 1,
   createSession: startpageEngine.createSession,
-  async prepare(_query, ctx, fetchPage) {
-    const { session } = ctx;
-    if (session.sc && Date.now() - session.sc.fetchedAt < SC_TTL_MS) return;
-    const response = await fetchPage({
-      url: "https://www.startpage.com/",
-      method: "GET",
-    });
-    const block = detectStartpageBlock(response, ctx);
-    if (block) throw new EngineBlockedError("startpage", block);
-    const value = extractScToken(response.body, ctx.selectors);
-    session.sc = value ? { value, fetchedAt: Date.now() } : undefined;
-  },
+  // Same warm-up and Anubis handling as the web engine: without them the
+  // first proof-of-work page would count as a block.
+  prepare: startpageEngine.prepare,
+  clearChallenge: startpageEngine.clearChallenge,
   buildRequest(query, ctx) {
     const request = startpageEngine.buildRequest(query, ctx);
     return { ...request, form: { ...request.form, cat: "news" } };
@@ -375,6 +365,8 @@ export const mojeekNews: Engine<MojeekSession> = {
     return { ...request, url: url.href };
   },
   detectBlock: mojeekEngine.detectBlock,
+  // Mojeek serves its ALTCHA proof-of-work on the news feed too.
+  clearChallenge: mojeekEngine.clearChallenge,
   parse(html, _query, ctx) {
     const dom = (ctx.parseHtml ?? parseHtml)(html);
     const cards = queryAll(

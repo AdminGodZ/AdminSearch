@@ -41,6 +41,22 @@ export type EngineHttpRequest = {
   cookies?: Record<string, string>;
   /** Form body for POST requests. */
   form?: Record<string, string>;
+  /**
+   * Load `url` in the real-browser lane (see browser.ts) instead of fetching
+   * it. The response handed to the engine is the one the page itself gets
+   * for its request to the path `capture`.
+   */
+  browser?: {
+    /** Path of the page's own request to capture, for example "/i.js". */
+    capture: string;
+    /**
+     * Query parameters to change on the captured request; the page then
+     * repeats it once and that answer is returned (paging, filters).
+     */
+    refetch?: Record<string, string>;
+    /** URL patterns the tab does not load, for example thumbnails. */
+    block?: string[];
+  };
 };
 
 export type EngineHttpResponse = {

@@ -63,9 +63,14 @@ const ALTCHA_SOLVE_TIMEOUT_MS = 2_500;
 // After a failed attempt, report the block instead of re-solving at once.
 const ALTCHA_RETRY_AFTER_MS = 5 * 60_000;
 
+/** Cookies that keep a verified client verified, persisted across restarts. */
+export const MOJEEK_PERSISTED_COOKIES: readonly string[] = ["chllg"];
+
 /**
  * Mojeek keeps no per-query state; the session only coordinates solving its
- * ALTCHA challenge (at most one solve in flight per process).
+ * ALTCHA challenge. Mojeek bans a network that verifies repeatedly, so the
+ * app hands one session to every Mojeek tab: at most one solve in flight and
+ * one cool-down per process.
  */
 export type MojeekSession = {
   altcha: {

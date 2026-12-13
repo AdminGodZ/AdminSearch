@@ -2,6 +2,7 @@
 // separate: different photos often share the same source page.
 import { LRUCache } from "lru-cache";
 import { braveCookies } from "./brave.ts";
+import { browserLaneAvailable } from "./browser.ts";
 import { regionFor } from "./duckduckgo.ts";
 import { normalizeText, parseHtml, queryAll, queryOne } from "./html.ts";
 import { type MojeekSession, mojeekEngine } from "./mojeek.ts";
@@ -11,6 +12,7 @@ import {
   type BlockSignal,
   type Engine,
   EngineBlockedError,
+  type EngineHttpRequest,
   type EngineHttpResponse,
   type EngineId,
   EngineParseError,
@@ -254,6 +256,45 @@ function duckKey(query: EngineQuery) {
   ]);
 }
 
+const DUCK_TIME_FILTER = {
+  day: "Day",
+  week: "Week",
+  month: "Month",
+  year: "Year",
+};
+
+/**
+ * DuckDuckGo's image feed (i.js) only answers a request that carries a
+ * value the search page's own script computes in a real rendering engine;
+ * without it the feed returns its interactive challenge. With the browser
+ * lane available the search page is loaded in a real browser and the feed
+ * response it receives is parsed as before. Region, safe search and the
+ * time filter go in as the page's documented URL parameters.
+ */
+export function duckBrowserRequest(query: EngineQuery): EngineHttpRequest {
+  const params = new URLSearchParams({
+    q: query.query,
+    iax: "images",
+    ia: "images",
+    kl: regionFor(query.language),
+    kp: ["-2", "-1", "1"][query.safeSearch],
+  });
+  if (query.timeRange)
+    params.set("iaf", `time:${DUCK_TIME_FILTER[query.timeRange]}`);
+  return {
+    method: "GET",
+    url: `https://duckduckgo.com/?${params}`,
+    browser: {
+      capture: "/i.js",
+      // The feed already carries every thumbnail URL; loading them in the
+      // tab would only cost time and memory.
+      block: ["*://external-content.duckduckgo.com/*"],
+      refetch:
+        query.page > 1 ? { s: String((query.page - 1) * 100) } : undefined,
+    },
+  };
+}
+
 export const duckduckgoImages: Engine<DuckImageSession> = {
   ...imageDefaults,
   id: "duckduckgo",
@@ -262,6 +303,8 @@ export const duckduckgoImages: Engine<DuckImageSession> = {
     tokens: new LRUCache({ max: 100, ttl: 5 * 60_000 }),
   }),
   async prepare(query, { session }, fetchPage) {
+    // The browser lane loads the search page itself; no token to fetch.
+    if (browserLaneAvailable()) return;
     const key = duckKey(query);
     if (session.tokens.has(key)) return;
     const params = new URLSearchParams({
@@ -282,6 +325,7 @@ export const duckduckgoImages: Engine<DuckImageSession> = {
     session.tokens.set(key, token);
   },
   buildRequest(query, { session }) {
+    if (browserLaneAvailable()) return duckBrowserRequest(query);
     const vqd = session.tokens.get(duckKey(query));
     if (!vqd)
       throw new EngineParseError("duckduckgo", "Expired image query token");

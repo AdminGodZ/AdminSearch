@@ -47,11 +47,13 @@ services:
         NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-https://localhost}
     restart: unless-stopped
     read_only: true
+    # Sized for the on-demand browser the DuckDuckGo image search uses: its
+    # throwaway profile lives in /tmp and it needs about 320 MB while it runs.
     tmpfs:
-      - /tmp:size=64m,mode=1777
+      - /tmp:size=160m,mode=1777
       - /app/.next/cache:size=32m,uid=1000,gid=1000,mode=0750
-    mem_limit: 512m
-    pids_limit: 256
+    mem_limit: 1g
+    pids_limit: 768
     environment:
       NODE_ENV: production
       PORT: 3000

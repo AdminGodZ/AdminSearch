@@ -161,7 +161,9 @@ compiled backend and provider list without sending external requests.
 | ------------------------------- | --------------------------------------------------------------------- |
 | `NEXT_PUBLIC_APP_URL`           | Public origin, embedded at build time                                 |
 | `ENGINE_SELECTORS_DIR`          | Optional directory with per-provider web selector overrides           |
-| `RATE_LIMIT_REDIS_URL`          | Redis or Valkey URL for shared rate limits                            |
+| `ENGINE_BROWSER_PATH`           | Chromium for the browser lane; set by the image, empty turns it off   |
+| `ENGINE_BROWSER_IDLE_MS`        | Idle time before that browser exits, one minute by default            |
+| `RATE_LIMIT_REDIS_URL`          | Redis or Valkey URL for shared rate limits and engine state           |
 | `SEARCH_CONTINUATION_REDIS_URL` | Optional separate store for cursors, defaults to the rate-limit store |
 | `SEARCH_CONTINUATION_TTL_MS`    | Cursor lifetime, five minutes by default                              |
 | `SEARCH_RATE_LIMIT_MAX`         | Search requests per client per window, 30 by default                  |
@@ -172,6 +174,14 @@ See [the environment template](.env.example) for time windows, proxy trust,
 memory limits and Caddy bindings. Only trust forwarding headers behind a
 proxy that replaces client-supplied headers. Set the trusted hop count to
 match that proxy chain.
+
+DuckDuckGo's image feed only answers a real browser. The image ships
+Chromium, Xvfb and a font for it: the app loads the DuckDuckGo search page in
+an unmodified Chromium on a virtual display and reads the response the page
+receives. The browser starts with the first image search, uses about 320 MB
+while it runs and exits after the idle time. It opens DuckDuckGo pages only.
+Without `ENGINE_BROWSER_PATH` (for example in local development) DuckDuckGo
+Images falls back to a plain request, which DuckDuckGo usually challenges.
 
 For selector overrides, copy the relevant bundled JSON to a mounted
 directory and set `ENGINE_SELECTORS_DIR` to its path inside the container.
@@ -198,6 +208,8 @@ before building. Connect a private Redis service by setting
 `RATE_LIMIT_REDIS_URL` to its internal connection URL. Set the health check
 path to `/api/health`. Only the app needs a public domain. Instances that
 sleep lose in-process caches and may take longer to return the first search.
+Engine bans and Mojeek's verification cookie are kept in Redis, so a restarted
+instance neither knocks on a provider that has banned it nor verifies again.
 
 ## Checks
 

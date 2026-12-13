@@ -8,6 +8,7 @@ import type {
   SearchResult,
 } from "@/features/search/types";
 import { type EngineId, isEngineId } from "@/lib/search-providers";
+import { installEngineStateStore } from "@/server/engine-state-store";
 import { getSearchEngines, type MetaSearchResult } from "@/server/engines";
 import type { PageOffsets } from "@/server/engines/types";
 import {
@@ -70,6 +71,7 @@ export async function fetchNativeResults(
   }: NativeSearchOptions,
 ): Promise<SearchResponse> {
   signal?.throwIfAborted();
+  installEngineStateStore();
   const registry = getSearchEngines(request.tab);
   const selected = [...new Set(enabledEngines.filter(isEngineId))].sort();
   if (!selected.length) return { ...emptySearch(request), noEngines: true };
