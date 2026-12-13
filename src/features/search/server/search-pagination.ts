@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
 
 import type { SearxRawResult, SearxResponse } from "@/features/search/types";
+import { getResultUrl } from "../lib/safe-url.ts";
 
-const MAX_BUFFERED_RESULTS = 200;
+const MAX_BUFFERED_RESULTS = 256;
 const MAX_SEEN_RESULTS = 4_096;
 const MAX_RESULTS_PER_PAGE = 100;
 
@@ -18,6 +19,7 @@ export type SearxPaginationState = {
 
 type ConsumeSearxResultPageOptions = {
   fetchPage: (upstreamPage: number) => Promise<SearxResponse>;
+  resultKey?: (url: string, result: SearxRawResult) => string | undefined;
   maxPageFetches?: number;
   maxUpstreamPages: number;
   resultsPerPage: number;
@@ -79,20 +81,6 @@ export function isSearxPaginationState(
   );
 }
 
-function readRawResultUrl(result: SearxRawResult) {
-  const keys = ["dedupe_key", "url", "img_src", "thumbnail_src"] as const;
-
-  for (const key of keys) {
-    const value = result[key];
-
-    if (typeof value === "string" && value.trim() !== "") {
-      return value;
-    }
-  }
-
-  return undefined;
-}
-
 function hashResultUrl(url: string) {
   return createHash("sha256").update(url).digest("base64url");
 }
@@ -139,6 +127,7 @@ function validateOptions({
 
 export async function consumeSearxResultPage({
   fetchPage,
+  resultKey,
   maxPageFetches,
   maxUpstreamPages,
   resultsPerPage,
@@ -186,25 +175,29 @@ export async function consumeSearxResultPage({
 
     const pageResults = Array.isArray(payload.results) ? payload.results : [];
 
-    if (pageResults.length === 0) {
-      state.exhausted = true;
-      break;
-    }
-
+    let hasUsableLinks = false;
     for (const result of pageResults) {
-      const url = readRawResultUrl(result);
-
-      if (url) {
-        const resultHash = hashResultUrl(url);
-
-        if (seenResultHashes.has(resultHash)) {
-          continue;
-        }
-
-        seenResultHashes.add(resultHash);
-        state.seenResultHashes.push(resultHash);
+      if (!result || typeof result !== "object" || Array.isArray(result)) {
+        continue;
       }
 
+      const url = getResultUrl(result);
+      if (!url) {
+        continue;
+      }
+
+      hasUsableLinks = true;
+      const suppliedKey =
+        typeof result.dedupe_key === "string" ? result.dedupe_key.trim() : "";
+      const resultHash = hashResultUrl(
+        resultKey?.(url, result) ?? (suppliedKey || url),
+      );
+      if (seenResultHashes.has(resultHash)) {
+        continue;
+      }
+
+      seenResultHashes.add(resultHash);
+      state.seenResultHashes.push(resultHash);
       state.bufferedResults.push(result);
       state.seenResultCount += 1;
 
@@ -218,14 +211,12 @@ export async function consumeSearxResultPage({
     }
 
     if (
+      !hasUsableLinks ||
       payload.exhausted === true ||
+      state.nextUpstreamPage > maxUpstreamPages ||
       (state.totalAvailable !== undefined &&
         state.seenResultCount >= state.totalAvailable)
     ) {
-      state.exhausted = true;
-    }
-
-    if (state.nextUpstreamPage > maxUpstreamPages) {
       state.exhausted = true;
     }
   }

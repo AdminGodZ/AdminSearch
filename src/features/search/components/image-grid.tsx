@@ -23,14 +23,17 @@ type ImageGridProps = {
 
 function ImageResultPreview({
   className,
-  imageUrl,
-  thumbnailUrl,
+  primarySrc,
+  fallbackSrc,
   title,
-}: Pick<SearchResult, "imageUrl" | "thumbnailUrl" | "title"> & {
+}: {
+  title: string;
+  primarySrc?: string;
+  fallbackSrc?: string;
   className?: string;
 }) {
   const t = useTranslations("Search");
-  const [source, setSource] = useState(imageUrl ?? thumbnailUrl);
+  const [source, setSource] = useState(primarySrc ?? fallbackSrc);
 
   if (!source) {
     return (
@@ -51,8 +54,8 @@ function ImageResultPreview({
       referrerPolicy="no-referrer"
       className={cn("h-full w-full bg-white object-contain", className)}
       onError={() => {
-        if (thumbnailUrl && source !== thumbnailUrl) {
-          setSource(thumbnailUrl);
+        if (fallbackSrc && source !== fallbackSrc) {
+          setSource(fallbackSrc);
           return;
         }
 
@@ -120,8 +123,8 @@ function ImagePreviewDialog({
           <ImageResultPreview
             key={result.id}
             className="max-h-full max-w-full bg-transparent"
-            imageUrl={result.imageUrl}
-            thumbnailUrl={result.thumbnailUrl}
+            primarySrc={result.imageUrl}
+            fallbackSrc={result.thumbnailUrl}
             title={result.title}
           />
         </div>
@@ -271,8 +274,8 @@ const ImageResultTile = memo(function ImageResultTile({
           </span>
         ) : result.imageUrl || result.thumbnailUrl ? (
           <ImageResultPreview
-            imageUrl={result.imageUrl}
-            thumbnailUrl={result.thumbnailUrl}
+            primarySrc={result.thumbnailUrl}
+            fallbackSrc={result.imageUrl}
             title={result.title}
           />
         ) : (

@@ -13,7 +13,7 @@ import {
   SearchUpstreamError,
 } from "@/features/search/server/searx-client";
 import { transformSearxResponse } from "@/features/search/server/transform";
-import type { SearchResponse } from "@/features/search/types";
+import type { SearchResponse, SearchResult } from "@/features/search/types";
 import {
   getSearchRuntimePreferences,
   type PersistedPreferences,
@@ -50,6 +50,7 @@ type ExecuteSearchOptions = {
   searchParams: URLSearchParams;
   requestHeaders: RequestHeaders;
   preferences?: PersistedPreferences;
+  onFirstResults?: (results: SearchResult[]) => void;
   signal?: AbortSignal;
   timing?: SearchTiming;
 };
@@ -73,6 +74,7 @@ async function executeTimedSearch({
   searchParams,
   requestHeaders,
   preferences,
+  onFirstResults,
   signal,
   timing,
 }: ExecuteSearchOptions & {
@@ -122,6 +124,11 @@ async function executeTimedSearch({
     const clientIpEnabled =
       selfInfoEnabled ||
       runtimePreferences.enabledPlugins.includes("tor_check");
+    const labels = {
+      instantAnswer: (number: number) => searchT("instantAnswer", { number }),
+      untitledImage: searchT("untitledImage"),
+      untitledResult: searchT("untitledResult"),
+    };
     const upstreamResponse = await timing.measureAsync("upstream", () =>
       fetchSearxResponse(searchRequest, {
         ...runtimePreferences,
@@ -129,6 +136,20 @@ async function executeTimedSearch({
           ? getForwardableClientIp(clientIp)
           : undefined,
         engineTokens: getConfiguredEngineTokens(),
+        onFirstResults:
+          onFirstResults && searchRequest.page === 1
+            ? (partial) => {
+                const preview = transformSearxResponse(partial, searchRequest, {
+                  labels,
+                  hasMore: false,
+                });
+                if (preview.results.length) {
+                  onFirstResults(
+                    preview.results.slice(0, runtimePreferences.resultsPerPage),
+                  );
+                }
+              }
+            : undefined,
         onUpstreamRequest: timing.recordUpstreamRequest,
         signal,
         userAgent: selfInfoEnabled
@@ -140,11 +161,7 @@ async function executeTimedSearch({
     const payload = timing.measureSync("transform", () =>
       transformSearxResponse(upstreamResponse.payload, searchRequest, {
         hasMore: upstreamResponse.hasMore,
-        labels: {
-          instantAnswer: (number) => searchT("instantAnswer", { number }),
-          untitledImage: searchT("untitledImage"),
-          untitledResult: searchT("untitledResult"),
-        },
+        labels,
         nextPageCursor: upstreamResponse.nextPageCursor,
         resultsPerPage: runtimePreferences.resultsPerPage,
       }),

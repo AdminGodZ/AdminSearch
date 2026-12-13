@@ -5,6 +5,7 @@ import {
   consumeSearxResultPage,
   createSearxPaginationState,
 } from "../src/features/search/server/search-pagination.ts";
+import { normalizeUrlKey } from "../src/server/engines/url.ts";
 
 function createResults(start, count) {
   return Array.from({ length: count }, (_, index) => ({
@@ -328,4 +329,64 @@ test("dedupe_key deduplicates differently spelled URLs across upstream pages", a
     consumed.results.map((result) => result.url),
     ["https://www.example.test/learn", "https://example.test/other"],
   );
+});
+
+test("web pagination uses the same URL keys across native and fallback pages", async () => {
+  const pages = [
+    [{ url: "https://www.example.test/learn" }],
+    [
+      { url: "https://example.test/learn/?utm_source=fallback" },
+      { url: "https://example.test/other" },
+    ],
+  ];
+  const consume = (state) =>
+    consumeSearxResultPage({
+      state,
+      fetchPage: async (page) => ({ results: pages[page - 1] }),
+      resultKey: normalizeUrlKey,
+      maxUpstreamPages: 2,
+      resultsPerPage: 1,
+    });
+  const first = await consume(createSearxPaginationState());
+  const next = await consume(first.state);
+  assert.equal(next.results[0].url, "https://example.test/other");
+  assert.equal(next.hasMore, false);
+});
+
+test("an entirely unusable upstream response does not trigger a fetch loop", async () => {
+  const pages = [];
+  const result = await consumeSearxResultPage({
+    state: createSearxPaginationState(),
+    fetchPage: async (page) => {
+      pages.push(page);
+      return { results: [null, {}] };
+    },
+    maxUpstreamPages: 12,
+    resultsPerPage: 10,
+  });
+  assert.deepEqual(pages, [1]);
+  assert.equal(result.hasMore, false);
+});
+
+test("malformed and unusable results never displace working links", async () => {
+  const page = await consumeSearxResultPage({
+    fetchPage: async () => ({
+      results: [
+        null,
+        [],
+        { title: "No URL" },
+        { url: "file:///missing" },
+        { img_src: "https://image.test/1" },
+        ...createResults(2, 2),
+      ],
+      exhausted: true,
+    }),
+    maxUpstreamPages: 2,
+    resultsPerPage: 2,
+    state: createSearxPaginationState(),
+  });
+  assert.equal(page.results[0].img_src, "https://image.test/1");
+  assert.equal(page.results[1].url, "https://example.test/2");
+  assert.equal(page.state.seenResultCount, 3);
+  assert.deepEqual(resultNumbers(page.state.bufferedResults), [3]);
 });

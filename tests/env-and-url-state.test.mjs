@@ -20,8 +20,61 @@ registerHooks({
 const { getSearxngBaseUrl, readIntegerEnv } = await import(
   "../src/server/env.ts"
 );
-const { applySearchPreferenceDefaults, normalizeSearchTimeRange } =
-  await import("../src/features/search/lib/url-state.ts");
+const {
+  applySearchPreferenceDefaults,
+  createSearchPageParams,
+  getSearchPageState,
+  normalizeSearchTimeRange,
+} = await import("../src/features/search/lib/url-state.ts");
+const { parseSearchRequest } = await import(
+  "../src/features/search/server/schema.ts"
+);
+const { createDefaultPreferences } = await import(
+  "../src/features/settings/lib/preferences.ts"
+);
+
+test("the displayed query, filters and API agree on the first repeated value", () => {
+  const params = new URLSearchParams(
+    "q=first&q=second&tab=news&tab=images&safeSearch=2&safeSearch=0&language=de&language=en&page=2&page=5&cursor=stale",
+  );
+  const route = getSearchPageState(params, createDefaultPreferences());
+  const request = parseSearchRequest(params);
+  assert.equal(request.q, "first");
+  assert.equal(route.currentQuery, request.q);
+  assert.equal(route.currentTab, request.tab);
+  assert.equal(route.currentSafeSearch, request.safeSearch);
+  assert.equal(route.currentLanguage, request.language);
+  assert.equal(route.requestedPage, request.page);
+  assert.doesNotMatch(route.queryStringWithoutPage, /page=|cursor=/u);
+  assert.equal(params.get("cursor"), "stale");
+});
+
+test("search pages share cached results within a locale but use distinct request keys", () => {
+  const preferences = createDefaultPreferences();
+  const page = (n) =>
+    getSearchPageState(new URLSearchParams(`q=rust&page=${n}`), preferences);
+  const first = page(1);
+  assert.equal(first.searchCacheKey, page(2).searchCacheKey);
+  assert.notEqual(first.requestKey, page(2).requestKey);
+  preferences.settings.uiLanguage = "de";
+  assert.notEqual(first.searchCacheKey, page(1).searchCacheKey);
+});
+
+test("only the cursor returned for the requested page can be reused", () => {
+  const query = "q=rust&safeSearch=2&page=9&cursor=old";
+  assert.equal(
+    createSearchPageParams(query, 1, "old").toString(),
+    "q=rust&safeSearch=2",
+  );
+  assert.equal(
+    createSearchPageParams(query, 2).toString(),
+    "q=rust&safeSearch=2&page=2",
+  );
+  assert.equal(
+    createSearchPageParams(query, 2, "next").toString(),
+    "q=rust&safeSearch=2&page=2&cursor=next",
+  );
+});
 
 function withEnv(name, value, run) {
   const previous = process.env[name];

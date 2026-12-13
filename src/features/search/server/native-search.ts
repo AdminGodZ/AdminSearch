@@ -1,9 +1,14 @@
 import "server-only";
 
 import type { SearchRequest, SearxResponse } from "@/features/search/types";
-import { getMetaSearch, isEngineId } from "@/server/engines";
+import { imageEngineNames } from "@/features/settings/lib/preferences";
+import {
+  getImageSearch,
+  getMetaSearch,
+  isEngineId,
+  type MergedResult,
+} from "@/server/engines";
 import type { EngineId, EngineQuery } from "@/server/engines/types";
-import { normalizeUrlKey } from "@/server/engines/url";
 
 export type WebSearchBackend = "native" | "searxng";
 
@@ -23,14 +28,22 @@ export function isSearxngFallbackEnabled() {
 }
 
 /**
- * The native engines to use for a request, or an empty list when the
- * request should go to SearXNG (other tabs, native backend disabled, or the
- * user's engine selection contains none of the native engines).
+ * Map the settings IDs onto the registry for this tab. An empty image
+ * selection stays empty, regardless of the configured web backend.
  */
 export function getNativeEnginesForRequest(
   request: SearchRequest,
   enabledEngines: string[] | undefined,
 ): EngineId[] {
+  if (request.tab === "images") {
+    return getImageSearch()
+      .engineIds.filter(
+        (id) =>
+          !enabledEngines || enabledEngines.includes(imageEngineNames[id]),
+      )
+      .sort();
+  }
+
   if (request.tab !== "all" || getWebSearchBackend() !== "native") {
     return [];
   }
@@ -61,26 +74,60 @@ function toEngineQuery(request: SearchRequest, page: number): EngineQuery {
   };
 }
 
-export type NativeWebPage = {
+export type NativePage = {
   payload: SearxResponse;
   allFailed: boolean;
 };
+
+function toRawResult(item: MergedResult) {
+  const engines = item.imageUrl
+    ? item.engines.map((id) => imageEngineNames[id])
+    : item.engines;
+  return {
+    url: item.url,
+    title: item.title,
+    content: item.snippet ?? "",
+    engine: engines[0],
+    engines,
+    category: item.imageUrl ? "images" : "general",
+    ...(item.imageUrl
+      ? {
+          img_src: item.imageUrl,
+          thumbnail_src: item.thumbnailUrl,
+          resolution: item.resolution,
+          source: new URL(item.url).hostname,
+        }
+      : {}),
+    ...(item.publishedAt ? { publishedDate: item.publishedAt } : {}),
+  };
+}
 
 /**
  * Runs one upstream page through the native engines and returns it in
  * SearXNG's JSON shape, so pagination, transform and the UI stay unchanged.
  */
-export async function fetchNativeWebPage(
+export async function fetchNativePage(
   request: SearchRequest,
   page: number,
   engines: EngineId[],
   {
+    onFirstResults,
     onUpstreamRequest,
     signal,
-  }: { onUpstreamRequest?: () => void; signal?: AbortSignal } = {},
-): Promise<NativeWebPage> {
-  const result = await getMetaSearch().search(toEngineQuery(request, page), {
+  }: {
+    onFirstResults?: (payload: SearxResponse) => void;
+    onUpstreamRequest?: () => void;
+    signal?: AbortSignal;
+  } = {},
+): Promise<NativePage> {
+  const images = request.tab === "images";
+  const registry = images ? getImageSearch() : getMetaSearch();
+  const result = await registry.search(toEngineQuery(request, page), {
     engines,
+    onFirstResults:
+      onFirstResults && page === 1
+        ? (results) => onFirstResults({ results: results.map(toRawResult) })
+        : undefined,
     signal,
   });
 
@@ -94,24 +141,16 @@ export async function fetchNativeWebPage(
       query: request.q,
       // No engine has another page: stop paginating after these results.
       exhausted: !result.allFailed && !result.hasMore,
-      results: result.results.map((item) => ({
-        url: item.url,
-        // Pagination deduplicates across upstream pages with the same
-        // normalized key the merge uses within a page.
-        dedupe_key: normalizeUrlKey(item.url) ?? item.url,
-        title: item.title,
-        content: item.snippet ?? "",
-        engine: item.engines[0],
-        engines: item.engines,
-        category: "general",
-        ...(item.publishedAt ? { publishedDate: item.publishedAt } : {}),
-      })),
+      results: result.results.map(toRawResult),
       suggestions: result.suggestions,
       answers: [],
       infoboxes: [],
       unresponsive_engines: result.engines
         .filter((run) => run.status !== "ok")
-        .map((run) => [run.engine, run.reason ?? run.status]),
+        .map((run) => [
+          images ? imageEngineNames[run.engine] : run.engine,
+          run.reason ?? run.status,
+        ]),
     },
   };
 }

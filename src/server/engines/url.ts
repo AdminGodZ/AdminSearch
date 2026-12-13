@@ -92,8 +92,8 @@ export function normalizeUrlKey(input: string): string | undefined {
     .toLowerCase()
     .replace(/\.$/u, "")
     .replace(/^(www\d?|m|amp)\./u, "");
-  const port =
-    url.port && url.port !== "80" && url.port !== "443" ? `:${url.port}` : "";
+  // URL already strips the default port for the input scheme.
+  const port = url.port ? `:${url.port}` : "";
 
   const params = [...url.searchParams.entries()]
     .filter(([name]) => !isTrackingParam(name))
@@ -112,15 +112,7 @@ export function normalizeUrlKey(input: string): string | undefined {
     // Keep the encoded form when it is not valid percent-encoding.
   }
 
-  pathname = pathname.replace(/\/+$/u, "") || "";
+  pathname = pathname.replace(/\/+$/u, "");
 
   return `${host}${port}${pathname}${search}`;
-}
-
-export function getHostname(input: string): string | undefined {
-  try {
-    return new URL(input).hostname.toLowerCase();
-  } catch {
-    return undefined;
-  }
 }

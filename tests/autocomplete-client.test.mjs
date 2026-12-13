@@ -183,6 +183,29 @@ test("invalid autocomplete lengths do not reach the API", async () => {
   assert.equal(requestCount, 0);
 });
 
+test("a canceled response cannot overwrite fresh suggestions for the same query", async () => {
+  const pending = [];
+  const client = createTestAutocompleteClient({
+    fetcher: () => new Promise((resolve) => pending.push(resolve)),
+  });
+  const controller = new AbortController();
+  const first = client.requestSuggestions("rust", controller.signal);
+  controller.abort();
+  await assert.rejects(first, { name: "AbortError" });
+
+  const second = client.requestSuggestions("rust");
+  pending[1](
+    Response.json({ suggestions: [" rust lang ", "rust lang", "rust book"] }),
+  );
+  assert.deepEqual(await second, ["rust lang", "rust book"]);
+  pending[0](Response.json({ suggestions: ["stale"] }));
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(client.getCachedSuggestions("rust"), [
+    "rust lang",
+    "rust book",
+  ]);
+});
+
 test("an already-canceled autocomplete consumer does not start a request", async () => {
   let requestCount = 0;
   const client = createTestAutocompleteClient({

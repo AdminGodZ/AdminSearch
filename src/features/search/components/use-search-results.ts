@@ -1,0 +1,344 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { SEARCH_MAX_PAGE } from "@/features/search/lib/limits";
+import { mergeSearchResponses } from "@/features/search/lib/response";
+import {
+  readSearchCache,
+  writeSearchCache,
+} from "@/features/search/lib/search-result-cache";
+import {
+  createSearchPageParams,
+  type SearchPageState,
+} from "@/features/search/lib/url-state";
+import type { SearchResponse, SearchTab } from "@/features/search/types";
+import type { SearchInterfacePreferences } from "@/features/settings/lib/preferences";
+
+type SearchState =
+  | { status: "idle" }
+  | { status: "loading"; previous?: SearchResponse }
+  | { status: "success"; data: SearchResponse }
+  | { status: "error"; message: string; previous?: SearchResponse }
+  | { status: "load-more-error"; message: string; previous: SearchResponse };
+
+async function fetchSearchPageData(
+  paramsString: string,
+  page: number,
+  signal: AbortSignal,
+  fallbackMessage: string,
+  cursor?: string,
+) {
+  const params = createSearchPageParams(paramsString, page, cursor);
+
+  // Success and error bodies are consumed only inside explicit response.ok branches.
+  // react-doctor-disable-next-line no-fetch-response-used-without-status-check
+  const response = await fetch(`/api/search?${params.toString()}`, {
+    signal,
+    cache: "no-store",
+  });
+
+  if (response.ok) {
+    return (await response.json()) as SearchResponse;
+  }
+
+  const errorPayload: unknown = await response.json().catch(() => undefined);
+  const message =
+    errorPayload &&
+    typeof errorPayload === "object" &&
+    "message" in errorPayload &&
+    typeof errorPayload.message === "string"
+      ? errorPayload.message
+      : fallbackMessage;
+
+  throw new Error(message);
+}
+
+function searchDataMatchesCurrentView(
+  data: SearchResponse,
+  tab: SearchTab,
+  query: string,
+) {
+  return data.tab === tab && data.query.trim() === query;
+}
+
+/** Results that can stay on screen while a new request loads or fails. */
+function getRetainedData(state: SearchState, tab: SearchTab, query: string) {
+  const data =
+    state.status === "success"
+      ? state.data
+      : state.status === "idle"
+        ? undefined
+        : state.previous;
+
+  return data && searchDataMatchesCurrentView(data, tab, query)
+    ? data
+    : undefined;
+}
+
+type UseSearchResultsOptions = {
+  route: SearchPageState;
+  resultReuseMode: SearchInterfacePreferences["resultReuseMode"];
+  infiniteScroll: boolean;
+  requestFailedMessage: string;
+  initialData?: SearchResponse;
+  initialError?: string;
+  initialRequestKey?: string;
+};
+
+export function useSearchResults({
+  route,
+  resultReuseMode,
+  infiniteScroll,
+  requestFailedMessage,
+  initialData,
+  initialError,
+  initialRequestKey,
+}: UseSearchResultsOptions) {
+  const {
+    currentQuery,
+    currentTab,
+    queryStringWithoutPage,
+    requestedPage,
+    requestKey,
+    searchCacheKey,
+  } = route;
+  const hasMatchingInitialResult = initialRequestKey === requestKey;
+  const [state, setState] = useState<SearchState>(() => {
+    if (!currentQuery) {
+      return { status: "idle" };
+    }
+
+    if (hasMatchingInitialResult && initialData) {
+      return { status: "success", data: initialData };
+    }
+
+    if (hasMatchingInitialResult && initialError) {
+      return { status: "error", message: initialError };
+    }
+
+    return { status: "loading" };
+  });
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const infiniteScrollSentinelRef = useRef<HTMLDivElement>(null);
+  const loadMoreControllerRef = useRef<AbortController | null>(null);
+
+  // URL-driven searches use an abortable request and the user-selected cache policy.
+  // react-doctor-disable-next-line no-fetch-in-effect, react-doctor/no-set-state-after-await-in-effect
+  useEffect(() => {
+    // A refresh can replace the first page without changing the query.
+    if (loadMoreControllerRef.current) {
+      loadMoreControllerRef.current.abort();
+      loadMoreControllerRef.current = null;
+      setIsLoadingMore(false);
+    }
+
+    if (!currentQuery) {
+      setState({ status: "idle" });
+      return;
+    }
+
+    if (
+      initialRequestKey === requestKey &&
+      initialData &&
+      searchDataMatchesCurrentView(initialData, currentTab, currentQuery)
+    ) {
+      writeSearchCache(resultReuseMode, searchCacheKey, initialData);
+      setState((previous) =>
+        previous.status === "success" && previous.data === initialData
+          ? previous
+          : { status: "success", data: initialData },
+      );
+      return;
+    }
+
+    const cachedData = readSearchCache(
+      resultReuseMode,
+      searchCacheKey,
+      requestedPage,
+    );
+    if (
+      cachedData &&
+      searchDataMatchesCurrentView(cachedData, currentTab, currentQuery)
+    ) {
+      setState({ status: "success", data: cachedData });
+      return;
+    }
+
+    if (initialRequestKey === requestKey && initialError) {
+      setState({ status: "error", message: initialError });
+      return;
+    }
+
+    const controller = new AbortController();
+    setState((previous) => ({
+      status: "loading",
+      previous: getRetainedData(previous, currentTab, currentQuery),
+    }));
+
+    void (async () => {
+      try {
+        let aggregated: SearchResponse | null = null;
+        let nextPageCursor: string | undefined;
+
+        for (let page = 1; page <= requestedPage; page += 1) {
+          const payload = await fetchSearchPageData(
+            queryStringWithoutPage,
+            page,
+            controller.signal,
+            requestFailedMessage,
+            nextPageCursor,
+          );
+
+          aggregated = aggregated
+            ? mergeSearchResponses(aggregated, payload)
+            : payload;
+          nextPageCursor = payload.nextPageCursor;
+
+          if (!payload.hasMore) {
+            break;
+          }
+        }
+
+        if (!aggregated) {
+          throw new Error(requestFailedMessage);
+        }
+
+        if (controller.signal.aborted) {
+          return;
+        }
+
+        writeSearchCache(resultReuseMode, searchCacheKey, aggregated);
+        setState({
+          status: "success",
+          data: aggregated,
+        });
+      } catch (error: unknown) {
+        if (controller.signal.aborted) {
+          return;
+        }
+
+        setState((previous) => ({
+          status: "error",
+          message:
+            error instanceof Error ? error.message : requestFailedMessage,
+          previous: getRetainedData(previous, currentTab, currentQuery),
+        }));
+      }
+    })();
+
+    return () => controller.abort();
+  }, [
+    currentQuery,
+    currentTab,
+    initialData,
+    initialError,
+    initialRequestKey,
+    queryStringWithoutPage,
+    requestKey,
+    requestedPage,
+    requestFailedMessage,
+    resultReuseMode,
+    searchCacheKey,
+  ]);
+
+  const activeData = getRetainedData(state, currentTab, currentQuery);
+  const canLoadMore = Boolean(
+    (state.status === "success" || state.status === "load-more-error") &&
+      activeData?.hasMore &&
+      activeData.page < SEARCH_MAX_PAGE,
+  );
+
+  const handleLoadMore = useCallback(async () => {
+    if (!activeData || !canLoadMore || loadMoreControllerRef.current) {
+      return;
+    }
+
+    const controller = new AbortController();
+    const nextPage = activeData.page + 1;
+    loadMoreControllerRef.current = controller;
+    setIsLoadingMore(true);
+
+    try {
+      const nextPayload = await fetchSearchPageData(
+        queryStringWithoutPage,
+        nextPage,
+        controller.signal,
+        requestFailedMessage,
+        activeData.nextPageCursor,
+      );
+
+      if (controller.signal.aborted) {
+        return;
+      }
+
+      const merged = mergeSearchResponses(activeData, nextPayload);
+      writeSearchCache(resultReuseMode, searchCacheKey, merged);
+      setState({ status: "success", data: merged });
+    } catch (error: unknown) {
+      if (controller.signal.aborted) {
+        return;
+      }
+
+      setState({
+        status: "load-more-error",
+        message: error instanceof Error ? error.message : requestFailedMessage,
+        previous: activeData,
+      });
+    } finally {
+      if (loadMoreControllerRef.current === controller) {
+        loadMoreControllerRef.current = null;
+        setIsLoadingMore(false);
+      }
+    }
+  }, [
+    activeData,
+    canLoadMore,
+    queryStringWithoutPage,
+    requestFailedMessage,
+    resultReuseMode,
+    searchCacheKey,
+  ]);
+
+  useEffect(() => () => loadMoreControllerRef.current?.abort(), []);
+
+  useEffect(() => {
+    const sentinel = infiniteScrollSentinelRef.current;
+    // A failed page stays available for manual retry. Re-observing a visible
+    // sentinel here would immediately retry the same failing request.
+    if (
+      !sentinel ||
+      !infiniteScroll ||
+      !canLoadMore ||
+      isLoadingMore ||
+      state.status !== "success"
+    ) {
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) {
+          void handleLoadMore();
+        }
+      },
+      { rootMargin: "900px 0px" },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [
+    canLoadMore,
+    handleLoadMore,
+    infiniteScroll,
+    isLoadingMore,
+    state.status,
+  ]);
+
+  return {
+    activeData,
+    canLoadMore,
+    handleLoadMore,
+    infiniteScrollSentinelRef,
+    isLoadingMore,
+    state,
+  };
+}

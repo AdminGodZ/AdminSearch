@@ -9,6 +9,7 @@
 import type { Impit } from "impit";
 import { CookieJar } from "tough-cookie";
 
+import { discardBody, readLimitedBody } from "../response-body.ts";
 import type {
   EngineHttpRequest,
   EngineHttpResponse,
@@ -27,7 +28,9 @@ type EngineClient = {
   jar: CookieJar;
 };
 
-const clients = new Map<EngineId, Promise<EngineClient>>();
+// A block on an image endpoint must not discard the web session.
+type ClientKey = EngineId | `images:${EngineId}`;
+const clients = new Map<ClientKey, Promise<EngineClient>>();
 
 async function createClient(): Promise<EngineClient> {
   // Imported lazily so parser tests and type-only users never load the
@@ -44,7 +47,7 @@ async function createClient(): Promise<EngineClient> {
   return { impit, jar };
 }
 
-function getClient(engine: EngineId) {
+function getClient(engine: ClientKey) {
   let client = clients.get(engine);
 
   if (!client) {
@@ -57,7 +60,7 @@ function getClient(engine: EngineId) {
 }
 
 /** Drops an engine's cookies and connections, for example after a block. */
-export function resetEngineClient(engine: EngineId) {
+export function resetEngineClient(engine: ClientKey) {
   clients.delete(engine);
 }
 
@@ -79,7 +82,7 @@ function serializeCookies(cookies: Record<string, string> | undefined) {
 }
 
 export async function engineFetch(
-  engine: EngineId,
+  engine: ClientKey,
   request: EngineHttpRequest,
   options: EngineFetchOptions = {},
 ): Promise<EngineHttpResponse> {
@@ -205,54 +208,6 @@ export function resolveRedirect(current: string, location: string) {
   }
 
   return siteOf(to.hostname) === siteOf(from.hostname) ? to.href : undefined;
-}
-
-export class ResponseTooLargeError extends Error {
-  constructor(limit: number) {
-    super(`upstream response larger than ${limit} bytes`);
-    this.name = "ResponseTooLargeError";
-  }
-}
-
-async function discardBody(body: ReadableStream<Uint8Array> | null) {
-  try {
-    await body?.cancel();
-  } catch {
-    // The connection is dropped either way.
-  }
-}
-
-/** Reads a body up to `limit` bytes and cancels the stream beyond that. */
-export async function readLimitedBody(
-  body: ReadableStream<Uint8Array> | null,
-  limit: number,
-): Promise<Buffer> {
-  if (!body) {
-    return Buffer.alloc(0);
-  }
-
-  const reader = body.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-
-  for (;;) {
-    const { done, value } = await reader.read();
-
-    if (done) {
-      break;
-    }
-
-    size += value.byteLength;
-
-    if (size > limit) {
-      await reader.cancel().catch(() => undefined);
-      throw new ResponseTooLargeError(limit);
-    }
-
-    chunks.push(value);
-  }
-
-  return Buffer.concat(chunks, size);
 }
 
 /**

@@ -169,17 +169,14 @@ export class EngineHealth {
     const state = this.#get(engine);
     const now = this.#now();
     state.successRate += SUCCESS_ALPHA * (0 - state.successRate);
-    state.lastError = message;
-
-    if (ticket.probe) {
-      state.probeInFlight = false;
-    }
 
     if (ticket.epoch !== state.epoch) {
       // A ban that started after this request was admitted already covers it.
       return false;
     }
 
+    state.lastError = message;
+    state.probeInFlight = false;
     state.consecutiveFailures += 1;
 
     let baseMs: number | undefined;
@@ -196,7 +193,8 @@ export class EngineHealth {
 
     const banMs = Math.min(MAX_BAN_MS, baseMs * 2 ** state.banLevel);
     // Up to 10% jitter so a restarted process does not probe in lockstep.
-    const until = now + banMs + Math.floor(Math.random() * banMs * 0.1);
+    const jitter = Math.floor(Math.random() * banMs * 0.1);
+    const until = now + Math.min(MAX_BAN_MS, banMs + jitter);
     state.bannedUntil = Math.max(state.bannedUntil, until);
     state.banLevel += 1;
     state.epoch += 1;

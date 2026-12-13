@@ -47,7 +47,7 @@ export function mergeRankedLists(
     const seenInList = new Set<string>();
 
     list.results.forEach((result, index) => {
-      const key = normalizeUrlKey(result.url);
+      const key = normalizeUrlKey(result.imageUrl ?? result.url);
 
       // An engine listing the same page twice only counts once.
       if (!key || seenInList.has(key)) {
@@ -76,7 +76,14 @@ export function mergeRankedLists(
       existing.score += contribution;
       existing.engineRanks.set(list.engine, rank);
       existing.bestRank = Math.min(existing.bestRank, rank);
-      existing.url = preferUrl(existing.url, result.url);
+      if (existing.imageUrl && result.imageUrl) {
+        existing.imageUrl = preferUrl(existing.imageUrl, result.imageUrl);
+        existing.thumbnailUrl ??= result.thumbnailUrl;
+        existing.resolution ??= result.resolution;
+        if (contribution > existing.sourceWeight) existing.url = result.url;
+      } else {
+        existing.url = preferUrl(existing.url, result.url);
+      }
       existing.publishedAt ??= result.publishedAt;
 
       // Title and snippet come from the engine that ranked the page highest;

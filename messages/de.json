@@ -1,6 +1,6 @@
 {
   "Metadata": {
-    "description": "Eine öffentliche Suchoberfläche mit einem privaten SearXNG-Backend.",
+    "description": "Selbst gehostete Web-, Bilder-, Video- und Nachrichtensuche mit AdminSearch und SearXNG.",
     "searchTitle": "Suche",
     "settingsTitle": "Einstellungen",
     "privacyTitle": "Datenschutz"
@@ -61,7 +61,7 @@
   },
   "Footer": {
     "copyright": "© 2026 AdminSearch",
-    "tagline": "Selbst gehostete Metasuche mit SearXNG.",
+    "tagline": "Selbst gehostete Metasuche.",
     "sourceCode": "Quellcode",
     "sourceCodeAria": "Quellcode (öffnet einen neuen Tab)",
     "privacy": "Datenschutz"
@@ -76,10 +76,6 @@
   },
   "Home": {
     "searchPlaceholder": "AdminSearch durchsuchen"
-  },
-  "SearchForm": {
-    "defaultPlaceholder": "Web durchsuchen oder zur Bildersuche wechseln…",
-    "submit": "Suchen"
   },
   "SearchInput": {
     "label": "Suchanfrage",
@@ -122,6 +118,7 @@
       "news": "Nachrichtenergebnisse"
     },
     "showing": "{count, number} {type} werden angezeigt",
+    "loadingMoreSources": "Weitere Quellen werden durchsucht…",
     "showingWithDuration": "{count, number} {type} werden angezeigt ({duration}s)",
     "providersUnavailableStatus": "Suche konnte nicht abgeschlossen werden",
     "providersUnavailableStatusWithDuration": "Suche konnte nicht abgeschlossen werden ({duration}s)",
@@ -154,7 +151,8 @@
     "imageMetadata": "Details",
     "untitledImage": "Bild ohne Titel",
     "untitledResult": "Ergebnis ohne Titel",
-    "instantAnswer": "Sofortantwort {number}"
+    "instantAnswer": "Sofortantwort {number}",
+    "retry": "Erneut versuchen"
   },
   "Settings": {
     "title": "Einstellungen",
@@ -259,7 +257,7 @@
     },
     "privacy": {
       "imageProxyLabel": "Bild-Proxy",
-      "imageProxyDescription": "Externe Ergebnisbilder über das Backend laden statt direkt von den Ursprungsseiten.",
+      "imageProxyDescription": "Fordere Bilder für SearXNG-Ergebnisse über den Proxy an. Die integrierte Bildersuche lädt Vorschaubilder und Bilder direkt.",
       "trackerCleanerLabel": "Tracking-Parameter entfernen",
       "trackerCleanerDescription": "Bekannte Tracking-Parameter aus ausgehenden Ergebnis-URLs entfernen.",
       "doiRewriteLabel": "Open-Access-DOI umschreiben",
@@ -269,7 +267,7 @@
     },
     "engines": {
       "title": "Suchmaschinen",
-      "description": "Wähle die Suchmaschinen für jede Kategorie aus. Grundlage sind die in deiner SearXNG-Konfiguration aktivierten Suchmaschinen.",
+      "description": "Web- und Bildersuche nutzen DuckDuckGo, Brave, Startpage und Mojeek. Wähle die Anbieter für jeden Tab einzeln aus. SearXNG übernimmt Videos, Nachrichten und weitere Websuchmaschinen.",
       "filterPlaceholder": "Suchmaschinen filtern…",
       "categoriesAria": "Suchmaschinenkategorien"
     },
@@ -297,20 +295,20 @@
   },
   "Privacy": {
     "title": "Datenschutz",
-    "intro": "AdminSearch wurde entwickelt, um die Datenerfassung zu minimieren und Suchanfragen über ein privates SearXNG-Backend bereitzustellen.",
+    "intro": "AdminSearch erfordert kein Benutzerkonto und verwendet weder clientseitige Analysen noch Werbetracker.",
     "searchRequestsTitle": "Suchanfragen",
-    "searchRequestsBody": "Suchbegriffe und Eingaben für Suchvorschläge werden an den AdminSearch-Server und anschließend an dessen privaten SearXNG-Dienst gesendet. SearXNG fragt die ausgewählten externen Suchanbieter ab und gibt deren Ergebnisse zurück. AdminSearch benötigt kein Benutzerkonto und enthält weder clientseitige Analysen noch Werbetracker.",
+    "searchRequestsBody": "Dein Browser sendet Suchbegriffe an AdminSearch. Der Server fragt die ausgewählten Bildsuchmaschinen direkt ab. Das gilt standardmäßig auch für die Websuche. Der private SearXNG-Dienst übernimmt Suchvorschläge sowie die Video- und Nachrichtensuche. Er kann auch die Websuche übernehmen, wenn keine integrierte Websuchmaschine ausgewählt ist, alle ausfallen oder der Betreiber SearXNG für die Websuche konfiguriert hat. Für wiederholte Anfragen speichert AdminSearch Web- und Bildersuchen samt Ergebnissen vorübergehend im Arbeitsspeicher.",
     "browserStorageTitle": "Browserspeicher",
     "browserStorageBody": "Einstellungen werden bis zu einem Jahr in einem Erstanbieter-Cookie gespeichert oder nur für die aktuelle Sitzung, wenn dauerhafter Speicher deaktiviert ist. Sprache und Speichermodus verwenden lokalen oder Sitzungsspeicher. Wenn die Wiederverwendung von Ergebnissen aktiviert ist, können aktuelle Suchergebnisse bis zu 30 Minuten im Sitzungsspeicher verbleiben. Das Cookie wird nur an AdminSearch gesendet; lokaler und Sitzungsspeicher bleiben auf deinem Gerät. Alle diese Daten können über die Websitedaten-Einstellungen deines Browsers entfernt werden.",
     "rateLimitingTitle": "Anfragenbegrenzung",
     "rateLimitingBody": "Der Server kann deine IP-Adresse als Teil eines temporären Redis-/Valkey-Schlüssels zur Anfragenbegrenzung verwenden. Der Schlüssel läuft nach dem konfigurierten Zeitfenster ab, standardmäßig nach einer Minute. AdminSearch führt weder eine separate Kontodatenbank noch einen serverseitigen Suchverlauf.",
     "externalContentTitle": "Externe Inhalte",
-    "externalContentBody": "Favicons werden vom AdminSearch-Server über Google, DuckDuckGo, Kagi oder Yandex abgerufen. Ergebnisvorschaubilder werden von ihrer Quelle geladen. Optionale Videovorschauen können deinen Browser mit Anbietern wie YouTube, Vimeo, Dailymotion oder Odysee verbinden. Favicons und Vorschaubilder können in den Einstellungen deaktiviert werden.",
+    "externalContentBody": "Der AdminSearch-Server ruft Favicons von Google, DuckDuckGo, Kagi oder Yandex ab. Dein Browser kann Bilder und Vorschaubilder direkt von der jeweiligen Quelle laden. Wenn du ein Ergebnis öffnest, gelangst du zur verlinkten Website.",
     "hostingTitle": "Hosting",
     "hostingBody": "Die betreute Bereitstellung wird bei Railway in Amsterdam gehostet. Railway verarbeitet die für den Betrieb erforderlichen Netzwerk- und technischen Anfragedaten. Infrastrukturprotokolle können Anfrage-Metadaten enthalten. Selbst gehostete AdminSearch-Instanzen können andere Anbieter sowie andere Protokollierungs- und Aufbewahrungseinstellungen verwenden.",
     "sourceTitle": "Quellcode und Fragen",
     "sourceBody": "AdminSearch ist quelloffen. Du kannst den Code einsehen oder den Maintainer über das <link>GitHub-Repository</link> kontaktieren.",
-    "lastUpdated": "Letzte Aktualisierung: 14. August 2026"
+    "lastUpdated": "Zuletzt aktualisiert am 13. Dezember 2026"
   },
   "ApiErrors": {
     "tooManySearchRequests": "Zu viele Suchanfragen. Bitte versuche es in Kürze erneut.",

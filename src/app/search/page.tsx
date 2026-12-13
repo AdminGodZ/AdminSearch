@@ -7,16 +7,9 @@ import { ScopedIntlClientProvider } from "@/components/providers/scoped-intl-cli
 import { Footer } from "@/components/site/footer";
 import { SearchPageClient } from "@/features/search/components/search-page-client";
 import { SearchPageFallback } from "@/features/search/components/search-page-fallback";
-import {
-  createSearchRequestKey,
-  createSearchRuntimeKey,
-} from "@/features/search/lib/request-key";
-import {
-  applySearchPreferenceDefaults,
-  normalizeSearchPage,
-} from "@/features/search/lib/url-state";
+import { getSearchPageState } from "@/features/search/lib/url-state";
 import { loadInitialSearch } from "@/features/search/server/initial-search";
-import { getSearchPreferenceDefaults } from "@/features/settings/lib/preferences";
+import type { SearchPreview } from "@/features/search/types";
 import { getPersistedPreferences } from "@/features/settings/server/preferences";
 import {
   pickClientMessages,
@@ -61,21 +54,17 @@ async function SearchPageContent({ searchParams }: SearchPageProps) {
       getMessages(),
       getPersistedPreferences(),
     ]);
-  const defaults = getSearchPreferenceDefaults(preferences.settings);
-  const effectiveParams = applySearchPreferenceDefaults(
-    toUrlSearchParams(resolvedSearchParams),
-    defaults,
-  );
-  const currentQuery = effectiveParams.get("q")?.trim() ?? "";
-  const requestedPage = normalizeSearchPage(effectiveParams.get("page"));
-  const paramsWithoutPage = new URLSearchParams(effectiveParams);
-  paramsWithoutPage.delete("page");
-  const queryStringWithoutPage = paramsWithoutPage.toString();
-  const requestKey = createSearchRequestKey(
-    queryStringWithoutPage,
+  const {
+    currentQuery,
+    currentTab,
     requestedPage,
-    createSearchRuntimeKey(preferences),
-  );
+    queryStringWithoutPage,
+    requestKey,
+  } = getSearchPageState(toUrlSearchParams(resolvedSearchParams), preferences);
+  const preview =
+    currentQuery && currentTab === "all"
+      ? Promise.withResolvers<SearchPreview | null>()
+      : undefined;
   const initialSearchPromise = currentQuery
     ? loadInitialSearch({
         queryStringWithoutPage,
@@ -83,7 +72,10 @@ async function SearchPageContent({ searchParams }: SearchPageProps) {
         requestHeaders,
         preferences,
         requestKey,
-      })
+        onFirstResults: preview
+          ? (results) => preview.resolve({ requestKey, results })
+          : undefined,
+      }).finally(() => preview?.resolve(null))
     : undefined;
 
   return (
@@ -96,6 +88,7 @@ async function SearchPageContent({ searchParams }: SearchPageProps) {
       <Suspense fallback={<SearchPageFallback />}>
         <SearchPageClient
           initialPreferences={preferences}
+          previewPromise={preview?.promise}
           initialSearchPromise={initialSearchPromise}
         />
       </Suspense>

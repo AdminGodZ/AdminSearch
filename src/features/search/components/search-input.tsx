@@ -15,7 +15,6 @@ type SearchInputProps = {
   defaultValue: string;
   placeholder: string;
   size?: "hero" | "compact";
-  className?: string;
   pending?: boolean;
 };
 
@@ -28,7 +27,6 @@ export function SearchInput({
   defaultValue,
   placeholder,
   size = "compact",
-  className,
   pending = false,
 }: SearchInputProps) {
   const t = useTranslations("SearchInput");
@@ -168,13 +166,13 @@ export function SearchInput({
         className={cn(
           "rounded-full border-transparent bg-[var(--control-bg)] pr-12 pl-12 text-foreground shadow-none [transition-property:border-color,box-shadow,color,background-color] focus-visible:border-transparent focus-visible:ring-0 dark:text-white dark:placeholder:text-white/60",
           inputSizeClasses[size],
-          className,
           isSuggestionsOpen
             ? "rounded-b-none rounded-t-[1.75rem] border-b border-b-[var(--surface-separator)] [background-image:linear-gradient(var(--control-active),var(--control-active))]"
             : "active:bg-[var(--control-hover)] focus:bg-[var(--control-active)] focus-visible:bg-[var(--control-active)]",
         )}
         autoComplete="off"
         spellCheck={false}
+        role="combobox"
         aria-autocomplete="list"
         aria-expanded={isSuggestionsOpen}
         aria-controls={isSuggestionsOpen ? suggestionsId : undefined}
@@ -192,6 +190,7 @@ export function SearchInput({
             onClick={() => {
               setValue("");
               clearSuggestions();
+              inputRef.current?.focus();
             }}
             className="absolute top-1/2 right-3 z-10 inline-flex size-9 cursor-pointer items-center justify-center -translate-y-1/2 rounded-full text-muted-foreground transition-colors hover:bg-black/6 hover:text-foreground dark:text-white dark:hover:bg-white/8"
             aria-label={t("clear")}

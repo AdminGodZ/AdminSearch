@@ -12,7 +12,7 @@
 
 <p align="center">
   <b>Search like you own the place.</b><br>
-  <sub>A self-hosted search frontend built with Next.js and backed by your own private SearXNG instance. No accounts, no tracking, no analytics.</sub>
+  <sub>Self-hosted metasearch built with Next.js, native web and image search engines and a private SearXNG instance. No accounts, no tracking, no analytics.</sub>
 </p>
 
 <p align="center">
@@ -57,9 +57,9 @@ That starts AdminSearch, SearXNG, Valkey and Caddy. Open the URL you set in
     <th align="left" width="33%">Interface</th>
   </tr>
   <tr valign="top">
-    <td>Web, image, video and news results with configurable engines, language and result behavior, served from your own SearXNG instance.</td>
+    <td>Native web and image search and SearXNG-powered videos and news with configurable engines, language and result behavior.</td>
     <td>Every query is proxied server-side. No user accounts, tracking profiles or client-side analytics, plus an optional outgoing proxy pool for SearXNG.</td>
-    <td>English and German localization. Light, dark and system appearance with <a href="THEMES.md">named color themes</a>.</td>
+    <td>English and German localization. Light, dark and system appearance with <a href="THEMES.md">named color themes</a>. Vercel is the default palette.</td>
   </tr>
   <tr>
     <th align="left">Self-hosting</th>
@@ -164,10 +164,24 @@ store keeps single-instance development working.
 <summary>Native engines</summary>
 <br>
 
-Web results come from AdminSearch's own scrapers in `src/server/engines`:
-DuckDuckGo, Brave, Startpage and Mojeek. Images, videos and news still go
-through SearXNG, and SearXNG answers a web page only when every native engine
-fails (`WEB_SEARCH_FALLBACK=none` turns that off).
+Web and image search use AdminSearch's own DuckDuckGo, Brave, Startpage
+and Mojeek adapters in `src/server/engines`. SearXNG handles autocomplete,
+videos and news. It also handles web searches when only SearXNG
+engines are selected or when `WEB_SEARCH_BACKEND=searxng` is set. If all
+selected native engines fail, SearXNG can answer that page as a fallback.
+Set `WEB_SEARCH_FALLBACK=none` to disable that fallback.
+
+The Images tab always uses the native image adapters. It never queries
+SearXNG, even if web search uses SearXNG or all image providers are
+unavailable. The four image providers have their own selections, sessions,
+health and cache. Older selections containing retired image engines migrate
+to all four native providers. A supported subset or an empty selection stays
+as saved.
+
+Web searches show a provisional batch from the first responding engine while
+the others finish. The final ranking can change the order. Only the complete
+merged response goes into the result cache and supplies a pagination cursor.
+The JSON API continues to return a single completed response.
 
 - Every engine request goes through [`impit`](https://github.com/apify/impit),
   which reproduces a real Chrome TLS and HTTP/2 fingerprint, with one fixed
@@ -180,7 +194,7 @@ fails (`WEB_SEARCH_FALLBACK=none` turns that off).
 - Each engine has a latency and success score, a token bucket, and a circuit
   breaker: a challenge page suspends the engine with exponential backoff and
   then lets a single probe through.
-- Result selectors live in `src/server/engines/config/<engine>.json`. To fix a
+- Web result selectors live in `src/server/engines/config/<engine>.json`. To fix a
   broken engine on a running instance, put a corrected `<engine>.json` into
   `ENGINE_SELECTORS_DIR`; it is validated (including every CSS selector) and
   reloaded on change, and an invalid file keeps the last good config. With
@@ -190,7 +204,12 @@ fails (`WEB_SEARCH_FALLBACK=none` turns that off).
 
 Engine notes:
 
-- Brave cloaks result links behind encrypted redirects, so AdminSearch
+- Image results are deduplicated by the image URL, so multiple photos from
+  one article remain available. Brave supplies up to 60 images in one batch
+  and Mojeek supplies its first batch. Startpage and DuckDuckGo can fetch
+  further pages. Filters depend on provider support. The image grid requests
+  thumbnails first and loads the larger asset in the preview when available.
+- Brave cloaks web result links behind encrypted redirects, so AdminSearch
   resolves the top five results of each page with one extra request each.
 - Startpage (Anubis) and Mojeek (ALTCHA) sit behind automated
   proof-of-work checks. AdminSearch solves those in small chunks without
@@ -203,6 +222,7 @@ Run a query against the engines directly:
 npm run engines -- "rust borrow checker"
 npm run engines -- "käsespätzle" --engines duckduckgo,mojeek --lang de --page 2
 npm run engines -- "rust" --json
+npm run engines -- "fable 5.2" --images --limit 5
 ```
 
 Engines are meant for personal, low-volume use from a residential
@@ -296,8 +316,8 @@ is required.
 ## Privacy
 
 Browser search requests go through AdminSearch, which queries the search
-engines itself (and the configured private SearXNG backend for images, videos
-and news). AdminSearch does not require user accounts, tracking profiles,
+engines itself (and the configured private SearXNG backend for videos, news
+and autocomplete). AdminSearch does not require user accounts, tracking profiles,
 or client-side analytics.
 
 <br>

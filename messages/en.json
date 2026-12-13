@@ -1,6 +1,6 @@
 {
   "Metadata": {
-    "description": "A custom public search frontend powered by a private SearXNG backend.",
+    "description": "Self-hosted web, image, video and news search with AdminSearch and SearXNG.",
     "searchTitle": "Search",
     "settingsTitle": "Settings",
     "privacyTitle": "Privacy"
@@ -61,7 +61,7 @@
   },
   "Footer": {
     "copyright": "© 2026 AdminSearch",
-    "tagline": "Self-hosted metasearch powered by SearXNG.",
+    "tagline": "Self-hosted metasearch.",
     "sourceCode": "Source code",
     "sourceCodeAria": "Source code (opens in a new tab)",
     "privacy": "Privacy"
@@ -76,10 +76,6 @@
   },
   "Home": {
     "searchPlaceholder": "Search AdminSearch"
-  },
-  "SearchForm": {
-    "defaultPlaceholder": "Search the web or switch to images…",
-    "submit": "Search"
   },
   "SearchInput": {
     "label": "Search query",
@@ -122,6 +118,7 @@
       "news": "news results"
     },
     "showing": "Showing {count, number} {type}",
+    "loadingMoreSources": "Searching more sources…",
     "showingWithDuration": "Showing {count, number} {type} ({duration}s)",
     "providersUnavailableStatus": "Search could not be completed",
     "providersUnavailableStatusWithDuration": "Search could not be completed ({duration}s)",
@@ -154,7 +151,8 @@
     "imageMetadata": "Details",
     "untitledImage": "Untitled image",
     "untitledResult": "Untitled result",
-    "instantAnswer": "Instant answer {number}"
+    "instantAnswer": "Instant answer {number}",
+    "retry": "Retry"
   },
   "Settings": {
     "title": "Settings",
@@ -259,7 +257,7 @@
     },
     "privacy": {
       "imageProxyLabel": "Image proxy",
-      "imageProxyDescription": "Proxy remote result images through the backend instead of loading directly from origin sites.",
+      "imageProxyDescription": "Request proxied images for results from SearXNG. The native Images tab loads thumbnails and images directly.",
       "trackerCleanerLabel": "Tracker URL cleaner",
       "trackerCleanerDescription": "Strip known tracking parameters from outgoing result URLs.",
       "doiRewriteLabel": "Open Access DOI rewrite",
@@ -269,7 +267,7 @@
     },
     "engines": {
       "title": "Engines",
-      "description": "Pick which engines run for each search category. Based on the engines enabled in your SearXNG config.",
+      "description": "Web and image search use DuckDuckGo, Brave, Startpage and Mojeek. Choose providers separately for each tab. SearXNG handles videos, news and additional web engines.",
       "filterPlaceholder": "Filter engines…",
       "categoriesAria": "Engine categories"
     },
@@ -297,20 +295,20 @@
   },
   "Privacy": {
     "title": "Privacy",
-    "intro": "AdminSearch is designed to minimize data collection while providing search through a private SearXNG backend.",
+    "intro": "AdminSearch requires no account and uses no client-side analytics or advertising trackers.",
     "searchRequestsTitle": "Search requests",
-    "searchRequestsBody": "Search and autocomplete terms are sent to the AdminSearch server and then to its private SearXNG service. SearXNG contacts the selected external search providers and returns their results. AdminSearch does not require an account and does not include client-side analytics or advertising trackers.",
+    "searchRequestsBody": "Your browser sends search terms to AdminSearch. The server queries selected image providers directly and does the same for web searches by default. Its private SearXNG service handles autocomplete, videos and news. SearXNG can also handle web searches when no native web provider is selected, all fail or the operator configures it as the web backend. AdminSearch temporarily caches web and image queries and results in memory to serve repeated searches.",
     "browserStorageTitle": "Browser storage",
     "browserStorageBody": "Preferences are stored in a first-party cookie for up to one year, or for the current session if persistent storage is disabled. Language and storage choices use local or session storage. If result reuse is enabled, recent search results can be kept in session storage for up to 30 minutes. The cookie is sent only to AdminSearch; local and session storage stay on your device. All of this data can be removed through your browser's site data controls.",
     "rateLimitingTitle": "Rate limiting",
     "rateLimitingBody": "The server may use your IP address as part of a temporary Redis/Valkey rate-limit key. The key expires after the configured rate-limit window, which is one minute by default. AdminSearch does not maintain a separate account database or server-side search history.",
     "externalContentTitle": "External content",
-    "externalContentBody": "Favicons are fetched by the AdminSearch server from Google, DuckDuckGo, Kagi, or Yandex. Result thumbnails are loaded from their source, and optional video previews can connect your browser to providers such as YouTube, Vimeo, Dailymotion, or Odysee. Favicons and thumbnails can be disabled in settings.",
+    "externalContentBody": "The AdminSearch server fetches favicons from Google, DuckDuckGo, Kagi or Yandex. Your browser may load images and thumbnails directly from their sources. Opening a result takes you to the linked site.",
     "hostingTitle": "Hosting",
     "hostingBody": "The maintained deployment is hosted on Railway in Amsterdam. Railway processes the network and technical request data needed to operate the service, and infrastructure logs may include request metadata. Self-hosted AdminSearch instances may use different providers, logging, and retention settings.",
     "sourceTitle": "Source and questions",
     "sourceBody": "AdminSearch is open source. You can review the code or contact the maintainer through the <link>GitHub repository</link>.",
-    "lastUpdated": "Last updated: August 14, 2026"
+    "lastUpdated": "Last updated on December 13, 2026"
   },
   "ApiErrors": {
     "tooManySearchRequests": "Too many search requests. Please try again shortly.",

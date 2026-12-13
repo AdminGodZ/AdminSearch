@@ -113,10 +113,9 @@ export function SearchSuggestions({
                 highlightedIndex === index && "bg-[var(--suggestion-hover)]",
               )}
               onMouseEnter={() => onHighlight(index)}
-              onMouseDown={(event) => {
-                event.preventDefault();
-                onSelect(suggestion);
-              }}
+              tabIndex={-1}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => onSelect(suggestion)}
             >
               {suggestion}
             </button>

@@ -16,7 +16,6 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-
 import { useThemeTransition } from "@/components/providers/use-theme-transition";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,6 +27,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { formatEngineName } from "@/features/search/lib/result-engines";
 import {
   autocompleteProviders,
   cloneEngineState,
@@ -259,6 +259,7 @@ function EngineRows({ groupKey, filter, selected, onToggle }: EngineRowsProps) {
     <div className="divide-y divide-[var(--surface-panel-border)]">
       {engines.map((engine) => {
         const checked = selected.has(engine);
+        const label = groupKey === "images" ? formatEngineName(engine) : engine;
 
         return (
           <div
@@ -266,12 +267,14 @@ function EngineRows({ groupKey, filter, selected, onToggle }: EngineRowsProps) {
             className="flex min-h-14 items-center justify-between gap-4 py-3"
           >
             <p className="min-w-0 truncate text-[14.5px] font-medium text-[var(--text-strong)]">
-              {engine}
+              {label}
             </p>
             <Toggle
               checked={checked}
               onToggle={() => onToggle(engine)}
-              label={t(checked ? "disableEngine" : "enableEngine", { engine })}
+              label={t(checked ? "disableEngine" : "enableEngine", {
+                engine: label,
+              })}
             />
           </div>
         );

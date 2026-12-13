@@ -173,6 +173,45 @@ test("degraded provider responses are not cached and evict an older entry", () =
   assert.equal(getStoredIndex(storage), undefined);
 });
 
+test("deferred cache eviction cannot resurrect a stale page from session storage", () => {
+  const storage = new MemoryStorage();
+  const scheduled = [];
+  const cache = createSearchResultCache({
+    storage,
+    schedulePersistence: (flush) => scheduled.push(flush),
+  });
+  cache.write("cache", "key", createResponse());
+  scheduled.shift()();
+  cache.write(
+    "cache",
+    "key",
+    createResponse({
+      providerFailures: [{ engine: "brave", reason: "timeout" }],
+    }),
+  );
+  assert.equal(cache.read("cache", "key", 1), undefined);
+  scheduled.shift()();
+  assert.equal(getStoredIndex(storage), undefined);
+});
+
+test("a malformed stored page is discarded even if its byte count matches", () => {
+  const storage = new MemoryStorage();
+  const cache = createSearchResultCache({ storage });
+  cache.write("cache", "key", createResponse());
+  const entry = [...storage.values.keys()].find((key) =>
+    key.includes(":entry:"),
+  );
+  storage.values.set(
+    entry,
+    storage.values.get(entry).replace('"results":[]', '"results":{}'),
+  );
+  assert.equal(
+    createSearchResultCache({ storage }).read("cache", "key", 1),
+    undefined,
+  );
+  assert.equal(storage.values.has(entry), false);
+});
+
 test("expired and oldest entries are removed from bounded storage", () => {
   let currentTime = 1_000;
   const storage = new MemoryStorage();

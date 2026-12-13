@@ -22,6 +22,7 @@ const {
   autocompleteProviders,
   defaultEngineState,
   defaultSettingsState,
+  engineCatalog,
   faviconResolvers,
   getEngineGroupForTab,
   getPluginPreferenceState,
@@ -33,6 +34,30 @@ const {
 function encodeCookie(payload) {
   return encodeURIComponent(JSON.stringify(payload));
 }
+
+test("Vercel is the default palette without overriding saved themes or appearance", () => {
+  assert.equal(parsePreferencesCookie().settings.colorTheme, "vercel");
+  assert.equal(parsePreferencesCookie().settings.theme, "light");
+
+  for (const version of [3, 4, 5]) {
+    for (const colorTheme of [undefined, "unknown", "github", "linear"]) {
+      const preferences = parsePreferencesCookie(
+        encodeCookie({ version, settings: { colorTheme, theme: "dark" } }),
+      );
+      assert.equal(
+        preferences.settings.colorTheme,
+        colorTheme === "github" || colorTheme === "linear"
+          ? colorTheme
+          : "vercel",
+      );
+      assert.equal(preferences.settings.theme, "dark");
+      assert.deepEqual(
+        parsePreferencesCookie(serializePreferencesCookie(preferences)),
+        preferences,
+      );
+    }
+  }
+});
 
 test("provider catalogs contain every requested autocomplete and favicon choice", () => {
   assert.deepEqual(
@@ -118,14 +143,13 @@ test("search tabs map onto engine groups", () => {
   assert.equal(getEngineGroupForTab("news"), "news");
 });
 
-test("regular Google engines stay selectable while CSE remains the default", async () => {
+test("regular Google web search stays selectable while CSE remains the default", async () => {
   const searxngSettings = await readFile(
     new URL("../searxng/core-config/settings.yml", import.meta.url),
     "utf8",
   );
 
   assert.ok(defaultEngineState.general.has("google cse"));
-  assert.ok(defaultEngineState.images.has("google cse images"));
   assert.ok(!defaultEngineState.general.has("google"));
   assert.ok(!defaultEngineState.images.has("google images"));
   assert.deepEqual(
@@ -136,8 +160,42 @@ test("regular Google engines stay selectable while CSE remains the default", asy
     searxngSettings,
     /- name: google\n {4}disabled: false\n {2}- name: google cse\n {4}disabled: false/u,
   );
-  assert.match(
-    searxngSettings,
-    /- name: google images\n {4}disabled: false\n {2}- name: google cse images\n {4}disabled: false/u,
-  );
+});
+
+test("image defaults migrate retired providers and preserve supported choices and opt-outs", () => {
+  const expected = [
+    "duckduckgo images",
+    "brave.images",
+    "startpage images",
+    "mojeek images",
+  ];
+  assert.deepEqual(engineCatalog.images, expected);
+  assert.deepEqual([...defaultEngineState.images], expected);
+  for (const [images, want] of [
+    [["duckduckgo images", "google images"], expected],
+    [
+      [
+        "google cse images",
+        "startpage images",
+        "brave.images",
+        "duckduckgo images",
+      ],
+      expected,
+    ],
+    [["mojeek images"], ["mojeek images"]],
+    [[], []],
+  ]) {
+    const old = encodeCookie({
+      version: 4,
+      engines: { images },
+      settings: { colorTheme: "linear" },
+    });
+    const prefs = parsePreferencesCookie(old);
+    assert.equal(preferencesCookieNeedsMigration(old), true);
+    assert.deepEqual([...prefs.engines.images], want);
+    assert.equal(prefs.settings.colorTheme, "linear");
+    const rewritten = serializePreferencesCookie(prefs);
+    assert.equal(preferencesCookieNeedsMigration(rewritten), false);
+    assert.deepEqual(parsePreferencesCookie(rewritten), prefs);
+  }
 });

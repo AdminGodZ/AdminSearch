@@ -5,13 +5,14 @@ import {
   engineCatalog,
   getEngineGroupForTab,
 } from "@/features/settings/lib/preferences";
+import { normalizeUrlKey } from "@/server/engines/url";
 import { getSearxngBaseUrl } from "@/server/env";
 import { fetchUpstream } from "@/server/upstream-fetch";
 import {
-  fetchNativeWebPage,
+  fetchNativePage,
   getNativeEnginesForRequest,
   isSearxngFallbackEnabled,
-} from "./native-web-search";
+} from "./native-search";
 import {
   createSearchContinuationFingerprint,
   loadSearchContinuation,
@@ -61,6 +62,7 @@ export type SearxRuntimeOptions = {
   engineTokens?: string[];
   httpMethod?: "get" | "post";
   imageProxy?: boolean;
+  onFirstResults?: (payload: SearxResponse) => void;
   onUpstreamRequest?: () => void;
   resultsPerPage?: number;
   signal?: AbortSignal;
@@ -416,18 +418,23 @@ async function loadMatchingContinuation(
 async function fetchNativeOrFallbackPage(
   request: SearchRequest,
   upstreamPage: number,
-  nativeEngines: Parameters<typeof fetchNativeWebPage>[2],
+  nativeEngines: Parameters<typeof fetchNativePage>[2],
   options?: SearxRuntimeOptions,
 ): Promise<SearxResponse> {
-  const native = await fetchNativeWebPage(
-    request,
-    upstreamPage,
-    nativeEngines,
-    {
-      onUpstreamRequest: options?.onUpstreamRequest,
-      signal: options?.signal,
-    },
-  );
+  const native = await fetchNativePage(request, upstreamPage, nativeEngines, {
+    onFirstResults: options?.onFirstResults,
+    onUpstreamRequest: options?.onUpstreamRequest,
+    signal: options?.signal,
+  });
+
+  if (request.tab === "images") {
+    // Images never fall back to SearXNG. Surface provider failures on an
+    // initial search, and keep later failures retryable with the same cursor.
+    if (native.allFailed && upstreamPage > 1) {
+      throw new SearchUpstreamError("backendUnavailable");
+    }
+    return native.payload;
+  }
 
   if (!native.allFailed) {
     return native.payload;
@@ -478,6 +485,9 @@ export async function fetchSearxResponse(
     request,
     options?.enabledEngines,
   );
+  if (request.tab === "images" && !nativeEngines.length) {
+    return createEmptyResponse();
+  }
   const resultsPerPage = options?.resultsPerPage ?? DEFAULT_RESULTS_PER_PAGE;
   const fingerprint = getSearchContinuationFingerprint(
     request,
@@ -516,6 +526,16 @@ export async function fetchSearxResponse(
   ) {
     consumedPage = await consumeSearxResultPage({
       fetchPage,
+      // Use the same keys across native pages and SearXNG fallback pages.
+      resultKey:
+        request.tab === "images"
+          ? (_url, result) =>
+              typeof result.img_src === "string"
+                ? normalizeUrlKey(result.img_src)
+                : undefined
+          : nativeEngines.length
+            ? normalizeUrlKey
+            : undefined,
       maxPageFetches: needsEngineData ? 1 : undefined,
       maxUpstreamPages: MAX_UPSTREAM_PAGES,
       resultsPerPage,

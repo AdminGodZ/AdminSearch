@@ -4,6 +4,13 @@
 
 import { braveEngine } from "./brave.ts";
 import { duckduckgoEngine } from "./duckduckgo.ts";
+import { engineFetch, resetEngineClient } from "./http.ts";
+import {
+  braveImages,
+  duckduckgoImages,
+  mojeekImages,
+  startpageImages,
+} from "./images.ts";
 import { MetaSearch } from "./metasearch.ts";
 import { mojeekEngine } from "./mojeek.ts";
 import { startpageEngine } from "./startpage.ts";
@@ -21,9 +28,11 @@ export function isEngineId(value: string): value is EngineId {
 }
 
 const globalKey = Symbol.for("adminsearch.metasearch");
+const imageKey = Symbol.for("adminsearch.images");
 
 type GlobalWithMetaSearch = typeof globalThis & {
   [globalKey]?: MetaSearch;
+  [imageKey]?: MetaSearch;
 };
 
 export function getMetaSearch(): MetaSearch {
@@ -32,6 +41,19 @@ export function getMetaSearch(): MetaSearch {
     engines: [duckduckgoEngine, braveEngine, startpageEngine, mojeekEngine],
   });
   return store[globalKey];
+}
+
+/** Separate result caches, parsing state and health for image and web searches. */
+export function getImageSearch(): MetaSearch {
+  const store = globalThis as GlobalWithMetaSearch;
+  store[imageKey] ??= new MetaSearch({
+    engines: [duckduckgoImages, braveImages, startpageImages, mojeekImages],
+    fetch: (id, request, options) =>
+      engineFetch(`images:${id}`, request, options),
+    resetClient: (id) => resetEngineClient(`images:${id}`),
+    cacheEntries: 100,
+  });
+  return store[imageKey];
 }
 
 export type { MergedResult } from "./merge.ts";

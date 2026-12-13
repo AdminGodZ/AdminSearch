@@ -12,7 +12,7 @@
 // and the pass cookie then lives in the engine's cookie jar. Human CAPTCHAs
 // (/sp/captcha) are only reported, never solved.
 
-import { type Element, isTag } from "domhandler";
+import { type Document, type Element, isTag } from "domhandler";
 import { LRUCache } from "lru-cache";
 
 import { parseAnubisChallenge, passAnubisChallenge } from "./anubis.ts";
@@ -36,6 +36,7 @@ import type {
   EngineHttpResponse,
   EngineQuery,
   EngineResult,
+  PageContext,
   ParsedEnginePage,
 } from "./types.ts";
 import { EngineBlockedError, EngineParseError } from "./types.ts";
@@ -290,6 +291,7 @@ export function resolveResultUrl(href: string | undefined) {
 
 export function detectStartpageBlock(
   response: EngineHttpResponse,
+  ctx?: PageContext,
 ): BlockSignal | null {
   if (response.status === 429) {
     return { kind: "rate-limited", detail: "HTTP 429" };
@@ -323,13 +325,13 @@ export function detectStartpageBlock(
     return { kind: "forbidden", detail: "Access Denied page" };
   }
 
-  const extra = selectorsOrDefault()?.extra ?? {};
+  const extra = ctx?.selectors?.extra ?? selectorsOrDefault()?.extra ?? {};
   // Cheap string checks first; only build a DOM when a marker might match.
   const body = response.body;
 
   if (body.includes("anubis") || body.includes("captcha")) {
     try {
-      const document = parseHtml(body);
+      const document = (ctx?.parseHtml ?? parseHtml)(body);
 
       if (matchesAny(document, extra.anubisMarker ?? DEFAULT_ANUBIS_MARKER)) {
         return { kind: "captcha", detail: "Anubis proof-of-work challenge" };
@@ -428,11 +430,11 @@ export function clearStartpageChallenge(
  * token or an unknown interstitial), so callers can drop cached state.
  */
 export function parseStartpage(
-  html: string,
+  html: string | Document,
   selectors: EngineSelectors,
   onUnrecognized?: () => void,
 ): ParsedEnginePage {
-  const document = parseHtml(html);
+  const document = typeof html === "string" ? parseHtml(html) : html;
   const blocks = extractResultBlocks(document, selectors);
   const results: EngineResult[] = [];
 
@@ -627,7 +629,7 @@ export const startpageEngine: Engine<StartpageSession> = {
   clearChallenge: clearStartpageChallenge,
 
   parse(html, query, ctx) {
-    return parseStartpage(html, ctx.selectors, () =>
+    return parseStartpage(ctx.parseHtml?.(html) ?? html, ctx.selectors, () =>
       invalidateStartpageSession(ctx.session, query),
     );
   },
@@ -636,7 +638,7 @@ export const startpageEngine: Engine<StartpageSession> = {
     const { session, selectors } = ctx;
 
     try {
-      const document = parseHtml(response.body);
+      const document = (ctx.parseHtml ?? parseHtml)(response.body);
       const scInput = queryOne(
         document,
         selectors.extra.scInput ?? "input[name='sc']",

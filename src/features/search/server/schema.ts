@@ -65,5 +65,13 @@ export const searchRequestSchema = z.object({
 export function parseSearchRequest(
   searchParams: URLSearchParams,
 ): SearchRequest {
-  return searchRequestSchema.parse(Object.fromEntries(searchParams.entries()));
+  // Match URLSearchParams.get in the UI when a key is repeated.
+  return searchRequestSchema.parse(
+    Object.fromEntries(
+      Object.keys(searchRequestSchema.shape).map((key) => [
+        key,
+        searchParams.get(key) ?? undefined,
+      ]),
+    ),
+  );
 }

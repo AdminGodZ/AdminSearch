@@ -4,6 +4,7 @@
 // imports, relative imports with explicit `.ts` extensions, so the same code
 // runs inside the app, in `node --test`, and in the CLI.
 
+import type { parseHtml } from "./html.ts";
 import type { EngineSelectors } from "./selectors.ts";
 
 export type EngineId = "duckduckgo" | "brave" | "startpage" | "mojeek";
@@ -48,6 +49,10 @@ export type EngineResult = {
   url: string;
   title: string;
   snippet?: string;
+  /** For an image result, url remains the source page. */
+  imageUrl?: string;
+  thumbnailUrl?: string;
+  resolution?: string;
   /** ISO 8601 date when the engine shows one. */
   publishedAt?: string;
 };
@@ -67,9 +72,13 @@ export type BlockSignal = {
   detail: string;
 };
 
-export type EngineContext<Session> = {
-  session: Session;
+export type PageContext = {
   selectors: EngineSelectors;
+  parseHtml?: typeof parseHtml;
+};
+
+export type EngineContext<Session> = PageContext & {
+  session: Session;
   /**
    * Aborts when this engine's time budget for the query runs out. Work that
    * is shared between queries (a singleflighted challenge solve) should use
@@ -111,7 +120,7 @@ export type Engine<Session = unknown> = {
   /** Returns a block signal when the response is a challenge or ban page. */
   detectBlock(
     response: EngineHttpResponse,
-    ctx: { selectors: EngineSelectors; request: EngineHttpRequest },
+    ctx: PageContext & { request: EngineHttpRequest },
   ): BlockSignal | null;
   parse(
     html: string,

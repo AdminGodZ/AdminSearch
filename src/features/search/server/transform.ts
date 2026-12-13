@@ -4,7 +4,7 @@ import {
   getResultEngines,
   rankResultsByEngineConsensus,
 } from "@/features/search/lib/result-engines";
-import { normalizeWebUrl } from "@/features/search/lib/safe-url";
+import { getResultUrl, normalizeWebUrl } from "@/features/search/lib/safe-url";
 import { normalizeVideoPreviewUrl } from "@/features/search/lib/video-preview-url";
 import { DEFAULT_RESULTS_PER_PAGE } from "@/features/search/server/searx-client";
 import type {
@@ -89,9 +89,7 @@ function normalizeResult(
   tab: SearchRequest["tab"],
   labels: SearchTransformLabels,
 ): SearchResult | null {
-  const url = normalizeWebUrl(
-    readString(result, ["url", "img_src", "thumbnail_src"]),
-  );
+  const url = getResultUrl(result);
 
   if (!url) {
     return null;
@@ -125,7 +123,7 @@ function normalizeResult(
   });
 
   return {
-    id: `${tab}-${index}-${encodeURIComponent(url)}`,
+    id: `${tab}-${index}-${encodeURIComponent(tab === "images" ? (imageUrl ?? url) : url)}`,
     kind: tab === "images" ? "image" : tab === "videos" ? "video" : "web",
     title,
     url,

@@ -74,8 +74,15 @@ function isValidCacheEntry(value: unknown): value is SearchCacheEntry {
   return (
     typeof entry.cachedAt === "number" &&
     Number.isFinite(entry.cachedAt) &&
-    Boolean(entry.data) &&
-    typeof entry.data?.page === "number"
+    typeof entry.data?.query === "string" &&
+    Number.isInteger(entry.data.page) &&
+    entry.data.page > 0 &&
+    Array.isArray(entry.data.results) &&
+    Array.isArray(entry.data.suggestions) &&
+    Array.isArray(entry.data.answers) &&
+    Array.isArray(entry.data.infoboxes) &&
+    Array.isArray(entry.data.providerFailures) &&
+    entry.data.providerFailures.length === 0
   );
 }
 
@@ -326,7 +333,12 @@ export function createSearchResultCache({
   }
 
   function scheduleFlush() {
-    if (persistenceScheduled || !storage) {
+    if (!storage) {
+      pendingKeys.clear();
+      return;
+    }
+
+    if (persistenceScheduled) {
       return;
     }
 
@@ -370,7 +382,8 @@ export function createSearchResultCache({
     loadIndex();
     let entry = memoryCache.get(key);
 
-    if (!entry && persistedIndex.has(key) && storage) {
+    // A deferred deletion must take effect before the idle callback runs.
+    if (!entry && !pendingKeys.has(key) && persistedIndex.has(key) && storage) {
       try {
         const indexEntry = persistedIndex.get(key);
         const rawEntry = storage.getItem(entryStorageKey(key));

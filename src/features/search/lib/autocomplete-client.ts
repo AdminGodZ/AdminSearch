@@ -47,11 +47,16 @@ function parseSuggestions(payload: unknown, maxSuggestions: number) {
     return [];
   }
 
-  return payload.suggestions
-    .filter(
-      (item): item is string => typeof item === "string" && item.trim() !== "",
-    )
-    .slice(0, maxSuggestions);
+  const suggestions = new Set<string>();
+  for (const item of payload.suggestions) {
+    if (suggestions.size >= maxSuggestions) {
+      break;
+    }
+    if (typeof item === "string" && item.trim()) {
+      suggestions.add(item.trim());
+    }
+  }
+  return [...suggestions];
 }
 
 function getAbortReason(signal: AbortSignal) {
@@ -136,6 +141,8 @@ export function createAutocompleteClient({
     }
 
     const payload: unknown = await response.json();
+    // A late response must not overwrite a newer request for the same query.
+    signal.throwIfAborted();
     const suggestions = parseSuggestions(payload, maxSuggestions);
     writeCachedSuggestions(query, suggestions);
     return suggestions;

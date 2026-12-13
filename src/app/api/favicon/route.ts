@@ -2,9 +2,8 @@ import {
   createFaviconCache,
   type FaviconPayload,
   type FaviconResolver,
-  isUsableFaviconPayload,
   normalizeFaviconAuthority,
-  normalizeFaviconContentType,
+  readFaviconPayload,
   resolveFaviconResolver,
 } from "@/features/search/server/favicon-cache";
 import { getPersistedPreferences } from "@/features/settings/server/preferences";
@@ -17,7 +16,6 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const REQUEST_TIMEOUT_MS = 2_500;
-const MAX_FAVICON_BYTES = 256 * 1024;
 const SUCCESS_CACHE_CONTROL =
   "public, max-age=86400, stale-while-revalidate=604800";
 const NEGATIVE_CACHE_CONTROL = "public, max-age=300";
@@ -88,35 +86,7 @@ export async function GET(request: Request) {
         return null;
       }
 
-      const contentType = normalizeFaviconContentType(
-        upstreamResponse.headers.get("content-type"),
-      );
-      const declaredLength = Number(
-        upstreamResponse.headers.get("content-length"),
-      );
-
-      if (
-        !upstreamResponse.ok ||
-        !upstreamResponse.body ||
-        !contentType ||
-        (Number.isFinite(declaredLength) && declaredLength > MAX_FAVICON_BYTES)
-      ) {
-        return null;
-      }
-
-      const body = await upstreamResponse.arrayBuffer();
-
-      if (
-        !isUsableFaviconPayload(resolver, body.byteLength) ||
-        body.byteLength > MAX_FAVICON_BYTES
-      ) {
-        return null;
-      }
-
-      return {
-        body,
-        contentType,
-      };
+      return readFaviconPayload(upstreamResponse, resolver);
     },
   );
 

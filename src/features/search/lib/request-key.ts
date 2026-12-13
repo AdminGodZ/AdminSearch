@@ -1,6 +1,6 @@
 import type { PersistedPreferences } from "@/features/settings/lib/preferences";
 
-export const SEARCH_CACHE_VERSION = 4;
+export const SEARCH_CACHE_VERSION = 5;
 
 export function createSearchRuntimeKey(preferences: PersistedPreferences) {
   return JSON.stringify({
@@ -23,6 +23,7 @@ export function createSearchRuntimeKey(preferences: PersistedPreferences) {
     },
     resultsPerPage: preferences.settings.loadMoreCount,
     httpMethod: preferences.settings.httpMethod,
+    uiLanguage: preferences.settings.uiLanguage,
     searchCacheVersion: SEARCH_CACHE_VERSION,
   });
 }

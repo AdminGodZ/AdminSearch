@@ -1,10 +1,12 @@
 import "server-only";
 
 import { mergeSearchResponses } from "@/features/search/lib/response";
+import { createSearchPageParams } from "@/features/search/lib/url-state";
 import { executeSearch } from "@/features/search/server/search-service";
 import type {
   InitialSearchResult,
   SearchResponse,
+  SearchResult,
 } from "@/features/search/types";
 import type { PersistedPreferences } from "@/features/settings/lib/preferences";
 import type { RequestHeaders } from "@/server/client-ip";
@@ -15,6 +17,7 @@ type LoadInitialSearchOptions = {
   requestHeaders: RequestHeaders;
   preferences: PersistedPreferences;
   requestKey: string;
+  onFirstResults?: (results: SearchResult[]) => void;
 };
 
 export async function loadInitialSearch({
@@ -23,29 +26,21 @@ export async function loadInitialSearch({
   requestHeaders,
   preferences,
   requestKey,
+  onFirstResults,
 }: LoadInitialSearchOptions): Promise<InitialSearchResult> {
-  const params = new URLSearchParams(queryStringWithoutPage);
-  params.delete("cursor");
   let aggregated: SearchResponse | undefined;
   let nextPageCursor: string | undefined;
 
   for (let page = 1; page <= requestedPage; page += 1) {
-    if (page > 1) {
-      params.set("page", String(page));
-    } else {
-      params.delete("page");
-    }
-
-    if (nextPageCursor) {
-      params.set("cursor", nextPageCursor);
-    } else {
-      params.delete("cursor");
-    }
-
     const result = await executeSearch({
-      searchParams: params,
+      searchParams: createSearchPageParams(
+        queryStringWithoutPage,
+        page,
+        nextPageCursor,
+      ),
       requestHeaders,
       preferences,
+      onFirstResults,
     });
 
     if (!result.ok) {

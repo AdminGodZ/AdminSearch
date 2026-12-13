@@ -5,6 +5,7 @@
 import { LRUCache } from "lru-cache";
 
 import { EngineHealth } from "./health.ts";
+import { createPageParser } from "./html.ts";
 import {
   acceptLanguageFor,
   type EngineFetchOptions,
@@ -67,6 +68,8 @@ export type MetaSearchOptions = {
   engines?: EngineId[];
   signal?: AbortSignal;
   bypassCache?: boolean;
+  /** One provisional batch while a multi-engine search is still running. */
+  onFirstResults?: (results: MergedResult[]) => void;
 };
 
 type FetchFn = (
@@ -75,14 +78,18 @@ type FetchFn = (
   options: EngineFetchOptions,
 ) => Promise<EngineHttpResponse>;
 
+// Each adapter supplies its own session.
+// biome-ignore lint/suspicious/noExplicitAny: heterogeneous adapters share a registry
+type RegisteredEngine = Engine<any>;
+
 export type MetaSearchConfig = {
-  // biome-ignore lint/suspicious/noExplicitAny: sessions differ per engine
-  engines: Engine<any>[];
+  engines: RegisteredEngine[];
   health?: EngineHealth;
   fetch?: FetchFn;
   resetClient?: (engine: EngineId) => void;
   selectors?: (engine: EngineId) => EngineSelectors;
   engineTimeoutMs?: number;
+  cacheEntries?: number;
   now?: () => number;
 };
 
@@ -93,6 +100,10 @@ type CacheEntry = {
 };
 
 type EngineOutcome = EngineRun & { page?: ParsedEnginePage };
+type InflightSearch = {
+  promise: Promise<MetaSearchResult>;
+  first: Promise<EngineOutcome | undefined>;
+};
 
 function createCacheKey(query: EngineQuery, engines: EngineId[]) {
   return JSON.stringify([
@@ -144,11 +155,10 @@ function raceSignal<T>(promise: Promise<T>, signal: AbortSignal | undefined) {
 }
 
 export class MetaSearch {
-  // biome-ignore lint/suspicious/noExplicitAny: sessions differ per engine
-  readonly #engines = new Map<EngineId, Engine<any>>();
+  readonly #engines = new Map<EngineId, RegisteredEngine>();
   readonly #sessions = new Map<EngineId, unknown>();
-  readonly #inflight = new Map<string, Promise<MetaSearchResult>>();
-  readonly #cache = new LRUCache<string, CacheEntry>({ max: 500 });
+  readonly #inflight = new Map<string, InflightSearch>();
+  readonly #cache: LRUCache<string, CacheEntry>;
   readonly #fetch: FetchFn;
   readonly #resetClient: (engine: EngineId) => void;
   readonly #selectors: (engine: EngineId) => EngineSelectors;
@@ -162,6 +172,7 @@ export class MetaSearch {
       this.#sessions.set(engine.id, engine.createSession());
     }
 
+    this.#cache = new LRUCache({ max: config.cacheEntries ?? 500 });
     this.#now = config.now ?? Date.now;
     this.health = config.health ?? new EngineHealth(this.#now);
     this.#fetch = config.fetch ?? engineFetch;
@@ -226,6 +237,20 @@ export class MetaSearch {
     }
 
     const run = this.#run(key, query, engines);
+    const { onFirstResults, signal } = options;
+    if (onFirstResults) {
+      // Each subscriber has its own cancellation state. A late joiner can
+      // receive the same first batch, even if the originator was an API call.
+      void run.first
+        .then((outcome) => {
+          if (!outcome || signal?.aborted) return;
+          const results = this.#merge([outcome]);
+          if (results.length) onFirstResults(results);
+        })
+        .catch(() => {
+          // A preview consumer must never fail the shared search.
+        });
+    }
     const result = await raceSignal(run.promise, options.signal);
 
     return {
@@ -240,33 +265,47 @@ export class MetaSearch {
     const existing = this.#inflight.get(key);
 
     if (existing) {
-      return { promise: existing, created: false };
+      return { ...existing, created: false };
     }
 
-    const promise = this.#execute(query, engines).finally(() => {
+    const first = Promise.withResolvers<EngineOutcome | undefined>();
+    const promise = this.#execute(query, engines, first.resolve).finally(() => {
+      first.resolve(undefined);
       this.#inflight.delete(key);
     });
-    this.#inflight.set(key, promise);
-    return { promise, created: true };
+    const run = { promise, first: first.promise };
+    this.#inflight.set(key, run);
+    return { ...run, created: true };
   }
 
-  async #execute(
-    query: EngineQuery,
-    engines: EngineId[],
-  ): Promise<MetaSearchResult> {
-    const started = this.#now();
-    const counter = { requests: 0 };
-    const outcomes = await Promise.all(
-      engines.map((id) => this.#runEngine(id, query, counter)),
-    );
-    const succeeded = outcomes.filter((outcome) => outcome.page);
-    const results = mergeRankedLists(
-      succeeded.map((outcome) => ({
+  #merge(outcomes: EngineOutcome[]) {
+    return mergeRankedLists(
+      outcomes.map((outcome) => ({
         engine: outcome.engine,
         weight: this.#engines.get(outcome.engine)?.weight ?? 1,
         results: outcome.page?.results ?? [],
       })),
     );
+  }
+
+  async #execute(
+    query: EngineQuery,
+    engines: EngineId[],
+    publishFirst: (outcome: EngineOutcome) => void,
+  ): Promise<MetaSearchResult> {
+    const started = this.#now();
+    const counter = { requests: 0 };
+    let pending = engines.length;
+    const outcomes = await Promise.all(
+      engines.map(async (id) => {
+        const outcome = await this.#runEngine(id, query, counter);
+        pending -= 1;
+        if (pending > 0 && outcome.page?.results.length) publishFirst(outcome);
+        return outcome;
+      }),
+    );
+    const succeeded = outcomes.filter((outcome) => outcome.page);
+    const results = this.#merge(succeeded);
     const suggestions = [
       ...new Set(
         succeeded.flatMap((outcome) => outcome.page?.suggestions ?? []),
@@ -276,7 +315,11 @@ export class MetaSearch {
       query,
       results,
       suggestions,
-      hasMore: succeeded.some((outcome) => outcome.page?.hasMore),
+      hasMore: succeeded.some(
+        ({ engine, page }) =>
+          page?.hasMore &&
+          query.page < (this.#engines.get(engine)?.maxPage ?? Infinity),
+      ),
       engines: outcomes.map(({ page: _page, ...run }) => run),
       allFailed: succeeded.length === 0,
       cache: "miss",
@@ -324,19 +367,15 @@ export class MetaSearch {
 
     const started = performance.now();
     const signal = AbortSignal.timeout(this.#engineTimeoutMs);
-    const ctx = {
-      session: this.#sessions.get(id),
-      selectors: this.#selectors(id),
-      signal,
-    };
     const fetchOptions: EngineFetchOptions = {
       acceptLanguage: acceptLanguageFor(query.language),
       signal,
       timeoutMs: this.#engineTimeoutMs,
     };
     const fetchPage = (request: EngineHttpRequest) => {
+      signal.throwIfAborted();
       counter.requests += 1;
-      return this.#fetch(id, request, fetchOptions);
+      return raceSignal(this.#fetch(id, request, fetchOptions), signal);
     };
     // Warm-ups and challenge solves may be shared between concurrent queries
     // (singleflight inside the engine), so their requests get their own
@@ -351,6 +390,14 @@ export class MetaSearch {
     };
 
     try {
+      // Loading selectors can fail too. Keep the failure local to this engine
+      // and always complete its health probe.
+      const ctx = {
+        session: this.#sessions.get(id),
+        selectors: this.#selectors(id),
+        parseHtml: createPageParser(),
+        signal,
+      };
       await raceSignal(
         Promise.resolve(engine.prepare?.(query, ctx, sharedFetchPage)),
         signal,
@@ -359,6 +406,7 @@ export class MetaSearch {
       let response = await fetchPage(request);
       let block = engine.detectBlock(response, {
         selectors: ctx.selectors,
+        parseHtml: ctx.parseHtml,
         request,
       });
 
@@ -376,6 +424,7 @@ export class MetaSearch {
         response = await fetchPage(request);
         block = engine.detectBlock(response, {
           selectors: ctx.selectors,
+          parseHtml: ctx.parseHtml,
           request,
         });
       }
@@ -389,7 +438,10 @@ export class MetaSearch {
       }
 
       const page = engine.resolve
-        ? await engine.resolve(response.body, query, ctx, fetchPage)
+        ? await raceSignal(
+            engine.resolve(response.body, query, ctx, fetchPage),
+            signal,
+          )
         : engine.parse(response.body, query, ctx);
       engine.updateSession?.(response, query, ctx);
       const latencyMs = Math.round(performance.now() - started);

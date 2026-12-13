@@ -33,12 +33,8 @@ function getMaxRequests(options?: RateLimitOptions) {
   return options?.maxRequests ?? readIntegerEnv("SEARCH_RATE_LIMIT_MAX", 30);
 }
 
-function pruneMemoryStore(now: number, force = false) {
-  if (
-    !force &&
-    memoryStore.size <= MEMORY_STORE_MAX_ENTRIES &&
-    now - lastMemoryStorePruneAt < MEMORY_STORE_PRUNE_INTERVAL_MS
-  ) {
+function pruneMemoryStore(now: number) {
+  if (now - lastMemoryStorePruneAt < MEMORY_STORE_PRUNE_INTERVAL_MS) {
     return;
   }
 
@@ -48,16 +44,6 @@ function pruneMemoryStore(now: number, force = false) {
     if (entry.resetAt <= now) {
       memoryStore.delete(key);
     }
-  }
-
-  while (memoryStore.size > MEMORY_STORE_MAX_ENTRIES) {
-    const oldestKey = memoryStore.keys().next();
-
-    if (oldestKey.done) {
-      break;
-    }
-
-    memoryStore.delete(oldestKey.value);
   }
 }
 
@@ -74,11 +60,18 @@ async function checkMemoryRateLimit(
   const current = memoryStore.get(key);
 
   if (!current || current.resetAt <= now) {
+    // Renewed windows are recent too. Keep eviction O(1) between sweeps.
+    memoryStore.delete(key);
     memoryStore.set(key, {
       count: 1,
       resetAt: now + windowMs,
     });
-    pruneMemoryStore(now, true);
+    if (memoryStore.size > MEMORY_STORE_MAX_ENTRIES) {
+      const oldest = memoryStore.keys().next();
+      if (!oldest.done) {
+        memoryStore.delete(oldest.value);
+      }
+    }
 
     return {
       allowed: true,

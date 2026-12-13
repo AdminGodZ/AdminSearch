@@ -1,6 +1,14 @@
 import { SEARCH_MAX_PAGE } from "@/features/search/lib/limits";
+import {
+  createSearchRequestKey,
+  createSearchRuntimeKey,
+} from "@/features/search/lib/request-key";
 import type { SearchTab } from "@/features/search/types";
-import type { SearchPreferenceDefaults } from "@/features/settings/lib/preferences";
+import {
+  getSearchPreferenceDefaults,
+  type PersistedPreferences,
+  type SearchPreferenceDefaults,
+} from "@/features/settings/lib/preferences";
 
 type QueryParamValue = string | number | null | undefined;
 
@@ -50,15 +58,8 @@ export function normalizeSearchTimeRange(value: string | null) {
 }
 
 export function normalizeSearchSafeSearch(value: string | null): 0 | 1 | 2 {
-  if (value === "1") {
-    return 1;
-  }
-
-  if (value === "2") {
-    return 2;
-  }
-
-  return 0;
+  const level = Number(value);
+  return level === 1 || level === 2 ? level : 0;
 }
 
 export function normalizeSearchPage(value: string | null) {
@@ -66,6 +67,66 @@ export function normalizeSearchPage(value: string | null) {
   return Number.isInteger(page) && page > 0
     ? Math.min(page, SEARCH_MAX_PAGE)
     : 1;
+}
+
+/** The server render and the interactive page must identify the same search. */
+export function getSearchPageState(
+  current: { toString(): string },
+  preferences: PersistedPreferences,
+) {
+  const params = applySearchPreferenceDefaults(
+    current,
+    getSearchPreferenceDefaults(preferences.settings),
+  );
+  const requestedPage = normalizeSearchPage(params.get("page"));
+  // Continuations belong to a specific response, never to a new search.
+  params.delete("page");
+  params.delete("cursor");
+  const queryStringWithoutPage = params.toString();
+  const runtime = createSearchRuntimeKey(preferences);
+  const currentQuery = params.get("q")?.trim() ?? "";
+  const currentTab = normalizeSearchTab(params.get("tab"));
+  const currentLanguage = params.get("language")?.trim() || undefined;
+  const currentTimeRange = normalizeSearchTimeRange(params.get("timeRange"));
+  const currentSafeSearch = normalizeSearchSafeSearch(params.get("safeSearch"));
+
+  return {
+    currentQuery,
+    currentTab,
+    currentLanguage,
+    currentTimeRange,
+    currentSafeSearch,
+    requestedPage,
+    queryStringWithoutPage,
+    requestKey: createSearchRequestKey(
+      queryStringWithoutPage,
+      requestedPage,
+      runtime,
+    ),
+    // The browser stores all loaded pages together.
+    searchCacheKey: JSON.stringify({
+      query: currentQuery,
+      tab: currentTab,
+      language: currentLanguage ?? null,
+      timeRange: currentTimeRange ?? null,
+      safeSearch: currentSafeSearch,
+      runtime,
+    }),
+  };
+}
+
+export type SearchPageState = ReturnType<typeof getSearchPageState>;
+
+/** Both server rendering and load-more requests advance the same cursor. */
+export function createSearchPageParams(
+  queryString: string,
+  page: number,
+  cursor?: string,
+) {
+  return mergeSearchParams(queryString, {
+    page: page > 1 ? page : undefined,
+    cursor: page > 1 ? cursor : undefined,
+  });
 }
 
 export function mergeSearchParams(

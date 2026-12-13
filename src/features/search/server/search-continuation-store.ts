@@ -290,7 +290,8 @@ export async function shortenSearchContinuation(cursor: string) {
   }
 
   try {
-    await redis.pexpire(key, retryTtlMs);
+    // Retrying a cursor near expiry must never extend its lifetime.
+    await redis.pexpire(key, retryTtlMs, "LT");
   } catch {
     // Expiration is best-effort; the original bounded TTL still applies.
   }

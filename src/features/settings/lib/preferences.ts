@@ -19,9 +19,9 @@ export const UI_LANGUAGE_STORAGE_KEY = "adminsearch-language";
 export const SETTINGS_PERSIST_MODE_STORAGE_KEY = "adminsearch-settings-persist";
 export const SETTINGS_SYNC_EVENT = "adminsearch:settings-sync";
 export const SETTINGS_SYNC_STORAGE_KEY = "adminsearch-settings-sync";
-const SETTINGS_COOKIE_VERSION = 4;
+const SETTINGS_COOKIE_VERSION = 5;
 // Older cookie versions share the current shape and are rewritten on read.
-const MIGRATABLE_SETTINGS_COOKIE_VERSIONS = new Set([1, 2, 3]);
+const MIGRATABLE_SETTINGS_COOKIE_VERSIONS = new Set([1, 2, 3, 4]);
 
 export type SettingsState = {
   locale: string;
@@ -107,6 +107,14 @@ export const defaultSettingsState: SettingsState = {
   timeZone: true,
 };
 
+// Keep existing cookie identifiers for users who selected these engines.
+export const imageEngineNames = {
+  duckduckgo: "duckduckgo images",
+  brave: "brave.images",
+  startpage: "startpage images",
+  mojeek: "mojeek images",
+} as const;
+
 export const engineCatalog: Record<EngineGroupKey, string[]> = {
   general: [
     "bing",
@@ -124,17 +132,7 @@ export const engineCatalog: Record<EngineGroupKey, string[]> = {
     "wolframalpha",
     "yandex",
   ],
-  images: [
-    "bing images",
-    "brave.images",
-    "google images",
-    "google cse images",
-    "mojeek images",
-    "qwant images",
-    "startpage images",
-    "duckduckgo images",
-    "yandex images",
-  ],
+  images: Object.values(imageEngineNames),
   videos: [
     "bing videos",
     "brave.videos",
@@ -167,12 +165,7 @@ export const defaultEngineState: EngineState = {
     "mojeek",
     "startpage",
   ]),
-  images: new Set([
-    "duckduckgo images",
-    "brave.images",
-    "google cse images",
-    "startpage images",
-  ]),
+  images: new Set(engineCatalog.images),
   videos: new Set(["youtube", "google videos"]),
   news: new Set([
     "google news",
@@ -371,6 +364,21 @@ export function parsePreferencesCookie(
   }
 
   const engines = payload.engines ?? {};
+  // Old image selections containing retired SearXNG providers cannot be
+  // reproduced natively. Migrate those to the four native defaults once.
+  // Preserve explicit opt-outs and selections containing only supported IDs.
+  const migrateImages =
+    payload.version < SETTINGS_COOKIE_VERSION &&
+    Array.isArray(engines.images) &&
+    engines.images.some((id) =>
+      [
+        "bing images",
+        "google images",
+        "google cse images",
+        "qwant images",
+        "yandex images",
+      ].includes(id),
+    );
 
   return {
     settings: sanitizeSettings(payload.settings ?? {}),
@@ -382,7 +390,7 @@ export function parsePreferencesCookie(
       ),
       images: sanitizeEngineSelection(
         "images",
-        engines.images,
+        migrateImages ? undefined : engines.images,
         defaults.engines.images,
       ),
       videos: sanitizeEngineSelection(
