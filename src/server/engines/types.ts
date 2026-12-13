@@ -97,9 +97,21 @@ export type ParsedEnginePage = {
 
 export type BlockKind = "captcha" | "rate-limited" | "forbidden" | "unexpected";
 
+/**
+ * Fixed names of the upstream endpoints a block can come from besides the
+ * search request itself; the only endpoint information that may be logged.
+ */
+export const BLOCK_ENDPOINTS = ["challenge", "verify"] as const;
+export type BlockEndpoint = (typeof BLOCK_ENDPOINTS)[number];
+
 export type BlockSignal = {
   kind: BlockKind;
+  /** Free-form, for diagnostics only: may contain the query. Never log it. */
   detail: string;
+  /** HTTP status of the blocked response, when it is not the search page's. */
+  status?: number;
+  /** The endpoint that was blocked, when it is not the search page. */
+  endpoint?: BlockEndpoint;
 };
 
 export type PageContext = {

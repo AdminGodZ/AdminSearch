@@ -53,6 +53,9 @@ const MAX_TABS = 2;
 /** Feeds are a few hundred kilobytes; anything far larger is refused. */
 const MAX_ENCODED_BYTES = 2 * 1024 * 1024;
 const MAX_BODY_CHARS = 4 * 1024 * 1024;
+// What the browser itself may keep of one response and of a whole tab.
+const MAX_DECODED_BYTES = 4 * 1024 * 1024;
+const MAX_BUFFERED_BYTES = 32 * 1024 * 1024;
 /** Backstop for one protocol message (a base64 body plus its envelope). */
 const MAX_FRAME_CHARS = 24 * 1024 * 1024;
 const WINDOW = { width: 1366, height: 768 };
@@ -81,6 +84,12 @@ export type LaneBrowser = {
   close(): void;
   /** Ends the browser at once; pending commands are rejected. */
   kill(): void;
+  /**
+   * Calls the listener once, as soon as the browser can no longer be used
+   * (which is before its process is gone). Returns a function that removes
+   * the listener again.
+   */
+  onClose(listener: () => void): () => void;
   /** Resolves once the browser process is gone. */
   closed: Promise<void>;
 };
@@ -366,6 +375,7 @@ export async function connectBrowser(
     }
   >();
   const listeners = new Map<string, Set<CdpListener>>();
+  const closeListeners = new Set<() => void>();
   const decoder = new StringDecoder("utf8");
   let nextId = 0;
   let buffered = "";
@@ -380,6 +390,12 @@ export async function connectBrowser(
     }
 
     pending.clear();
+    buffered = "";
+
+    for (const listener of [...closeListeners]) listener();
+
+    closeListeners.clear();
+    listeners.clear();
     discard();
     // Child processes of a killed browser can still write for a moment.
     setTimeout(discard, 2_000).unref();
@@ -400,16 +416,21 @@ export async function connectBrowser(
   toBrowser.on("error", kill);
   fromBrowser?.on("error", kill);
   fromBrowser?.on("data", (chunk: Buffer) => {
+    if (dead) return;
     // The decoder keeps a character that is split across two chunks whole.
     buffered += decoder.write(chunk);
 
     for (;;) {
       const end = buffered.indexOf("\0");
 
-      if (end < 0) {
-        if (buffered.length > MAX_FRAME_CHARS) kill();
+      // The limit holds for a message that is still arriving and for one
+      // that just became complete: neither is parsed.
+      if ((end < 0 ? buffered.length : end) > MAX_FRAME_CHARS) {
+        kill();
         break;
       }
+
+      if (end < 0) break;
 
       const raw = buffered.slice(0, end);
       buffered = buffered.slice(end + 1);
@@ -470,6 +491,17 @@ export async function connectBrowser(
       void closed.then(() => clearTimeout(timer));
     },
     kill,
+    onClose(listener) {
+      if (dead) {
+        listener();
+        return () => undefined;
+      }
+
+      closeListeners.add(listener);
+      return () => {
+        closeListeners.delete(listener);
+      };
+    },
     closed,
   };
 
@@ -564,8 +596,9 @@ export class BrowserLane {
       this.#browser = launching;
       launching.then(
         (browser) => {
-          // A crashed browser is replaced on the next request.
-          void browser.closed.then(() => {
+          // A browser that crashed or was killed is replaced by the next
+          // request, without waiting for its process to be gone.
+          browser.onClose(() => {
             if (this.#browser === launching) this.#browser = undefined;
           });
         },
@@ -665,7 +698,11 @@ export class BrowserLane {
     clearTimeout(this.#idleTimer);
     // Started before waiting for a slot and never tied to one request's
     // deadline: a cold start that outlives this request serves the next one.
-    this.#ensure().catch(() => undefined);
+    const started = this.#ensure();
+    let startFailed = false;
+    started.catch(() => {
+      startFailed = true;
+    });
     await this.#acquire(signal);
     let tab:
       | { browser: LaneBrowser; work: Promise<EngineHttpResponse> }
@@ -673,7 +710,12 @@ export class BrowserLane {
 
     try {
       // Asked again now: the browser may have been replaced while queued.
-      const browser = await raceAbort(this.#ensure(), signal);
+      // A start this request saw fail is its answer; the next request tries
+      // again.
+      const browser = await raceAbort(
+        startFailed ? started : this.#ensure(),
+        signal,
+      );
       const work = loadAndCapture(browser, target, plan, signal);
       tab = { browser, work };
       return await raceAbort(work, signal);
@@ -735,11 +777,12 @@ function raceAbort<T>(promise: Promise<T>, signal: AbortSignal) {
 
 /**
  * Reads a response in the page with a size limit, so an oversized answer
- * is dropped while it streams instead of after it was buffered.
+ * is dropped while it streams instead of after it was buffered. A redirect
+ * is an error: the answer must come from the address that was asked.
  */
 function refetchExpression(url: string) {
   return `(async () => {
-  const response = await fetch(${JSON.stringify(url)}, { credentials: "include" });
+  const response = await fetch(${JSON.stringify(url)}, { credentials: "include", redirect: "error" });
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let body = "";
@@ -767,10 +810,12 @@ async function loadAndCapture(
     targetId?: string;
     mainRequestId?: string;
     wanted?: { requestId: string; response: NetworkResponse };
+    /** Decoded bytes of the wanted response so far. */
+    received: number;
     failure?: Error;
     wake?: () => void;
     stopListening?: () => void;
-  } = {};
+  } = { received: 0 };
   const sizes = new Map<string, number>();
   const blocked = new Set(plan.blockHosts ?? []);
   const fail = (error: Error) => {
@@ -781,7 +826,7 @@ async function loadAndCapture(
   // Waiting for an event must end when the browser dies or the caller
   // leaves, not only when the next event arrives.
   signal.addEventListener("abort", onAbort, { once: true });
-  void browser.closed.then(() => fail(new Error("browser exited")));
+  const stopWatching = browser.onClose(() => fail(new Error("browser exited")));
   const check = () => {
     if (page.failure) throw page.failure;
     signal.throwIfAborted();
@@ -841,6 +886,16 @@ async function loadAndCapture(
         ) {
           page.wanted = { requestId, response };
         }
+      } else if (method === "Network.dataReceived" && requestId) {
+        // Counted while it arrives: a small compressed answer can unpack
+        // into a very large one.
+        if (requestId === page.wanted?.requestId) {
+          page.received += Number(params?.dataLength) || 0;
+
+          if (page.received > MAX_DECODED_BYTES) {
+            fail(new Error("browser response too large"));
+          }
+        }
       } else if (method === "Network.loadingFinished" && requestId) {
         sizes.set(requestId, Number(params?.encodedDataLength) || 0);
       } else if (method === "Network.loadingFailed" && requestId) {
@@ -858,7 +913,11 @@ async function loadAndCapture(
       page.wake?.();
     });
 
-    await send("Network.enable");
+    // The browser keeps no more of a response than the lane would accept.
+    await send("Network.enable", {
+      maxResourceBufferSize: MAX_DECODED_BYTES,
+      maxTotalBufferSize: MAX_BUFFERED_BYTES,
+    });
     await send("Fetch.enable", { patterns: [{ urlPattern: "*" }] });
     check();
     const navigation = (await send("Page.navigate", {
@@ -887,14 +946,19 @@ async function loadAndCapture(
       requestId: captured.requestId,
     })) as { body: string; base64Encoded: boolean };
     check();
+    const text = base64Encoded
+      ? Buffer.from(body, "base64").toString("utf8")
+      : body;
+
+    if (text.length > MAX_BODY_CHARS) {
+      throw new Error("browser response too large");
+    }
+
     let response: EngineHttpResponse = {
       status: captured.response.status,
       url: captured.response.url,
       headers: toHeaders(captured.response.headers),
-      body: (base64Encoded
-        ? Buffer.from(body, "base64").toString("utf8")
-        : body
-      ).slice(0, MAX_BODY_CHARS),
+      body: text,
     };
 
     // A later page or another filter: the page repeats its own request with
@@ -936,14 +1000,19 @@ async function loadAndCapture(
     return response;
   } finally {
     signal.removeEventListener("abort", onAbort);
+    stopWatching();
     page.stopListening?.();
 
     // The caller's slot is released only after this: the tab must be gone.
-    // Killing the browser rejects this command, so the wait cannot hang.
+    // A browser that cannot confirm that is ended, which closes every tab;
+    // ending it also rejects this command, so the wait cannot hang.
     if (page.targetId) {
       await browser
         .send("Target.closeTarget", { targetId: page.targetId })
-        .catch(() => undefined);
+        .then((result) => {
+          if (result.success === false) throw new Error("tab still open");
+        })
+        .catch(() => browser.kill());
     }
   }
 }

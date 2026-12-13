@@ -33,6 +33,7 @@ import {
 } from "./html.ts";
 import type { EngineSelectors } from "./selectors.ts";
 import type {
+  BlockEndpoint,
   BlockSignal,
   Engine,
   EngineHttpRequest,
@@ -296,11 +297,16 @@ type FetchPage = (request: EngineHttpRequest) => Promise<EngineHttpResponse>;
  * A 429 or 403 from the verification endpoints is a network block like one
  * from search: it must reach the engine-wide breaker, not end as a captcha.
  */
-function throwIfNetworkBlock(response: EngineHttpResponse, endpoint: string) {
+function throwIfNetworkBlock(
+  response: EngineHttpResponse,
+  endpoint: BlockEndpoint,
+) {
   if (response.status === 429 || response.status === 403) {
     throw new EngineBlockedError("mojeek", {
       kind: response.status === 429 ? "rate-limited" : "forbidden",
       detail: `HTTP ${response.status} (${endpoint} endpoint)`,
+      status: response.status,
+      endpoint,
     });
   }
 }
