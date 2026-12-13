@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useReducer, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer } from "react";
 
 import {
   AUTOCOMPLETE_DEBOUNCE_MS,
@@ -13,10 +13,6 @@ import {
   AUTOCOMPLETE_MIN_QUERY_LENGTH,
 } from "@/features/search/lib/limits";
 import { isPrivateQuery } from "@/features/search/lib/private-queries";
-import {
-  SETTINGS_SYNC_EVENT,
-  SETTINGS_SYNC_STORAGE_KEY,
-} from "@/features/settings/lib/preferences";
 
 function makeAutocompleteClient() {
   return createAutocompleteClient({
@@ -93,46 +89,36 @@ function autocompleteReducer(
 }
 
 type UseAutocompleteOptions = {
+  scope: string | null;
   enabled: boolean;
   query: string;
 };
 
-export function useAutocomplete({ enabled, query }: UseAutocompleteOptions) {
+export function useAutocomplete({
+  scope,
+  enabled,
+  query,
+}: UseAutocompleteOptions) {
   const [state, dispatch] = useReducer(
     autocompleteReducer,
     initialAutocompleteState,
   );
   const normalizedQuery = normalizeAutocompleteQuery(query);
-  // Scope the cache to this mounted input. Settings can change while there
-  // is no input mounted to hear the sync event.
-  const [autocompleteClient, setClient] = useState(makeAutocompleteClient);
-
-  // A changed provider preference must not keep serving the old provider's
-  // cached suggestions, in this tab or another one.
+  // The parent already syncs preferences across tabs. In off mode there is
+  // no client, no debounce timer and no request to the application itself.
+  const autocompleteClient = useMemo(
+    () => (scope ? makeAutocompleteClient() : null),
+    [scope],
+  );
   useEffect(() => {
-    const clearCache = () => {
-      autocompleteClient.clear();
-      dispatch({ type: "clear" });
-      setClient(makeAutocompleteClient());
-    };
-    const handleStorage = (event: StorageEvent) => {
-      if (event.key === SETTINGS_SYNC_STORAGE_KEY) {
-        clearCache();
-      }
-    };
-
-    window.addEventListener(SETTINGS_SYNC_EVENT, clearCache);
-    window.addEventListener("storage", handleStorage);
-
-    return () => {
-      window.removeEventListener(SETTINGS_SYNC_EVENT, clearCache);
-      window.removeEventListener("storage", handleStorage);
-    };
+    dispatch({ type: "clear" });
+    return () => autocompleteClient?.clear();
   }, [autocompleteClient]);
 
   useEffect(() => {
     if (
       !enabled ||
+      !autocompleteClient ||
       isPrivateQuery(normalizedQuery) ||
       normalizedQuery.length < AUTOCOMPLETE_MIN_QUERY_LENGTH ||
       normalizedQuery.length > AUTOCOMPLETE_MAX_QUERY_LENGTH
@@ -184,7 +170,7 @@ export function useAutocomplete({ enabled, query }: UseAutocompleteOptions) {
   }, []);
 
   return {
-    ...state,
+    ...(autocompleteClient ? state : initialAutocompleteState),
     clearSuggestions,
     closeSuggestions,
     highlightSuggestion,

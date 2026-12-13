@@ -127,7 +127,8 @@ and agreement. Results can change order once as the full page arrives.
 - **Autocomplete** contacts the provider selected in Settings, independently
   of the search tabs. It shares simultaneous requests and caches suggestions
   for one minute. A refused request does not switch providers. You can turn
-  off autocomplete. Digest commands are always excluded from suggestions.
+  off autocomplete to stop suggestion requests in the browser. Digest
+  commands are always excluded from suggestions.
   Search URLs can appear in browser history and hosting logs, so avoid
   entering secrets.
 - **Instant answers** cover supported calculations, unit conversions,

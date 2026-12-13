@@ -7,6 +7,7 @@ import { SearchInput } from "@/features/search/components/search-input";
 import type { SearchTab } from "@/features/search/types";
 
 type SearchFormProps = {
+  autocompleteScope: string | null;
   defaultQuery: string;
   tab?: SearchTab;
   language?: string;
@@ -17,6 +18,7 @@ type SearchFormProps = {
 };
 
 export function SearchForm({
+  autocompleteScope,
   defaultQuery,
   tab,
   language,
@@ -79,6 +81,7 @@ export function SearchForm({
         <input type="hidden" name="safeSearch" value={safeSearch} />
       ) : null}
       <SearchInput
+        autocompleteScope={autocompleteScope}
         key={defaultQuery}
         defaultValue={defaultQuery}
         placeholder={placeholder}

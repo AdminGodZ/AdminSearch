@@ -12,6 +12,7 @@ import { SEARCH_QUERY_MAX_LENGTH } from "@/features/search/lib/limits";
 import { cn } from "@/lib/utils";
 
 type SearchInputProps = {
+  autocompleteScope: string | null;
   defaultValue: string;
   placeholder: string;
   size?: "hero" | "compact";
@@ -24,6 +25,7 @@ const inputSizeClasses = {
 } as const;
 
 export function SearchInput({
+  autocompleteScope,
   defaultValue,
   placeholder,
   size = "compact",
@@ -35,6 +37,9 @@ export function SearchInput({
   const formRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState(defaultValue);
+  // A focus event or provider change must never forward text entered while
+  // suggestions were off, or text meant for a different provider.
+  const [editedWith, setEditedWith] = useState<string | null>(null);
   const [isFocused, setIsFocused] = useState(false);
   const {
     clearSuggestions,
@@ -44,7 +49,11 @@ export function SearchInput({
     isOpen,
     moveHighlight,
     suggestions,
-  } = useAutocomplete({ enabled: isFocused && !pending, query: value });
+  } = useAutocomplete({
+    scope: autocompleteScope,
+    enabled: isFocused && !pending && editedWith === autocompleteScope,
+    query: value,
+  });
 
   useEffect(() => {
     function handlePointerDown(event: MouseEvent) {
@@ -60,6 +69,7 @@ export function SearchInput({
   const applySuggestion = useCallback(
     (suggestion: string) => {
       setValue(suggestion);
+      setEditedWith(null);
       clearSuggestions();
 
       if (inputRef.current) {
@@ -94,6 +104,7 @@ export function SearchInput({
         value={value}
         onChange={(event) => {
           setValue(event.target.value);
+          setEditedWith(autocompleteScope);
           clearSuggestions();
         }}
         onFocus={() => {
@@ -172,9 +183,9 @@ export function SearchInput({
         )}
         autoComplete="off"
         spellCheck={false}
-        role="combobox"
-        aria-autocomplete="list"
-        aria-expanded={isSuggestionsOpen}
+        role={autocompleteScope ? "combobox" : undefined}
+        aria-autocomplete={autocompleteScope ? "list" : "none"}
+        aria-expanded={autocompleteScope ? isSuggestionsOpen : undefined}
         aria-controls={isSuggestionsOpen ? suggestionsId : undefined}
         aria-activedescendant={
           highlightedIndex >= 0
