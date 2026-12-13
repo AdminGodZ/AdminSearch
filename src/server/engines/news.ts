@@ -8,7 +8,8 @@ import {
   classifyBraveHref,
   parseBraveDate,
 } from "./brave.ts";
-import { duckduckgoEngine, regionFor } from "./duckduckgo.ts";
+import { browserLaneAvailable } from "./browser.ts";
+import { duckBrowserPage, duckduckgoEngine, regionFor } from "./duckduckgo.ts";
 import {
   elementAttr,
   elementText,
@@ -145,6 +146,8 @@ export const duckduckgoNews: Engine<DuckNewsSession> = {
     tokens: new LRUCache({ max: 100, ttl: 5 * 60_000 }),
   }),
   async prepare(query, ctx, fetchPage) {
+    // The browser lane loads the search page itself; no token to fetch.
+    if (browserLaneAvailable()) return;
     const key = duckKey(query);
     if (ctx.session.tokens.has(key)) return;
     const params = new URLSearchParams({
@@ -167,6 +170,12 @@ export const duckduckgoNews: Engine<DuckNewsSession> = {
     ctx.session.tokens.set(key, token);
   },
   buildRequest(query, { session }) {
+    if (browserLaneAvailable()) {
+      const refetch: Record<string, string> = {};
+      if (query.page > 1) refetch.s = String((query.page - 1) * DUCK_PAGE_SIZE);
+      if (query.timeRange) refetch.df = query.timeRange[0];
+      return duckBrowserPage(query, "news", { refetch });
+    }
     const vqd = session.tokens.get(duckKey(query));
     if (!vqd)
       throw new EngineParseError("duckduckgo", "Expired news query token");
@@ -292,6 +301,27 @@ export const braveNews: Engine<BraveSession> = {
   },
 };
 
+// Which feed Startpage shows depends on the visitor's region.
+const STARTPAGE_NEWS_SECTIONS = [
+  "news-bing",
+  "news-brave",
+  "news-opera",
+  "news-airfind",
+];
+
+/**
+ * The Airfind feed links each article through its click counter; the
+ * article itself is in `redirectURL`.
+ */
+function articleUrl(value: unknown) {
+  const url = webUrl(value);
+  if (!url) return;
+  const parsed = new URL(url);
+  return parsed.hostname === "api.airfind.com"
+    ? webUrl(parsed.searchParams.get("redirectURL"))
+    : url;
+}
+
 export const startpageNews: Engine<StartpageSession> = {
   id: "startpage",
   displayName: "Startpage News",
@@ -313,18 +343,13 @@ export const startpageNews: Engine<StartpageSession> = {
     let hasNewsSection = false;
     let count = 0;
     for (const section of sections) {
-      if (
-        !["news-bing", "news-brave", "news-opera"].includes(
-          section?.display_type,
-        )
-      )
-        continue;
+      if (!STARTPAGE_NEWS_SECTIONS.includes(section?.display_type)) continue;
       if (!Array.isArray(section.results))
         throw new EngineParseError("startpage", "Invalid news section");
       hasNewsSection = true;
       for (const item of section.results) {
         count++;
-        const url = webUrl(item?.clickUrl);
+        const url = articleUrl(item?.clickUrl);
         const title = feedText(item?.title);
         if (
           !url ||
@@ -340,7 +365,9 @@ export const startpageNews: Engine<StartpageSession> = {
           source: feedText(item.source),
           thumbnailUrl: webUrl(item.thumbnailUrl, "https://www.startpage.com"),
           publishedAt:
-            publicationDate(item.date) ?? publicationDate(item.naturalizedDate),
+            publicationDate(item.date) ??
+            publicationDate(item.publishTime) ??
+            publicationDate(item.naturalizedDate),
         });
       }
     }

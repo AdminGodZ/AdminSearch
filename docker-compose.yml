@@ -47,7 +47,7 @@ services:
         NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-https://localhost}
     restart: unless-stopped
     read_only: true
-    # Sized for the on-demand browser the DuckDuckGo image search uses: its
+    # Sized for the on-demand browser the DuckDuckGo verticals use: its
     # throwaway profile lives in /tmp and it needs about 320 MB while it runs.
     tmpfs:
       - /tmp:size=160m,mode=1777

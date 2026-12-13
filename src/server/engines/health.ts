@@ -11,7 +11,10 @@
 // tab, so they go to `EngineBlocks`, which every tab of the process shares:
 // one tab's 403 suspends the engine everywhere, and after the ban exactly
 // one probe is admitted across all tabs. Challenges, timeouts, errors and
-// parse failures stay per tab.
+// parse failures stay per tab. `EngineBlocks` can be limited to the engines
+// known to ban the whole network (Mojeek); for the others a 403 can concern
+// one endpoint only (DuckDuckGo answers 403 for a stale video token), so it
+// stays a per-tab ban.
 
 import type { BlockKind, EngineId } from "./types.ts";
 
@@ -108,12 +111,22 @@ export class EngineBlocks {
   readonly #states = new Map<EngineId, EngineBlockState>();
   readonly #onChange?: (engine: EngineId, block: PersistedBlock) => void;
 
+  readonly #engines?: ReadonlySet<EngineId>;
+
   constructor(
     options: {
       onChange?: (engine: EngineId, block: PersistedBlock) => void;
+      /** Engines whose network blocks are engine-wide; all when omitted. */
+      engines?: Iterable<EngineId>;
     } = {},
   ) {
     this.#onChange = options.onChange;
+    this.#engines = options.engines ? new Set(options.engines) : undefined;
+  }
+
+  /** Whether this engine's network blocks suspend it on every tab. */
+  covers(engine: EngineId) {
+    return this.#engines?.has(engine) ?? true;
   }
 
   get(engine: EngineId): EngineBlockState {
@@ -360,7 +373,10 @@ export class EngineHealth {
     const state = this.#get(engine);
     const shared = this.blocks.get(engine);
     const now = this.#now();
-    const network = kind === "blocked" && isNetworkBlock(blockKind);
+    const network =
+      kind === "blocked" &&
+      isNetworkBlock(blockKind) &&
+      this.blocks.covers(engine);
     state.successRate += SUCCESS_ALPHA * (0 - state.successRate);
     let sharedBan = false;
 

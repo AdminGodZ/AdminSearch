@@ -175,13 +175,14 @@ memory limits and Caddy bindings. Only trust forwarding headers behind a
 proxy that replaces client-supplied headers. Set the trusted hop count to
 match that proxy chain.
 
-DuckDuckGo's image feed only answers a real browser. The image ships
-Chromium, Xvfb and a font for it: the app loads the DuckDuckGo search page in
-an unmodified Chromium on a virtual display and reads the response the page
-receives. The browser starts with the first image search, uses about 320 MB
-while it runs and exits after the idle time. It opens DuckDuckGo pages only.
-Without `ENGINE_BROWSER_PATH` (for example in local development) DuckDuckGo
-Images falls back to a plain request, which DuckDuckGo usually challenges.
+DuckDuckGo's image, video and news feeds only answer a real browser
+reliably. The image ships Chromium, Xvfb and a font for them: the app loads
+the DuckDuckGo search page in an unmodified Chromium on a virtual display and
+reads the feed response the page receives. The browser starts with the first
+such search, uses about 320 MB while it runs and exits after the idle time.
+It opens DuckDuckGo pages only. Without `ENGINE_BROWSER_PATH` (for example in
+local development) these tabs fall back to plain requests, which DuckDuckGo
+challenges for images and, from hosting networks, often for videos and news.
 
 For selector overrides, copy the relevant bundled JSON to a mounted
 directory and set `ENGINE_SELECTORS_DIR` to its path inside the container.

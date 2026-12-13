@@ -80,11 +80,17 @@ type GlobalWithSearch = typeof globalThis & {
 
 /** State shared by all tabs of one process; tests make their own. */
 export function createEngineRuntime(
-  options: Omit<EngineSharedStateOptions, "persistedCookies"> = {},
+  options: Omit<
+    EngineSharedStateOptions,
+    "persistedCookies" | "networkBanEngines"
+  > = {},
 ): EngineRuntime {
   return {
     shared: new EngineSharedState({
       ...options,
+      // Measured for Mojeek only: its 403 bans the whole network and every
+      // request during the ban extends it.
+      networkBanEngines: ["mojeek"],
       persistedCookies: { mojeek: MOJEEK_PERSISTED_COOKIES },
     }),
     mojeekSession: mojeekEngine.createSession(),

@@ -9,6 +9,8 @@ import {
   duckBrowserRequest,
   duckduckgoImages,
 } from "../src/server/engines/images.ts";
+import { duckduckgoNews } from "../src/server/engines/news.ts";
+import { duckduckgoVideos } from "../src/server/engines/videos.ts";
 
 const config = {
   executable: "/usr/bin/chromium",
@@ -432,4 +434,56 @@ test("DuckDuckGo Images maps paging, safe search and the time filter for the lan
     },
   );
   assert.equal(calls, 0);
+});
+
+test("DuckDuckGo Videos and News load their search pages in the lane", async (t) => {
+  t.after(() => resetBrowserLaneAvailability());
+  resetBrowserLaneAvailability(true);
+  const paged = { query: "berlin", page: 2, safeSearch: 1, timeRange: "week" };
+  const first = { query: "berlin", page: 1, safeSearch: 2, language: "de-DE" };
+  const refuse = async () => {
+    throw new Error("unexpected request");
+  };
+
+  for (const [engine, tabParams, capture, refetch] of [
+    [
+      duckduckgoVideos,
+      { iax: "videos", ia: "videos" },
+      "/v.js",
+      { s: "60", f: "publishedAfter:w,,," },
+    ],
+    [
+      duckduckgoNews,
+      { iar: "news", ia: "news" },
+      "/news.js",
+      { s: "30", df: "w" },
+    ],
+  ]) {
+    const ctx = { session: engine.createSession() };
+    // No token request: the page fetches its own.
+    await engine.prepare(paged, ctx, refuse);
+    const later = engine.buildRequest(paged, ctx);
+
+    assert.deepEqual(Object.fromEntries(new URL(later.url).searchParams), {
+      q: "berlin",
+      ...tabParams,
+      kl: "wt-wt",
+      kp: "-1",
+    });
+    assert.equal(later.browser.capture, capture);
+    assert.deepEqual(later.browser.refetch, refetch);
+    assert.equal(later.cookies, undefined);
+
+    const plain = engine.buildRequest(first, ctx);
+    assert.equal(new URL(plain.url).searchParams.get("kl"), "de-de");
+    assert.equal(new URL(plain.url).searchParams.get("kp"), "1");
+    assert.equal(plain.browser.refetch, undefined);
+  }
+
+  // A stored video offset from the previous page wins over the default.
+  const withOffset = duckduckgoVideos.buildRequest(
+    { ...paged, timeRange: undefined, offsets: { duckduckgo: 73 } },
+    { session: duckduckgoVideos.createSession() },
+  );
+  assert.deepEqual(withOffset.browser.refetch, { s: "73" });
 });

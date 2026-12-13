@@ -286,6 +286,50 @@ test("Brave reads direct news links only and distinguishes Next from Previous", 
   );
 });
 
+test("Startpage reads the Airfind news feed and links the article itself", () => {
+  const wrapped = (target) =>
+    `https://api.airfind.com/stats/adrequest/v1?clientid=1&type=click&provider=prg&redirectURL=${encodeURIComponent(target)}&brand=startpage.udog`;
+  const item = {
+    title: "Final report",
+    clickUrl: wrapped("https://sports.example/final?id=7&ref=a"),
+    source: "Sports Desk",
+    publishTime: "2026-12-11T08:25:00.000Z",
+    thumbnailUrl: "/av/proxy-image?piurl=x",
+    isSponsored: false,
+  };
+  const page = parse(
+    startpageNews,
+    startpageBody([
+      { display_type: "news-opera", results: [] },
+      {
+        display_type: "news-airfind",
+        results: [
+          item,
+          { ...item, clickUrl: wrapped("javascript:alert(1)") },
+          { ...item, clickUrl: "https://api.airfind.com/stats/adrequest/v1" },
+          {
+            ...item,
+            clickUrl: wrapped("https://ad.example/"),
+            isSponsored: true,
+          },
+          { ...item, clickUrl: wrapped("https://www.startpage.com/do/x") },
+        ],
+      },
+    ]),
+  );
+
+  assert.deepEqual(page.results, [
+    {
+      url: "https://sports.example/final?id=7&ref=a",
+      title: "Final report",
+      snippet: undefined,
+      source: "Sports Desk",
+      thumbnailUrl: "https://www.startpage.com/av/proxy-image?piurl=x",
+      publishedAt: "2026-12-11T08:25:00.000Z",
+    },
+  ]);
+});
+
 function startpageBody(mainline, current = 1) {
   const presenter = {
     regions: { mainline },

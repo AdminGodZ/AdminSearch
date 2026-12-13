@@ -535,3 +535,56 @@ test("two cold tabs hitting Mojeek's challenge at once cause exactly one solve",
     1,
   );
 });
+
+test("only engines known to ban the whole network share a ban across tabs", async () => {
+  const clock = { now: 1_000_000 };
+  const shared = new EngineSharedState({
+    now: () => clock.now,
+    networkBanEngines: ["mojeek"],
+  });
+  const calls = [];
+  const tab = (label) =>
+    new MetaSearch({
+      engines: [fakeEngine("mojeek"), fakeEngine("duckduckgo")],
+      label,
+      shared,
+      now: () => clock.now,
+      selectors: () => ({}),
+      log: () => {},
+      // The videos tab is refused; every other tab is served.
+      fetch: async (id) => {
+        calls.push(`${label}:${id}`);
+        return label === "videos" ? status(403) : ok();
+      },
+    });
+  const videos = tab("videos");
+  const all = tab("all");
+  const blocked = await videos.search(query);
+
+  assert.equal(runOf(blocked, "duckduckgo").status, "blocked");
+  assert.equal(runOf(blocked, "mojeek").status, "blocked");
+
+  // DuckDuckGo answers 403 for one endpoint (a stale video token): the web
+  // tab keeps working. Mojeek's 403 is a network ban: silent everywhere.
+  const web = await all.search(query);
+  assert.equal(runOf(web, "duckduckgo").status, "ok");
+  assert.equal(runOf(web, "mojeek").status, "skipped");
+  assert.deepEqual(calls, [
+    "videos:mojeek",
+    "videos:duckduckgo",
+    "all:duckduckgo",
+  ]);
+
+  // The refused tab itself still backs off as before.
+  const again = await videos.search({ ...query, query: "other" });
+  assert.equal(runOf(again, "duckduckgo").status, "skipped");
+  assert.equal(shared.blocks.get("duckduckgo").bannedUntil, 0);
+});
+
+test("the app's runtime shares network bans for Mojeek only", async () => {
+  const runtime = createEngineRuntime();
+
+  assert.equal(runtime.shared.blocks.covers("mojeek"), true);
+  for (const engine of ["duckduckgo", "brave", "startpage", "bing"])
+    assert.equal(runtime.shared.blocks.covers(engine), false, engine);
+});

@@ -36,6 +36,8 @@ export type EngineCookieAccess = {
 
 export type EngineSharedStateOptions = {
   store?: EngineStateStore;
+  /** Engines whose network blocks are engine-wide; all when omitted. */
+  networkBanEngines?: Iterable<EngineId>;
   /** Cookie names to persist per engine, for example Mojeek's `chllg`. */
   persistedCookies?: Partial<Record<EngineId, readonly string[]>>;
   cookies?: EngineCookieAccess;
@@ -187,6 +189,7 @@ export class EngineSharedState {
   constructor(options: EngineSharedStateOptions = {}) {
     this.blocks = new EngineBlocks({
       onChange: (engine, block) => this.#saveBlock(engine, block),
+      engines: options.networkBanEngines,
     });
     this.#store = options.store;
     this.#cookies = options.cookies ?? defaultCookieAccess;
