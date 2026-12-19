@@ -53,9 +53,6 @@
     "light": "Light",
     "dark": "Dark"
   },
-  "ThemeLogo": {
-    "alt": "AdminSearch logo"
-  },
   "Header": {
     "settings": "Settings"
   },

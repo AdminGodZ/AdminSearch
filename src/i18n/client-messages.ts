@@ -9,7 +9,7 @@ export const GLOBAL_CLIENT_MESSAGE_NAMESPACES = [
 ] as const;
 
 export const ROUTE_CLIENT_MESSAGE_NAMESPACES = {
-  home: ["Home", "SearchInput", "ThemeLogo"],
+  home: ["Home", "SearchInput"],
   search: ["Filters", "Metadata", "Search", "SearchInput", "SearchTabs"],
   settings: ["Settings"],
 } as const;

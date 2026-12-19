@@ -13,6 +13,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { Suspense, use, useEffect, useMemo, useRef, useState } from "react";
 
 import { DashRing } from "@/components/loading-ui/dash-ring";
+import { BrandLink } from "@/components/site/brand";
 import { Header } from "@/components/site/header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -276,12 +277,7 @@ function SearchPageHeader({
             searchHeaderColumns,
           )}
         >
-          <Link
-            href="/"
-            className="inline-flex h-12 items-center text-[18px] leading-none font-semibold tracking-tight text-foreground select-none min-[360px]:text-[22px] sm:h-14 sm:text-[26px] lg:-ml-2.5"
-          >
-            AdminSearch
-          </Link>
+          <BrandLink className="lg:-ml-2.5" />
           <Header className="w-auto lg:order-last lg:justify-self-end" />
           <div className="min-w-0 w-full">
             <SearchForm
