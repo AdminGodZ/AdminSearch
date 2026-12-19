@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import { getMessages } from "next-intl/server";
 
 import { ScopedIntlClientProvider } from "@/components/providers/scoped-intl-client-provider";
+import { Kestrel } from "@/components/site/brand";
 import { Footer } from "@/components/site/footer";
 import { Header } from "@/components/site/header";
 import { SpecialText } from "@/components/site/special-text";
-import { ThemeLogo } from "@/components/site/theme-logo";
 import { HomeSearchFormClient } from "@/features/search/components/home-search-form-client";
 import { getPersistedPreferences } from "@/features/settings/server/preferences";
 import {
@@ -40,14 +40,7 @@ export default async function Home() {
         >
           <section className="flex flex-1 flex-col items-center justify-start pt-18 pb-8">
             <div className="flex w-full max-w-4xl flex-col items-center">
-              <div className="relative size-36 select-none sm:size-40">
-                <ThemeLogo
-                  className="object-contain"
-                  initialTheme={preferences.settings.theme}
-                  sizes="160px"
-                  priority
-                />
-              </div>
+              <Kestrel className="size-36 text-foreground sm:size-40 dark:text-white" />
 
               <h1 className="mt-4 select-none text-4xl leading-none font-semibold tracking-tight text-foreground dark:text-white sm:text-5xl">
                 <SpecialText speed={22} delay={0.1} className="leading-none">

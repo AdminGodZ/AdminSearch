@@ -1,0 +1,59 @@
+# Hosting AdminSearch
+
+The [Docker Compose setup](../README.md#run-with-docker) starts AdminSearch,
+Valkey and Caddy. Before building, set `NEXT_PUBLIC_APP_URL` in `.env` to
+the public origin. If you change it later, rebuild the image.
+
+```sh
+docker compose config --services
+docker compose up -d --build
+docker compose ps
+```
+
+Only Caddy publishes a port, on `127.0.0.1:80` by default. Keep that binding
+for a reverse proxy on the same host. Set `PUBLIC_BIND_ADDRESS=0.0.0.0` only
+if other machines should reach the port. Terminate TLS at the public proxy
+or configure [Caddy](../docker/caddy/Caddyfile) for your domain.
+
+Trust forwarding headers only if your proxy replaces incoming values. Set
+`RATE_LIMIT_TRUSTED_PROXY_HOPS` to the number of trusted proxies. For direct
+connections, set `RATE_LIMIT_TRUST_PROXY_HEADERS=false`.
+
+## Railway
+
+Deploy the [Dockerfile](../Dockerfile) from the repository root. Set
+`NEXT_PUBLIC_APP_URL` before the build and `RATE_LIMIT_REDIS_URL` to the private
+Redis connection URL. Only the app needs a public domain.
+
+Use `/api/health` for health checks. It lists the configured providers and
+tabs without querying them. Sleeping instances lose in-memory caches, so the
+first search after a restart can take longer.
+
+## Shared state
+
+Compose connects to Valkey on its private network. If you run multiple
+replicas, connect them all to the same Redis or Valkey instance.
+It holds rate limits, pagination state and temporary provider state, including
+cooldowns and Mojeek's verification cookie.
+
+| Setting                         | Default                                       |
+| ------------------------------- | --------------------------------------------- |
+| `SEARCH_RATE_LIMIT_MAX`         | 30 searches per client per minute             |
+| `AUTOCOMPLETE_RATE_LIMIT_MAX`   | 600 suggestion requests per client per minute |
+| `SEARCH_CONTINUATION_REDIS_URL` | Uses `RATE_LIMIT_REDIS_URL`                   |
+| `SEARCH_CONTINUATION_TTL_MS`    | 300000 (5 minutes)                            |
+
+See [`.env.example`](../.env.example) for the time windows, memory limits and
+port settings. The optional rate-limit integration test clears the Redis
+script cache. Point `RATE_LIMIT_TEST_REDIS_URL` at a disposable instance.
+
+## Search providers
+
+The Docker image includes Chromium and Xvfb for DuckDuckGo images, videos and
+news. Chromium starts on demand, uses about 320 MB and exits after one idle
+minute. Set `ENGINE_BROWSER_IDLE_MS` to change that interval. Without
+`ENGINE_BROWSER_PATH`, the app uses HTTP requests, which DuckDuckGo may decline.
+
+To override web result selectors, copy the relevant [provider JSON](../src/server/engines/config)
+into a mounted directory. Set `ENGINE_SELECTORS_DIR` to its path inside the
+container. Invalid edits leave the last working configuration in memory.
