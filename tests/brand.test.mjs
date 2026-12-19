@@ -1,0 +1,53 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+
+function read(path, encoding = "utf8") {
+  return readFile(new URL(`../${path}`, import.meta.url), encoding);
+}
+
+test("the homepage and home links use one theme-aware inline mark", async () => {
+  const brand = await read("src/components/site/brand.tsx");
+  assert.match(brand, /fill="currentColor"/u);
+  assert.match(brand, /aria-hidden="true"/u);
+  assert.doesNotMatch(brand, /next\/image|next-themes|<img\b/u);
+  assert.match(brand, /href="\/"/u);
+  assert.match(brand, /<Kestrel\b/u);
+  assert.match(await read("src/app/page.tsx"), /<Kestrel\b/u);
+
+  for (const page of [
+    "src/components/site/page-header.tsx",
+    "src/features/search/components/search-page-client.tsx",
+  ]) {
+    assert.match(await read(page), /<BrandLink\b/u, page);
+  }
+});
+
+test("the app and published artwork share the Kestrel silhouette", async () => {
+  const brand = await read("src/components/site/brand.tsx");
+  const path = brand.match(/\bd="([^"]+)"/u)?.[1];
+  assert.ok(path);
+
+  for (const variant of [
+    "banner",
+    "icon-dark",
+    "icon-light",
+    "logo-black",
+    "logo-white",
+    "logo-stacked-black",
+    "logo-stacked-white",
+    "mark-black",
+    "mark-white",
+  ]) {
+    const svg = await read(`assets/logo/adminsearch-${variant}.svg`);
+    assert.ok(svg.includes(path), variant);
+  }
+
+  for (const tone of ["black", "white"]) {
+    const file = `adminsearch-mark-${tone}.png`;
+    assert.deepEqual(
+      await read(`public/${file}`, null),
+      await read(`assets/logo/${file}`, null),
+    );
+  }
+});

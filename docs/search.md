@@ -1,0 +1,58 @@
+# Search API
+
+With [Docker Compose](../README.md#run-with-docker) running, request a page of JSON results.
+
+```sh
+curl 'http://localhost/api/search?q=rust&tab=all'
+```
+
+Use `tab=all` for web results, or choose `images`, `videos` or `news`. Each tab
+has its own engine selection. AdminSearch combines provider rankings and gives
+more weight to results that appear in multiple engines. In the web interface,
+the first results can move when the remaining engines respond.
+
+## Pagination
+
+If the response includes `nextPageCursor`, pass its value as `cursor` and
+increment `page`. For example, the second request would be
+`/api/search?q=rust&tab=all&page=2&cursor=<nextPageCursor>`.
+Keep the query, filters and engine choices unchanged.
+
+A short page can still have a cursor. AdminSearch reuses buffered results and
+requests more only from engines that reported another page.
+
+| HTTP status | What to do                                                                         |
+| ----------- | ---------------------------------------------------------------------------------- |
+| 410         | The cursor is missing, expired or invalid for this search. Start over at page one. |
+| 429         | Wait for the client's rate limit to reset.                                         |
+| 503         | Follow `Retry-After` if present. Check provider availability if failures persist.  |
+
+The `Server-Timing` header reports provider timings and request counts.
+Availability and support for language, date and SafeSearch filters vary by
+engine. An engine that fails backs off independently.
+
+## Result types
+
+- **Images** use `imageUrl` for the image and `url` for the source page.
+  Several photos can come from one page. Brave and Mojeek return a single batch.
+- **Videos** link to individual videos. Mojeek uses its web index and filters
+  out channels and listing pages.
+- **News** can include older articles. Relative publication times are approximate.
+
+## Autocomplete
+
+Autocomplete uses a separate provider in Settings. It caches suggestions for
+one minute and never switches providers on failure. Turn it off to stop
+suggestion requests. Digest commands are excluded from suggestions.
+
+## Command line
+
+After `npm ci`, run the engines directly without starting Next.js. The CLI
+prints timings, result counts and failures for each engine.
+
+```sh
+npm run engines -- "rust ownership"
+npm run engines -- "mountain lakes" --images --limit 5
+npm run engines -- "sourdough starter" --videos --engines brave,startpage
+npm run engines -- "technology" --news --lang en --time week --json
+```
