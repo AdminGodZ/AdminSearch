@@ -8,8 +8,12 @@ curl 'http://localhost/api/search?q=rust&tab=all'
 
 Use `tab=all` for web results, or choose `images`, `videos` or `news`. Each tab
 has its own engine selection. AdminSearch combines provider rankings and gives
-more weight to results that appear in multiple engines. In the web interface,
-the first results can move when the remaining engines respond.
+more weight to results that appear in multiple engines.
+
+A search does not wait for the slowest engine. It answers once three engines
+have results, or two after 600 ms, or one after 1.2 seconds. Results from a
+late engine come with the next page. Loading more never moves results you
+already see.
 
 ## Pagination
 
@@ -27,7 +31,8 @@ requests more only from engines that reported another page.
 | 429         | Wait for the client's rate limit to reset.                                         |
 | 503         | Follow `Retry-After` if present. Check provider availability if failures persist.  |
 
-The `Server-Timing` header reports provider timings and request counts.
+The `Server-Timing` header reports provider timings and request counts. An
+engine marked `late` was still running when the page was sent.
 Availability and support for language, date and SafeSearch filters vary by
 engine. An engine that fails backs off independently.
 

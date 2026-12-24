@@ -95,7 +95,6 @@
       "news": "Nachrichtenergebnisse"
     },
     "showing": "{count, number} {type} werden angezeigt",
-    "loadingMoreSources": "Weitere Quellen werden durchsucht…",
     "showingWithDuration": "{count, number} {type} werden angezeigt ({duration}s)",
     "providersUnavailableStatus": "Suche konnte nicht abgeschlossen werden",
     "providersUnavailableStatusWithDuration": "Suche konnte nicht abgeschlossen werden ({duration}s)",

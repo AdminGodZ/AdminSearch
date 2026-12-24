@@ -2,15 +2,11 @@ import "server-only";
 
 import { SEARCH_MAX_PAGE } from "@/features/search/lib/limits";
 import { mergeProviderFailures } from "@/features/search/lib/provider-failures";
-import type {
-  SearchRequest,
-  SearchResponse,
-  SearchResult,
-} from "@/features/search/types";
+import type { SearchRequest, SearchResponse } from "@/features/search/types";
 import { type EngineId, isEngineId } from "@/lib/search-providers";
 import { installEngineStateStore } from "@/server/engine-state-store";
 import { getSearchEngines, type MetaSearchResult } from "@/server/engines";
-import type { PageOffsets } from "@/server/engines/types";
+import type { PageNumbers, PageOffsets } from "@/server/engines/types";
 import {
   createSearchContinuationFingerprint,
   loadSearchContinuation,
@@ -38,7 +34,6 @@ type NativeSearchOptions = {
   enabledEngines: string[];
   resultsPerPage: number;
   cleanTracking?: boolean;
-  onFirstResults?: (results: SearchResult[]) => void;
   onEnginePage?: (page: MetaSearchResult) => void;
   signal?: AbortSignal;
 };
@@ -65,7 +60,6 @@ export async function fetchNativeResults(
     enabledEngines,
     resultsPerPage,
     cleanTracking = false,
-    onFirstResults,
     onEnginePage,
     signal,
   }: NativeSearchOptions,
@@ -108,45 +102,36 @@ export async function fetchNativeResults(
     page: number,
     active?: EngineId[],
     offsets?: PageOffsets,
+    pages?: PageNumbers,
   ): Promise<NativePage> => {
     const engines = active
       ? selected.filter((id) => active.includes(id))
       : selected;
     const result = await registry.search(
-      { ...query, page, offsets },
-      {
-        engines,
-        signal,
-        onFirstResults:
-          page === 1 && request.page === 1 && onFirstResults
-            ? (items) => {
-                const preview = transformResults(
-                  items.slice(0, Math.min(10, resultsPerPage)),
-                  request.tab,
-                  cleanTracking,
-                );
-                if (preview.length) onFirstResults(preview);
-              }
-            : undefined,
-      },
+      { ...query, page, offsets, pages },
+      { engines, signal, settle: true },
     );
     onEnginePage?.(result);
+    // Only engines that were late on an earlier page were asked. If they
+    // fail after all, the results already shown are complete.
+    const onlyLate = engines.every((id) => (pages?.[id] ?? page) < page);
     if (result.allFailed && !initialState.bufferedResults.length) {
       if (result.engines.some((run) => run.status === "busy"))
         throw new SearchBusyError();
-      if (page > 1) throw new SearchUpstreamError();
+      if (page > 1 && !onlyLate) throw new SearchUpstreamError();
     }
     return {
       results: result.results.map(
         ({ score: _score, bestRank: _rank, ...result }) => result,
       ),
-      retryable: result.allFailed && page > 1,
+      retryable: result.allFailed && page > 1 && !onlyLate,
+      nextPages: result.nextPages,
       nextOffsets: result.nextOffsets,
       suggestions: result.suggestions,
       nextEngines: result.nextEngines,
       exhausted: !result.hasMore,
       providerFailures: result.engines
-        .filter((run) => run.status !== "ok")
+        .filter((run) => run.status !== "ok" && run.status !== "late")
         .map((run) => ({
           engine: run.engine,
           // Do not expose internal network errors or query-bearing URLs.

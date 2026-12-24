@@ -1,10 +1,6 @@
 import type { SearchResponse, SearchResult } from "@/features/search/types";
 import { mergeProviderFailures } from "./provider-failures.ts";
-import {
-  getResultEngines,
-  mergeResultEngines,
-  rankResultsByEngineConsensus,
-} from "./result-engines.ts";
+import { getResultEngines, mergeResultEngines } from "./result-engines.ts";
 
 function mergeDuplicateResult(
   current: SearchResult,
@@ -24,6 +20,10 @@ function mergeDuplicateResult(
   };
 }
 
+/**
+ * Appends a loaded page. The server ranks each page; results already on
+ * screen keep their place, whatever a later page says about them.
+ */
 export function mergeSearchResponses(
   current: SearchResponse,
   next: SearchResponse,
@@ -53,11 +53,21 @@ export function mergeSearchResponses(
     page: next.page,
     nextPageCursor: next.nextPageCursor,
     totalResults: next.totalResults ?? current.totalResults,
-    results: rankResultsByEngineConsensus(mergedResults),
+    results: mergedResults,
     providerFailures: mergeProviderFailures(
       current.providerFailures,
       next.providerFailures,
     ),
     hasMore: next.hasMore,
   } satisfies SearchResponse;
+}
+
+/** Whether `longer` starts with exactly the results of `shown`, in order. */
+export function continuesResults(
+  longer: SearchResponse,
+  shown: SearchResponse,
+) {
+  return shown.results.every(
+    (result, index) => longer.results[index]?.id === result.id,
+  );
 }

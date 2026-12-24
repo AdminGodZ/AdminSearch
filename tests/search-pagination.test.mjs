@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   consumeResultPage,
   createPaginationState,
+  isPaginationState,
 } from "../src/features/search/server/search-pagination.ts";
 
 function createResults(start, count) {
@@ -431,4 +432,51 @@ test("a failed next provider page preserves its numeric position and delivers ov
     offsets: { bing: 30 },
   });
   assert.deepEqual(calls[1], calls[2]);
+});
+
+test("the cursor remembers which engines are a page behind and rejects anything else", async () => {
+  const requests = [];
+  const fetchPage = async (page, engines, _offsets, pages) => {
+    requests.push({ page, engines, pages });
+    return {
+      results: createResults(page * 20, 20),
+      nextEngines: ["bing", "brave"],
+      nextPages: { bing: page + 1, brave: page },
+    };
+  };
+  const next = (state) =>
+    consumeResultPage({
+      state,
+      fetchPage,
+      maxPageFetches: 1,
+      maxUpstreamPages: 12,
+      resultsPerPage: 20,
+    });
+  const { state } = await next(createPaginationState());
+  assert.equal(isPaginationState(structuredClone(state)), true);
+  await next(state);
+  assert.deepEqual(requests[1], {
+    page: 2,
+    engines: ["bing", "brave"],
+    pages: { bing: 2, brave: 1 },
+  });
+
+  // Cursors written before this field existed stay valid.
+  assert.equal(isPaginationState({ ...state, nextPages: undefined }), true);
+  for (const nextPages of [
+    null,
+    [],
+    { bing: 0 },
+    { bing: 101 },
+    { bing: 1.5 },
+    { bing: "2" },
+    { mojeek: 2 },
+    { google: 2 },
+  ]) {
+    assert.equal(
+      isPaginationState({ ...state, nextPages }),
+      false,
+      JSON.stringify(nextPages),
+    );
+  }
 });

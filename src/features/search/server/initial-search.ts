@@ -6,7 +6,6 @@ import { executeSearch } from "@/features/search/server/search-service";
 import type {
   InitialSearchResult,
   SearchResponse,
-  SearchResult,
 } from "@/features/search/types";
 import type { PersistedPreferences } from "@/features/settings/lib/preferences";
 import type { RequestHeaders } from "@/server/client-ip";
@@ -17,7 +16,6 @@ type LoadInitialSearchOptions = {
   requestHeaders: RequestHeaders;
   preferences: PersistedPreferences;
   requestKey: string;
-  onFirstResults?: (results: SearchResult[]) => void;
 };
 
 export async function loadInitialSearch({
@@ -26,7 +24,6 @@ export async function loadInitialSearch({
   requestHeaders,
   preferences,
   requestKey,
-  onFirstResults,
 }: LoadInitialSearchOptions): Promise<InitialSearchResult> {
   let aggregated: SearchResponse | undefined;
   let nextPageCursor: string | undefined;
@@ -40,7 +37,6 @@ export async function loadInitialSearch({
       ),
       requestHeaders,
       preferences,
-      onFirstResults,
     });
 
     if (!result.ok) {

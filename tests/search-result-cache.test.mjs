@@ -104,7 +104,7 @@ test("cache writes are deferred, coalesced, and restored across instances", () =
   assert.equal(getStoredIndex(storage)?.entries.length, 1);
 });
 
-test("cached responses adopt engine-consensus ranking when read", () => {
+test("cached responses keep the order they were shown in", () => {
   const cache = createSearchResultCache();
 
   cache.write(
@@ -128,7 +128,7 @@ test("cached responses adopt engine-consensus ranking when read", () => {
 
   assert.deepEqual(
     cache.read("cache", "ranked-key", 1)?.results.map((result) => result.id),
-    ["consensus", "single"],
+    ["single", "consensus"],
   );
 });
 

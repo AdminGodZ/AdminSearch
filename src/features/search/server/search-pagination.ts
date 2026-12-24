@@ -1,7 +1,11 @@
 import { createHash } from "node:crypto";
 
 import type { SearchProviderFailure } from "@/features/search/types";
-import type { EngineResult, PageOffsets } from "@/server/engines/types";
+import type {
+  EngineResult,
+  PageNumbers,
+  PageOffsets,
+} from "@/server/engines/types";
 import { type EngineId, isEngineId } from "../../../lib/search-providers.ts";
 import { normalizeUrlKey } from "../../../server/engines/url.ts";
 
@@ -12,6 +16,7 @@ export type NativePage = {
   providerFailures: SearchProviderFailure[];
   totalAvailable?: number;
   nextEngines: EngineId[];
+  nextPages?: PageNumbers;
   nextOffsets?: PageOffsets;
   retryable?: boolean;
   exhausted: boolean;
@@ -25,6 +30,8 @@ export type PaginationState = {
   version: 1;
   nextUpstreamPage: number;
   nextEngines?: EngineId[];
+  /** Set for engines that are behind `nextUpstreamPage`, among others. */
+  nextPages?: PageNumbers;
   nextOffsets?: PageOffsets;
   seenResultHashes: string[];
   seenResultCount: number;
@@ -38,6 +45,7 @@ type ConsumeResultPageOptions = {
     upstreamPage: number,
     engines?: EngineId[],
     offsets?: PageOffsets,
+    pages?: PageNumbers,
   ) => Promise<NativePage>;
   maxPageFetches?: number;
   maxUpstreamPages: number;
@@ -65,6 +73,25 @@ export function createPaginationState(): PaginationState {
   };
 }
 
+/** A map from engines that continue to a whole number from 1 to `max`. */
+function isEngineNumberMap(value: unknown, engines: unknown, max: number) {
+  return (
+    value === undefined ||
+    (value !== null &&
+      typeof value === "object" &&
+      !Array.isArray(value) &&
+      Array.isArray(engines) &&
+      Object.entries(value).every(
+        ([id, number]) =>
+          isEngineId(id) &&
+          engines.includes(id) &&
+          Number.isSafeInteger(number) &&
+          number > 0 &&
+          number <= max,
+      ))
+  );
+}
+
 export function isPaginationState(value: unknown): value is PaginationState {
   if (!value || typeof value !== "object") {
     return false;
@@ -80,18 +107,8 @@ export function isPaginationState(value: unknown): value is PaginationState {
     (state.nextEngines === undefined ||
       (Array.isArray(state.nextEngines) &&
         state.nextEngines.every(isEngineId))) &&
-    (state.nextOffsets === undefined ||
-      (state.nextOffsets !== null &&
-        typeof state.nextOffsets === "object" &&
-        !Array.isArray(state.nextOffsets) &&
-        Object.entries(state.nextOffsets).every(
-          ([id, offset]) =>
-            isEngineId(id) &&
-            state.nextEngines?.includes(id) &&
-            Number.isSafeInteger(offset) &&
-            offset > 0 &&
-            offset <= 100_000,
-        ))) &&
+    isEngineNumberMap(state.nextPages, state.nextEngines, 100) &&
+    isEngineNumberMap(state.nextOffsets, state.nextEngines, 100_000) &&
     Array.isArray(state.seenResultHashes) &&
     state.seenResultHashes.length <= MAX_SEEN_RESULTS &&
     state.seenResultHashes.every(
@@ -191,6 +208,7 @@ export async function consumeResultPage({
       state.nextUpstreamPage,
       state.nextEngines,
       state.nextOffsets,
+      state.nextPages,
     );
     if (payload.retryable) {
       // A network failure cannot consume a provider page. Deliver any
@@ -203,6 +221,7 @@ export async function consumeResultPage({
     firstPayload ??= payload;
     state.nextUpstreamPage += 1;
     state.nextEngines = payload.nextEngines;
+    state.nextPages = payload.nextPages;
     state.nextOffsets = payload.nextOffsets;
 
     if (Array.isArray(payload.providerFailures)) {

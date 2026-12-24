@@ -32,11 +32,7 @@ import {
   getSearchPageState,
   type SearchPageState,
 } from "@/features/search/lib/url-state";
-import type {
-  InitialSearchResult,
-  SearchPreview,
-  SearchTab,
-} from "@/features/search/types";
+import type { InitialSearchResult, SearchTab } from "@/features/search/types";
 import {
   getAutocompleteScope,
   getEngineGroupForTab,
@@ -349,53 +345,6 @@ function SearchResultsLoadingFallback({
             </div>
           </div>
         </div>
-      </div>
-    </div>
-  );
-}
-
-/** A read-only first batch. Only the final page owns the cursor and cache. */
-function FirstResults({
-  currentTab,
-  previewPromise,
-  requestKey,
-  interfacePreferences,
-}: {
-  currentTab: SearchTab;
-  previewPromise: Promise<SearchPreview | null>;
-  requestKey: string;
-  interfacePreferences: SearchInterfacePreferences;
-}) {
-  const t = useTranslations("Search");
-  const preview = use(previewPromise);
-  if (!preview || preview.requestKey !== requestKey) {
-    return <SearchResultsLoadingFallback currentTab={currentTab} />;
-  }
-
-  return (
-    <div
-      className={cn(
-        "grid w-full gap-7 lg:gap-x-5",
-        currentTab !== "images" && searchContentColumns,
-      )}
-      aria-busy="true"
-      data-search-preview=""
-    >
-      {currentTab !== "images" ? <div className="hidden lg:block" /> : null}
-      <div
-        className={cn(
-          "min-w-0 space-y-5",
-          currentTab !== "images" && "max-w-[655px]",
-        )}
-      >
-        <p className="text-sm text-[var(--text-soft-alt)]" role="status">
-          {t("loadingMoreSources")}
-        </p>
-        <ResultList
-          {...interfacePreferences}
-          tab={currentTab}
-          results={preview.results}
-        />
       </div>
     </div>
   );
@@ -754,11 +703,9 @@ function SearchPageResults({
 export function SearchPageClient({
   initialPreferences,
   initialSearchPromise,
-  previewPromise,
 }: {
   initialPreferences: PersistedPreferences;
   initialSearchPromise?: Promise<InitialSearchResult>;
-  previewPromise?: Promise<SearchPreview | null>;
 }) {
   const metadataT = useTranslations("Metadata");
   const searchParams = useSearchParams();
@@ -782,24 +729,10 @@ export function SearchPageClient({
     document.title = `AdminSearch - ${currentQuery}`;
   }, [currentQuery, interfacePreferences.queryInTitle, metadataT]);
 
-  const loading = <SearchResultsLoadingFallback currentTab={currentTab} />;
   const results = (
     <Suspense
       key={requestKey}
-      fallback={
-        previewPromise ? (
-          <Suspense fallback={loading}>
-            <FirstResults
-              currentTab={currentTab}
-              previewPromise={previewPromise}
-              requestKey={requestKey}
-              interfacePreferences={interfacePreferences}
-            />
-          </Suspense>
-        ) : (
-          loading
-        )
-      }
+      fallback={<SearchResultsLoadingFallback currentTab={currentTab} />}
     >
       <SearchPageResults
         route={route}

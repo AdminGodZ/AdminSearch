@@ -2,7 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SEARCH_MAX_PAGE } from "@/features/search/lib/limits";
-import { mergeSearchResponses } from "@/features/search/lib/response";
+import {
+  continuesResults,
+  mergeSearchResponses,
+} from "@/features/search/lib/response";
 import {
   readSearchCache,
   writeSearchCache,
@@ -159,10 +162,13 @@ export function useSearchResults({
       ? undefined
       : readSearchCache(resultReuseMode, searchCacheKey, requestedPage);
     // A server render contains only the requested pages. Keep a previous
-    // visit's longer result list and the matching next-page cursor together.
+    // visit's longer result list and the matching next-page cursor together,
+    // unless that would reorder the results the server already painted.
     if (
       cachedData &&
-      (!initial || cachedData.page > initial.page) &&
+      (!initial ||
+        (cachedData.page > initial.page &&
+          continuesResults(cachedData, initial))) &&
       searchDataMatchesCurrentView(cachedData, currentTab, currentQuery)
     ) {
       setState({ status: "success", data: cachedData });

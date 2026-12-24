@@ -27,6 +27,7 @@ import {
   type EngineId,
   EngineParseError,
   type EngineQuery,
+  type PageNumbers,
   type PageOffsets,
   type ParsedEnginePage,
 } from "./types.ts";
@@ -36,6 +37,17 @@ const FRESH_TTL_MS = 5 * 60_000;
 const PARTIAL_FRESH_TTL_MS = 60_000;
 const STALE_TTL_MS = 30 * 60_000;
 const MAX_SUGGESTIONS = 8;
+/**
+ * When a `settle` search stops waiting for the engines still running: with
+ * results from three engines at once, from two after 600 ms and from one
+ * after 1.2 s. Engines take 150 to 1300 ms on most queries, and up to the
+ * full engine timeout when a challenge or the browser lane is involved.
+ */
+const SETTLE_STEPS = [
+  { afterMs: 0, engines: 3 },
+  { afterMs: 600, engines: 2 },
+  { afterMs: 1_200, engines: 1 },
+] as const;
 /** Deadline for warm-up and challenge requests shared between queries. */
 const SHARED_WORK_TIMEOUT_MS = 8_000;
 
@@ -46,7 +58,9 @@ export type EngineRunStatus =
   | "error"
   | "parse-error"
   | "busy"
-  | "skipped";
+  | "skipped"
+  /** Still running when the search settled; its page is served next. */
+  | "late";
 
 export type EngineRun = {
   engine: EngineId;
@@ -63,6 +77,11 @@ export type MetaSearchResult = {
   suggestions: string[];
   hasMore: boolean;
   nextEngines: EngineId[];
+  /**
+   * The page each of `nextEngines` continues with. An engine that was late
+   * stays on its page, so its results are added later instead of being lost.
+   */
+  nextPages: PageNumbers;
   nextOffsets?: PageOffsets;
   engines: EngineRun[];
   /** True when no engine produced a usable response. */
@@ -77,8 +96,11 @@ export type MetaSearchOptions = {
   engines?: EngineId[];
   signal?: AbortSignal;
   bypassCache?: boolean;
-  /** One provisional batch while a multi-engine search is still running. */
-  onFirstResults?: (results: MergedResult[]) => void;
+  /**
+   * Answer once enough engines have results instead of waiting for the
+   * slowest one. Late engines finish in the background.
+   */
+  settle?: boolean;
 };
 
 type FetchFn = (
@@ -116,21 +138,23 @@ type CacheEntry = {
 };
 
 type EngineOutcome = EngineRun & { page?: ParsedEnginePage };
-type InflightSearch = {
-  promise: Promise<MetaSearchResult>;
-  first: Promise<EngineOutcome | undefined>;
-};
+type RunOptions = Pick<MetaSearchOptions, "bypassCache" | "settle">;
+
+function pageFor(query: EngineQuery, engine: EngineId) {
+  return query.pages?.[engine] ?? query.page;
+}
 
 function createCacheKey(query: EngineQuery, engines: EngineId[]) {
   return JSON.stringify([
     // Only trimmed: engines receive internal whitespace as typed, so two
     // spaces in an exact phrase are a different upstream request.
     query.query.trim(),
-    query.page,
     query.language ?? "",
     query.safeSearch,
     query.timeRange ?? "",
-    [...engines].sort().map((id) => [id, query.offsets?.[id] ?? null]),
+    [...engines]
+      .sort()
+      .map((id) => [id, pageFor(query, id), query.offsets?.[id] ?? null]),
   ]);
 }
 
@@ -222,10 +246,62 @@ function raceSignal<T>(promise: Promise<T>, signal: AbortSignal | undefined) {
   });
 }
 
+/**
+ * Waits for the runs until enough of them have results (SETTLE_STEPS) or all
+ * of them ended. Runs that are not done by then count as late.
+ */
+async function settleRuns(
+  runs: { id: EngineId; outcome: EngineOutcome | Promise<EngineOutcome> }[],
+): Promise<EngineOutcome[]> {
+  const started = performance.now();
+  const done = new Map<EngineId, EngineOutcome>();
+  const settled = Promise.withResolvers<void>();
+  let required = Number.POSITIVE_INFINITY;
+  const check = () => {
+    let answers = 0;
+    for (const outcome of done.values()) {
+      if (outcome.page?.results.length) answers += 1;
+    }
+    if (done.size === runs.length || answers >= required) settled.resolve();
+  };
+
+  for (const { id, outcome } of runs) {
+    if (outcome instanceof Promise) {
+      outcome.then((value) => {
+        done.set(id, value);
+        check();
+      }, settled.reject);
+    } else {
+      done.set(id, outcome);
+    }
+  }
+
+  const timers = SETTLE_STEPS.map(({ afterMs, engines }) => {
+    const relax = () => {
+      required = engines;
+      check();
+    };
+    if (afterMs > 0) return setTimeout(relax, afterMs);
+    relax();
+    return undefined;
+  });
+
+  try {
+    await settled.promise;
+  } finally {
+    for (const timer of timers) clearTimeout(timer);
+  }
+
+  const latencyMs = Math.round(performance.now() - started);
+  return runs.map(
+    ({ id }) => done.get(id) ?? { engine: id, status: "late", latencyMs },
+  );
+}
+
 export class MetaSearch {
   readonly #engines = new Map<EngineId, RegisteredEngine>();
   readonly #sessions = new Map<EngineId, unknown>();
-  readonly #inflight = new Map<string, InflightSearch>();
+  readonly #inflight = new Map<string, Promise<MetaSearchResult>>();
   readonly #providerFlights = new Map<string, Promise<EngineOutcome>>();
   readonly #recentPages: LRUCache<
     string,
@@ -255,9 +331,10 @@ export class MetaSearch {
     });
     // Reuse pages briefly across overlapping engine selections without
     // retaining the full HTML or creating an unbounded second result cache.
+    // Pages of late engines wait here for the next page of their search.
     this.#recentPages = new LRUCache({
       max: Math.min(128, config.cacheEntries ?? 128),
-      ttl: PARTIAL_FRESH_TTL_MS,
+      ttl: FRESH_TTL_MS,
       ttlAutopurge: true,
     });
     this.#now = config.now ?? Date.now;
@@ -280,12 +357,13 @@ export class MetaSearch {
    * Requested engines that exist and serve this page, healthiest first.
    * Engines with a `maxPage` below the requested page are left out.
    */
-  selectEngines(requested?: EngineId[], page = 1): EngineId[] {
+  #selectEngines(query: EngineQuery, requested?: EngineId[]): EngineId[] {
     const ids = (requested ?? this.engineIds).filter(
       (id, index, all) =>
         this.#engines.has(id) &&
         all.indexOf(id) === index &&
-        page <= (this.#engines.get(id)?.maxPage ?? Number.POSITIVE_INFINITY),
+        pageFor(query, id) <=
+          (this.#engines.get(id)?.maxPage ?? Number.POSITIVE_INFINITY),
     );
 
     return ids.sort((a, b) => this.health.rank(b) - this.health.rank(a));
@@ -297,7 +375,7 @@ export class MetaSearch {
   ): Promise<MetaSearchResult> {
     options.signal?.throwIfAborted();
     const started = this.#now();
-    const engines = this.selectEngines(options.engines, query.page);
+    const engines = this.#selectEngines(query, options.engines);
     const key = createCacheKey(query, engines);
 
     if (!options.bypassCache) {
@@ -328,21 +406,7 @@ export class MetaSearch {
       }
     }
 
-    const run = this.#run(key, query, engines, options.bypassCache);
-    const { onFirstResults, signal } = options;
-    if (onFirstResults) {
-      // Each subscriber has its own cancellation state. A late joiner can
-      // receive the same first batch, even if the originator was an API call.
-      void run.first
-        .then((outcome) => {
-          if (!outcome || signal?.aborted) return;
-          const results = this.#merge([outcome]);
-          if (results.length) onFirstResults(results);
-        })
-        .catch(() => {
-          // A preview consumer must never fail the shared search.
-        });
-    }
+    const run = this.#run(key, query, engines, options);
     const result = await raceSignal(run.promise, options.signal);
 
     return {
@@ -357,27 +421,22 @@ export class MetaSearch {
     key: string,
     query: EngineQuery,
     engines: EngineId[],
-    bypassCache = false,
+    options: RunOptions = {},
   ) {
-    const existing = this.#inflight.get(key);
+    // A caller that settles must not join a run that waits for every engine.
+    // Both still share each engine's request.
+    const runKey = `${options.settle ? "settle" : "all"}:${key}`;
+    const existing = this.#inflight.get(runKey);
 
     if (existing) {
-      return { ...existing, created: false };
+      return { promise: existing, created: false };
     }
 
-    const first = Promise.withResolvers<EngineOutcome | undefined>();
-    const promise = this.#execute(
-      query,
-      engines,
-      first.resolve,
-      bypassCache,
-    ).finally(() => {
-      first.resolve(undefined);
-      this.#inflight.delete(key);
+    const promise = this.#execute(key, query, engines, options).finally(() => {
+      this.#inflight.delete(runKey);
     });
-    const run = { promise, first: first.promise };
-    this.#inflight.set(key, run);
-    return { ...run, created: true };
+    this.#inflight.set(runKey, promise);
+    return { promise, created: true };
   }
 
   #merge(outcomes: EngineOutcome[]) {
@@ -391,22 +450,23 @@ export class MetaSearch {
   }
 
   async #execute(
+    cacheKey: string,
     query: EngineQuery,
     engines: EngineId[],
-    publishFirst: (outcome: EngineOutcome) => void,
-    bypassCache: boolean,
+    { bypassCache = false, settle = false }: RunOptions,
   ): Promise<MetaSearchResult> {
     const started = this.#now();
     const counter = { requests: 0 };
-    let pending = engines.length;
     let oldest = started;
     const requests = engines.map((id) => {
       const key = createCacheKey(query, [id]);
       const recent = bypassCache ? undefined : this.#recentPages.get(key);
+      // A search that continues takes what late engines left for it, even
+      // when its reader needed a few minutes for the first page.
+      const reuseMs =
+        query.pages?.[id] === undefined ? PARTIAL_FRESH_TTL_MS : FRESH_TTL_MS;
       const reusable =
-        recent && started - recent.fetchedAt < PARTIAL_FRESH_TTL_MS
-          ? recent
-          : undefined;
+        recent && started - recent.fetchedAt < reuseMs ? recent : undefined;
       return {
         id,
         key,
@@ -430,22 +490,22 @@ export class MetaSearch {
             .map(({ id }) => id)
         : [],
     );
-    const outcomes = await Promise.all(
-      requests.map(async ({ id, key, recent }) => {
-        let outcome: EngineOutcome;
-        if (reserved.has(id)) {
-          outcome = { engine: id, status: "busy", reason: "local capacity" };
-        } else if (recent) {
-          oldest = Math.min(oldest, recent.fetchedAt);
-          outcome = { ...recent.outcome, latencyMs: 0 };
-        } else {
-          outcome = await this.#sharedEngineRun(key, id, query, counter);
-        }
-        pending -= 1;
-        if (pending > 0 && outcome.page?.results.length) publishFirst(outcome);
-        return outcome;
-      }),
-    );
+    const runs = requests.map(({ id, key, recent }) => {
+      let outcome: EngineOutcome | Promise<EngineOutcome>;
+      if (reserved.has(id)) {
+        outcome = { engine: id, status: "busy", reason: "local capacity" };
+      } else if (recent) {
+        oldest = Math.min(oldest, recent.fetchedAt);
+        outcome = { ...recent.outcome, latencyMs: 0 };
+      } else {
+        const engineQuery = { ...query, page: pageFor(query, id) };
+        outcome = this.#sharedEngineRun(key, id, engineQuery, counter);
+      }
+      return { id, outcome };
+    });
+    const outcomes = settle
+      ? await settleRuns(runs)
+      : await Promise.all(runs.map(({ outcome }) => outcome));
     const succeeded = outcomes.filter((outcome) => outcome.page);
     const results = this.#merge(succeeded);
     const suggestions = [
@@ -453,18 +513,24 @@ export class MetaSearch {
         succeeded.flatMap((outcome) => outcome.page?.suggestions ?? []),
       ),
     ].slice(0, MAX_SUGGESTIONS);
-    const nextEngines = succeeded
-      .filter(
-        ({ engine, page }) =>
-          page?.hasMore &&
-          query.page < (this.#engines.get(engine)?.maxPage ?? Infinity),
-      )
-      .map(({ engine }) => engine);
+    const nextPages: PageNumbers = {};
     const nextOffsets: PageOffsets = {};
-    for (const { engine, page } of succeeded) {
-      const offset = page?.nextOffset;
+    for (const { engine, page, status } of outcomes) {
+      const current = pageFor(query, engine);
+      let offset: number | undefined;
+      if (status === "late") {
+        nextPages[engine] = current;
+        offset = query.offsets?.[engine];
+      } else if (
+        page?.hasMore &&
+        current < (this.#engines.get(engine)?.maxPage ?? Infinity)
+      ) {
+        nextPages[engine] = current + 1;
+        offset = page.nextOffset;
+      } else {
+        continue;
+      }
       if (
-        nextEngines.includes(engine) &&
         offset !== undefined &&
         Number.isSafeInteger(offset) &&
         offset > 0 &&
@@ -472,12 +538,14 @@ export class MetaSearch {
       )
         nextOffsets[engine] = offset;
     }
+    const nextEngines = Object.keys(nextPages) as EngineId[];
     const value: MetaSearchResult = {
       query,
       results,
       suggestions,
       hasMore: nextEngines.length > 0,
       nextEngines,
+      nextPages,
       nextOffsets: Object.keys(nextOffsets).length ? nextOffsets : undefined,
       engines: outcomes.map(({ page: _page, ...run }) => run),
       allFailed: succeeded.length === 0,
@@ -487,13 +555,16 @@ export class MetaSearch {
     };
 
     if (succeeded.length > 0) {
-      this.#cache.set(createCacheKey(query, engines), {
+      this.#cache.set(cacheKey, {
         value,
         storedAt: oldest,
-        freshForMs:
-          succeeded.length === outcomes.length
-            ? FRESH_TTL_MS
-            : PARTIAL_FRESH_TTL_MS,
+        // A late engine did not fail. Keeping the settled order also means
+        // that reloading a search does not reorder it.
+        freshForMs: outcomes.every(
+          ({ status }) => status === "ok" || status === "late",
+        )
+          ? FRESH_TTL_MS
+          : PARTIAL_FRESH_TTL_MS,
       });
     }
 

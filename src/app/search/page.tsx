@@ -9,7 +9,6 @@ import { SearchPageClient } from "@/features/search/components/search-page-clien
 import { SearchPageFallback } from "@/features/search/components/search-page-fallback";
 import { getSearchPageState } from "@/features/search/lib/url-state";
 import { loadInitialSearch } from "@/features/search/server/initial-search";
-import type { SearchPreview } from "@/features/search/types";
 import { getPersistedPreferences } from "@/features/settings/server/preferences";
 import {
   pickClientMessages,
@@ -56,9 +55,6 @@ async function SearchPageContent({ searchParams }: SearchPageProps) {
     ]);
   const { currentQuery, requestedPage, queryStringWithoutPage, requestKey } =
     getSearchPageState(toUrlSearchParams(resolvedSearchParams), preferences);
-  const preview = currentQuery
-    ? Promise.withResolvers<SearchPreview | null>()
-    : undefined;
   const initialSearchPromise = currentQuery
     ? loadInitialSearch({
         queryStringWithoutPage,
@@ -66,10 +62,7 @@ async function SearchPageContent({ searchParams }: SearchPageProps) {
         requestHeaders,
         preferences,
         requestKey,
-        onFirstResults: preview
-          ? (results) => preview.resolve({ requestKey, results })
-          : undefined,
-      }).finally(() => preview?.resolve(null))
+      })
     : undefined;
 
   return (
@@ -82,7 +75,6 @@ async function SearchPageContent({ searchParams }: SearchPageProps) {
       <Suspense fallback={<SearchPageFallback />}>
         <SearchPageClient
           initialPreferences={preferences}
-          previewPromise={preview?.promise}
           initialSearchPromise={initialSearchPromise}
         />
       </Suspense>

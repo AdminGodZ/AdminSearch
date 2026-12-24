@@ -76,21 +76,21 @@ test("every result renderer uses the shared multi-engine label", async () => {
   }
 });
 
-test("initial and paginated responses both apply engine-consensus ranking", async () => {
-  const [transformSource, responseSource] = await Promise.all([
+test("only the server ranks results, before they are shown", async () => {
+  const read = (path) =>
     readFile(
-      new URL("../src/features/search/server/transform.ts", import.meta.url),
+      new URL(`../src/features/search/${path}`, import.meta.url),
       "utf8",
-    ),
-    readFile(
-      new URL("../src/features/search/lib/response.ts", import.meta.url),
-      "utf8",
-    ),
-  ]);
+    );
+  const ranking = /rankResultsByEngineConsensus\(/u;
 
-  assert.match(transformSource, /rankResultsByEngineConsensus\(/u);
-  assert.match(
-    responseSource,
-    /rankResultsByEngineConsensus\(mergedResults\)/u,
-  );
+  assert.match(await read("server/transform.ts"), ranking);
+  for (const path of [
+    "lib/response.ts",
+    "lib/search-result-cache.ts",
+    "components/use-search-results.ts",
+    "components/result-list.tsx",
+  ]) {
+    assert.doesNotMatch(await read(path), ranking, path);
+  }
 });

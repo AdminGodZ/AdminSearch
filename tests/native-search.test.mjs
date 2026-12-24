@@ -182,3 +182,98 @@ test("distinguish local overload from provider refusal and omit internal details
   ]);
   assert.equal(unavailable.hasMore, false);
 });
+
+test("a late engine's results follow on the next page instead of moving shown ones", async () => {
+  const { MetaSearch } = await import("../src/server/engines/metasearch.ts");
+  const answers = Object.fromEntries(
+    ids.map((id) => [id, Promise.withResolvers()]),
+  );
+  const engine = (id) => ({
+    id,
+    weight: 1,
+    createSession: () => ({}),
+    buildRequest: (query) => ({ method: "GET", url: `${query.page}` }),
+    detectBlock: () => null,
+    parse: (body) => JSON.parse(body),
+  });
+  const calls = [];
+  const web = new MetaSearch({
+    engines: ids.map(engine),
+    selectors: () => ({}),
+    fetch: async (id, { url: page }) => {
+      calls.push(`${id} ${page}`);
+      if (page === "1") await answers[id].promise;
+      return {
+        status: 200,
+        url: "https://engine.test/",
+        headers: new Headers(),
+        body: JSON.stringify({
+          results: [
+            { url: `https://${id}.test/${page}`, title: id },
+            { url: `https://shared.test/${page}`, title: "Shared" },
+          ],
+          suggestions: [],
+          hasMore: page === "1",
+        }),
+      };
+    },
+  });
+  globalThis[Symbol.for("adminsearch.registries")].all = web;
+  const search = { q: "late engine", tab: "all", page: 1 };
+  const pending = fetchNativeResults(search, options);
+  for (const id of ["bing", "startpage", "duckduckgo"]) answers[id].resolve();
+  const first = await pending;
+  const urls = (response) => response.results.map((result) => result.url);
+  assert.deepEqual(urls(first).toSorted(), [
+    "https://bing.test/1",
+    "https://duckduckgo.test/1",
+    "https://shared.test/1",
+    "https://startpage.test/1",
+  ]);
+  assert.deepEqual(first.providerFailures, [], "late is not a failure");
+
+  answers.brave.resolve();
+  answers.mojeek.reject(new Error("offline"));
+  await new Promise((resolve) => setImmediate(resolve));
+  const second = await fetchNativeResults(
+    { ...search, page: 2, cursor: first.nextPageCursor },
+    options,
+  );
+  assert.ok(urls(second).includes("https://brave.test/1"));
+  assert.ok(urls(second).includes("https://bing.test/2"));
+  assert.ok(!urls(second).includes("https://shared.test/1"), "already shown");
+  assert.equal(calls.filter((call) => call === "brave 1").length, 1);
+});
+
+test("engines that were only late end the list quietly when they fail", async () => {
+  const outcome = (engines, extra) => ({
+    ...batch(0),
+    hasMore: false,
+    nextEngines: [],
+    nextOffsets: undefined,
+    allFailed: true,
+    engines,
+    ...extra,
+  });
+  registry.search = async (q) =>
+    q.page === 1
+      ? {
+          ...batch(5),
+          nextEngines: ["mojeek"],
+          nextPages: { mojeek: 1 },
+          nextOffsets: undefined,
+        }
+      : outcome([{ engine: "mojeek", status: "timeout" }]);
+  const late = { ...request, q: "only late engines left" };
+  const first = await fetchNativeResults(late, options);
+  assert.equal(first.hasMore, true);
+  const last = await fetchNativeResults(
+    { ...late, page: 2, cursor: first.nextPageCursor },
+    options,
+  );
+  assert.deepEqual(last.results, []);
+  assert.equal(last.hasMore, false);
+  assert.deepEqual(last.providerFailures, [
+    { engine: "mojeek", reason: "timeout" },
+  ]);
+});

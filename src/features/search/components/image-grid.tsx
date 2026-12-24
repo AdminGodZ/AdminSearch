@@ -319,7 +319,7 @@ const SelectImageContext = createContext<
   ImageResultTileProps["onSelect"] | null
 >(null);
 
-/** Keep an open preview alive when the provisional grid becomes the final grid. */
+/** Owns the preview dialog, so it stays open while the grid below changes. */
 export function ImagePreviewRoot({
   children,
   openInNewTab,

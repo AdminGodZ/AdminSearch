@@ -58,11 +58,6 @@ export type SearchResponse = {
   nextPageCursor?: string;
 };
 
-export type SearchPreview = {
-  requestKey: string;
-  results: SearchResult[];
-};
-
 export type InitialSearchResult =
   | {
       status: "success";

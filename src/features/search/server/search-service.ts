@@ -9,7 +9,7 @@ import {
   createSearchTiming,
   type SearchTiming,
 } from "@/features/search/server/search-timing";
-import type { SearchResponse, SearchResult } from "@/features/search/types";
+import type { SearchResponse } from "@/features/search/types";
 import {
   getEnabledEnginesForTab,
   getResultsPerPage,
@@ -54,7 +54,6 @@ type ExecuteSearchOptions = {
   searchParams: URLSearchParams;
   requestHeaders: RequestHeaders;
   preferences?: PersistedPreferences;
-  onFirstResults?: (results: SearchResult[]) => void;
   signal?: AbortSignal;
   timing?: SearchTiming;
 };
@@ -78,7 +77,6 @@ async function executeTimedSearch({
   searchParams,
   requestHeaders,
   preferences,
-  onFirstResults,
   signal,
   timing,
 }: ExecuteSearchOptions & {
@@ -134,7 +132,6 @@ async function executeTimedSearch({
               enabledEngines: getEnabledEnginesForTab(engines, request.tab),
               resultsPerPage: getResultsPerPage(settings),
               cleanTracking: settings.trackerCleaner,
-              onFirstResults,
               onEnginePage: timing.recordEnginePage,
               signal,
             }),

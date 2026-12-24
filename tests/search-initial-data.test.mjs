@@ -5,7 +5,10 @@ import {
   createSearchRequestKey,
   createSearchRuntimeKey,
 } from "../src/features/search/lib/request-key.ts";
-import { mergeSearchResponses } from "../src/features/search/lib/response.ts";
+import {
+  continuesResults,
+  mergeSearchResponses,
+} from "../src/features/search/lib/response.ts";
 
 function createPreferences(generalEngines = ["brave", "duckduckgo"]) {
   return {
@@ -121,7 +124,7 @@ test("server-seeded page aggregation matches client pagination semantics", () =>
   assert.deepEqual(merged.providerFailures, second.providerFailures);
 });
 
-test("page aggregation merges engine consensus and reranks all loaded results", () => {
+test("a loaded page never moves results that are already on screen", () => {
   const first = createResponse({
     results: [
       {
@@ -164,11 +167,22 @@ test("page aggregation merges engine consensus and reranks all loaded results", 
 
   assert.deepEqual(
     merged.results.map((result) => result.id),
-    ["original", "two-engines", "single"],
+    ["original", "single", "two-engines"],
   );
   assert.deepEqual(merged.results[0].engines, [
     "google",
     "brave",
     "duckduckgo",
   ]);
+});
+
+test("a cached longer list is only restored when it continues the painted one", () => {
+  const list = (...ids) =>
+    createResponse({ results: ids.map((id) => ({ id })) });
+  const painted = list("one", "two");
+
+  assert.equal(continuesResults(list("one", "two", "three"), painted), true);
+  assert.equal(continuesResults(list("two", "one", "three"), painted), false);
+  assert.equal(continuesResults(list("one"), painted), false);
+  assert.equal(continuesResults(list("one"), list()), true);
 });

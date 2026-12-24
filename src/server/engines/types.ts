@@ -17,9 +17,13 @@ export type TimeRange = "day" | "week" | "month" | "year";
 // Numeric page positions can be resumed across instances. Never persist
 // a provider's cookies, challenge state or private forms in this map.
 export type PageOffsets = Partial<Record<EngineId, number>>;
+/** 1-based result pages of engines that are not all at the same page. */
+export type PageNumbers = Partial<Record<EngineId, number>>;
 
 export type EngineQuery = {
   offsets?: PageOffsets;
+  /** Overrides `page` for single engines, see `MetaSearchResult.nextPages`. */
+  pages?: PageNumbers;
   query: string;
   /** 1-based result page. */
   page: number;
