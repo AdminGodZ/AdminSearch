@@ -45,6 +45,8 @@ export type EngineHttpRequest = {
   cookies?: Record<string, string>;
   /** Form body for POST requests. */
   form?: Record<string, string>;
+  /** JSON body for POST requests, instead of `form`. */
+  json?: unknown;
   /**
    * Load `url` in the real-browser lane (see browser.ts) instead of fetching
    * it. The response handed to the engine is the one the page itself gets
@@ -188,6 +190,8 @@ export type Engine<Session = unknown> = {
     response: EngineHttpResponse,
     ctx: EngineContext<Session>,
     fetchPage: (request: EngineHttpRequest) => Promise<EngineHttpResponse>,
+    /** The request that got `response`. */
+    request: EngineHttpRequest,
   ): Promise<boolean>;
   /**
    * Optional replacement for `parse` when a results page needs follow-up

@@ -1,7 +1,8 @@
 // Brave Search web scraper (https://search.brave.com/search).
 //
 // Brave paginates with a 0-based `offset` (one page = one step) and keeps all
-// preferences in cookies, so requests are stateless and need no warm-up.
+// preferences in cookies, so requests need no warm-up. The session only holds
+// the passes that clear Brave's automated check (see brave-pow.ts).
 //
 // Since late 2026 Brave cloaks organic result links as `/go/v1/<token>`
 // (an anti-scraping measure, see https://brave.com/blog/google-goto-anti-scraping/).
@@ -18,6 +19,13 @@ import { selectAll, selectOne } from "css-select";
 import type { AnyNode } from "domhandler";
 import { textContent } from "domutils";
 
+import {
+  BRAVE_ORIGIN,
+  type BravePasses,
+  bravePassCookie,
+  clearBraveChallenge,
+  createBravePasses,
+} from "./brave-pow.ts";
 import {
   type Document,
   type Element,
@@ -49,7 +57,6 @@ import {
   type TimeRange,
 } from "./types.ts";
 
-const BRAVE_ORIGIN = "https://search.brave.com";
 /** Brave serves at most 10 pages (offset 0..9). */
 export const BRAVE_MAX_PAGE = 10;
 /** Cloaked links resolved per results page (owner decision: top ~5). */
@@ -61,8 +68,7 @@ const BRAVE_RESOLVE_LIMIT = 5;
  */
 const RESOLVE_GRACE_MS = 2_500;
 
-// Brave has no session tokens: every request carries its preferences.
-export type BraveSession = Record<string, never>;
+export type BraveSession = BravePasses;
 
 const SAFE_SEARCH: Record<SafeSearch, string> = {
   0: "off",
@@ -116,8 +122,12 @@ export function braveCountryFor(language: string | undefined): string {
 }
 
 /** Brave keeps its preferences in cookies; these go on every request. */
-export function braveCookies(query: EngineQuery): Record<string, string> {
+export function braveCookies(
+  query: EngineQuery,
+  session: BraveSession,
+): Record<string, string> {
   return {
+    ...bravePassCookie(session),
     safesearch: SAFE_SEARCH[query.safeSearch] ?? "moderate",
     country: braveCountryFor(query.language),
     // The UI language stays English so date prefixes keep one format; the
@@ -657,11 +667,9 @@ export const braveEngine: BraveEngine = {
   weight: 1,
   maxPage: BRAVE_MAX_PAGE,
 
-  createSession() {
-    return {};
-  },
+  createSession: createBravePasses,
 
-  buildRequest(query) {
+  buildRequest(query, { session }) {
     return {
       url: braveSearchUrl(query),
       method: "GET",
@@ -669,12 +677,16 @@ export const braveEngine: BraveEngine = {
         "accept-language": acceptLanguageFor(query.language),
         referer: `${BRAVE_ORIGIN}/`,
       },
-      cookies: braveCookies(query),
+      cookies: braveCookies(query, session),
     };
   },
 
   detectBlock(response, ctx) {
     return detectBraveBlock(response, ctx?.selectors);
+  },
+
+  clearChallenge(response, { session }, fetchPage, request) {
+    return clearBraveChallenge(response, request, session, fetchPage);
   },
 
   parse(html, query, ctx) {
@@ -683,7 +695,18 @@ export const braveEngine: BraveEngine = {
   },
 
   resolve(html, query, ctx, fetchPage) {
-    return this.resolvePage(html, query, ctx, fetchPage, {
+    // Brave can ask for its check on a link request too.
+    const fetchLink = async (link: EngineHttpRequest) => {
+      const request = { ...link, cookies: bravePassCookie(ctx.session) };
+      const response = await fetchPage(request);
+
+      return detectBraveBlock(response)?.kind === "captcha" &&
+        (await clearBraveChallenge(response, request, ctx.session, fetchPage))
+        ? fetchPage({ ...link, cookies: bravePassCookie(ctx.session) })
+        : response;
+    };
+
+    return this.resolvePage(html, query, ctx, fetchLink, {
       limit: BRAVE_RESOLVE_LIMIT,
       concurrency: BRAVE_RESOLVE_LIMIT,
       onLateBlock: ctx.onLateBlock,

@@ -1,11 +1,12 @@
 // Each tab has independent parser sessions, provider health and result caches.
 // Reuse the HTTP connection pool for the same upstream across tabs.
 // Keep the registries process-wide so server routes share in-flight searches.
-// Network-level bans, Mojeek's verification cookie and its ALTCHA state are
-// process-wide too: towards an upstream the app is one returning browser.
+// Network-level bans, Mojeek's verification cookie, its ALTCHA state and
+// Brave's passes are process-wide too: towards an upstream the app is one
+// returning browser.
 import type { SearchTab } from "../../features/search/types.ts";
 import { bingEngine, bingImages, bingNews, bingVideos } from "./bing.ts";
-import { braveEngine } from "./brave.ts";
+import { type BraveSession, braveEngine } from "./brave.ts";
 import { engineFetchWithBrowser } from "./browser.ts";
 import { duckduckgoEngine } from "./duckduckgo.ts";
 import {
@@ -71,7 +72,8 @@ const registryKey = Symbol.for("adminsearch.registries");
 const runtimeKey = Symbol.for("adminsearch.engine-runtime");
 export type EngineRuntime = {
   shared: EngineSharedState;
-  mojeekSession: MojeekSession;
+  /** Sessions that all tabs of an engine share. */
+  sessions: { mojeek: MojeekSession; brave: BraveSession };
 };
 type GlobalWithSearch = typeof globalThis & {
   [registryKey]?: Partial<Record<SearchTab, MetaSearch>>;
@@ -93,7 +95,10 @@ export function createEngineRuntime(
       networkBanEngines: ["mojeek"],
       persistedCookies: { mojeek: MOJEEK_PERSISTED_COOKIES },
     }),
-    mojeekSession: mojeekEngine.createSession(),
+    sessions: {
+      mojeek: mojeekEngine.createSession(),
+      brave: braveEngine.createSession(),
+    },
   };
 }
 
@@ -112,14 +117,15 @@ export function setEngineStateStore(store: EngineStateStore | undefined) {
   getRuntime().shared.setStore(store);
 }
 
-/** Every Mojeek tab gets the same session, so one ALTCHA state per process. */
+/** One proof-of-work state per engine and process, not one per tab. */
 function withSharedSessions(
   engines: Engine<unknown>[],
   runtime: EngineRuntime,
 ): Engine<unknown>[] {
+  const sessions: Partial<Record<EngineId, unknown>> = runtime.sessions;
   return engines.map((engine) =>
-    engine.id === "mojeek"
-      ? { ...engine, createSession: () => runtime.mojeekSession }
+    engine.id in sessions
+      ? { ...engine, createSession: () => sessions[engine.id] }
       : engine,
   );
 }

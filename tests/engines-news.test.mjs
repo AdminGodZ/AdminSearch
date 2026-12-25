@@ -562,9 +562,10 @@ test("Challenges stop each news provider after one request, including warm-ups",
     },
   });
   const result = await registry.search(query);
-  // Startpage and Mojeek make one attempt at their proof-of-work (the
+  // Brave, Startpage and Mojeek make one attempt at their proof-of-work (the
   // challenge here never clears) and never retry the search itself.
   assert.deepEqual(calls.sort(), [
+    "brave",
     "brave",
     "duckduckgo",
     "mojeek",
@@ -576,10 +577,9 @@ test("Challenges stop each news provider after one request, including warm-ups",
   assert.equal(result.results.length, 0);
   for (const run of result.engines)
     assert.equal(run.reason, "blocked (captcha)", run.engine);
-  for (const engine of [duckduckgoNews, braveNews]) {
-    assert.equal(engine.clearChallenge, undefined);
+  assert.equal(duckduckgoNews.clearChallenge, undefined);
+  for (const engine of [duckduckgoNews, braveNews])
     assert.equal(engine.resolve, undefined);
-  }
   assert.equal(startpageNews.prepare, startpageEngine.prepare);
   assert.equal(startpageNews.clearChallenge, startpageEngine.clearChallenge);
   assert.equal(mojeekNews.clearChallenge, mojeekEngine.clearChallenge);

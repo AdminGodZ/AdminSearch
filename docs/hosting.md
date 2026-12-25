@@ -37,9 +37,11 @@ Redis connection URL and `RATE_LIMIT_TRUST_PROXY_HEADERS=true`. Without the
 last one, which only Compose turns on by default, all visitors share one rate
 limit. Only the app needs a public domain.
 
-Railway's edge and a CDN such as Cloudflare are proxies too. After deploying,
-search for `ip`: if the answer is not your own public address, raise
-`RATE_LIMIT_TRUSTED_PROXY_HOPS` by one and try again.
+After deploying, search for `ip`. If the answer is not your own public address,
+visitors share rate limits. This happens with a CDN such as Cloudflare in
+front, because `X-Forwarded-For` then only lists proxies. Set
+`RATE_LIMIT_CLIENT_IP_HEADER=x-real-ip` to use the address Railway found
+instead. Only name a header that visitors cannot set themselves.
 
 Use `/api/health` for health checks. It lists the configured providers and
 tabs without querying them. Sleeping instances lose in-memory caches, so the

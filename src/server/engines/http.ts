@@ -190,13 +190,14 @@ export async function engineFetch(
 
   let url = request.url;
   let method = request.method;
-  let body =
-    method === "POST" && request.form
-      ? new URLSearchParams(request.form).toString()
-      : undefined;
+  let body: string | undefined;
 
-  if (body !== undefined) {
+  if (method === "POST" && request.form) {
+    body = new URLSearchParams(request.form).toString();
     baseHeaders["content-type"] ??= "application/x-www-form-urlencoded";
+  } else if (method === "POST" && request.json !== undefined) {
+    body = JSON.stringify(request.json);
+    baseHeaders["content-type"] ??= "application/json";
   }
 
   // Redirects are followed here rather than by impit: impit would resend a

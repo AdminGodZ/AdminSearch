@@ -1,7 +1,7 @@
 // Native image search. Keep the source page, original asset and thumbnail
 // separate: different photos often share the same source page.
 import { LRUCache } from "lru-cache";
-import { braveCookies, braveEngine } from "./brave.ts";
+import { type BraveSession, braveCookies, braveEngine } from "./brave.ts";
 import { browserLaneAvailable } from "./browser.ts";
 import { duckBrowserPage, duckduckgoEngine, regionFor } from "./duckduckgo.ts";
 import { clampText, webUrl } from "./fields.ts";
@@ -71,14 +71,14 @@ function readStringField(text: string, pattern: RegExp) {
   return value ? (JSON.parse(value) as string) : undefined;
 }
 
-export const braveImages: Engine<undefined> = {
+export const braveImages: Engine<BraveSession> = {
   id: "brave",
   displayName: "Brave Images",
   weight: 1,
-  createSession: () => undefined,
+  createSession: braveEngine.createSession,
   // Brave returns one large batch. Its offset parameter repeats the same grid.
   maxPage: 1,
-  buildRequest(query) {
+  buildRequest(query, { session }) {
     const params = new URLSearchParams({ q: quoteBangs(query.query) });
     if (query.timeRange)
       params.set(
@@ -88,10 +88,11 @@ export const braveImages: Engine<undefined> = {
     return {
       method: "GET",
       url: `https://search.brave.com/images?${params}`,
-      cookies: braveCookies(query),
+      cookies: braveCookies(query, session),
     };
   },
   detectBlock: braveEngine.detectBlock,
+  clearChallenge: braveEngine.clearChallenge,
   parse(html, query) {
     const start = html.indexOf('response:{type:"images"');
     const list = start < 0 ? -1 : html.indexOf("},results:[", start);

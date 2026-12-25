@@ -14,6 +14,7 @@ import {
   resolveCloakedEntries,
   splitDatePrefix,
 } from "../src/server/engines/brave.ts";
+import { createBravePasses } from "../src/server/engines/brave-pow.ts";
 import { MetaSearch } from "../src/server/engines/metasearch.ts";
 import { getBundledEngineSelectors } from "../src/server/engines/selectors.ts";
 import {
@@ -829,7 +830,10 @@ describe("brave buildRequest", () => {
     assert.equal(braveCountryFor("xx-ZZ"), "all");
     assert.equal(braveCountryFor("zh-Hant-TW"), "tw");
     assert.equal(braveCountryFor("zh-Hant"), "cn");
-    assert.equal(braveCookies(query({ language: "fr" })).country, "fr");
+    assert.equal(
+      braveCookies(query({ language: "fr" }), createBravePasses()).country,
+      "fr",
+    );
   });
 
   test("the query string is encoded", () => {
@@ -886,9 +890,4 @@ describe("brave dates", () => {
     assert.ok(snippet.isWellFormed());
     assert.equal(snippet, `${"漢".repeat(499)}…`);
   });
-});
-
-test("updateSession-free engine: sessions are plain objects", () => {
-  assert.deepEqual(braveEngine.createSession(), {});
-  assert.equal(braveEngine.prepare, undefined);
 });

@@ -718,7 +718,9 @@ export class MetaSearch {
         block?.kind === "captcha" &&
         engine.clearChallenge &&
         (await raceSignal(
-          persistAfter(engine.clearChallenge(response, ctx, sharedFetchPage)),
+          persistAfter(
+            engine.clearChallenge(response, ctx, sharedFetchPage, request),
+          ),
           signal,
         ))
       ) {
@@ -729,6 +731,12 @@ export class MetaSearch {
           parseHtml: ctx.parseHtml,
           request,
         });
+        if (!block) {
+          this.#log(
+            "info",
+            `[engines] ${id}: automated check passed (tab ${this.#label})`,
+          );
+        }
       }
 
       if (block) {

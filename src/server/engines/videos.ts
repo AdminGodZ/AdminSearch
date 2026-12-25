@@ -8,7 +8,13 @@
 // where the video lives).
 
 import { LRUCache } from "lru-cache";
-import { BRAVE_MAX_PAGE, braveCookies, detectBraveBlock } from "./brave.ts";
+import {
+  BRAVE_MAX_PAGE,
+  type BraveSession,
+  braveCookies,
+  braveEngine,
+  detectBraveBlock,
+} from "./brave.ts";
 import { browserLaneAvailable } from "./browser.ts";
 import { duckBrowserPage, parseResultDate, regionFor } from "./duckduckgo.ts";
 import { clampText, webUrl } from "./fields.ts";
@@ -564,13 +570,13 @@ const BRAVE_FIELDS = {
   ),
 };
 
-export const braveVideos: Engine<undefined> = {
+export const braveVideos: Engine<BraveSession> = {
   id: "brave",
   displayName: "Brave Videos",
   weight: 1,
   maxPage: BRAVE_MAX_PAGE,
-  createSession: () => undefined,
-  buildRequest(query) {
+  createSession: braveEngine.createSession,
+  buildRequest(query, { session }) {
     const params = new URLSearchParams({ q: quoteBangs(query.query) });
     const n = Math.min(page(query), BRAVE_MAX_PAGE);
     if (n > 1) {
@@ -589,10 +595,11 @@ export const braveVideos: Engine<undefined> = {
         "accept-language": acceptLanguageFor(query.language),
         referer: "https://search.brave.com/",
       },
-      cookies: braveCookies(query),
+      cookies: braveCookies(query, session),
     };
   },
   detectBlock: (response) => detectBraveBlock(response),
+  clearChallenge: braveEngine.clearChallenge,
   parse(html, query) {
     const marker = html.indexOf(',type:"videos",');
     const open = marker < 0 ? -1 : html.indexOf("results:[", marker);

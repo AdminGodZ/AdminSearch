@@ -24,6 +24,15 @@ function getTrustedProxyHops() {
   return Math.min(parsed, MAX_TRUSTED_PROXY_HOPS);
 }
 
+/**
+ * A header that the platform always sets to the visitor's address itself,
+ * for setups where X-Forwarded-For does not have it (Railway's X-Real-IP).
+ */
+function getClientIpHeader() {
+  const name = process.env.RATE_LIMIT_CLIENT_IP_HEADER?.trim();
+  return name && /^[\w-]+$/u.test(name) ? name : undefined;
+}
+
 function readHeaderList(value: string | null) {
   return (
     value
@@ -49,6 +58,13 @@ function parseAddress(entry: string) {
 export function getClientIpFromHeaders(headers: RequestHeaders) {
   if (!shouldTrustProxyHeaders()) {
     return DEFAULT_RATE_LIMIT_KEY;
+  }
+
+  const header = getClientIpHeader();
+  const named = header && parseAddress(headers.get(header)?.trim() ?? "");
+
+  if (named && isIP(named)) {
+    return named;
   }
 
   const forwardedFor = readHeaderList(headers.get("x-forwarded-for"));

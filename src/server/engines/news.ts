@@ -264,6 +264,7 @@ export const braveNews: Engine<BraveSession> = {
     return { ...request, url: url.href };
   },
   detectBlock: braveEngine.detectBlock,
+  clearChallenge: braveEngine.clearChallenge,
   parse(html, query, ctx) {
     const dom = (ctx.parseHtml ?? parseHtml)(html);
     const cards = queryAll(

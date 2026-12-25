@@ -277,6 +277,22 @@ test("the client is the entry the trusted proxies added, whatever a client sends
   );
 });
 
+test("a header named by the owner has the client address before any other", () => {
+  const named = (headers, name = "X-Real-IP") =>
+    withEnv({ RATE_LIMIT_CLIENT_IP_HEADER: name }, () => clientIp(headers));
+  const forwarded = { "x-forwarded-for": "203.0.113.20, 203.0.113.30" };
+
+  assert.equal(
+    named({ ...forwarded, "x-real-ip": "203.0.113.10" }),
+    "203.0.113.10",
+  );
+  // Without a usable value the forwarded list still counts.
+  assert.equal(named(forwarded), "203.0.113.30");
+  assert.equal(named({ ...forwarded, "x-real-ip": "unknown" }), "203.0.113.30");
+  for (const name of ["", "not a header"])
+    assert.equal(named(forwarded, name), "203.0.113.30", name);
+});
+
 test("a port or an IPv4-mapped form does not make a client look new", () => {
   for (const [value, expected] of [
     ["203.0.113.10:50123", "203.0.113.10"],
