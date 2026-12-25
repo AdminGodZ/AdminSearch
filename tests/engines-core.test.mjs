@@ -264,6 +264,18 @@ test("EngineHealth bans after repeated errors and paces with a token bucket", ()
   assert.equal(fresh.admit("startpage").allowed, true);
 });
 
+test("a clock that steps back does not empty the token bucket", () => {
+  let now = 10_000_000;
+  const health = new EngineHealth(() => now);
+  assert.equal(health.admit("brave").allowed, true);
+
+  now -= 10 * 60_000;
+  assert.equal(health.admit("brave").allowed, true);
+  assert.equal(health.available("brave"), 4);
+  now += 2_000;
+  assert.equal(health.available("brave"), 5, "refills from the new time");
+});
+
 function fakeEngine(id, behaviour) {
   return {
     id,
@@ -295,7 +307,6 @@ function createMetaSearch(engines, now) {
   const metasearch = new MetaSearch({
     engines,
     selectors: () => ({}),
-    resetClient: () => undefined,
     now,
     fetch: async (id, request) => {
       calls.push(`${id} ${request.url}`);
@@ -488,6 +499,53 @@ test("MetaSearch rejects when the caller aborts", async () => {
   await assert.rejects(pending, /client went away/);
 });
 
+test("one caller's abort never reaches a caller sharing its search", async () => {
+  const slow = Promise.withResolvers();
+  const { calls, metasearch } = createMetaSearch([
+    fakeEngine("brave", () => slow.promise),
+    fakeEngine("duckduckgo", () =>
+      page([{ url: "https://fast.test/", title: "Fast" }]),
+    ),
+  ]);
+  const controller = new AbortController();
+  const originator = metasearch.search(query, { signal: controller.signal });
+  const joined = metasearch.search(query);
+  const overlapping = metasearch.search(query, { engines: ["brave"] });
+
+  controller.abort(new Error("client went away"));
+  await assert.rejects(originator, /client went away/);
+  slow.resolve(page([{ url: "https://slow.test/", title: "Slow" }]));
+
+  assert.equal((await joined).results.length, 2);
+  assert.equal((await overlapping).results[0].title, "Slow");
+  assert.equal(calls.length, 2, "nobody asked an engine twice");
+});
+
+test("a failed background refresh keeps the stale results", async () => {
+  let now = 0;
+  let online = true;
+  const { calls, metasearch } = createMetaSearch(
+    [
+      fakeEngine("duckduckgo", () => {
+        if (!online) throw new Error("offline");
+        return page([{ url: "https://a.test/", title: "A" }]);
+      }),
+    ],
+    () => now,
+  );
+
+  await metasearch.search(query);
+  online = false;
+  for (const expectedCalls of [2, 3]) {
+    now += 6 * 60_000;
+    const stale = await metasearch.search(query);
+    assert.equal(stale.cache, "stale");
+    assert.equal(stale.results.length, 1);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(calls.length, expectedCalls);
+  }
+});
+
 test("mergeCookieHeader keeps jar cookies and lets request cookies win", async () => {
   const { mergeCookieHeader } = await import("../src/server/engines/http.ts");
 
@@ -633,7 +691,6 @@ test("MetaSearch bounds each caller by its own deadline during shared challenge 
   const metasearch = new MetaSearch({
     engines: [engine],
     selectors: () => ({}),
-    resetClient: () => undefined,
     engineTimeoutMs: 50,
     fetch: async (_id, request) => engine.behaviour(request),
   });

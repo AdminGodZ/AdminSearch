@@ -6,7 +6,6 @@ import test from "node:test";
 import {
   AltchaError,
   encodeAltchaPayload,
-  findAltchaChallengeSource,
   parseAltchaChallenge,
   solveAltcha,
 } from "../src/server/engines/altcha.ts";
@@ -100,7 +99,6 @@ test("altcha parses Mojeek's real v2 challenge", () => {
   assert.equal(challenge.parameters.cost, 8000);
   assert.equal(challenge.parameters.keyLength, 32);
   assert.equal(challenge.parameters.keyPrefix.length, 32);
-  assert.equal(challenge.parameters.expiresAt, 1_797_096_548);
   assert.equal(
     challenge.signature,
     "21474a73c56b89998502df774c54bda86969a498a199acf8e33d0017b5c9f738",
@@ -235,29 +233,47 @@ test("altcha solving can be aborted", async () => {
   );
 });
 
-test("altcha solving does not block the event loop", async () => {
-  const unreachable = parseAltchaChallenge(makeV1Challenge(5_000_000));
-  unreachable.maxNumber = 10_000_000;
-  let ticks = 0;
-  let longestGap = 0;
-  let last = performance.now();
+/**
+ * Runs an endless solve until the event loop has turned 20 times, which it
+ * never does while a solver blocks it, and returns the most time in ms the
+ * main thread worked between two turns. That is CPU time: on a busy machine
+ * the whole process waits, which says nothing about the solver.
+ */
+async function longestTurn(challenge) {
+  const cpuMs = () => {
+    const { user, system } = process.threadCpuUsage();
+    return (user + system) / 1000;
+  };
+  const controller = new AbortController();
+  let turns = 0;
+  let longest = 0;
+  let last = cpuMs();
   const timer = setInterval(() => {
-    const now = performance.now();
-    longestGap = Math.max(longestGap, now - last);
+    const now = cpuMs();
+    longest = Math.max(longest, now - last);
     last = now;
-    ticks++;
+    turns += 1;
+    if (turns === 20) controller.abort();
   }, 1);
 
   try {
     await assert.rejects(
-      solveAltcha(unreachable, { signal: AbortSignal.timeout(150) }),
+      solveAltcha(challenge, { signal: controller.signal }),
+      { name: "AbortError" },
     );
   } finally {
     clearInterval(timer);
   }
 
-  assert.ok(ticks >= 10, `only ${ticks} timer ticks during the solve`);
-  assert.ok(longestGap < 60, `event loop stalled for ${longestGap} ms`);
+  return longest;
+}
+
+test("altcha solving does not block the event loop", async () => {
+  const unreachable = parseAltchaChallenge(makeV1Challenge(5_000_000));
+  unreachable.maxNumber = 10_000_000;
+  const longest = await longestTurn(unreachable);
+
+  assert.ok(longest < 40, `event loop stalled for ${longest} ms`);
 });
 
 test("altcha rejects malformed or unsupported challenges", async () => {
@@ -275,39 +291,6 @@ test("altcha rejects malformed or unsupported challenges", async () => {
   const argon = parseAltchaChallenge(makeV2Challenge(1));
   argon.parameters.algorithm = "ARGON2ID";
   await assert.rejects(solveAltcha(argon), AltchaError);
-});
-
-test("altcha finds the challenge source of a widget", () => {
-  const base = "https://example.org/search?q=1";
-
-  assert.deepEqual(
-    findAltchaChallengeSource(
-      '<form><altcha-widget challengeurl="/api/altcha"></altcha-widget></form>',
-      base,
-    ),
-    { url: "https://example.org/api/altcha" },
-  );
-  assert.deepEqual(
-    findAltchaChallengeSource(
-      '<altcha-widget challenge="/captcha/challenge"></altcha-widget>',
-      base,
-    ),
-    { url: "https://example.org/captcha/challenge" },
-  );
-
-  const inline = findAltchaChallengeSource(
-    `<altcha-widget challengejson='${JSON.stringify(makeV1Challenge(7))}'></altcha-widget>`,
-    base,
-  );
-  assert.equal(inline?.challenge.version, 1);
-
-  // Mojeek injects its widget from JavaScript, so its page names no source.
-  const mojeekPage = readFileSync(
-    new URL("./fixtures/engines/mojeek/altcha-challenge.html", import.meta.url),
-    "utf8",
-  );
-  assert.equal(findAltchaChallengeSource(mojeekPage, base), undefined);
-  assert.equal(findAltchaChallengeSource("<p>hi</p>", base), undefined);
 });
 
 test("altcha refuses v2 workloads above the ceilings without doing work", async () => {
@@ -365,29 +348,12 @@ test("altcha solves a high-cost iterated SHA challenge", async () => {
 });
 
 test("a high-cost iterated SHA challenge does not stall the event loop", async () => {
+  // One attempt alone takes longer than a turn may.
   const unreachable = parseAltchaChallenge(
     makeV2Challenge(1, { algorithm: "SHA-256", cost: 100_000 }),
   );
   unreachable.parameters.keyPrefix = "ff".repeat(16);
-  let longestGap = 0;
-  let last = performance.now();
-  const timer = setInterval(() => {
-    const now = performance.now();
-    longestGap = Math.max(longestGap, now - last);
-    last = now;
-  }, 1);
-  const started = performance.now();
+  const longest = await longestTurn(unreachable);
 
-  try {
-    await assert.rejects(
-      solveAltcha(unreachable, { signal: AbortSignal.timeout(150) }),
-      { name: "TimeoutError" },
-    );
-  } finally {
-    clearInterval(timer);
-  }
-
-  const elapsed = performance.now() - started;
-  assert.ok(longestGap < 50, `event loop stalled for ${longestGap} ms`);
-  assert.ok(elapsed < 250, `timeout fired after ${elapsed} ms`);
+  assert.ok(longest < 40, `event loop stalled for ${longest} ms`);
 });

@@ -27,10 +27,10 @@ import {
   extractSuggestions,
   finalizeResults,
   matchesAny,
-  normalizeText,
   parseHtml,
   queryOne,
 } from "./html.ts";
+import { splitLanguage } from "./query.ts";
 import type { EngineSelectors } from "./selectors.ts";
 import type {
   BlockEndpoint,
@@ -54,6 +54,7 @@ const DEFAULT_CAPTCHA_MARKER =
 const DEFAULT_BLOCKED_TEXT = "automated queries";
 const DEFAULT_RESULTS_COUNT = ".results-count-container p";
 const MOJEEK_HOSTS = ["mojeek.com", "mojeek.co.uk", "mojeek.de", "mojeek.fr"];
+const MOJEEK_NAVIGATION = /^\/(?:ads|image|images|search)(?:\/|$)/u;
 const DEFAULT_ALTCHA_MARKER = "altcha-widget, script[src*='altcha']";
 // Never touch a page that also carries a human CAPTCHA.
 const HUMAN_CAPTCHA = /recaptcha|hcaptcha|h-captcha|cf-turnstile|turnstile/iu;
@@ -162,20 +163,10 @@ export function biasFor(language: string | undefined): {
   lb?: string;
   arc: string;
 } {
-  if (!language) {
-    return { arc: NO_REGION };
-  }
+  const { base, country } = splitLanguage(language);
+  const arc = country?.toLowerCase() ?? NO_REGION;
 
-  const parts = language.trim().split(/[-_]/u);
-  const lang = parts[0]?.toLowerCase() ?? "";
-  const country = parts
-    .slice(1)
-    .reverse()
-    .find((part) => /^[a-z]{2}$/iu.test(part))
-    ?.toLowerCase();
-  const arc = country ? (country === "uk" ? "gb" : country) : NO_REGION;
-
-  return LANGUAGE_BIAS.has(lang) ? { lb: lang, arc } : { arc };
+  return LANGUAGE_BIAS.has(base) ? { lb: base, arc } : { arc };
 }
 
 /** 1-based offset of the first result on a page; undefined for page 1. */
@@ -245,34 +236,27 @@ export function parseTotalResults(text: string | undefined) {
   return Number.isSafeInteger(total) ? total : undefined;
 }
 
-/** Returns the href when it is an absolute http(s) link off Mojeek itself. */
+/**
+ * Returns the href when it is an absolute http(s) link to a page. Relative
+ * links and links to Mojeek's own search and ad endpoints are navigation.
+ * Mojeek's other pages are results: it ranks them for "mojeek".
+ */
 export function normalizeResultUrl(href: string | undefined) {
   if (!href) {
     return undefined;
   }
 
-  let url: URL;
+  const url = URL.parse(href.startsWith("//") ? `https:${href}` : href);
 
-  try {
-    url = new URL(href, ORIGIN);
-  } catch {
+  if (!url || (url.protocol !== "http:" && url.protocol !== "https:")) {
     return undefined;
   }
 
-  if (url.protocol !== "http:" && url.protocol !== "https:") {
-    return undefined;
-  }
+  const host = url.hostname.replace(/^www\./u, "");
 
-  // Relative links and links to Mojeek's own site are navigation
-  // (verticals, paging, ad clicks), never organic results. Subdomains such
-  // as blog.mojeek.com stay: they are genuine results for some queries.
-  const host = url.hostname.toLowerCase().replace(/^www\./u, "");
-
-  if (MOJEEK_HOSTS.includes(host)) {
-    return undefined;
-  }
-
-  return url.href;
+  return MOJEEK_HOSTS.includes(host) && MOJEEK_NAVIGATION.test(url.pathname)
+    ? undefined
+    : url.href;
 }
 
 /** An ALTCHA proof-of-work page that clearChallenge may solve. */
@@ -536,18 +520,16 @@ export const mojeekEngine: Engine<MojeekSession> = {
 
     for (const raw of blocks) {
       const url = normalizeResultUrl(raw.url);
-      const title = normalizeText(raw.title);
 
-      if (!url || !title) {
+      if (!url || !raw.title) {
         continue;
       }
 
-      const result: EngineResult = { url, title };
-      const snippet = normalizeText(raw.snippet);
+      const result: EngineResult = { url, title: raw.title };
       const publishedAt = parseMojeekDate(raw.date);
 
-      if (snippet) {
-        result.snippet = snippet;
+      if (raw.snippet) {
+        result.snippet = raw.snippet;
       }
 
       if (publishedAt) {

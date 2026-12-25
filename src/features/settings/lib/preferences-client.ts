@@ -1,103 +1,23 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 
 import {
   type PersistedPreferences,
   parsePreferencesCookie,
   preferencesCookieNeedsMigration,
   SETTINGS_COOKIE_NAME,
-  SETTINGS_PERSIST_MODE_STORAGE_KEY,
-  SETTINGS_SYNC_EVENT,
-  SETTINGS_SYNC_STORAGE_KEY,
+  type SettingsState,
+  samePreferences,
   serializePreferencesCookie,
-  UI_LANGUAGE_STORAGE_KEY,
 } from "@/features/settings/lib/preferences";
 
 const ONE_YEAR_IN_SECONDS = 60 * 60 * 24 * 365;
+const SYNC_EVENT = "adminsearch:settings-sync";
+const SYNC_STORAGE_KEY = "adminsearch-settings-sync";
 
-type PersistPreferencesCookieOptions = {
-  persistent?: boolean;
-};
-
-type StorageKind = "localStorage" | "sessionStorage";
-
-// Storage access throws when the browser blocks site data, so every read and
-// write degrades to a no-op instead of breaking the page.
-function readStorage(kind: StorageKind, key: string) {
-  try {
-    return window[kind].getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function writeStorage(kind: StorageKind, key: string, value: string | null) {
-  try {
-    if (value === null) {
-      window[kind].removeItem(key);
-    } else {
-      window[kind].setItem(key, value);
-    }
-  } catch {
-    // Ignore unavailable storage; the settings cookie remains authoritative.
-  }
-}
-
-/** Stores a value in the storage matching the persistence mode and clears the other. */
-function writeModeStorage(key: string, value: string, persistent: boolean) {
-  writeStorage(persistent ? "localStorage" : "sessionStorage", key, value);
-  writeStorage(persistent ? "sessionStorage" : "localStorage", key, null);
-}
-
-export function persistPreferencesCookie(
-  value: PersistedPreferences,
-  options?: PersistPreferencesCookieOptions,
-) {
-  const persistent = options?.persistent ?? true;
-
-  // biome-ignore lint/suspicious/noDocumentCookie: Browser-local settings persistence intentionally uses a cookie so server-rendered routes can read defaults too.
-  document.cookie = [
-    `${SETTINGS_COOKIE_NAME}=${serializePreferencesCookie(value)}`,
-    "Path=/",
-    "SameSite=Lax",
-    ...(persistent ? [`Max-Age=${ONE_YEAR_IN_SECONDS}`] : []),
-  ].join("; ");
-}
-
-export function persistSettingsStorageMode(persistent: boolean) {
-  writeModeStorage(
-    SETTINGS_PERSIST_MODE_STORAGE_KEY,
-    persistent ? "persistent" : "session",
-    persistent,
-  );
-}
-
-export function getPersistedSettingsStorageMode() {
-  return (
-    readStorage("localStorage", SETTINGS_PERSIST_MODE_STORAGE_KEY) ===
-      "persistent" ||
-    readStorage("sessionStorage", SETTINGS_PERSIST_MODE_STORAGE_KEY) !==
-      "session"
-  );
-}
-
-export function persistUiLanguagePreference(
-  language: string,
-  persistent: boolean,
-) {
-  writeModeStorage(UI_LANGUAGE_STORAGE_KEY, language, persistent);
-}
-
-export function readUiLanguagePreference() {
-  return (
-    readStorage("localStorage", UI_LANGUAGE_STORAGE_KEY) ??
-    readStorage("sessionStorage", UI_LANGUAGE_STORAGE_KEY)
-  );
-}
-
-function readCookieValue(name: string) {
-  const prefix = `${name}=`;
+function readPreferencesCookie() {
+  const prefix = `${SETTINGS_COOKIE_NAME}=`;
 
   for (const part of document.cookie.split(";")) {
     const cookie = part.trim();
@@ -110,58 +30,110 @@ function readCookieValue(name: string) {
   return undefined;
 }
 
+/** Returns whether the browser kept the cookie. */
+function writePreferencesCookie(preferences: PersistedPreferences) {
+  const value = serializePreferencesCookie(preferences);
+
+  // biome-ignore lint/suspicious/noDocumentCookie: Browser-local settings persistence intentionally uses a cookie so server-rendered routes can read defaults too.
+  document.cookie = [
+    `${SETTINGS_COOKIE_NAME}=${value}`,
+    "Path=/",
+    "SameSite=Lax",
+    ...(preferences.settings.storeDefaultsLocally
+      ? [`Max-Age=${ONE_YEAR_IN_SECONDS}`]
+      : []),
+  ].join("; ");
+
+  return readPreferencesCookie() === value;
+}
+
 export function readPersistedPreferencesFromBrowser() {
-  const rawValue = readCookieValue(SETTINGS_COOKIE_NAME);
+  const rawValue = readPreferencesCookie();
   const preferences = parsePreferencesCookie(rawValue);
 
   if (preferencesCookieNeedsMigration(rawValue)) {
-    persistPreferencesCookie(preferences, {
-      persistent: getPersistedSettingsStorageMode(),
-    });
+    writePreferencesCookie(preferences);
   }
 
   return preferences;
 }
 
-export function useSyncedPreferences(initialPreferences: PersistedPreferences) {
-  const [browserPreferences, setBrowserPreferences] =
-    useState<PersistedPreferences>();
+/**
+ * Saves the preferences and tells this and every other tab. Returns false when
+ * the browser refuses the cookie, in which case nothing has changed.
+ */
+export function storePreferences(preferences: PersistedPreferences) {
+  if (!writePreferencesCookie(preferences)) {
+    return false;
+  }
 
-  useEffect(() => {
-    function syncPreferencesFromBrowser() {
-      setBrowserPreferences(readPersistedPreferencesFromBrowser());
-    }
+  window.dispatchEvent(new Event(SYNC_EVENT));
 
-    function handleStorage(event: StorageEvent) {
-      if (event.key === SETTINGS_SYNC_STORAGE_KEY) {
-        syncPreferencesFromBrowser();
-      }
-    }
+  try {
+    // Other tabs observe this write through the `storage` event.
+    window.localStorage.setItem(SYNC_STORAGE_KEY, `${Date.now()}`);
+  } catch {
+    // Storage can be blocked; other tabs then catch up on their next load.
+  }
 
-    // A document restored from the back-forward cache missed changes
-    // broadcast while it was suspended, including suggestion opt-outs.
-    function handlePageShow(event: PageTransitionEvent) {
-      if (event.persisted) syncPreferencesFromBrowser();
-    }
-    window.addEventListener("pageshow", handlePageShow);
-    window.addEventListener(SETTINGS_SYNC_EVENT, syncPreferencesFromBrowser);
-    window.addEventListener("storage", handleStorage);
-
-    return () => {
-      window.removeEventListener(
-        SETTINGS_SYNC_EVENT,
-        syncPreferencesFromBrowser,
-      );
-      window.removeEventListener("storage", handleStorage);
-      window.removeEventListener("pageshow", handlePageShow);
-    };
-  }, []);
-
-  return browserPreferences ?? initialPreferences;
+  return true;
 }
 
-export function broadcastSettingsSync() {
-  window.dispatchEvent(new Event(SETTINGS_SYNC_EVENT));
-  // Other tabs observe this write through the `storage` event.
-  writeStorage("localStorage", SETTINGS_SYNC_STORAGE_KEY, `${Date.now()}`);
+export function updateStoredSettings(changes: Partial<SettingsState>) {
+  const { engines, settings } = readPersistedPreferencesFromBrowser();
+
+  return storePreferences({ engines, settings: { ...settings, ...changes } });
+}
+
+/** Calls the listener whenever the stored preferences may have changed. */
+export function subscribeToPreferences(listener: () => void) {
+  function handleStorage(event: StorageEvent) {
+    if (event.key === SYNC_STORAGE_KEY) listener();
+  }
+
+  // A document restored from the back-forward cache missed changes
+  // broadcast while it was suspended, including suggestion opt-outs.
+  function handlePageShow(event: PageTransitionEvent) {
+    if (event.persisted) listener();
+  }
+
+  window.addEventListener(SYNC_EVENT, listener);
+  window.addEventListener("storage", handleStorage);
+  window.addEventListener("pageshow", handlePageShow);
+
+  return () => {
+    window.removeEventListener(SYNC_EVENT, listener);
+    window.removeEventListener("storage", handleStorage);
+    window.removeEventListener("pageshow", handlePageShow);
+  };
+}
+
+let snapshot:
+  | { rawValue: string | undefined; preferences: PersistedPreferences }
+  | undefined;
+
+function getPreferencesSnapshot() {
+  const rawValue = readPreferencesCookie();
+
+  if (!snapshot || snapshot.rawValue !== rawValue) {
+    snapshot = { rawValue, preferences: parsePreferencesCookie(rawValue) };
+  }
+
+  return snapshot.preferences;
+}
+
+/**
+ * The stored preferences, which can be newer than the ones the page was
+ * rendered with: going back restores a page from before a settings change.
+ */
+export function useSyncedPreferences(initialPreferences: PersistedPreferences) {
+  const stored = useSyncExternalStore(
+    subscribeToPreferences,
+    getPreferencesSnapshot,
+    () => initialPreferences,
+  );
+
+  return samePreferences(initialPreferences, stored)
+    ? initialPreferences
+    : stored;
 }

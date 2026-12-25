@@ -1,8 +1,8 @@
-// biome-ignore-all lint/performance/noImgElement: Video thumbnails use unbounded third-party media URLs.
 "use client";
 
 import { useTranslations } from "next-intl";
 import { memo } from "react";
+import { ResultImage } from "@/features/search/components/result-image";
 import {
   getResultMeta,
   ResultSource,
@@ -99,19 +99,17 @@ export const VideoResultCard = memo(function VideoResultCard({
                 <div className="flex h-full items-center justify-center text-sm text-[var(--text-soft-alt)]">
                   {t("previewHidden")}
                 </div>
-              ) : result.thumbnailUrl ? (
-                // react-doctor-disable-next-line nextjs-no-img-element
-                <img
-                  src={result.thumbnailUrl}
-                  alt={result.title}
-                  loading="lazy"
-                  referrerPolicy="no-referrer"
-                  className="h-full w-full object-cover"
-                />
               ) : (
-                <div className="flex h-full items-center justify-center text-sm text-[var(--text-soft-alt)]">
-                  {t("noThumbnail")}
-                </div>
+                <ResultImage
+                  alt={result.title}
+                  className="h-full w-full object-cover"
+                  fallback={
+                    <div className="flex h-full items-center justify-center text-sm text-[var(--text-soft-alt)]">
+                      {t("noThumbnail")}
+                    </div>
+                  }
+                  sources={[result.thumbnailUrl]}
+                />
               )}
             </div>
           </a>

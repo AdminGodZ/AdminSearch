@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 
 const SUGGESTIONS_VIEWPORT_GUTTER_PX = 12;
 const suggestionItemClassName =
-  "flex w-full cursor-pointer items-center rounded-[1.1rem] px-4 py-3 text-left text-[15px] text-foreground transition-colors hover:bg-[var(--suggestion-hover)]";
+  "flex w-full cursor-pointer items-center rounded-[1.1rem] px-4 py-3 text-left text-[15px] text-foreground transition-colors";
 
 type SearchSuggestionsProps = {
   highlightedIndex: number;
@@ -97,6 +97,7 @@ export function SearchSuggestions({
         id={id}
         role="listbox"
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2"
+        onMouseLeave={() => onHighlight(-1)}
       >
         {suggestions.map((suggestion, index) => (
           <div key={suggestion}>
@@ -112,7 +113,9 @@ export function SearchSuggestions({
                 suggestionItemClassName,
                 highlightedIndex === index && "bg-[var(--suggestion-hover)]",
               )}
-              onMouseEnter={() => onHighlight(index)}
+              // Not mouseenter: that also fires when the list opens or scrolls
+              // under a resting pointer, and Enter would pick that suggestion.
+              onMouseMove={() => onHighlight(index)}
               tabIndex={-1}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => onSelect(suggestion)}

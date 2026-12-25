@@ -44,7 +44,6 @@ export type ColorTheme = (typeof colorThemes)[number]["value"];
 
 export const DEFAULT_APPEARANCE_MODE: AppearanceMode = "light";
 export const DEFAULT_COLOR_THEME: ColorTheme = "vercel";
-export const COLOR_THEME_ATTRIBUTE = "data-color-theme";
 
 export function isAppearanceMode(value: string): value is AppearanceMode {
   return appearanceModes.some((mode) => mode === value);
@@ -55,5 +54,5 @@ export function isColorTheme(value: string): value is ColorTheme {
 }
 
 export function applyColorTheme(theme: ColorTheme) {
-  document.documentElement.setAttribute(COLOR_THEME_ATTRIBUTE, theme);
+  document.documentElement.setAttribute("data-color-theme", theme);
 }

@@ -1,7 +1,7 @@
 exports[`brave fixtures: snapshots > de-kaesespaetzle.html 1`] = `
 {
   "parse": {
-    "error": "brave parse error: all 20 results use cloaked /go/v1 links (resolution not enabled)"
+    "error": "brave parse error: all 20 results use cloaked /go/v1 links and none was resolved"
   },
   "serp": {
     "entries": [
@@ -182,7 +182,7 @@ exports[`brave fixtures: snapshots > no-results.html 1`] = `
 exports[`brave fixtures: snapshots > rust-page1.html 1`] = `
 {
   "parse": {
-    "error": "brave parse error: all 20 results use cloaked /go/v1 links (resolution not enabled)"
+    "error": "brave parse error: all 20 results use cloaked /go/v1 links and none was resolved"
   },
   "serp": {
     "entries": [
@@ -336,7 +336,7 @@ exports[`brave fixtures: snapshots > rust-page1.html 1`] = `
 exports[`brave fixtures: snapshots > rust-page2.html 1`] = `
 {
   "parse": {
-    "error": "brave parse error: all 20 results use cloaked /go/v1 links (resolution not enabled)"
+    "error": "brave parse error: all 20 results use cloaked /go/v1 links and none was resolved"
   },
   "serp": {
     "entries": [

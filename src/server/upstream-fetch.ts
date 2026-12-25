@@ -1,12 +1,11 @@
 const CLIENT_CLOSED_REQUEST_STATUS = 499;
 
 type UpstreamFetchOptions = {
-  onRequest?: () => void;
   requestSignal?: AbortSignal;
   timeoutMs: number;
 };
 
-export function createUpstreamSignal(
+function createUpstreamSignal(
   requestSignal: AbortSignal | undefined,
   timeoutMs: number,
 ) {
@@ -20,10 +19,8 @@ export function createUpstreamSignal(
 export function fetchUpstream(
   input: RequestInfo | URL,
   init: RequestInit,
-  { onRequest, requestSignal, timeoutMs }: UpstreamFetchOptions,
+  { requestSignal, timeoutMs }: UpstreamFetchOptions,
 ) {
-  onRequest?.();
-
   return fetch(input, {
     ...init,
     signal: createUpstreamSignal(requestSignal, timeoutMs),

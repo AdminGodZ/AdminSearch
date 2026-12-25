@@ -9,6 +9,7 @@ import {
   CHALLENGE_COOLDOWN_MS,
   clearStartpageChallenge,
   pageFormKey,
+  resolveResultUrl,
   splitSnippetDate,
   startpageEngine,
 } from "../src/server/engines/startpage.ts";
@@ -141,6 +142,65 @@ describe("startpage parse", () => {
     assert.equal(page.hasMore, false);
   });
 
+  test("a blocked or retry notice is not a no-results page", () => {
+    // Same data as the image, video and news notices (startpage-presenter.ts).
+    const notice = (kind) =>
+      readFixture("no-results.html").replaceAll(
+        "noresults-empty",
+        `noresults-${kind}`,
+      );
+    assert.throws(
+      () => startpageEngine.parse(notice("blocked"), makeQuery(), makeCtx()),
+      (error) =>
+        error instanceof EngineBlockedError &&
+        error.signal.kind === "forbidden",
+    );
+    assert.throws(
+      () => startpageEngine.parse(notice("retry"), makeQuery(), makeCtx()),
+      EngineParseError,
+    );
+    // A query that quotes the notice cannot forge it.
+    const echoed = readFixture("no-results.html").replaceAll(
+      "xqzvbnmplkqwhgfdzzxqvjkqwpzrtl",
+      '\\"display_type\\":\\"notice-noresults-blocked\\"',
+    );
+    assert.deepEqual(
+      startpageEngine.parse(echoed, makeQuery(), makeCtx()).results,
+      [],
+    );
+  });
+
+  test("Startpage's own pages are results, its navigation and bot trap are not", () => {
+    for (const [href, expected] of [
+      ["https://www.startpage.com/", "https://www.startpage.com/"],
+      [
+        "https://support.startpage.com/hc/en-us",
+        "https://support.startpage.com/hc/en-us",
+      ],
+      ["https://www.startpage.com/sp/search?query=x", undefined],
+      ["https://www.startpage.com/do/settings", undefined],
+      ["https://eu3-browse.startpage.com/av/proxy?ep=4646", undefined],
+      [
+        "https://eu3-browse.startpage.com/av/proxy?url=https%3A%2F%2Fa.test%2F",
+        "https://a.test/",
+      ],
+      ["/clev?event=Sp_x9&sc=x", undefined],
+      ["https://www.startpage.com/clev?event=Sp_x9", undefined],
+      ["/", undefined],
+    ]) {
+      assert.equal(resolveResultUrl(href), expected, href);
+    }
+  });
+
+  test("a renamed heading falls back to the link without its inline CSS", () => {
+    const page = startpageEngine.parse(
+      readFixture("rust-page1.html").replaceAll("wgl-title ", "renamed "),
+      makeQuery(),
+      makeCtx(),
+    );
+    assert.equal(page.results[0].title, "Rust Programming Language");
+  });
+
   test("junk, challenge and ban pages throw EngineParseError", () => {
     for (const html of [
       "<html><body>hi</body></html>",
@@ -268,6 +328,12 @@ describe("startpage buildRequest", () => {
     assert.equal(request.form.lui, "english");
     assert.equal(request.form.qsr, "de-CH");
     assert.equal(request.headers["accept-language"], "de-CH,de;q=0.9,en;q=0.8");
+
+    const region = (language) =>
+      startpageEngine.buildRequest(makeQuery({ language }), makeCtx()).form.qsr;
+    assert.equal(region("zh-Hant-TW"), "zh-TW");
+    assert.equal(region("en-UK"), "en-GB");
+    assert.equal(region("es-419"), "all");
 
     const auto = startpageEngine.buildRequest(makeQuery(), makeCtx());
     assert.equal(auto.form.qsr, "all");
@@ -528,6 +594,13 @@ describe("startpage snippet dates", () => {
     assert.deepEqual(splitSnippetDate("31 Feb 2024 text"), {
       snippet: "31 Feb 2024 text",
     });
+    // A sentence that starts with a date is text, not a date label.
+    for (const text of [
+      "1 January 2024 marks the start of the new rules.",
+      "July 4, 1776 is when the colonies declared independence.",
+    ]) {
+      assert.deepEqual(splitSnippetDate(text), { snippet: text });
+    }
     assert.deepEqual(splitSnippetDate("No date here"), {
       snippet: "No date here",
     });

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import test from "node:test";
 import { mergeSearchResponses } from "../src/features/search/lib/response.ts";
@@ -17,8 +18,10 @@ import {
 } from "../src/server/engines/index.ts";
 import { mergeRankedLists } from "../src/server/engines/merge.ts";
 import { MetaSearch } from "../src/server/engines/metasearch.ts";
+import { duckduckgoNews } from "../src/server/engines/news.ts";
 import { getBundledEngineSelectors } from "../src/server/engines/selectors.ts";
 import { EngineParseError } from "../src/server/engines/types.ts";
+import { braveVideos, duckduckgoVideos } from "../src/server/engines/videos.ts";
 
 // These tests cover the plain HTTP path, whatever the machine has installed.
 resetBrowserLaneAvailability(false);
@@ -124,6 +127,72 @@ test("Brave extracts literal fields without executing scripts and honors strict 
   assert.equal(data.results[0].url, source);
   assert.equal(data.results[0].resolution, "120 × 90");
   assert.equal(data.hasMore, false);
+});
+
+test("a Brave page left empty by strict filtering is not a parser failure", () => {
+  const row = `{title:"T",url:"${source}",family_friendly:false,thumbnail:{src:"${thumb}"},properties:{url:"${url}",height:90,width:120,format:null}}`;
+  const body = (rows) =>
+    `response:{type:"images",query:{},results:[${rows}]},blurImages:false`;
+  assert.deepEqual(braveImages.parse(body(row), query), {
+    results: [],
+    suggestions: [],
+    hasMore: false,
+  });
+  // Unusable rows are still a failure, filtered or not.
+  for (const safeSearch of [1, 2])
+    assert.throws(
+      () =>
+        braveImages.parse(
+          body(
+            row.replace("false", "true").replace(source, "javascript:alert(1)"),
+          ),
+          { ...query, safeSearch },
+        ),
+      EngineParseError,
+    );
+});
+
+test("image challenges are recognized like on the other tabs, whatever their status", () => {
+  const body = (file) =>
+    readFileSync(
+      new URL(`./fixtures/engines/${file}`, import.meta.url),
+      "utf8",
+    );
+  for (const [engine, file, address] of [
+    [
+      braveImages,
+      "brave/captcha-429.html",
+      "https://search.brave.com/images?q=x",
+    ],
+    [
+      duckduckgoImages,
+      "duckduckgo/challenge-202.html",
+      "https://duckduckgo.com/i.js?q=x",
+    ],
+  ])
+    for (const status of [200, engine === braveImages ? 429 : 202])
+      assert.equal(
+        engine.detectBlock(
+          {
+            status,
+            url: address,
+            body: body(file),
+            headers: new Headers(),
+          },
+          ctx(engine),
+        )?.kind,
+        "captcha",
+        `${engine.id} ${status}`,
+      );
+});
+
+test("a long image title is never cut inside an emoji", () => {
+  const { results } = duckduckgoImages.parse(
+    JSON.stringify({
+      results: [{ url: source, image: url, title: `${"a".repeat(398)}🦀🦀` }],
+    }),
+  );
+  assert.equal(results[0].title, `${"a".repeat(398)}…`);
 });
 
 test("Startpage reads only image sections and preserves the next page and thumbnail", () => {
@@ -283,4 +352,33 @@ test("only selected native providers are used, including failures and stale sett
   }
   assert.deepEqual(calls.sort(), ["brave", "mojeek"]);
   assert.equal(mock.mock.callCount(), 0);
+});
+
+test("bangs are quoted on every image, video and news request", async () => {
+  // Unquoted, the engines answer with a redirect to the other site.
+  const bang = { ...query, query: "!w rust" };
+
+  for (const engine of [
+    braveImages,
+    braveVideos,
+    duckduckgoImages,
+    duckduckgoVideos,
+    duckduckgoNews,
+  ]) {
+    const context = ctx(engine);
+    const urls = [];
+    await engine.prepare?.(bang, context, async (request) => {
+      urls.push(request.url);
+      return { status: 200, url: request.url, body: 'vqd="4-test"' };
+    });
+    urls.push(engine.buildRequest(bang, context).url);
+
+    for (const url of urls) {
+      assert.equal(
+        new URL(url).searchParams.get("q"),
+        "'!w' rust",
+        engine.displayName,
+      );
+    }
+  }
 });

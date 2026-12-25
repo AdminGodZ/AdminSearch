@@ -183,3 +183,48 @@ export function looksLikeCalculatorExpression(query: string) {
 
   return hasValue && parenthesisDepth === 0;
 }
+
+/**
+ * Numbers people search for that also parse as arithmetic. Ranges and
+ * fractions such as "10-5" and "9/11" stay calculations.
+ */
+const NUMBER_LOOKUPS = [
+  // A single number with a sign or in parentheses: "+49", "-1,5", "(42)".
+  /^[\s()+-]*[\d.,]+[\s()]*$/u,
+  // International and US phone numbers: "+49 (89) 123456", "(555) 123-4567".
+  /^\+[\d\s()/.-]+$/u,
+  /^(?:\d{1,3}[\s-]?)?\(\d{2,5}\)[\s-]?\d{3,}(?:[\s/-]\d+)*$/u,
+  // Any leading zero except in an exponent: "030/123456", "08/15".
+  /(?<![\d.,]|\de[+-]?)0\d/iu,
+  // ISO dates, ISBNs, hyphenated phone numbers and year ranges.
+  /^\d+(?:-\d+){2,}$/u,
+  /^\d{4}-\d{1,4}$/u,
+  // Dates with slashes: "12/25/2026", "2026/12/25".
+  /^\d{1,2}\/\d{1,2}\/\d{4}$/u,
+  /^\d{4}\/\d{1,2}\/\d{1,2}$/u,
+];
+
+export function isNumberLookup(query: string) {
+  return NUMBER_LOOKUPS.some((pattern) => pattern.test(query));
+}
+
+/**
+ * Drops the binary rounding noise of doubles (0.1 + 0.2) and never prints
+ * digits a double cannot hold. Undefined for overflows and undefined results.
+ */
+export function formatCalculatedNumber(value: unknown) {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return undefined;
+  }
+
+  if (Number.isSafeInteger(value)) {
+    return String(value);
+  }
+
+  if (Number.isInteger(value)) {
+    return Number(value.toPrecision(14)).toExponential();
+  }
+
+  // Large fractions need the extra digit for their integer part.
+  return String(Number(value.toPrecision(Math.abs(value) < 1e6 ? 14 : 15)));
+}

@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { extractAnswerTexts } from "../src/features/search/lib/answer-texts.ts";
 import { calculateAnswer } from "../src/features/search/lib/calculator.ts";
 import { looksLikeCalculatorExpression } from "../src/features/search/lib/calculator-query.ts";
 import { instantAnswer } from "../src/features/search/server/instant-answers.ts";
@@ -84,25 +83,6 @@ test("calculator query gate rejects ordinary searches and unknown syntax", () =>
 test("math-like invalid expressions remain safe calculator misses", () => {
   assert.equal(looksLikeCalculatorExpression("1 ++"), true);
   assert.equal(calculateAnswer("1 ++"), undefined);
-});
-
-test("answer extraction supports strings and typed answers", () => {
-  assert.deepEqual(
-    extractAnswerTexts([
-      "legacy answer",
-      {
-        template: "answer/legacy.html",
-        answer: "100 cm",
-        url: null,
-      },
-      { answer: "md5 hash digest: abc123" },
-      { answer: " 100 cm " },
-      { answer: "" },
-      { translations: [] },
-      null,
-    ]),
-    ["legacy answer", "100 cm", "md5 hash digest: abc123"],
-  );
 });
 
 test("self-info forwards only valid, bounded request metadata", () => {
@@ -212,4 +192,195 @@ test("a disabled hash helper never releases command text to a provider", async (
     );
   }
   assert.equal(isPrivateQuery("sha256"), false);
+});
+
+const german = {
+  ...options,
+  settings: { ...options.settings, uiLanguage: "de" },
+};
+
+async function assertAnswers(context, expected) {
+  for (const [query, answer] of Object.entries(expected)) {
+    assert.equal(await instantAnswer(query, context), answer, query);
+  }
+}
+
+test("negative numbers can be calculated", async () => {
+  await assertAnswers(options, {
+    "-5 + 10": "-5 + 10 = 5",
+    "2 * -3": "2 * -3 = -6",
+    "2^-1": "2 ^ (-1) = 0.5",
+    "abs(-4)": "abs(-4) = 4",
+    "round(-2.6)": "round(-2.6) = -3",
+  });
+});
+
+test("calculated numbers show neither binary rounding noise nor invented digits", async () => {
+  await assertAnswers(options, {
+    "0.1 + 0.2": "0.1 + 0.2 = 0.3",
+    "123456789012.345*1": "123456789012.345 * 1 = 123456789012.345",
+    "1.1 * 3": "1.1 * 3 = 3.3",
+    "4.35 * 100": "4.35 * 100 = 435",
+    "33.33 - 33": "33.33 - 33 = 0.33",
+    "10^15 / 7": "10 ^ 15 / 7 = 142857142857143",
+    "2^53 - 1": "2 ^ 53 - 1 = 9007199254740991",
+    "2^64": "2 ^ 64 = 1.844674407371e+19",
+    "sum 0.1 0.2": "sum = 0.3",
+    "150000 * 2": "150000 * 2 = 300000",
+    "0.00001 * 2": "0.00001 * 2 = 0.00002",
+  });
+});
+
+test("results without a finite value are ordinary searches", async () => {
+  for (const query of ["1/0", "0/0", "200!", "9^9^9^9", "sqrt(-4)"]) {
+    assert.equal(await instantAnswer(query, options), undefined, query);
+  }
+});
+
+test("phone numbers, dates and signed numbers are not calculated", async () => {
+  for (const query of [
+    "+49",
+    "-40",
+    "(42)",
+    "+491701234567",
+    "+49 (89) 1234567",
+    "+49-3012345678",
+    "(555) 123-4567",
+    "(555)-123-4567",
+    "1 (800) 273-8255",
+    "(030) 123456",
+    "030/1234567",
+    "08/15",
+    "12/25/2026",
+    "2026/12/25",
+  ]) {
+    assert.equal(await instantAnswer(query, options), undefined, query);
+  }
+  await assertAnswers(options, {
+    "10-5": "10 - 5 = 5",
+    "100/5/2": "100 / 5 / 2 = 10",
+    "2(300)": "2 (300) = 600",
+    "(100) - 50": "(100) - 50 = 50",
+    "0.5 * 3": "0.5 * 3 = 1.5",
+    "100 * 1e-05": "100 * 0.00001 = 0.001",
+  });
+});
+
+test("number formats that could mean something else get no local answer", async () => {
+  for (const query of [
+    "sum 1,5 2,5",
+    "sum 1,000 2,000",
+    "sum 1,000,000",
+    "avg 1,000, 2,000",
+  ]) {
+    assert.equal(await instantAnswer(query, options), undefined, query);
+  }
+  // English notation, and a list whose commas could be decimal marks.
+  for (const query of [
+    "2,500.000 km in m",
+    "1,234,567 * 2",
+    "sum 1,5",
+    "sum 1.000,2.000",
+    "sum 1.5,2.5",
+  ]) {
+    assert.equal(await instantAnswer(query, german), undefined, query);
+  }
+  await assertAnswers(options, {
+    "1.000 km in m": "1.000 km = 1000 m",
+    "sum 1,2,3": "sum = 6",
+    "max 1, 2, 3": "max = 3",
+    "max 1 , 2 ,3,": "max = 3",
+  });
+});
+
+test("German numbers have decimal commas and dots only group digits", async () => {
+  await assertAnswers(german, {
+    "1234 m in km": "1234 m = 1,234 km",
+    "1.234 m in km": "1234 m = 1,234 km",
+    "1.000 km in m": "1000 km = 1000000 m",
+    "1.234,5 m in km": "1234,5 m = 1,2345 km",
+    "-1,5 °C in °F": "-1,5 °C = 29,3 °F",
+    "1,5 * 3": "1,5 * 3 = 4,5",
+    "1,05*3": "1,05 * 3 = 3,15",
+    "1.000 * 3": "1000 * 3 = 3000",
+    "1.234.567,5 + 1": "1234567,5 + 1 = 1234568,5",
+    "1.234-56": "1234 - 56 = 1178",
+    "10/4": "10 / 4 = 2,5",
+    "(2,5 + 1) * 2": "(2,5 + 1) * 2 = 7",
+    "sqrt(2,25)": "sqrt(2,25) = 1,5",
+    "pow(1,5; 2)": "pow(1,5; 2) = 2,25",
+    "gcd(12, 18)": "gcd(12; 18) = 6",
+    "sum 1,5 2,5": "sum = 4",
+    "avg 1 2": "avg = 1,5",
+    "sum 1.000 2.000,5": "sum = 3000,5",
+    "sum 1,2,3": "sum = 6",
+    // These dots cannot group digits.
+    "1.5 km in m": "1,5 km = 1500 m",
+    "0.125 * 8": "0,125 * 8 = 1",
+  });
+  for (const query of ["-1,5", "1.234", "(3,5)", "192.168.100.200/24"]) {
+    assert.equal(await instantAnswer(query, german), undefined, query);
+  }
+  assert.equal(await instantAnswer("ip", german), "192.0.2.1");
+});
+
+test("time answers follow daylight saving and fractional offsets", async () => {
+  const at = async (query, now, context = options) =>
+    instantAnswer(query, { ...context, now: new Date(now) });
+  assert.match(await at("time Berlin", "2026-03-29T00:59:59Z"), /1:59:59/u);
+  assert.match(await at("time Berlin", "2026-03-29T01:00:00Z"), /3:00:00/u);
+  assert.match(await at("time Berlin", "2026-10-25T01:00:00Z"), /2:00:00/u);
+  assert.match(await at("time Chatham", "2026-07-01T10:00:00Z"), /10:45:00/u);
+  for (const [query, answer] of [
+    ["time in Kolkata", /^Asia\/Kolkata .*3:30:00/u],
+    ["time Kathmandu", /^Asia\/Kathmandu .*3:45:00/u],
+    ["time in Kyiv", /^Europe\/Kyiv .*1:00:00/u],
+    ["time Ho Chi Minh", /^Asia\/Ho Chi Minh .*5:00:00/u],
+    ["time in São Paulo", /^America\/Sao Paulo .*7:00:00/u],
+  ]) {
+    assert.match(await at(query, "2026-07-01T10:00:00Z"), answer, query);
+  }
+  for (const spelling of ["Zürich", "Zürich".normalize("NFD"), "zurich"]) {
+    assert.match(
+      await at(`Uhrzeit ${spelling}`, "2026-07-01T10:00:00Z", german),
+      /^Europe\/Zurich .*12:00:00/u,
+    );
+  }
+});
+
+test("places that share a name with a small time zone need the full zone name", async () => {
+  for (const query of [
+    "time San Juan",
+    "time in Norfolk",
+    "time in Petersburg",
+    "time center",
+    "time Christmas",
+  ]) {
+    assert.equal(await instantAnswer(query, options), undefined, query);
+  }
+  assert.match(
+    await instantAnswer("time Pacific/Norfolk", options),
+    /^Pacific\/Norfolk /u,
+  );
+});
+
+test("letters that only fold to ASCII do not break or leak a command", async () => {
+  // U+017F matches "s" in a case-insensitive unicode pattern.
+  assert.equal(await instantAnswer("\u017fum 1 2", options), undefined);
+  assert.equal(
+    await instantAnswer("\u017fha256 hello", options),
+    await instantAnswer("sha256 hello", options),
+  );
+});
+
+test("the Tor check compares the client with the exit list", async (t) => {
+  t.mock.method(globalThis, "fetch", async () => new Response("192.0.2.7\n"));
+  const check = (clientIp) =>
+    instantAnswer("tor check", {
+      ...options,
+      settings: { torCheck: true },
+      clientIp,
+    });
+  assert.match(await check("192.0.2.7"), /is on the Tor exit list/u);
+  assert.match(await check("192.0.2.8"), /absent/u);
 });

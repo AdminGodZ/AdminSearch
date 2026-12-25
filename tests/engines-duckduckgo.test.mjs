@@ -4,6 +4,7 @@ import test from "node:test";
 
 import {
   coldOffset,
+  duckBrowserPage,
   duckduckgoEngine,
   parseResultDate,
   regionFor,
@@ -351,6 +352,8 @@ test("duckduckgo buildRequest: language maps to region", () => {
     ["zh-TW", "tw-tzh"],
     ["pt-BR", "br-pt"],
     ["de-LU", "de-de"],
+    ["zh-Hant-TW", "tw-tzh"],
+    ["en-UK", "uk-en"],
     ["xx", "wt-wt"],
   ];
 
@@ -454,5 +457,20 @@ test("duckduckgo prepare: a challenge on the warm-up request is a block", async 
       response(fixture("challenge-202.html"), 202),
     ),
     EngineBlockedError,
+  );
+});
+
+test("duckduckgo: a bang in the query is quoted, on every kind of request", () => {
+  // Unquoted, DuckDuckGo answers 303 to the other site: a parser failure.
+  const ctx = context();
+  const q = query({ query: "!w rust" });
+  assert.equal(duckduckgoEngine.buildRequest(q, ctx).form.q, "'!w' rust");
+  assert.equal(
+    duckduckgoEngine.buildRequest({ ...q, page: 3 }, ctx).form.q,
+    "'!w' rust",
+  );
+  assert.equal(
+    new URL(duckBrowserPage(q, "images").url).searchParams.get("q"),
+    "'!w' rust",
   );
 });

@@ -16,6 +16,7 @@
 import { selectAll, selectOne } from "css-select";
 
 import type { AnyNode } from "domhandler";
+import { textContent } from "domutils";
 
 import {
   type Document,
@@ -24,11 +25,14 @@ import {
   elementText,
   extractResultBlocks,
   extractSuggestions,
+  finalizeResults,
   matchesAny,
   normalizeText,
   parseHtml,
+  queryAll,
 } from "./html.ts";
 import { acceptLanguageFor } from "./http.ts";
+import { quoteBangs, splitLanguage } from "./query.ts";
 import type { EngineSelectors } from "./selectors.ts";
 import {
   type BlockSignal,
@@ -45,11 +49,17 @@ import {
   type TimeRange,
 } from "./types.ts";
 
-export const BRAVE_ORIGIN = "https://search.brave.com";
+const BRAVE_ORIGIN = "https://search.brave.com";
 /** Brave serves at most 10 pages (offset 0..9). */
 export const BRAVE_MAX_PAGE = 10;
 /** Cloaked links resolved per results page (owner decision: top ~5). */
-export const BRAVE_RESOLVE_LIMIT = 5;
+const BRAVE_RESOLVE_LIMIT = 5;
+/**
+ * With at least one usable result, stop waiting for slower links after this
+ * long: a link that hangs would otherwise use up the 5 s engine budget and
+ * take the whole page with it.
+ */
+const RESOLVE_GRACE_MS = 2_500;
 
 // Brave has no session tokens: every request carries its preferences.
 export type BraveSession = Record<string, never>;
@@ -99,18 +109,10 @@ const LANGUAGE_COUNTRY: Record<string, string> = {
 
 /** Brave `country` cookie for a query language ("all" = no region). */
 export function braveCountryFor(language: string | undefined): string {
-  if (!language) {
-    return "all";
-  }
+  const { base, country } = splitLanguage(language);
+  const code = country?.toLowerCase() ?? LANGUAGE_COUNTRY[base];
 
-  const [base = "", region] = language.toLowerCase().split("-");
-
-  if (region) {
-    const country = region === "uk" ? "gb" : region;
-    return BRAVE_COUNTRIES.has(country) ? country : "all";
-  }
-
-  return LANGUAGE_COUNTRY[base] ?? "all";
+  return code && BRAVE_COUNTRIES.has(code) ? code : "all";
 }
 
 /** Brave keeps its preferences in cookies; these go on every request. */
@@ -131,8 +133,11 @@ export function braveCookies(query: EngineQuery): Record<string, string> {
  * page throws instead of silently fetching the last one again (the
  * aggregator skips Brave there through `maxPage`).
  */
-export function braveSearchUrl(query: EngineQuery): string {
-  const params = new URLSearchParams({ q: query.query, source: "web" });
+function braveSearchUrl(query: EngineQuery): string {
+  const params = new URLSearchParams({
+    q: quoteBangs(query.query),
+    source: "web",
+  });
   const page = Math.max(Math.trunc(query.page) || 1, 1);
 
   if (page > BRAVE_MAX_PAGE) {
@@ -221,7 +226,10 @@ function clampSnippet(text: string) {
     return text;
   }
 
-  const cut = text.slice(0, MAX_SNIPPET_LENGTH);
+  // The limit can fall inside a surrogate pair; drop the lone half.
+  const cut = text
+    .slice(0, MAX_SNIPPET_LENGTH)
+    .replace(/[\uD800-\uDBFF]$/u, "");
   const space = cut.lastIndexOf(" ");
   return `${space > MAX_SNIPPET_LENGTH * 0.8 ? cut.slice(0, space) : cut}…`;
 }
@@ -272,7 +280,8 @@ function goLinkPrefix(selectors: EngineSelectors) {
 
 /**
  * Classifies a result href: a direct http(s) target, a cloaked go link, or
- * neither (internal Brave links, javascript:, junk).
+ * neither (links into Brave Search itself, javascript:, junk). Other pages of
+ * brave.com are results: they rank first for "brave browser".
  */
 export function classifyBraveHref(
   href: string | undefined,
@@ -294,18 +303,13 @@ export function classifyBraveHref(
     return {};
   }
 
-  const braveHost =
-    parsed.hostname === "search.brave.com" || parsed.hostname === "brave.com";
-
-  if (braveHost && parsed.pathname.startsWith(goLinkPrefix(selectors))) {
-    return { goPath: parsed.pathname };
+  if (parsed.hostname !== "search.brave.com") {
+    return { url: parsed.href };
   }
 
-  if (braveHost) {
-    return {};
-  }
-
-  return { url: parsed.href };
+  return parsed.pathname.startsWith(goLinkPrefix(selectors))
+    ? { goPath: parsed.pathname }
+    : {};
 }
 
 function hasNextPage(document: Document, selectors: EngineSelectors) {
@@ -333,7 +337,7 @@ export function parseBraveSerp(
   const entries: BraveEntry[] = [];
 
   for (const block of blocks) {
-    const title = normalizeText(block.title);
+    const { title } = block;
     const { url, goPath } = classifyBraveHref(block.url, selectors);
 
     if (!title || (!url && !goPath)) {
@@ -368,48 +372,27 @@ export function parseBraveSerp(
   };
 }
 
-function toEngineResult(entry: BraveEntry): EngineResult {
-  const result: EngineResult = { url: entry.url, title: entry.title };
-
-  if (entry.snippet) {
-    result.snippet = entry.snippet;
-  }
-
-  if (entry.publishedAt) {
-    result.publishedAt = entry.publishedAt;
-  }
-
-  return result;
-}
-
 function finishPage(
   serp: BraveSerp,
   entries: BraveEntry[],
   query: EngineQuery,
 ): ParsedEnginePage {
-  const results: EngineResult[] = [];
-  const seen = new Set<string>();
-
-  for (const entry of entries) {
-    if (!entry.url || seen.has(entry.url)) {
-      continue;
-    }
-
-    seen.add(entry.url);
-    results.push(toEngineResult(entry));
-  }
+  // Entries that are still cloaked have no URL and are left out here.
+  const results = finalizeResults(
+    entries.map(({ goPath: _goPath, ...result }) => result),
+  );
 
   if (results.length === 0) {
     if (serp.noResults && serp.blockCount === 0) {
       return { results: [], suggestions: serp.suggestions, hasMore: false };
     }
 
-    const cloaked = entries.filter((entry) => entry.goPath).length;
+    const cloaked = serp.entries.filter((entry) => entry.goPath).length;
     throw new EngineParseError(
       "brave",
       cloaked > 0
-        ? `all ${cloaked} results use cloaked /go/v1 links (resolution not enabled)`
-        : `no result blocks for "${query.query}" and no no-results marker`,
+        ? `all ${cloaked} results use cloaked /go/v1 links and none was resolved`
+        : `${serp.blockCount} result blocks, none usable, and no no-results marker`,
     );
   }
 
@@ -445,6 +428,8 @@ export type ResolveOptions = {
   limit?: number;
   /** Parallel interstitial requests (default 4). */
   concurrency?: number;
+  /** Called for a block that arrives after the page was returned. */
+  onLateBlock?: (block: BlockSignal) => void;
 };
 
 /**
@@ -456,7 +441,8 @@ export type ResolveOptions = {
  * sites are not followed by the HTTP client: the 3xx comes back and its
  * Location is the target, so the destination itself is never requested.
  * When any interstitial request is a block (captcha, 429, 403) the whole
- * page fails with EngineBlockedError; a single broken link is just dropped.
+ * page fails with EngineBlockedError, or `onLateBlock` hears of it if the
+ * page was already returned. A single broken or hanging link is just dropped.
  */
 export async function resolveCloakedEntries(
   entries: BraveEntry[],
@@ -473,12 +459,14 @@ export async function resolveCloakedEntries(
   const resolved = new Map<number, string>();
   let blocked: BlockSignal | undefined;
   let cursor = 0;
+  let expired = false;
 
   async function worker() {
-    while (cursor < pending.length && !blocked) {
+    while (cursor < pending.length && !blocked && !expired) {
       const { entry, index } = pending[cursor];
       cursor += 1;
       let response: EngineHttpResponse;
+      let url: string | undefined;
 
       try {
         response = await fetchPage({
@@ -486,12 +474,11 @@ export async function resolveCloakedEntries(
           method: "GET",
           headers: { referer: `${BRAVE_ORIGIN}/` },
         });
+        url = goLinkTarget(response, selectors);
       } catch {
-        // One failed link must not fail the whole page.
+        // One failed or unreadable link must not fail the whole page.
         continue;
       }
-
-      const url = goLinkTarget(response, selectors);
 
       if (url) {
         resolved.set(index, url);
@@ -501,21 +488,36 @@ export async function resolveCloakedEntries(
       const block = detectBraveBlock(response, selectors);
 
       if (block && block.kind !== "unexpected") {
-        blocked ??= block;
+        blocked ??= { ...block, detail: `cloaked link: ${block.detail}` };
       }
     }
   }
 
-  await Promise.all(
+  const work = Promise.all(
     Array.from({ length: Math.min(concurrency, pending.length) }, worker),
   );
+  let timer: NodeJS.Timeout | undefined;
+  await Promise.race([
+    work,
+    new Promise((resolve) => {
+      timer = setTimeout(resolve, RESOLVE_GRACE_MS);
+    }),
+  ]);
+  clearTimeout(timer);
+
+  if (resolved.size > 0 || entries.some((entry) => entry.url)) {
+    expired = true;
+  } else {
+    await work;
+  }
 
   if (blocked) {
-    throw new EngineBlockedError("brave", {
-      kind: blocked.kind,
-      detail: `cloaked link: ${blocked.detail}`,
-    });
+    throw new EngineBlockedError("brave", blocked);
   }
+
+  void work.then(() => {
+    if (blocked) options.onLateBlock?.(blocked);
+  });
 
   return entries.flatMap((entry, index) => {
     const { goPath: _goPath, ...rest } = entry;
@@ -548,7 +550,12 @@ function goLinkTarget(
     return undefined;
   }
 
-  return parseGoLinkInterstitial(response.body, selectors);
+  // A redirect to another page of brave.com is same-site, so the client has
+  // already followed it.
+  return (
+    classifyBraveHref(response.url, selectors).url ??
+    parseGoLinkInterstitial(response.body, selectors)
+  );
 }
 
 // --- Block detection ---------------------------------------------------------
@@ -560,22 +567,31 @@ function goLinkTarget(
 // cannot produce a marker. The real captcha page carries both in its
 // SvelteKit data: `page:"/captcha"` and `challengeSet:{set_token:"...`.
 const DEFAULT_CAPTCHA_MARKERS = 'page:"/captcha"|challengeSet:{set_token:"';
-const INLINE_SCRIPT = /<script\b[^>]*>([\s\S]*?)<\/script\s*>/giu;
 
-function scriptsContainMarker(body: string, markers: string[]) {
+function isChallengePage(
+  body: string,
+  markers: string[],
+  selectors: EngineSelectors | undefined,
+) {
+  // Cheap check first; only build a DOM when a marker might be in a script.
   if (!markers.some((marker) => body.includes(marker))) {
     return false;
   }
 
-  for (const match of body.matchAll(INLINE_SCRIPT)) {
-    const script = match[1] ?? "";
+  try {
+    const document = parseHtml(body);
 
-    if (markers.some((marker) => script.includes(marker))) {
-      return true;
-    }
+    return (
+      queryAll(document, "script").some((script) => {
+        const code = textContent(script);
+        return markers.some((marker) => code.includes(marker));
+      }) &&
+      // Genuine web results prove the page is not the challenge.
+      !(selectors && extractResultBlocks(document, selectors).length > 0)
+    );
+  } catch {
+    return false;
   }
-
-  return false;
 }
 
 export function detectBraveBlock(
@@ -595,12 +611,7 @@ export function detectBraveBlock(
 
   const challenge =
     path.startsWith("/captcha") ||
-    (scriptsContainMarker(response.body, markers) &&
-      // Genuine web results prove the page is not the challenge.
-      !(
-        selectors &&
-        extractResultBlocks(parseHtml(response.body), selectors).length > 0
-      ));
+    isChallengePage(response.body, markers, selectors);
 
   if (challenge) {
     return {
@@ -675,6 +686,7 @@ export const braveEngine: BraveEngine = {
     return this.resolvePage(html, query, ctx, fetchPage, {
       limit: BRAVE_RESOLVE_LIMIT,
       concurrency: BRAVE_RESOLVE_LIMIT,
+      onLateBlock: ctx.onLateBlock,
     });
   },
 

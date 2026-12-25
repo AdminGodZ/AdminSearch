@@ -132,6 +132,11 @@ export type EngineContext<Session> = PageContext & {
    * everyone.
    */
   signal?: AbortSignal;
+  /**
+   * Reports a block that `resolve` learned about after it had returned its
+   * page, so that it still suspends the engine.
+   */
+  onLateBlock?: (block: BlockSignal) => void;
 };
 
 /**

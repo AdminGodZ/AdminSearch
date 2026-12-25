@@ -1,5 +1,8 @@
 import Redis from "ioredis";
 
+/** A command, or a connection that stopped answering, is given up after this. */
+const COMMAND_TIMEOUT_MS = 1_000;
+
 const RATE_LIMIT_SCRIPT = `
 local window = tonumber(ARGV[1])
 
@@ -34,7 +37,7 @@ export type AdminSearchRedisClient = Redis & {
 declare global {
   // `var` is required for a process-wide cache that survives Next.js reloads.
   // eslint-disable-next-line no-var
-  var __adminsearchRedisClients: Map<string, Redis> | undefined;
+  var __adminsearchRedisClients: Map<string, Redis | null> | undefined;
 }
 
 function normalizeRedisUrl(redisUrl: string) {
@@ -68,32 +71,65 @@ function configureRedisClient(client: Redis) {
   return configuredClient;
 }
 
+/**
+ * Without this every command would wait in the client's offline queue for a
+ * reconnect, seconds apart while Redis is down. One reconnect is waited for;
+ * after it fails, commands are refused at once until Redis is back.
+ */
+function failFastWhileDown(client: Redis) {
+  let closes = 0;
+
+  client.on("close", () => {
+    closes += 1;
+    client.options.enableOfflineQueue = closes < 2;
+  });
+  client.on("ready", () => {
+    closes = 0;
+    client.options.enableOfflineQueue = true;
+  });
+}
+
+function createClient(redisUrl: string) {
+  try {
+    const client = new Redis(redisUrl, {
+      lazyConnect: true,
+      maxRetriesPerRequest: 1,
+      enableReadyCheck: false,
+      commandTimeout: COMMAND_TIMEOUT_MS,
+      socketTimeout: COMMAND_TIMEOUT_MS,
+    });
+
+    client.on("error", () => {
+      // Callers provide a bounded in-memory fallback when Redis is unavailable.
+    });
+    failFastWhileDown(client);
+    return client;
+  } catch {
+    // The URL can hold a password: never log it or the parser's message.
+    console.warn("[redis] invalid connection URL, keeping state in memory");
+    return null;
+  }
+}
+
+/** The process-wide client for a URL; null when it is unset or unusable. */
 export function getRedisClient(redisUrl = process.env.RATE_LIMIT_REDIS_URL) {
-  if (!redisUrl) {
+  const trimmedUrl = redisUrl?.trim();
+
+  if (!trimmedUrl) {
     return null;
   }
 
-  const normalizedUrl = normalizeRedisUrl(redisUrl);
+  const normalizedUrl = normalizeRedisUrl(trimmedUrl);
   const clients =
-    globalThis.__adminsearchRedisClients ?? new Map<string, Redis>();
+    globalThis.__adminsearchRedisClients ?? new Map<string, Redis | null>();
   globalThis.__adminsearchRedisClients = clients;
 
-  const existingClient = clients.get(normalizedUrl);
+  let client = clients.get(normalizedUrl);
 
-  if (existingClient) {
-    return configureRedisClient(existingClient);
+  if (client === undefined) {
+    client = createClient(normalizedUrl);
+    clients.set(normalizedUrl, client);
   }
 
-  const client = new Redis(normalizedUrl, {
-    lazyConnect: true,
-    maxRetriesPerRequest: 1,
-    enableReadyCheck: false,
-  });
-
-  client.on("error", () => {
-    // Callers provide a bounded in-memory fallback when Redis is unavailable.
-  });
-  clients.set(normalizedUrl, client);
-
-  return configureRedisClient(client);
+  return client && configureRedisClient(client);
 }

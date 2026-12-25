@@ -1,3 +1,11 @@
+{
+	# Another proxy in front of Caddy connects from a private address. Its
+	# X-Forwarded-For is kept and extended instead of being replaced.
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+
 {$APP_DOMAIN} {
 	encode zstd gzip
 	reverse_proxy nextjs:3000

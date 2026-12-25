@@ -1,3 +1,5 @@
+import { isIPv6 } from "node:net";
+
 import { readIntegerEnv } from "@/server/env";
 import { type AdminSearchRedisClient, getRedisClient } from "@/server/redis";
 
@@ -20,8 +22,16 @@ type MemoryEntry = {
 
 const MEMORY_STORE_MAX_ENTRIES = 10_000;
 const MEMORY_STORE_PRUNE_INTERVAL_MS = 60_000;
-const memoryStore = new Map<string, MemoryEntry>();
-let lastMemoryStorePruneAt = 0;
+
+// The page and the API route can load separate copies of this module; both
+// must count a client in the same place.
+const storeKey = Symbol.for("adminsearch.rate-limit");
+const processWide = globalThis as typeof globalThis & {
+  [storeKey]?: { entries: Map<string, MemoryEntry>; prunedAt: number };
+};
+processWide[storeKey] ??= { entries: new Map(), prunedAt: 0 };
+const memory = processWide[storeKey];
+const memoryStore = memory.entries;
 
 function getWindowMs(options?: RateLimitOptions) {
   return (
@@ -34,11 +44,11 @@ function getMaxRequests(options?: RateLimitOptions) {
 }
 
 function pruneMemoryStore(now: number) {
-  if (now - lastMemoryStorePruneAt < MEMORY_STORE_PRUNE_INTERVAL_MS) {
+  if (now - memory.prunedAt < MEMORY_STORE_PRUNE_INTERVAL_MS) {
     return;
   }
 
-  lastMemoryStorePruneAt = now;
+  memory.prunedAt = now;
 
   for (const [key, entry] of memoryStore) {
     if (entry.resetAt <= now) {
@@ -93,6 +103,30 @@ async function checkMemoryRateLimit(
   };
 }
 
+/** The /64 of an IPv6 address, written the same for every spelling of it. */
+function ipv6Network(address: string) {
+  const { hostname } = new URL(`http://[${address.replace(/%.*$/u, "")}]/`);
+  const [head, tail] = hostname.slice(1, -1).split("::");
+  const groups = head ? head.split(":") : [];
+
+  if (tail !== undefined) {
+    const end = tail ? tail.split(":") : [];
+    groups.push(...Array(8 - groups.length - end.length).fill("0"), ...end);
+  }
+
+  return `${groups.slice(0, 4).join(":")}::/64`;
+}
+
+/**
+ * An IPv6 client can use any address of its /64, so the network is limited,
+ * not the address. Keys are an address, optionally behind a "scope:" prefix.
+ */
+function limitedKey(key: string) {
+  const scope = isIPv6(key) ? "" : key.slice(0, key.indexOf(":") + 1);
+  const address = key.slice(scope.length);
+  return isIPv6(address) ? `${scope}${ipv6Network(address)}` : key;
+}
+
 type ResolveRedisClient = () => AdminSearchRedisClient | null;
 
 export function createRateLimitChecker(
@@ -100,9 +134,10 @@ export function createRateLimitChecker(
   now: () => number = Date.now,
 ) {
   return async function checkRateLimit(
-    key: string,
+    client: string,
     options?: RateLimitOptions,
   ): Promise<RateLimitResult> {
+    const key = limitedKey(client);
     const redis = resolveRedisClient();
     const windowMs = getWindowMs(options);
     const limit = getMaxRequests(options);
@@ -118,6 +153,11 @@ export function createRateLimitChecker(
         namespacedKey,
         windowMs,
       );
+
+      if (!Number.isFinite(total) || !Number.isFinite(ttl)) {
+        throw new TypeError("Unexpected rate limit reply");
+      }
+
       const resetAt = now() + Math.max(ttl, 0);
 
       return {

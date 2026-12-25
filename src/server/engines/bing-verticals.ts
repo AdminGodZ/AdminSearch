@@ -17,13 +17,14 @@ import {
   cleanText,
   createBingSession,
   detectBingBlock,
+  isOlderThanYear,
   normalizePage,
   parseBingDate,
   readJsonAttribute,
   rememberBingOffset,
   TIME_RANGE_MINUTES,
-  webUrl,
 } from "./bing-shared.ts";
+import { webUrl } from "./fields.ts";
 import {
   type Document,
   type Element,
@@ -51,9 +52,9 @@ const MAX_LABEL = 120;
 const MAX_RESULTS = 60;
 
 /** Bing's own batch sizes; the fallback step when no offset is known. */
-export const BING_IMAGE_BATCH = 35;
-export const BING_VIDEO_BATCH = 30;
-export const BING_NEWS_BATCH = 10;
+const BING_IMAGE_BATCH = 35;
+const BING_VIDEO_BATCH = 30;
+const BING_NEWS_BATCH = 10;
 /** Bing's news page stops loading further batches after this many. */
 export const BING_NEWS_MAX_PAGE = 20;
 
@@ -328,26 +329,37 @@ export function normalizeBingDuration(value: unknown): string | undefined {
     : `${minutes}:${ss}`;
 }
 
-const VIEW_SCALE: Record<string, number> = { k: 1e3, m: 1e6, b: 1e9 };
+// "B" counts only in English: in Turkish it stands for a thousand.
+const VIEW_SCALE: Record<string, number> = {
+  k: 1e3,
+  tsd: 1e3,
+  m: 1e6,
+  mio: 1e6,
+  b: 1e9,
+};
 
 /**
  * View count as a string of digits. An exact label ("761 views", "1,234
- * views", "1.234 Aufrufe") is kept exactly. Bing's English short form
- * ("1.4M views") is expanded to the precision shown (1400000). Other
- * wordings are left out.
+ * views", "1.234 Aufrufe") is kept exactly. Bing's short forms ("1.4M
+ * views", "1,3K visualizaciones", "5,7Tsd. Aufrufe") are expanded to the
+ * precision shown (1400000). Other wordings are left out.
  */
 export function parseBingViews(label: string | undefined): string | undefined {
   const text = label?.trim() ?? "";
-  const short = /^(\d{1,3}(?:\.\d{1,2})?)([KMB]) views?$/iu.exec(text);
+  const short =
+    /^(\d{1,3}(?:[.,]\d{1,2})?)(?:(K|M|B(?= views?$))|(Tsd|Mio)\.) \p{L}+$/iu.exec(
+      text,
+    );
 
   if (short) {
     const count = Math.round(
-      Number(short[1]) * VIEW_SCALE[short[2].toLowerCase()],
+      Number(short[1].replace(",", ".")) *
+        VIEW_SCALE[(short[2] ?? short[3]).toLowerCase()],
     );
     return Number.isSafeInteger(count) ? String(count) : undefined;
   }
 
-  const exact = /^(\d{1,3}(?:[.,'   ]\d{3})+|\d{1,15}) \p{L}[\p{L}.]*$/u.exec(
+  const exact = /^(\d{1,3}(?:[.,'’   ]\d{3})+|\d{1,15}) \p{L}[\p{L}.]*$/u.exec(
     text,
   );
 
@@ -514,7 +526,8 @@ export const bingVideos: Engine<BingSession> = {
 // --- News --------------------------------------------------------------------
 
 // Bing News offers the past hour, 24 hours, 7 days and 30 days. There is no
-// yearly filter; a year is sent unfiltered rather than narrowed to a month.
+// yearly filter; a year is sent unfiltered rather than narrowed to a month,
+// and parseBingNews leaves the older stories out.
 const NEWS_INTERVAL: Partial<Record<TimeRange, string>> = {
   day: "7",
   week: "8",
@@ -540,6 +553,7 @@ export function parseBingNews(
   );
   const market = bingMarketFor(query.language)?.market;
   const results: EngineResult[] = [];
+  let outdated = 0;
 
   for (const card of cards) {
     const link = queryOne(card, "a.title[href]");
@@ -556,6 +570,15 @@ export function parseBingNews(
       continue;
     }
 
+    const label = queryOne(card, ".source span[aria-label]")?.attribs[
+      "aria-label"
+    ];
+
+    if (query.timeRange === "year" && isOlderThanYear(label, { market, now })) {
+      outdated += 1;
+      continue;
+    }
+
     const result: EngineResult = { url: url.href, title };
     const body = queryOne(card, ".snippet");
     const snippet =
@@ -564,10 +587,7 @@ export function parseBingNews(
     const source =
       cleanText(card.attribs["data-author"], MAX_LABEL) ??
       cleanText(link?.attribs["data-author"], MAX_LABEL);
-    const publishedAt = parseBingDate(
-      queryOne(card, ".source span[aria-label]")?.attribs["aria-label"],
-      { market, now },
-    );
+    const publishedAt = parseBingDate(label, { market, now });
     // Lazy images carry a data: placeholder in src.
     const image = queryOne(card, "a.imagelink img, .image img");
     const thumbnail =
@@ -586,7 +606,7 @@ export function parseBingNews(
   return finish(
     dedupe(results, (result) => result.url),
     true,
-    false,
+    outdated > 0,
     "news",
   );
 }

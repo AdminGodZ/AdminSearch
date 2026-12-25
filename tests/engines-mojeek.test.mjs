@@ -349,6 +349,18 @@ test("mojeek normalizeResultUrl", () => {
     "https://www.rust-lang.org/",
   );
   assert.equal(normalizeResultUrl("/search?q=rust&s=11"), undefined);
+  assert.equal(normalizeResultUrl("/about/"), undefined);
+  assert.equal(
+    normalizeResultUrl("https://www.mojeek.com/search?q=rust"),
+    undefined,
+  );
+  // Mojeek ranks its own pages for "mojeek".
+  for (const own of [
+    "https://www.mojeek.com/",
+    "https://www.mojeek.com/about/",
+  ]) {
+    assert.equal(normalizeResultUrl(own), own);
+  }
   assert.equal(
     normalizeResultUrl("https://www.mojeek.co.uk/ads/click?id=1"),
     undefined,

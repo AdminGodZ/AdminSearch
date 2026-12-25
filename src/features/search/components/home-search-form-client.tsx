@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useMemo } from "react";
 
@@ -17,6 +18,7 @@ export function HomeSearchFormClient({
   initialPreferences: PersistedPreferences;
 }) {
   const t = useTranslations("Home");
+  const router = useRouter();
   const preferences = useSyncedPreferences(initialPreferences);
 
   const defaults = useMemo(
@@ -34,6 +36,7 @@ export function HomeSearchFormClient({
       safeSearch={defaults.safeSearch}
       size="hero"
       placeholder={t("searchPlaceholder")}
+      onSearch={(params) => router.push(`/search?${params}`)}
     />
   );
 }

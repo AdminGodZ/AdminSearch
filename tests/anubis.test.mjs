@@ -57,7 +57,6 @@ describe("parseAnubisChallenge", () => {
     const challenge = parseAnubisChallenge(realChallengePage);
 
     assert.deepEqual(challenge, {
-      version: "v1.26.4",
       algorithm: "fast",
       difficulty: 6,
       id: "01a26b28-aa66-7468-87e5-f731658538f9",
@@ -86,6 +85,22 @@ describe("parseAnubisChallenge", () => {
       ),
       undefined,
     );
+  });
+
+  test("reads broken pages in linear time", () => {
+    for (const body of [
+      `anubis_challenge${"<script id=x ".repeat(32_000)}`,
+      '<script id="anubis_challenge">'.repeat(32_000),
+      `<script ${"id=anubis_challenge ".repeat(32_000)}`,
+      `anubis_challenge${"<div>".repeat(100_000)}`,
+      `anubis_challenge${"<script></script>".repeat(100_000)}`,
+    ]) {
+      // CPU time, so that other work on the machine does not count.
+      const started = process.threadCpuUsage();
+      assert.equal(parseAnubisChallenge(body), undefined);
+      const elapsed = process.threadCpuUsage(started).user / 1000;
+      assert.ok(elapsed < 1_000, `${body.slice(0, 40)}: ${elapsed} ms`);
+    }
   });
 
   test("accepts the slow algorithm, old string challenges and a base prefix", () => {
@@ -230,9 +245,11 @@ describe("submitAnubisSolution", () => {
 
   test("builds the pass-challenge request the v1.26 client sends", () => {
     const challenge = parseAnubisChallenge(realChallengePage);
-    const request = submitAnubisSolution(challenge, solution, {
-      pageUrl: "https://www.startpage.com/sp/search",
-    });
+    const request = submitAnubisSolution(
+      challenge,
+      solution,
+      "https://www.startpage.com/sp/search",
+    );
     const url = new URL(request.url);
 
     assert.equal(request.method, "GET");
@@ -251,14 +268,14 @@ describe("submitAnubisSolution", () => {
     );
   });
 
-  test("honours the base prefix and resolves relative redirects", () => {
+  test("honours the base prefix", () => {
     const challenge = parseAnubisChallenge(
       challengePage({ basePrefix: "/guard" }),
     );
     const request = submitAnubisSolution(
       challenge,
       { ...solution, elapsedMs: 0 },
-      { pageUrl: "https://site.example/a?b=1" },
+      "https://site.example/a?b=1",
     );
     const url = new URL(request.url);
 
@@ -266,18 +283,9 @@ describe("submitAnubisSolution", () => {
     assert.equal(url.pathname, `/guard${ANUBIS_PASS_PATH}`);
     assert.equal(url.searchParams.get("redir"), "https://site.example/a?b=1");
     assert.equal(url.searchParams.get("elapsedTime"), "1");
-
-    const relative = submitAnubisSolution(challenge, solution, {
-      pageUrl: "https://site.example/a",
-      redirect: "/home",
-    });
-    assert.equal(
-      new URL(relative.url).searchParams.get("redir"),
-      "https://site.example/home",
-    );
   });
 
-  test("refuses a base prefix or redirect that leaves the page's origin", () => {
+  test("refuses a base prefix that leaves the page's origin", () => {
     const pageUrl = "https://site.example/a";
 
     for (const basePrefix of [
@@ -298,24 +306,9 @@ describe("submitAnubisSolution", () => {
         basePrefix,
       };
       assert.throws(
-        () => submitAnubisSolution(challenge, solution, { pageUrl }),
+        () => submitAnubisSolution(challenge, solution, pageUrl),
         AnubisError,
         basePrefix,
-      );
-    }
-
-    const challenge = parseAnubisChallenge(challengePage());
-
-    for (const redirect of [
-      "https://evil.example/",
-      "//evil.example/",
-      "http://site.example/a",
-      "https://site.example:8443/a",
-    ]) {
-      assert.throws(
-        () => submitAnubisSolution(challenge, solution, { pageUrl, redirect }),
-        AnubisError,
-        redirect,
       );
     }
   });

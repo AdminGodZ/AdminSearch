@@ -1,13 +1,13 @@
 "use client";
 
 import { ChevronDown } from "lucide-react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { startTransition, useState } from "react";
+import { Fragment, useState } from "react";
 
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSub,
@@ -16,13 +16,13 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { searchTabTriggerClassName } from "@/features/search/components/search-tabs";
-import { buildHref } from "@/features/search/lib/url-state";
 import { cn } from "@/lib/utils";
 
 type FiltersProps = {
   language?: string;
   timeRange?: string;
   safeSearch: 0 | 1 | 2;
+  onFilterChange: (group: FilterGroupKey, value: string) => void;
 };
 
 type FilterGroupKey = "language" | "timeRange" | "safeSearch";
@@ -36,13 +36,15 @@ function getOptionLabel(options: FilterOption[], value: string) {
   return options.find((option) => option.value === value)?.label ?? value;
 }
 
-export function Filters({ language, timeRange, safeSearch }: FiltersProps) {
+export function Filters({
+  language,
+  timeRange,
+  safeSearch,
+  onFilterChange,
+}: FiltersProps) {
   const common = useTranslations("Common");
   const t = useTranslations("Filters");
-  const pathname = usePathname();
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const [isOpen, setIsOpen] = useState(false);
+  const [isNarrow, setIsNarrow] = useState(false);
 
   const languages: FilterOption[] = [
     { value: "auto", label: common("languages.auto") },
@@ -91,19 +93,13 @@ export function Filters({ language, timeRange, safeSearch }: FiltersProps) {
     options: FilterOption[];
   }>;
 
-  function applyOption(group: FilterGroupKey, value: string) {
-    // "auto" and "any" are written explicitly so they override saved defaults.
-    startTransition(() => {
-      router.replace(
-        buildHref(pathname, searchParams, { [group]: value, page: null }),
-        { scroll: false },
-      );
-      setIsOpen(false);
-    });
-  }
-
   return (
-    <DropdownMenu modal={false} open={isOpen} onOpenChange={setIsOpen}>
+    <DropdownMenu
+      modal={false}
+      onOpenChange={(open) => {
+        if (open) setIsNarrow(window.matchMedia("(width < 40rem)").matches);
+      }}
+    >
       <DropdownMenuTrigger asChild>
         <button
           type="button"
@@ -123,41 +119,63 @@ export function Filters({ language, timeRange, safeSearch }: FiltersProps) {
         sideOffset={8}
         className="min-w-[220px] rounded-2xl p-1"
       >
-        {groups.map((group) => (
-          <DropdownMenuSub key={group.key}>
-            <DropdownMenuSubTrigger className="rounded-xl py-2.5 pr-3 pl-3">
-              <div className="min-w-0">
-                <p className="text-sm leading-5">{group.label}</p>
-                <p className="truncate text-sm text-[var(--text-soft-alt)]">
-                  {getOptionLabel(group.options, group.value)}
-                </p>
-              </div>
-            </DropdownMenuSubTrigger>
-
-            <DropdownMenuSubContent
-              sideOffset={12}
-              className="min-w-[220px] rounded-2xl p-1"
+        {groups.map((group) => {
+          const options = (
+            <DropdownMenuRadioGroup
+              aria-label={group.label}
+              value={group.value}
             >
-              <DropdownMenuRadioGroup value={group.value}>
-                {group.options.map((option) => (
-                  <DropdownMenuRadioItem
-                    key={option.value}
-                    value={option.value}
-                    className={cn(
-                      "rounded-xl py-2.5 pr-8 pl-3",
-                      option.value === group.value
-                        ? "text-foreground"
-                        : "text-[var(--text-body)]",
-                    )}
-                    onSelect={() => applyOption(group.key, option.value)}
-                  >
-                    {option.label}
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-            </DropdownMenuSubContent>
-          </DropdownMenuSub>
-        ))}
+              {group.options.map((option) => (
+                <DropdownMenuRadioItem
+                  key={option.value}
+                  value={option.value}
+                  className={cn(
+                    "rounded-xl py-2.5 pr-8 pl-3",
+                    option.value === group.value
+                      ? "text-foreground"
+                      : "text-[var(--text-body)]",
+                  )}
+                  // "auto" and "any" are written explicitly so they override
+                  // saved defaults.
+                  onSelect={() => onFilterChange(group.key, option.value)}
+                >
+                  {option.label}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          );
+
+          // Phones have no room beside the menu: a submenu would open with
+          // its labels off screen.
+          if (isNarrow) {
+            return (
+              <Fragment key={group.key}>
+                <DropdownMenuLabel>{group.label}</DropdownMenuLabel>
+                {options}
+              </Fragment>
+            );
+          }
+
+          return (
+            <DropdownMenuSub key={group.key}>
+              <DropdownMenuSubTrigger className="rounded-xl py-2.5 pr-3 pl-3">
+                <div className="min-w-0">
+                  <p className="text-sm leading-5">{group.label}</p>
+                  <p className="truncate text-sm text-[var(--text-soft-alt)]">
+                    {getOptionLabel(group.options, group.value)}
+                  </p>
+                </div>
+              </DropdownMenuSubTrigger>
+
+              <DropdownMenuSubContent
+                sideOffset={12}
+                className="min-w-[220px] rounded-2xl p-1"
+              >
+                {options}
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          );
+        })}
       </DropdownMenuContent>
     </DropdownMenu>
   );

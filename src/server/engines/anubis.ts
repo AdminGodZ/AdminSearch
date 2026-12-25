@@ -27,7 +27,7 @@ import type { EngineHttpRequest, EngineHttpResponse } from "./types.ts";
 export const ANUBIS_PASS_PATH =
   "/.within.website/x/cmd/anubis/api/pass-challenge";
 /** Default cap: 6 hex zeros is ~16.7M hashes on average. */
-export const DEFAULT_MAX_DIFFICULTY = 6;
+const DEFAULT_MAX_DIFFICULTY = 6;
 /** Hard ceiling regardless of options: the search only checks one word. */
 const ABSOLUTE_MAX_DIFFICULTY = 8;
 /** Attempts per main-thread chunk; ~5 ms between yields. */
@@ -35,8 +35,6 @@ const CHUNK_ATTEMPTS = 20_000;
 const MAX_THREADS = 4;
 
 export type AnubisChallenge = {
-  /** Anubis release, for example "v1.26.4", when the page says so. */
-  version?: string;
   algorithm: "fast" | "slow";
   difficulty: number;
   /** Challenge id sent back on submit (absent on very old releases). */
@@ -75,22 +73,35 @@ export class AnubisError extends Error {
   }
 }
 
+/**
+ * The JSON in the page's `<script id="...">`. Walks the script elements
+ * once, so a broken or hostile page never costs more than its length: one
+ * pattern for tag, id and content backtracks for minutes on such a page.
+ */
 function readJsonScript(html: string, id: string): unknown {
-  const pattern = new RegExp(
-    `<script[^>]*\\bid=["']?${id}["']?[^>]*>([\\s\\S]*?)</script>`,
-    "iu",
-  );
-  const match = pattern.exec(html);
+  const hasId = new RegExp(`\\bid=["']?${id}(?:["'\\s]|$)`, "u");
+  let start = html.indexOf("<script");
 
-  if (!match) {
-    return undefined;
+  while (start >= 0) {
+    const open = html.indexOf(">", start);
+    const close = open < 0 ? -1 : html.indexOf("</script", open);
+
+    if (close < 0) {
+      return undefined;
+    }
+
+    if (hasId.test(html.slice(start, open))) {
+      try {
+        return JSON.parse(html.slice(open + 1, close));
+      } catch {
+        return undefined;
+      }
+    }
+
+    start = html.indexOf("<script", close);
   }
 
-  try {
-    return JSON.parse(match[1] ?? "");
-  } catch {
-    return undefined;
-  }
+  return undefined;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -143,11 +154,9 @@ export function parseAnubisChallenge(
     isRecord(challenge) && typeof challenge.id === "string"
       ? challenge.id
       : undefined;
-  const version = readJsonScript(html, "anubis_version");
   const basePrefix = readJsonScript(html, "anubis_base_prefix");
 
   return {
-    version: typeof version === "string" ? version : undefined,
     algorithm,
     difficulty,
     id,
@@ -501,19 +510,19 @@ export async function solveAnubisChallenge(
 /**
  * Builds the pass-challenge request. Send it through the same cookie jar
  * that received the challenge; the server answers with its pass cookie and
- * a redirect to `redirect` (default: the challenged page).
+ * a redirect back to the challenged page.
  *
  * The page controls `basePrefix`, so the request must be checked: it has to
- * go to the challenged page's own origin under the Anubis pass path, and
- * `redir` has to stay on that origin too. Anything else throws AnubisError
- * instead of sending the solution (and the jar's cookies) elsewhere.
+ * go to the challenged page's own origin under the Anubis pass path.
+ * Anything else throws AnubisError instead of sending the solution (and the
+ * jar's cookies) elsewhere.
  */
 export function submitAnubisSolution(
   challenge: AnubisChallenge,
   solution: AnubisSolution,
-  options: { pageUrl: string; redirect?: string },
+  pageUrl: string,
 ): EngineHttpRequest {
-  const page = new URL(options.pageUrl);
+  const page = new URL(pageUrl);
 
   // A path prefix only: "", "/anubis", "/a/b". No scheme, host ("//x"),
   // backslashes, dot segments, query or fragment.
@@ -535,25 +544,13 @@ export function submitAnubisSolution(
     throw new AnubisError(`refusing to submit to ${url.origin}`);
   }
 
-  let redirect: URL;
-
-  try {
-    redirect = new URL(options.redirect ?? page.href, page);
-  } catch {
-    throw new AnubisError("invalid redirect");
-  }
-
-  if (redirect.origin !== page.origin) {
-    throw new AnubisError(`refusing redirect to ${redirect.origin}`);
-  }
-
   if (challenge.id) {
     url.searchParams.set("id", challenge.id);
   }
 
   url.searchParams.set("response", solution.hash);
   url.searchParams.set("nonce", String(solution.nonce));
-  url.searchParams.set("redir", redirect.href);
+  url.searchParams.set("redir", page.href);
   url.searchParams.set("elapsedTime", String(Math.max(1, solution.elapsedMs)));
 
   return {
@@ -577,7 +574,7 @@ export type AnubisPassResult =
 export async function passAnubisChallenge(
   challenged: EngineHttpResponse,
   fetchPage: (request: EngineHttpRequest) => Promise<EngineHttpResponse>,
-  options: SolveOptions & { redirect?: string } = {},
+  options: SolveOptions = {},
 ): Promise<AnubisPassResult> {
   const challenge = parseAnubisChallenge(challenged.body);
 
@@ -585,14 +582,12 @@ export async function passAnubisChallenge(
     return { passed: false, reason: "no proof-of-work challenge on the page" };
   }
 
-  const target = { pageUrl: challenged.url, redirect: options.redirect };
-
   // Check where the solution would go before spending any work on it.
   try {
     submitAnubisSolution(
       challenge,
       { nonce: 0, hash: "", elapsedMs: 0 },
-      target,
+      challenged.url,
     );
   } catch (error) {
     return {
@@ -612,8 +607,7 @@ export async function passAnubisChallenge(
     };
   }
 
-  const request = submitAnubisSolution(challenge, solution, target);
-
+  const request = submitAnubisSolution(challenge, solution, challenged.url);
   const response = await fetchPage(request);
   // An accepted solution gets the pass cookie and a redirect to `redir`; a
   // rejected one is answered by Anubis itself at the pass URL.

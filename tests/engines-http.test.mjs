@@ -3,11 +3,7 @@ import http from "node:http";
 import test from "node:test";
 import { gzipSync } from "node:zlib";
 
-import {
-  engineFetch,
-  resetEngineClient,
-  resolveRedirect,
-} from "../src/server/engines/http.ts";
+import { engineFetch, resolveRedirect } from "../src/server/engines/http.ts";
 
 // A local server only; these tests never reach the internet.
 const requests = [];
@@ -57,6 +53,20 @@ const server = http.createServer((req, res) => {
       return res.end(gzipSync(Buffer.from("Käsespätzle ü", "utf8")));
     }
 
+    if (req.url.startsWith("/cookie/")) {
+      res.writeHead(200, {
+        "set-cookie": `c${req.url.slice(8)}=${"v".repeat(60)}; Path=/`,
+      });
+      return res.end();
+    }
+
+    if (req.url === "/oversized-cookie") {
+      res.writeHead(200, {
+        "set-cookie": [`big=${"v".repeat(5_000)}; Path=/`, "small=1; Path=/"],
+      });
+      return res.end();
+    }
+
     if (req.url === "/keep-post") {
       res.writeHead(307, { location: "/echo" });
       return res.end();
@@ -71,13 +81,17 @@ await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 const origin = `http://127.0.0.1:${server.address().port}`;
 
 test.after(() => server.close());
+// Every test gets an engine of its own and with it an empty cookie jar.
+let engine;
+let engines = 0;
 test.beforeEach(() => {
   requests.length = 0;
-  resetEngineClient("duckduckgo");
+  engines += 1;
+  engine = `engine-${engines}`;
 });
 
 test("redirects rebuild cookies from the jar on every hop", async () => {
-  const response = await engineFetch("duckduckgo", {
+  const response = await engineFetch(engine, {
     method: "POST",
     url: `${origin}/login`,
     form: { q: "rust" },
@@ -99,7 +113,7 @@ test("redirects rebuild cookies from the jar on every hop", async () => {
 });
 
 test("307 keeps the method and body", async () => {
-  const response = await engineFetch("duckduckgo", {
+  const response = await engineFetch(engine, {
     method: "POST",
     url: `${origin}/keep-post`,
     form: { q: "rust" },
@@ -113,7 +127,7 @@ test("the admission check runs before every hop and can stop a redirect", async 
   let checks = 0;
   await assert.rejects(
     engineFetch(
-      "duckduckgo",
+      engine,
       { method: "GET", url: `${origin}/login` },
       {
         checkAdmission: () => {
@@ -134,14 +148,14 @@ test("the admission check runs before every hop and can stop a redirect", async 
 
 test("redirect loops stop with an error", async () => {
   await assert.rejects(
-    engineFetch("duckduckgo", { method: "GET", url: `${origin}/loop` }),
+    engineFetch(engine, { method: "GET", url: `${origin}/loop` }),
     /too many redirects/,
   );
   assert.equal(requests.length, 6);
 });
 
 test("redirects to another site are returned, not followed", async () => {
-  const response = await engineFetch("duckduckgo", {
+  const response = await engineFetch(engine, {
     method: "POST",
     url: `${origin}/offsite`,
     form: { q: "secret query" },
@@ -186,13 +200,13 @@ test("resolveRedirect allows same-site https hops only", () => {
 
 test("bodies over the byte limit are rejected while streaming", async () => {
   await assert.rejects(
-    engineFetch("duckduckgo", { method: "GET", url: `${origin}/huge` }),
+    engineFetch(engine, { method: "GET", url: `${origin}/huge` }),
     { name: "ResponseTooLargeError" },
   );
 });
 
 test("compressed multibyte bodies are decoded", async () => {
-  const response = await engineFetch("duckduckgo", {
+  const response = await engineFetch(engine, {
     method: "GET",
     url: `${origin}/gzip-umlauts`,
   });
@@ -200,12 +214,41 @@ test("compressed multibyte bodies are decoded", async () => {
   assert.equal(response.body, "Käsespätzle ü");
 });
 
+test("a site that keeps setting new cookies cannot fill the jar", async () => {
+  const get = (path) =>
+    engineFetch(engine, { method: "GET", url: `${origin}${path}` });
+
+  // Without a limit the header outgrows what servers accept (Node: 16 KB)
+  // and every later request of the process is refused.
+  for (let index = 0; index < 300; index += 1) {
+    assert.equal((await get(`/cookie/${index}`)).status, 200, `at ${index}`);
+  }
+
+  await get("/echo");
+  const names = requests
+    .at(-1)
+    .cookie.split("; ")
+    .map((c) => c.split("=")[0]);
+  assert.equal(names.length, 50);
+  assert.ok(names.includes("c299"), "the newest cookies stay");
+  assert.ok(!names.includes("c0"), "the oldest go first");
+});
+
+test("a cookie larger than browsers store is dropped", async () => {
+  await engineFetch(engine, {
+    method: "GET",
+    url: `${origin}/oversized-cookie`,
+  });
+  await engineFetch(engine, { method: "GET", url: `${origin}/echo` });
+
+  assert.equal(requests.at(-1).cookie, "small=1");
+});
+
 test("every copy of the module shares one cookie jar per engine", async () => {
   // The app can load the engine modules more than once (route bundles).
   const first = await import("../src/server/engines/http.ts?graph=first");
   const second = await import("../src/server/engines/http.ts?graph=second");
   assert.notEqual(first.exportEngineCookies, second.exportEngineCookies);
-  first.resetEngineClient("mojeek");
 
   const cookie = {
     key: "chllg",
@@ -224,5 +267,4 @@ test("every copy of the module shares one cookie jar per engine", async () => {
     seen.map(({ value }) => value),
     ["shared"],
   );
-  second.resetEngineClient("mojeek");
 });

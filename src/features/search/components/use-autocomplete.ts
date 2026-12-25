@@ -55,10 +55,9 @@ function autocompleteReducer(
         isOpen: false,
       };
     case "highlight":
-      return {
-        ...state,
-        highlightedIndex: action.index,
-      };
+      return action.index === state.highlightedIndex
+        ? state
+        : { ...state, highlightedIndex: action.index };
     case "move": {
       if (state.suggestions.length === 0) {
         return state;

@@ -228,6 +228,13 @@ function startWatcher() {
     });
     watcher.unref();
     watcherStarted = true;
+
+    if (retryWatcherAt > 0) {
+      // Nothing reported the changes made while the directory was unwatched.
+      for (const engine of state.keys()) {
+        reloadEngineSelectors(engine);
+      }
+    }
   } catch (error) {
     watchFailed(error);
   }
@@ -263,6 +270,7 @@ export function reloadEngineSelectors(engine: EngineId) {
 }
 
 export function getEngineSelectors(engine: EngineId): EngineSelectors {
+  startWatcher();
   let entry = state.get(engine);
 
   if (!entry) {
@@ -270,7 +278,6 @@ export function getEngineSelectors(engine: EngineId): EngineSelectors {
     state.set(engine, entry);
   }
 
-  startWatcher();
   return entry.current;
 }
 

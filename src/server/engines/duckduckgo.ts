@@ -16,12 +16,12 @@ import {
   extractResultBlocks,
   finalizeResults,
   matchesAny,
-  normalizeText,
   parseHtml,
   queryAll,
   queryOne,
 } from "./html.ts";
 import { acceptLanguageFor } from "./http.ts";
+import { quoteBangs, splitLanguage } from "./query.ts";
 import type { EngineSelectors } from "./selectors.ts";
 import type {
   BlockSignal,
@@ -179,27 +179,9 @@ const SAFE_SEARCH: Record<EngineQuery["safeSearch"], string> = {
 
 /** Maps a query language ("de", "de-CH", undefined) to a DDG region code. */
 export function regionFor(language: string | undefined): string {
-  if (!language) {
-    return ANY_REGION;
-  }
+  const { base, country } = splitLanguage(language);
 
-  const parts = language.trim().split(/[-_]/u);
-  const lang = parts[0]?.toLowerCase() ?? "";
-  const country = parts
-    .slice(1)
-    .reverse()
-    .find((part) => /^[a-z]{2}$/iu.test(part))
-    ?.toUpperCase();
-
-  if (country) {
-    const region = REGIONS[`${lang}-${country}`];
-
-    if (region) {
-      return region;
-    }
-  }
-
-  return LANGUAGE_DEFAULTS[lang] ?? ANY_REGION;
+  return REGIONS[`${base}-${country}`] ?? LANGUAGE_DEFAULTS[base] ?? ANY_REGION;
 }
 
 function pageKey(query: EngineQuery, page: number) {
@@ -240,12 +222,12 @@ export function duckBrowserPage(
   } = {},
 ): EngineHttpRequest {
   const params = new URLSearchParams({
-    q: query.query,
+    q: quoteBangs(query.query),
     ...(vertical === "news"
       ? { iar: "news", ia: "news" }
       : { iax: vertical, ia: vertical }),
     kl: regionFor(query.language),
-    kp: ["-2", "-1", "1"][query.safeSearch] ?? "-1",
+    kp: SAFE_SEARCH[query.safeSearch],
     ...options.params,
   });
   const refetch =
@@ -361,7 +343,7 @@ function baseHeaders(query: EngineQuery): Record<string, string> {
 }
 
 /** True when the page carries the anomaly challenge's own markup. */
-export function hasAnomalyChallenge(
+function hasAnomalyChallenge(
   body: string,
   selectors?: EngineSelectors,
 ): boolean {
@@ -428,7 +410,7 @@ export const duckduckgoEngine: Engine<DuckDuckGoSession> = {
     let form: Record<string, string>;
 
     if (page === 1) {
-      form = { q: query.query, b: "" };
+      form = { q: quoteBangs(query.query), b: "" };
     } else {
       const cached = session.pageForms.get(pageKey(query, page));
 
@@ -436,7 +418,7 @@ export const duckduckgoEngine: Engine<DuckDuckGoSession> = {
         form = { ...cached };
       } else {
         form = {
-          q: query.query,
+          q: quoteBangs(query.query),
           ...coldOffset(page),
           nextParams: "",
           v: "l",
@@ -500,18 +482,16 @@ export const duckduckgoEngine: Engine<DuckDuckGoSession> = {
 
     for (const raw of blocks) {
       const url = raw.url ? unwrapResultUrl(raw.url) : undefined;
-      const title = normalizeText(raw.title);
 
-      if (!url || !title) {
+      if (!url || !raw.title) {
         continue;
       }
 
-      const result: EngineResult = { url, title };
-      const snippet = normalizeText(raw.snippet);
+      const result: EngineResult = { url, title: raw.title };
       const publishedAt = parseResultDate(raw.date);
 
-      if (snippet) {
-        result.snippet = snippet;
+      if (raw.snippet) {
+        result.snippet = raw.snippet;
       }
 
       if (publishedAt) {

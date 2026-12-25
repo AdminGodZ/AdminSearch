@@ -1,4 +1,3 @@
-// biome-ignore-all lint/performance/noImgElement: Remaining native images load unbounded third-party result URLs directly.
 "use client";
 
 import { ExternalLink, Globe, X } from "lucide-react";
@@ -15,6 +14,7 @@ import {
   useState,
 } from "react";
 
+import { ResultImage } from "@/features/search/components/result-image";
 import { getFaviconUrl } from "@/features/search/components/result-source";
 import { formatResultEngineNames } from "@/features/search/lib/result-engines";
 import type { SearchResult } from "@/features/search/types";
@@ -28,47 +28,11 @@ type ImageGridProps = {
   showThumbnails?: boolean;
 };
 
-function ImageResultPreview({
-  className,
-  primarySrc,
-  fallbackSrc,
-  title,
-}: {
-  title: string;
-  primarySrc?: string;
-  fallbackSrc?: string;
-  className?: string;
-}) {
-  const t = useTranslations("Search");
-  const [source, setSource] = useState(primarySrc ?? fallbackSrc);
-
-  if (!source) {
-    return (
-      <span className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">
-        {t("noPreview")}
-      </span>
-    );
-  }
-
+function NoPreview({ label }: { label: string }) {
   return (
-    // Runtime search-result hosts cannot be safely allowlisted for next/image.
-    // react-doctor-disable-next-line nextjs-no-img-element
-    <img
-      src={source}
-      alt={title}
-      loading="lazy"
-      decoding="async"
-      referrerPolicy="no-referrer"
-      className={cn("h-full w-full bg-white object-contain", className)}
-      onError={() => {
-        if (fallbackSrc && source !== fallbackSrc) {
-          setSource(fallbackSrc);
-          return;
-        }
-
-        setSource(undefined);
-      }}
-    />
+    <span className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">
+      {label}
+    </span>
   );
 }
 
@@ -96,15 +60,9 @@ function ImagePreviewDialog({
     { label: t("imageSource"), value: result.imageSource },
     { label: t("imageAuthor"), value: result.author },
     { label: t("imageResolution"), value: result.resolution },
-    {
-      label: t("imageFormat"),
-      value: result.imageFormat?.toUpperCase(),
-    },
-    { label: t("imageFileSize"), value: result.fileSize },
     { label: t("imagePublished"), value: result.publishedAt },
     { label: t("imageViews"), value: result.views },
     { label: t("imageEngine"), value: engineNames },
-    { label: t("imageMetadata"), value: result.metadata },
   ].filter((item): item is { label: string; value: string } =>
     Boolean(item.value?.trim()),
   );
@@ -127,12 +85,12 @@ function ImagePreviewDialog({
         </DialogPrimitive.Close>
 
         <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-black p-3 sm:p-6">
-          <ImageResultPreview
+          <ResultImage
             key={result.id}
-            className="max-h-full max-w-full bg-transparent"
-            primarySrc={result.imageUrl}
-            fallbackSrc={result.thumbnailUrl}
-            title={result.title}
+            alt={result.title}
+            className="h-full max-h-full w-full max-w-full bg-transparent object-contain"
+            fallback={<NoPreview label={t("noPreview")} />}
+            sources={[result.imageUrl, result.thumbnailUrl]}
           />
         </div>
 
@@ -277,19 +235,14 @@ const ImageResultTile = memo(function ImageResultTile({
     >
       <span className="aspect-[16/10] w-full overflow-hidden bg-muted">
         {!showThumbnails ? (
-          <span className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">
-            {previewHiddenLabel}
-          </span>
-        ) : result.imageUrl || result.thumbnailUrl ? (
-          <ImageResultPreview
-            primarySrc={result.thumbnailUrl}
-            fallbackSrc={result.imageUrl}
-            title={result.title}
-          />
+          <NoPreview label={previewHiddenLabel} />
         ) : (
-          <span className="flex h-full w-full items-center justify-center text-xs text-muted-foreground">
-            {noPreviewLabel}
-          </span>
+          <ResultImage
+            alt={result.title}
+            className="h-full w-full bg-white object-contain"
+            fallback={<NoPreview label={noPreviewLabel} />}
+            sources={[result.thumbnailUrl, result.imageUrl]}
+          />
         )}
       </span>
       <span

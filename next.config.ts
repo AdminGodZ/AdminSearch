@@ -18,7 +18,7 @@ const cspDirectives = [
     ...(isDevelopment ? ["'unsafe-eval'"] : []),
   ],
   ["style-src", "'self'", "'unsafe-inline'"],
-  ["img-src", "'self'", "data:", "blob:", "http:", "https:"],
+  ["img-src", "'self'", "data:", "http:", "https:"],
   ["font-src", "'self'", "data:"],
   [
     "connect-src",
@@ -27,22 +27,7 @@ const cspDirectives = [
       ? ["http://localhost:*", "http://127.0.0.1:*", "ws:", "wss:"]
       : []),
   ],
-  [
-    "frame-src",
-    "https://youtube.com",
-    "https://www.youtube.com",
-    "https://youtube-nocookie.com",
-    "https://www.youtube-nocookie.com",
-    "https://dailymotion.com",
-    "https://www.dailymotion.com",
-    "https://geo.dailymotion.com",
-    "https://player.vimeo.com",
-    "https://odysee.com",
-    "https://www.odysee.com",
-  ],
-  ["media-src", "'self'", "http:", "https:"],
-  ["worker-src", "'self'", "blob:"],
-  ["manifest-src", "'self'"],
+  ["frame-src", "'none'"],
 ];
 
 const contentSecurityPolicy = cspDirectives

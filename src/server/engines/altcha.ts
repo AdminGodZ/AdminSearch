@@ -29,8 +29,6 @@ import {
   scrypt,
 } from "node:crypto";
 
-import { elementAttr, parseHtml, queryOne } from "./html.ts";
-
 export type AltchaChallengeV1 = {
   version: 1;
   /** "SHA-1", "SHA-256" or "SHA-512". */
@@ -53,8 +51,6 @@ export type AltchaV2Parameters = {
   keyPrefix: string;
   memoryCost?: number;
   parallelism?: number;
-  /** Unix seconds. */
-  expiresAt?: number;
 };
 
 export type AltchaChallengeV2 = {
@@ -85,8 +81,6 @@ export type SolveAltchaOptions = {
   maxNumber?: number;
   /** Parallel key derivations on the thread pool (PBKDF2, scrypt). */
   concurrency?: number;
-  /** Longest synchronous hashing slice before yielding, in ms. */
-  sliceMs?: number;
 };
 
 export class AltchaError extends Error {
@@ -101,11 +95,12 @@ const DEFAULT_V1_MAX_NUMBER = 1_000_000;
 const V1_MAX_NUMBER_CEILING = 10_000_000;
 const DEFAULT_V2_MAX_NUMBER = 100_000;
 const DEFAULT_CONCURRENCY = 2;
-const DEFAULT_SLICE_MS = 8;
+/** Longest synchronous hashing slice before yielding, in ms. */
+const SLICE_MS = 8;
 const HEX = /^[0-9a-f]*$/iu;
 
 /** Workload ceilings for v2 parameters. Anything above is refused. */
-export const ALTCHA_LIMITS = {
+const ALTCHA_LIMITS = {
   /** PBKDF2 iterations (Mojeek uses 8000). */
   pbkdf2MaxCost: 100_000,
   /** Rounds of an iterated plain hash. */
@@ -183,11 +178,9 @@ export function parseAltchaChallenge(input: unknown): AltchaChallenge {
     };
     const memoryCost = readNumber(raw, "memoryCost");
     const parallelism = readNumber(raw, "parallelism");
-    const expiresAt = readNumber(raw, "expiresAt");
 
     if (memoryCost !== undefined) parameters.memoryCost = memoryCost;
     if (parallelism !== undefined) parameters.parallelism = parallelism;
-    if (expiresAt !== undefined) parameters.expiresAt = expiresAt;
 
     assertV2Workload(parameters);
 
@@ -244,7 +237,7 @@ function isIntegerIn(value: number | undefined, min: number, max: number) {
  * integer costs and sizes in range, a supported algorithm, and a key prefix
  * that fits the key. Runs before any key is derived.
  */
-export function assertV2Workload(parameters: AltchaV2Parameters) {
+function assertV2Workload(parameters: AltchaV2Parameters) {
   const { algorithm, cost, keyLength, keyPrefix, nonce, salt } = parameters;
   const upper = algorithm.toUpperCase();
 
@@ -324,52 +317,6 @@ function safeJson(text: string): unknown {
     return JSON.parse(text);
   } catch {
     throw new AltchaError("challenge is not valid JSON");
-  }
-}
-
-/**
- * Where an `<altcha-widget>` in a page gets its challenge from: an inline
- * JSON challenge or a URL (resolved against `baseUrl`). Undefined when the
- * page has no widget or the widget names no source (some sites inject the
- * widget from JavaScript; those need a known endpoint).
- */
-export function findAltchaChallengeSource(
-  html: string,
-  baseUrl: string,
-): { url: string } | { challenge: AltchaChallenge } | undefined {
-  if (!/altcha-widget/iu.test(html)) {
-    return undefined;
-  }
-
-  const widget = queryOne(parseHtml(html), "altcha-widget");
-
-  if (!widget) {
-    return undefined;
-  }
-
-  const json = elementAttr(widget, "challengejson");
-
-  if (json) {
-    return { challenge: parseAltchaChallenge(json) };
-  }
-
-  // v1 widgets use `challengeurl`; v2 widgets take a URL or inline JSON in
-  // `challenge`.
-  const source =
-    elementAttr(widget, "challengeurl") ?? elementAttr(widget, "challenge");
-
-  if (!source) {
-    return undefined;
-  }
-
-  if (source.trimStart().startsWith("{")) {
-    return { challenge: parseAltchaChallenge(source) };
-  }
-
-  try {
-    return { url: new URL(source, baseUrl).href };
-  } catch {
-    return undefined;
   }
 }
 
@@ -475,12 +422,11 @@ async function searchSliced(
   attempt: (n: number) => boolean,
   options: SolveAltchaOptions,
 ) {
-  const sliceMs = options.sliceMs ?? DEFAULT_SLICE_MS;
   let n = 0;
 
   while (n <= maxNumber) {
     options.signal?.throwIfAborted();
-    const sliceEnd = performance.now() + sliceMs;
+    const sliceEnd = performance.now() + SLICE_MS;
 
     do {
       if (attempt(n)) {
@@ -513,14 +459,13 @@ async function searchIterated(
   matches: (key: Buffer) => boolean,
   options: SolveAltchaOptions,
 ): Promise<{ counter: number; key: Buffer } | undefined> {
-  const sliceMs = options.sliceMs ?? DEFAULT_SLICE_MS;
   let n = 0;
   let key: Buffer | undefined;
   let round = 0;
 
   while (n <= maxNumber) {
     options.signal?.throwIfAborted();
-    const sliceEnd = performance.now() + sliceMs;
+    const sliceEnd = performance.now() + SLICE_MS;
     let sinceCheck = 0;
 
     while (n <= maxNumber) {

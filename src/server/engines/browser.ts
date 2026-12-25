@@ -44,6 +44,8 @@ const SITE = "duckduckgo.com";
 const DEFAULT_TIMEOUT_MS = 5_000;
 const LAUNCH_TIMEOUT_MS = 15_000;
 const DEFAULT_IDLE_MS = 60_000;
+/** The longest a timer can wait; Node fires anything above it at once. */
+const MAX_IDLE_MS = 2 ** 31 - 1;
 const CLOSE_GRACE_MS = 3_000;
 /** How long a finished or abandoned tab may take to confirm it is gone. */
 const TAB_CLEANUP_MS = 2_000;
@@ -122,7 +124,10 @@ export function browserLaneConfig(
     executable,
     xvfb: env.ENGINE_BROWSER_XVFB?.trim() || undefined,
     noSandbox: env.ENGINE_BROWSER_NO_SANDBOX === "1",
-    idleMs: Number.isFinite(idleMs) && idleMs > 0 ? idleMs : DEFAULT_IDLE_MS,
+    idleMs:
+      Number.isFinite(idleMs) && idleMs > 0
+        ? Math.min(idleMs, MAX_IDLE_MS)
+        : DEFAULT_IDLE_MS,
     extraArgs: env.ENGINE_BROWSER_ARGS?.split(/\s+/u).filter(Boolean) ?? [],
   };
 }
@@ -229,8 +234,14 @@ function childEnv(extra: Record<string, string>) {
   return { ...env, ...extra } as NodeJS.ProcessEnv;
 }
 
-/** Starts Xvfb on a free display and resolves to its number. */
-async function startDisplay(xvfb: string) {
+/**
+ * Starts Xvfb on a free display and resolves to its number. `onSpawn` gets
+ * the process at once, so the caller can end it while it is still starting.
+ */
+async function startDisplay(
+  xvfb: string,
+  onSpawn: (child: ChildProcess) => void,
+) {
   try {
     // Xvfb only creates its socket directory when it runs as root.
     mkdirSync("/tmp/.X11-unix", { recursive: true, mode: 0o1777 });
@@ -251,7 +262,9 @@ async function startDisplay(xvfb: string) {
     ],
     { stdio: ["ignore", "ignore", "ignore", "pipe"], env: childEnv({}) },
   );
-  const display = await new Promise<string>((resolve, reject) => {
+  onSpawn(child);
+
+  return new Promise<string>((resolve, reject) => {
     let text = "";
     const timer = setTimeout(
       () => reject(new Error("virtual display did not start")),
@@ -272,12 +285,7 @@ async function startDisplay(xvfb: string) {
         resolve(`:${text.trim()}`);
       }
     });
-  }).catch((error: unknown) => {
-    child.kill("SIGKILL");
-    throw error;
   });
-
-  return { child, display };
 }
 
 /**
@@ -292,6 +300,9 @@ async function launchBrowser(config: BrowserLaneConfig): Promise<LaneBrowser> {
     started.display?.kill("SIGKILL");
     if (started.profile) removeProfile(started.profile);
   };
+  // Until connectBrowser watches for it, a parent that exits must not leave
+  // a starting display or a profile behind either.
+  process.once("exit", discard);
 
   try {
     const profile = mkdtempSync(join(tmpdir(), PROFILE_PREFIX));
@@ -299,9 +310,10 @@ async function launchBrowser(config: BrowserLaneConfig): Promise<LaneBrowser> {
     const inherited = process.env.DISPLAY;
     const display =
       process.platform === "linux" && !inherited && config.xvfb
-        ? await startDisplay(config.xvfb)
-        : undefined;
-    started.display = display?.child;
+        ? await startDisplay(config.xvfb, (child) => {
+            started.display = child;
+          })
+        : inherited;
     const args = [
       `--user-data-dir=${profile}`,
       "--remote-debugging-pipe",
@@ -337,11 +349,7 @@ async function launchBrowser(config: BrowserLaneConfig): Promise<LaneBrowser> {
     const child = spawn(config.executable, args, {
       stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"],
       env: childEnv({
-        ...(display
-          ? { DISPLAY: display.display }
-          : inherited
-            ? { DISPLAY: inherited }
-            : {}),
+        ...(display ? { DISPLAY: display } : {}),
         // Everything the browser writes stays in its throwaway profile, so
         // a read-only container with a writable temp directory is enough.
         HOME: profile,
@@ -354,6 +362,8 @@ async function launchBrowser(config: BrowserLaneConfig): Promise<LaneBrowser> {
   } catch (error) {
     discard();
     throw error;
+  } finally {
+    process.removeListener("exit", discard);
   }
 }
 
@@ -365,11 +375,21 @@ export async function connectBrowser(
   child: ChildProcess,
   discard: () => void,
 ): Promise<LaneBrowser> {
-  const toBrowser = child.stdio[3] as Writable;
-  const fromBrowser = child.stdio[4];
+  // Listens for the process's error event before anything can throw: Node
+  // emits it even for a process it never started, and nobody else would.
+  const exited = waitForExit(child);
+  // Without free file descriptors a process gets no pipes at all.
+  const toBrowser = child.stdio?.[3] as Writable | undefined;
+  const fromBrowser = child.stdio?.[4];
+
+  if (!toBrowser || !fromBrowser) {
+    throw new Error("browser did not start");
+  }
+
   const pending = new Map<
     number,
     {
+      sessionId?: string;
       resolve: (value: Record<string, unknown>) => void;
       reject: (error: Error) => void;
     }
@@ -407,15 +427,15 @@ export async function connectBrowser(
 
   // A parent that exits must not leave a browser behind.
   process.once("exit", kill);
-  const closed = waitForExit(child).then(() => {
+  const closed = exited.then(() => {
     process.removeListener("exit", kill);
     cleanup();
   });
 
   // A broken pipe leaves a browser nobody can talk to.
   toBrowser.on("error", kill);
-  fromBrowser?.on("error", kill);
-  fromBrowser?.on("data", (chunk: Buffer) => {
+  fromBrowser.on("error", kill);
+  fromBrowser.on("data", (chunk: Buffer) => {
     if (dead) return;
     // The decoder keeps a character that is split across two chunks whole.
     buffered += decoder.write(chunk);
@@ -455,6 +475,13 @@ export async function connectBrowser(
         for (const listener of listeners.get(message.sessionId) ?? []) {
           listener(message);
         }
+      } else if (message.method === "Target.detachedFromTarget") {
+        // A closed tab never answers what it was asked before.
+        for (const [id, waiter] of pending) {
+          if (waiter.sessionId !== message.params?.sessionId) continue;
+          pending.delete(id);
+          waiter.reject(new Error("browser tab closed"));
+        }
       }
     }
   });
@@ -467,7 +494,7 @@ export async function connectBrowser(
 
       return new Promise((resolve, reject) => {
         nextId += 1;
-        pending.set(nextId, { resolve, reject });
+        pending.set(nextId, { resolve, reject, sessionId });
         toBrowser.write(
           `${JSON.stringify({ id: nextId, method, params, sessionId })}\0`,
         );
@@ -814,6 +841,8 @@ async function loadAndCapture(
     received: number;
     failure?: Error;
     wake?: () => void;
+    /** Settles the command in flight once the page has failed. */
+    interrupt?: (error: Error) => void;
     stopListening?: () => void;
   } = { received: 0 };
   const sizes = new Map<string, number>();
@@ -821,6 +850,7 @@ async function loadAndCapture(
   const fail = (error: Error) => {
     page.failure ??= error;
     page.wake?.();
+    page.interrupt?.(error);
   };
   const onAbort = () => fail(abortError(signal));
   // Waiting for an event must end when the browser dies or the caller
@@ -846,6 +876,14 @@ async function loadAndCapture(
     check();
     const send = (method: string, params?: Record<string, unknown>) =>
       browser.send(method, params, sessionId);
+    // Some commands answer only when the site does. A failure or an abort
+    // ends the wait, so that a slow site costs this tab and not the whole
+    // browser, which another request may be using.
+    const ask = (method: string, params?: Record<string, unknown>) =>
+      new Promise<Record<string, unknown>>((resolve, reject) => {
+        page.interrupt = reject;
+        send(method, params).then(resolve, reject);
+      });
 
     page.stopListening = browser.listen(sessionId, ({ method, params }) => {
       const requestId = params?.requestId as string | undefined;
@@ -920,7 +958,7 @@ async function loadAndCapture(
     });
     await send("Fetch.enable", { patterns: [{ urlPattern: "*" }] });
     check();
-    const navigation = (await send("Page.navigate", {
+    const navigation = (await ask("Page.navigate", {
       url: target.href,
     })) as { errorText?: string };
 
@@ -974,7 +1012,7 @@ async function loadAndCapture(
         url.searchParams.set(name, value);
       }
 
-      const evaluated = (await send("Runtime.evaluate", {
+      const evaluated = (await ask("Runtime.evaluate", {
         expression: refetchExpression(url.href),
         awaitPromise: true,
         returnByValue: true,
@@ -1018,7 +1056,7 @@ async function loadAndCapture(
 }
 
 /** Process-wide lane; the browser behind it starts on first use. */
-export function getBrowserLane() {
+function getBrowserLane() {
   const state = laneState();
   state.lane ??= new BrowserLane();
   return state.lane;

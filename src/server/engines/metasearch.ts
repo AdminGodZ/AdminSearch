@@ -119,10 +119,7 @@ export type MetaSearchConfig = {
   label?: string;
   /** Process-wide state shared by every tab; a private one by default. */
   shared?: EngineSharedState;
-  /** Overrides health tracking; it then ignores `shared` bans. */
-  health?: EngineHealth;
   fetch?: FetchFn;
-  resetClient?: (engine: EngineId) => void;
   selectors?: (engine: EngineId) => EngineSelectors;
   engineTimeoutMs?: number;
   cacheEntries?: number;
@@ -309,7 +306,6 @@ export class MetaSearch {
   >;
   readonly #cache: LRUCache<string, CacheEntry>;
   readonly #fetch: FetchFn;
-  readonly #resetClient?: (engine: EngineId) => void;
   readonly #selectors: (engine: EngineId) => EngineSelectors;
   readonly #engineTimeoutMs: number;
   readonly #now: () => number;
@@ -341,10 +337,8 @@ export class MetaSearch {
     this.#label = config.label ?? "default";
     this.#log = config.log ?? defaultLog;
     this.#shared = config.shared ?? new EngineSharedState({ now: this.#now });
-    this.health =
-      config.health ?? new EngineHealth(this.#now, this.#shared.blocks);
+    this.health = new EngineHealth(this.#now, this.#shared.blocks);
     this.#fetch = config.fetch ?? engineFetch;
-    this.#resetClient = config.resetClient;
     this.#selectors = config.selectors ?? getEngineSelectors;
     this.#engineTimeoutMs = config.engineTimeoutMs ?? DEFAULT_ENGINE_TIMEOUT_MS;
   }
@@ -693,6 +687,16 @@ export class MetaSearch {
         selectors: this.#selectors(id),
         parseHtml: createPageParser(),
         signal,
+        // Its ticket keeps this from adding to a ban that started since.
+        onLateBlock: (block: BlockSignal) =>
+          this.#recordFailure(
+            id,
+            ticket,
+            "blocked",
+            block.detail,
+            block.kind,
+            block,
+          ),
       };
       await raceSignal(
         Promise.resolve(
@@ -772,7 +776,7 @@ export class MetaSearch {
       }
 
       if (error instanceof EngineBlockedError) {
-        const applied = this.#recordFailure(
+        this.#recordFailure(
           id,
           ticket,
           "blocked",
@@ -783,10 +787,6 @@ export class MetaSearch {
             status: error.signal.status ?? blockedStatus,
           },
         );
-
-        // The shared HTTP pool belongs to every tab. Keep its connections
-        // intact when one tab backs off.
-        if (applied) this.#resetClient?.(id);
         return {
           engine: id,
           status: "blocked",
@@ -883,7 +883,5 @@ export class MetaSearch {
           : describeBlock(blockKind ?? "unexpected", signal);
       this.#logBan(id, engineWide, until, reason);
     }
-
-    return applied;
   }
 }

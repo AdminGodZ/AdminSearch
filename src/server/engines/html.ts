@@ -7,9 +7,14 @@ import {
   selectOne as cssSelectOne,
   is,
 } from "css-select";
-import type { AnyNode, Document, Element } from "domhandler";
-import { getAttributeValue, textContent } from "domutils";
-import { parseDocument } from "htmlparser2";
+import {
+  type AnyNode,
+  type Document,
+  DomHandler,
+  type Element,
+} from "domhandler";
+import { getAttributeValue, innerText } from "domutils";
+import { Parser } from "htmlparser2";
 
 import type { EngineSelectors, FieldSelector } from "./selectors.ts";
 import type { EngineResult } from "./types.ts";
@@ -29,8 +34,46 @@ function selectOne(
   return cssSelectOne<AnyNode, Element>(selector, root);
 }
 
+/**
+ * Limits for one page. The parser and the selectors take time proportional
+ * to elements times depth, on the thread that serves every request: without
+ * limits a 100 KB page of nested result blocks blocked it for 20 seconds.
+ * Real result pages have up to about 1,300 elements, 23 levels deep.
+ */
+export const MAX_ELEMENTS = 10_000;
+export const MAX_DEPTH = 128;
+
+/**
+ * Thrown by `parseHtml` instead of returning an empty or partial document:
+ * adapters may read missing elements as an honest "no results".
+ */
+export class MarkupLimitError extends Error {
+  constructor() {
+    super("page markup is nested too deeply or has too many elements");
+    this.name = "MarkupLimitError";
+  }
+}
+
+class LimitedDomHandler extends DomHandler {
+  #elements = 0;
+
+  override onopentag(name: string, attribs: Record<string, string>) {
+    this.#elements += 1;
+
+    // The stack holds the document and the ancestors of this element.
+    if (this.#elements > MAX_ELEMENTS || this.tagStack.length > MAX_DEPTH) {
+      throw new MarkupLimitError();
+    }
+
+    super.onopentag(name, attribs);
+  }
+}
+
+/** Parses a page; throws MarkupLimitError when it exceeds the limits. */
 export function parseHtml(html: string): Document {
-  return parseDocument(html, { decodeEntities: true });
+  const handler = new LimitedDomHandler();
+  new Parser(handler, { decodeEntities: true }).end(html);
+  return handler.root;
 }
 
 /** Share one read-only DOM across detection, parsing and pagination for a
@@ -84,8 +127,9 @@ export function queryOne(
   return null;
 }
 
+/** Normalized text without `<style>` and `<script>`, which pages inline. */
 export function elementText(node: AnyNode | null | undefined) {
-  return node ? normalizeText(textContent(node)) : undefined;
+  return node ? normalizeText(innerText(node)) : undefined;
 }
 
 export function elementAttr(node: Element | null | undefined, name: string) {
@@ -128,6 +172,7 @@ export function matchesAny(document: AnyNode, selector?: string | string[]) {
   return selector ? queryOne(document, selector) !== null : false;
 }
 
+/** Field values as `readField` returns them: normalized, never empty. */
 export type RawBlockResult = {
   block: Element;
   title?: string;

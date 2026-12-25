@@ -1,9 +1,8 @@
 import {
   createFaviconCache,
-  type FaviconPayload,
-  type FaviconResolver,
+  createFaviconHeaders,
+  fetchFavicon,
   normalizeFaviconAuthority,
-  readFaviconPayload,
   resolveFaviconResolver,
 } from "@/features/search/server/favicon-cache";
 import { getPersistedPreferences } from "@/features/settings/server/preferences";
@@ -16,8 +15,6 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const REQUEST_TIMEOUT_MS = 2_500;
-const SUCCESS_CACHE_CONTROL =
-  "public, max-age=86400, stale-while-revalidate=604800";
 const NEGATIVE_CACHE_CONTROL = "public, max-age=300";
 const faviconCache = createFaviconCache({
   maxBytes: 4 * 1024 * 1024,
@@ -25,21 +22,6 @@ const faviconCache = createFaviconCache({
   negativeTtlMs: 5 * 60 * 1000,
   successTtlMs: 24 * 60 * 60 * 1000,
 });
-
-function getResolverUrl(authority: string, resolver: FaviconResolver) {
-  const encodedAuthority = encodeURIComponent(authority);
-
-  switch (resolver) {
-    case "duckduckgo":
-      return `https://icons.duckduckgo.com/ip2/${encodedAuthority}.ico`;
-    case "kagi":
-      return `https://news.kagi.com/api/favicon-proxy?domain=${encodedAuthority}&quality=fast`;
-    case "yandex":
-      return `https://favicon.yandex.net/favicon/${encodedAuthority}`;
-    default:
-      return `https://t1.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=${encodeURIComponent(`https://${authority}`)}&size=32`;
-  }
-}
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
@@ -66,27 +48,15 @@ export async function GET(request: Request) {
 
   const payload = await faviconCache.getOrLoad(
     `${resolver}:${authority}`,
-    async (): Promise<FaviconPayload | null> => {
-      let upstreamResponse: Response;
-
-      try {
-        upstreamResponse = await fetchUpstream(
-          getResolverUrl(authority, resolver),
-          {
-            method: "GET",
-            headers: {
-              accept: "image/*",
-            },
-          },
-          {
-            timeoutMs: REQUEST_TIMEOUT_MS,
-          },
-        );
-      } catch {
-        return null;
-      }
-
-      return readFaviconPayload(upstreamResponse, resolver);
+    () => {
+      // Redirects share one time budget.
+      const deadline = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+      return fetchFavicon(authority, resolver, (url, init) =>
+        fetchUpstream(url, init, {
+          requestSignal: deadline,
+          timeoutMs: REQUEST_TIMEOUT_MS,
+        }),
+      );
     },
   );
 
@@ -105,9 +75,6 @@ export async function GET(request: Request) {
 
   return new Response(payload.body, {
     status: 200,
-    headers: {
-      "cache-control": SUCCESS_CACHE_CONTROL,
-      "content-type": payload.contentType,
-    },
+    headers: createFaviconHeaders(payload.contentType),
   });
 }

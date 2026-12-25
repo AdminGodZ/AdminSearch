@@ -33,6 +33,19 @@ function readHeaderList(value: string | null) {
   );
 }
 
+/**
+ * The bare address of a forwarded entry. Some proxies add the client's port,
+ * and a dual-stack socket reports IPv4 clients as ::ffff:203.0.113.1.
+ */
+function parseAddress(entry: string) {
+  const address = entry
+    .replace(/^\[(.+)\](?::\d+)?$/u, "$1")
+    .replace(/^([\d.]+):\d+$/u, "$1")
+    .replace(/^::ffff:(?=[\d.]+$)/iu, "");
+
+  return isIP(address) ? address : entry;
+}
+
 export function getClientIpFromHeaders(headers: RequestHeaders) {
   if (!shouldTrustProxyHeaders()) {
     return DEFAULT_RATE_LIMIT_KEY;
@@ -46,10 +59,11 @@ export function getClientIpFromHeaders(headers: RequestHeaders) {
       0,
     );
 
-    return forwardedFor[trustedHopIndex] ?? DEFAULT_RATE_LIMIT_KEY;
+    return parseAddress(forwardedFor[trustedHopIndex]);
   }
 
-  return headers.get("x-real-ip")?.trim() || DEFAULT_RATE_LIMIT_KEY;
+  const realIp = headers.get("x-real-ip")?.trim();
+  return realIp ? parseAddress(realIp) : DEFAULT_RATE_LIMIT_KEY;
 }
 
 export function getClientIp(request: Request) {

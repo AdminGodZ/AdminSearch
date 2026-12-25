@@ -47,6 +47,59 @@ test("the displayed query, filters and API agree on the first repeated value", (
   assert.equal(params.get("cursor"), "stale");
 });
 
+test("the page never sends a filter value the search would reject", () => {
+  const preferences = createDefaultPreferences();
+  Object.assign(preferences.settings, {
+    defaultTab: "news",
+    locale: "de",
+    timeRange: "month",
+    safeSearch: "2",
+  });
+
+  for (const query of [
+    "tab=foo",
+    "tab=",
+    "tab=%20images",
+    "tab=foo&tab=images",
+    "timeRange=week",
+    "safeSearch=9",
+    "safeSearch=strict",
+    "language=english",
+    "language=en;q=1",
+    `language=en${"-abcdefgh".repeat(3)}`,
+  ]) {
+    const route = getSearchPageState(
+      new URLSearchParams(`q=rust&${query}`),
+      preferences,
+    );
+    const request = parseSearchRequest(
+      new URLSearchParams(route.queryStringWithoutPage),
+    );
+
+    // An unknown value counts as missing, so the saved default applies.
+    assert.deepEqual(
+      [request.tab, request.language, request.timeRange, request.safeSearch],
+      ["news", "de", "month", 2],
+      query,
+    );
+    assert.equal(route.currentTab, request.tab, query);
+    assert.equal(route.currentLanguage, request.language, query);
+    assert.equal(route.currentTimeRange, request.timeRange, query);
+    assert.equal(route.currentSafeSearch, request.safeSearch, query);
+  }
+
+  const explicit = getSearchPageState(
+    new URLSearchParams(
+      "q=rust&tab=all&language=auto&timeRange=any&safeSearch=0",
+    ),
+    preferences,
+  );
+  assert.equal(
+    explicit.queryStringWithoutPage,
+    "q=rust&tab=all&language=auto&timeRange=any&safeSearch=0",
+  );
+});
+
 test("search pages share cached results within a locale but use distinct request keys", () => {
   const preferences = createDefaultPreferences();
   const page = (n) =>

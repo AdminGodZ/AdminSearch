@@ -17,6 +17,7 @@ import { LRUCache } from "lru-cache";
 
 import { parseAnubisChallenge, passAnubisChallenge } from "./anubis.ts";
 import {
+  elementAttr,
   extractResultBlocks,
   extractSuggestions,
   finalizeResults,
@@ -27,8 +28,8 @@ import {
   queryOne,
 } from "./html.ts";
 import { acceptLanguageFor } from "./http.ts";
+import { splitLanguage } from "./query.ts";
 import type { EngineSelectors } from "./selectors.ts";
-import { getEngineSelectors } from "./selectors.ts";
 import type {
   BlockSignal,
   Engine,
@@ -46,11 +47,11 @@ const HOME_URL = `${ORIGIN}/`;
 const SEARCH_URL = `${ORIGIN}/sp/search`;
 
 /** How long an `sc` token is reused before the homepage is fetched again. */
-export const SC_TTL_MS = 30 * 60_000;
+const SC_TTL_MS = 30 * 60_000;
 /** After a block or a failed solve, skip warm-up and solving for this long. */
 export const CHALLENGE_COOLDOWN_MS = 5 * 60_000;
 /** Solving must leave room for the search in the 5 s engine budget. */
-export const SOLVE_TIME_LIMIT_MS = 3_000;
+const SOLVE_TIME_LIMIT_MS = 3_000;
 const PAGE_FORM_TTL_MS = 30 * 60_000;
 
 export type StartpageSession = {
@@ -108,24 +109,14 @@ function now() {
   return Date.now();
 }
 
-export function startpageLanguage(language: string | undefined) {
-  if (!language) {
-    return undefined;
-  }
-
-  const base = language.toLowerCase().split("-")[0] ?? "";
-  return LANGUAGE_NAMES[base];
+function startpageLanguage(language: string | undefined) {
+  return LANGUAGE_NAMES[splitLanguage(language).base];
 }
 
 /** Region code such as "de-CH", or "all" when the query has no region. */
-export function startpageRegion(language: string | undefined) {
-  const [base, region] = (language ?? "").split("-");
-
-  if (!base || !region || !/^[a-z]{2}$/iu.test(region)) {
-    return "all";
-  }
-
-  return `${base.toLowerCase()}-${region.toUpperCase()}`;
+function startpageRegion(language: string | undefined) {
+  const { base, country } = splitLanguage(language);
+  return base && country ? `${base}-${country}` : "all";
 }
 
 export function pageFormKey(query: EngineQuery, page: number) {
@@ -138,22 +129,10 @@ export function pageFormKey(query: EngineQuery, page: number) {
   ]);
 }
 
-function selectorsOrDefault(): EngineSelectors | undefined {
-  try {
-    return getEngineSelectors("startpage");
-  } catch {
-    return undefined;
-  }
-}
-
 function hiddenFields(form: Element) {
   const fields: Record<string, string> = {};
 
   for (const input of queryAll(form, "input[name]")) {
-    if (!isTag(input)) {
-      continue;
-    }
-
     const name = input.attribs.name;
     const type = (input.attribs.type ?? "text").toLowerCase();
 
@@ -183,20 +162,11 @@ function closestForm(element: Element | null) {
 }
 
 /** Reads the `sc` token from any page that carries Startpage's search form. */
-export function extractScToken(
-  html: string,
-  selectors: EngineSelectors,
-): string | undefined {
-  const selector = selectors.extra.scInput ?? "input[name='sc']";
-
-  try {
-    const input = queryOne(parseHtml(html), selector);
-    return input && isTag(input)
-      ? normalizeText(input.attribs.value)
-      : undefined;
-  } catch {
-    return undefined;
-  }
+function extractScToken(document: Document, selectors: EngineSelectors) {
+  return elementAttr(
+    queryOne(document, selectors.extra.scInput ?? "input[name='sc']"),
+    "value",
+  );
 }
 
 const MONTHS: Record<string, number> = {
@@ -215,11 +185,12 @@ const MONTHS: Record<string, number> = {
 };
 
 const LEADING_DATE =
-  /^(?:(\d{1,2}) ([A-Za-z]{3})[a-z]*\.?,? (\d{4})|([A-Za-z]{3})[a-z]*\.? (\d{1,2}),? (\d{4}))\s*(?:\.\.\.|…|[-–—·|:])?\s*/u;
+  /^(?:(\d{1,2}) ([A-Za-z]{3})[a-z]*\.?,? (\d{4})|([A-Za-z]{3})[a-z]*\.? (\d{1,2}),? (\d{4}))\s*(?:\.\.\.|…|[-–—·|:]|$)\s*/u;
 
 /**
  * Splits a leading date such as "12 Dec 2025 ..." or "Dec 12, 2025 -" off a
- * snippet. Returns the ISO date (YYYY-MM-DD) and the remaining text.
+ * snippet. Returns the ISO date (YYYY-MM-DD) and the remaining text. Without a
+ * separator the date belongs to a sentence ("1 Jan 2024 marks ...").
  */
 export function splitSnippetDate(snippet: string | undefined): {
   snippet?: string;
@@ -255,43 +226,42 @@ export function splitSnippetDate(snippet: string | undefined): {
   };
 }
 
+const INTERNAL_PATH = /^\/(?:av|clev|do|sp)(?:\/|$)/u;
+
 function isStartpageHost(url: URL) {
   return (
     url.hostname === "startpage.com" || url.hostname.endsWith(".startpage.com")
   );
 }
 
-/** Absolute result URL, or undefined for Startpage-internal and proxy links. */
-export function resolveResultUrl(href: string | undefined) {
+/**
+ * Absolute result URL. Undefined for relative links, which are Startpage's
+ * navigation or the `/clev` links of a hidden result block that traps bots,
+ * and for its search, settings and proxy endpoints. Startpage's other pages
+ * are results: they rank first for "startpage".
+ */
+export function resolveResultUrl(href: string | undefined): string | undefined {
   if (!href) {
     return undefined;
   }
 
-  let url: URL;
+  const url = URL.parse(href.startsWith("//") ? `https:${href}` : href);
 
-  try {
-    url = new URL(href, ORIGIN);
-  } catch {
-    return undefined;
-  }
-
-  if (isStartpageHost(url)) {
+  if (url && isStartpageHost(url) && INTERNAL_PATH.test(url.pathname)) {
     // Anonymous View links carry the real target in a query parameter.
     const target = url.searchParams.get("url") ?? url.searchParams.get("ep");
 
-    if (target && /^https?:\/\//iu.test(target)) {
-      return resolveResultUrl(target);
-    }
-
-    return undefined;
+    return target && /^https?:\/\//iu.test(target)
+      ? resolveResultUrl(target)
+      : undefined;
   }
 
-  return url.href;
+  return url?.href;
 }
 
 export function detectStartpageBlock(
   response: EngineHttpResponse,
-  ctx?: PageContext,
+  { selectors: { extra }, parseHtml: parse = parseHtml }: PageContext,
 ): BlockSignal | null {
   if (response.status === 429) {
     return { kind: "rate-limited", detail: "HTTP 429" };
@@ -325,13 +295,12 @@ export function detectStartpageBlock(
     return { kind: "forbidden", detail: "Access Denied page" };
   }
 
-  const extra = ctx?.selectors?.extra ?? selectorsOrDefault()?.extra ?? {};
   // Cheap string checks first; only build a DOM when a marker might match.
   const body = response.body;
 
   if (body.includes("anubis") || body.includes("captcha")) {
     try {
-      const document = (ctx?.parseHtml ?? parseHtml)(body);
+      const document = parse(body);
 
       if (matchesAny(document, extra.anubisMarker ?? DEFAULT_ANUBIS_MARKER)) {
         return { kind: "captcha", detail: "Anubis proof-of-work challenge" };
@@ -401,8 +370,8 @@ export function clearStartpageChallenge(
 
       // The replayed page is sometimes the Access Denied page even though
       // the pass cookie was set; the retried search then still works.
-      if (!detectStartpageBlock(result.response)) {
-        const sc = extractScToken(result.response.body, selectors);
+      if (!detectStartpageBlock(result.response, ctx)) {
+        const sc = extractScToken(parseHtml(result.response.body), selectors);
 
         if (sc) {
           session.sc = { value: sc, fetchedAt: now() };
@@ -424,17 +393,35 @@ export function clearStartpageChallenge(
   return attempt;
 }
 
-/**
- * Parses a results page. `onUnrecognized` runs right before the parse error
- * for a page with neither result blocks nor a no-results marker (a stale
- * token or an unknown interstitial), so callers can drop cached state.
- */
-export function parseStartpage(
-  html: string | Document,
-  selectors: EngineSelectors,
-  onUnrecognized?: () => void,
+// Startpage renders "blocked" and "try again" notices where the no-results
+// notice goes; its data names which one it is (see startpage-presenter.ts).
+// A query echoed into that data has its quotes escaped and cannot match.
+const FAILURE_NOTICE = /"display_type":"notice-noresults-(blocked|retry)"/u;
+
+function throwOnFailureNotice(html: string) {
+  const notice = FAILURE_NOTICE.exec(html)?.[1];
+
+  if (notice === "blocked") {
+    throw new EngineBlockedError("startpage", {
+      kind: "forbidden",
+      detail: "Web results blocked",
+    });
+  }
+
+  if (notice === "retry") {
+    throw new EngineParseError("startpage", "Web temporarily unavailable");
+  }
+}
+
+function parseStartpage(
+  html: string,
+  document: Document,
+  query: EngineQuery,
+  {
+    selectors,
+    session,
+  }: { selectors: EngineSelectors; session: StartpageSession },
 ): ParsedEnginePage {
-  const document = typeof html === "string" ? parseHtml(html) : html;
   const blocks = extractResultBlocks(document, selectors);
   const results: EngineResult[] = [];
 
@@ -461,9 +448,14 @@ export function parseStartpage(
 
   const finalized = finalizeResults(results);
 
+  if (finalized.length === 0) {
+    throwOnFailureNotice(html);
+  }
+
   if (finalized.length === 0 && !matchesAny(document, selectors.noResults)) {
     if (blocks.length === 0) {
-      onUnrecognized?.();
+      // A stale token or an unknown interstitial: start over next time.
+      invalidateStartpageSession(session, query);
     }
 
     throw new EngineParseError(
@@ -485,7 +477,7 @@ export function parseStartpage(
  * Drops the cached `sc` token and this query's cached next-page forms, so
  * the next query fetches the homepage again instead of reusing them.
  */
-export function invalidateStartpageSession(
+function invalidateStartpageSession(
   session: StartpageSession,
   query: EngineQuery,
 ) {
@@ -572,10 +564,10 @@ export const startpageEngine: Engine<StartpageSession> = {
       return;
     }
 
-    const block = detectStartpageBlock(response);
+    const block = detectStartpageBlock(response, ctx);
 
     if (!block) {
-      const sc = extractScToken(response.body, ctx.selectors);
+      const sc = extractScToken(parseHtml(response.body), ctx.selectors);
       session.sc = sc ? { value: sc, fetchedAt: time } : undefined;
       session.challengedAt = undefined;
       return;
@@ -629,9 +621,7 @@ export const startpageEngine: Engine<StartpageSession> = {
   clearChallenge: clearStartpageChallenge,
 
   parse(html, query, ctx) {
-    return parseStartpage(ctx.parseHtml?.(html) ?? html, ctx.selectors, () =>
-      invalidateStartpageSession(ctx.session, query),
-    );
+    return parseStartpage(html, (ctx.parseHtml ?? parseHtml)(html), query, ctx);
   },
 
   updateSession(response, query, ctx) {
@@ -639,14 +629,7 @@ export const startpageEngine: Engine<StartpageSession> = {
 
     try {
       const document = (ctx.parseHtml ?? parseHtml)(response.body);
-      const scInput = queryOne(
-        document,
-        selectors.extra.scInput ?? "input[name='sc']",
-      );
-      const sc =
-        scInput && isTag(scInput)
-          ? normalizeText(scInput.attribs.value)
-          : undefined;
+      const sc = extractScToken(document, selectors);
 
       if (sc) {
         session.sc = { value: sc, fetchedAt: now() };
@@ -663,7 +646,7 @@ export const startpageEngine: Engine<StartpageSession> = {
       }
 
       const next = queryOne(document, selectors.nextPage);
-      const form = closestForm(next && isTag(next) ? next : null);
+      const form = closestForm(next);
 
       if (form) {
         const fields = hiddenFields(form);

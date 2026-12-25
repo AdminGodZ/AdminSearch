@@ -11,9 +11,12 @@ import { LRUCache } from "lru-cache";
 import { BRAVE_MAX_PAGE, braveCookies, detectBraveBlock } from "./brave.ts";
 import { browserLaneAvailable } from "./browser.ts";
 import { duckBrowserPage, parseResultDate, regionFor } from "./duckduckgo.ts";
+import { clampText, webUrl } from "./fields.ts";
 import { normalizeText } from "./html.ts";
 import { acceptLanguageFor } from "./http.ts";
 import { type MojeekSession, mojeekEngine } from "./mojeek.ts";
+import { publicationDate } from "./news.ts";
+import { quoteBangs } from "./query.ts";
 import { type StartpageSession, startpageEngine } from "./startpage.ts";
 import { readPresenter } from "./startpage-presenter.ts";
 import {
@@ -28,8 +31,6 @@ import {
   type ParsedEnginePage,
 } from "./types.ts";
 
-export type VideoResult = EngineResult;
-
 const MAX_RESULTS = 60;
 const MAX_TITLE = 400;
 const MAX_SNIPPET = 500;
@@ -37,27 +38,10 @@ const MAX_LABEL = 120;
 
 // --- Field helpers ---------------------------------------------------------
 
-/** Absolute http(s) URL without credentials, else undefined. */
-export function webUrl(value: unknown): URL | undefined {
-  if (typeof value !== "string" || !value.trim() || value.length > 4096) return;
-  const url = URL.parse(value.startsWith("//") ? `https:${value}` : value);
-  if (
-    !url ||
-    !["https:", "http:"].includes(url.protocol) ||
-    url.username ||
-    url.password
-  )
-    return;
-  return url;
-}
-
 function text(value: unknown, max: number) {
   if (typeof value !== "string") return;
   const normalized = normalizeText(value);
-  if (!normalized) return;
-  return normalized.length > max
-    ? `${normalized.slice(0, max - 1).trimEnd()}…`
-    : normalized;
+  return normalized && clampText(normalized, max);
 }
 
 /**
@@ -120,11 +104,11 @@ type VideoFields = {
   views?: unknown;
 };
 
-function toVideo(fields: VideoFields): VideoResult | undefined {
+function toVideo(fields: VideoFields): EngineResult | undefined {
   const url = webUrl(fields.url);
   const title = text(fields.title, MAX_TITLE);
   if (!url || !title) return;
-  const result: VideoResult = { url: url.href, title };
+  const result: EngineResult = { url: url.href, title };
   const snippet = text(fields.snippet, MAX_SNIPPET);
   const thumbnail = webUrl(fields.thumbnail);
   const author = text(fields.author, MAX_LABEL);
@@ -141,7 +125,7 @@ function toVideo(fields: VideoFields): VideoResult | undefined {
   return result;
 }
 
-function dedupe(results: VideoResult[]) {
+function dedupe(results: EngineResult[]) {
   const seen = new Set<string>();
   return results.filter((result) => {
     if (seen.has(result.url)) return false;
@@ -152,7 +136,7 @@ function dedupe(results: VideoResult[]) {
 
 function finish(
   engine: EngineId,
-  results: VideoResult[],
+  results: EngineResult[],
   hasMore: boolean,
   empty: boolean,
 ): ParsedEnginePage {
@@ -168,7 +152,7 @@ function finish(
 
 // --- Known video pages -----------------------------------------------------
 
-export type VideoPage = {
+type VideoPage = {
   /** Canonical watch URL. */
   url: string;
   /** Platform display name. */
@@ -294,8 +278,8 @@ function stripPlatformSuffix(title: string, source: string | undefined) {
  * Keeps the recognizable video pages of a parsed web results page. Web
  * pages that hold no videos are an honest empty answer, not a parse error.
  */
-export function filterVideoPages(page: ParsedEnginePage): ParsedEnginePage {
-  const results: VideoResult[] = [];
+function filterVideoPages(page: ParsedEnginePage): ParsedEnginePage {
+  const results: EngineResult[] = [];
   for (const result of page.results) {
     const video = recognizeVideoPage(result.url);
     if (!video) continue;
@@ -329,7 +313,7 @@ const DDG_TIME: Record<NonNullable<EngineQuery["timeRange"]>, string> = {
 const DDG_SAFE = ["-2", "-1", "1"] as const;
 const YEAR_MS = 366 * 86_400_000;
 
-export type DuckVideoSession = {
+type DuckVideoSession = {
   /** vqd query tokens keyed by query and region. */
   tokens: LRUCache<string, string>;
   /** `s` offsets from the previous page's `next`, keyed by query and page. */
@@ -382,7 +366,7 @@ export const duckduckgoVideos: Engine<DuckVideoSession> = {
     const key = duckTokenKey(query);
     if (session.tokens.has(key)) return;
     const params = new URLSearchParams({
-      q: query.query,
+      q: quoteBangs(query.query),
       iax: "videos",
       ia: "videos",
     });
@@ -399,8 +383,9 @@ export const duckduckgoVideos: Engine<DuckVideoSession> = {
     session.tokens.set(key, token);
   },
   buildRequest(query, { session }) {
+    const n = page(query);
+    const time = query.timeRange && DDG_TIME[query.timeRange];
     if (browserLaneAvailable()) {
-      const n = page(query);
       const refetch: Record<string, string> = {};
       if (n > 1)
         refetch.s = String(
@@ -408,24 +393,21 @@ export const duckduckgoVideos: Engine<DuckVideoSession> = {
             session.offsets.get(duckPageKey(query, n)) ??
             (n - 1) * 60,
         );
-      if (query.timeRange)
-        refetch.f = `publishedAfter:${DDG_TIME[query.timeRange]},,,`;
+      if (time) refetch.f = `publishedAfter:${time},,,`;
       return duckBrowserPage(query, "videos", { refetch });
     }
     const vqd = session.tokens.get(duckTokenKey(query));
     if (!vqd)
       throw new EngineParseError("duckduckgo", "Expired video query token");
     const p = DDG_SAFE[query.safeSearch] ?? "-1";
-    const time = query.timeRange ? DDG_TIME[query.timeRange] : "";
     const params = new URLSearchParams({
       l: regionFor(query.language),
       o: "json",
-      q: query.query,
+      q: quoteBangs(query.query),
       vqd,
       f: `${time ? `publishedAfter:${time}` : ""},,,`,
       p,
     });
-    const n = page(query);
     if (n > 1)
       params.set(
         "s",
@@ -456,7 +438,8 @@ export const duckduckgoVideos: Engine<DuckVideoSession> = {
     if (!Array.isArray(payload?.results))
       throw new EngineParseError("duckduckgo", "Missing video results");
     const since = query.timeRange === "year" ? Date.now() - YEAR_MS : undefined;
-    const results: VideoResult[] = [];
+    const results: EngineResult[] = [];
+    let outdated = 0;
     for (const item of payload.results.slice(0, 100)) {
       if (!item || typeof item !== "object") continue;
       const row = item as Record<string, unknown>;
@@ -467,8 +450,10 @@ export const duckduckgoVideos: Engine<DuckVideoSession> = {
       if (
         since !== undefined &&
         !(publishedAt && Date.parse(publishedAt) >= since)
-      )
+      ) {
+        outdated++;
         continue;
+      }
       const images = (row.images ?? {}) as Record<string, unknown>;
       const statistics = (row.statistics ?? {}) as Record<string, unknown>;
       const video = toVideo({
@@ -499,7 +484,7 @@ export const duckduckgoVideos: Engine<DuckVideoSession> = {
       "duckduckgo",
       results,
       Boolean(nextOffset),
-      payload.results.length === 0 || since !== undefined,
+      payload.results.length === 0 || outdated > 0,
     );
     return nextOffset ? { ...parsed, nextOffset } : parsed;
   },
@@ -586,7 +571,7 @@ export const braveVideos: Engine<undefined> = {
   maxPage: BRAVE_MAX_PAGE,
   createSession: () => undefined,
   buildRequest(query) {
-    const params = new URLSearchParams({ q: query.query });
+    const params = new URLSearchParams({ q: quoteBangs(query.query) });
     const n = Math.min(page(query), BRAVE_MAX_PAGE);
     if (n > 1) {
       params.set("offset", String(n - 1));
@@ -620,10 +605,13 @@ export const braveVideos: Engine<undefined> = {
     );
     const hasMore = /more_results_available:true\b/u.test(header);
     const rows = topLevelObjects(html.slice(start + 1, end - 1));
-    const results: VideoResult[] = [];
+    const results: EngineResult[] = [];
+    let filtered = 0;
     for (const row of rows) {
-      if (query.safeSearch === 2 && !row.includes(",family_friendly:true,"))
+      if (query.safeSearch === 2 && !row.includes(",family_friendly:true,")) {
+        if (row.includes(",family_friendly:false,")) filtered++;
         continue;
+      }
       const source = stringField(row, BRAVE_FIELDS.publisher);
       const title = stringField(row, BRAVE_FIELDS.title);
       const video = toVideo({
@@ -645,7 +633,7 @@ export const braveVideos: Engine<undefined> = {
       "brave",
       results,
       hasMore && page(query) < BRAVE_MAX_PAGE,
-      rows.length === 0 || query.safeSearch === 2,
+      rows.length === 0 || filtered > 0,
     );
   },
 };
@@ -662,7 +650,7 @@ export const startpageVideos: Engine<StartpageSession> = {
   updateSession: undefined,
   parse(html) {
     const { sections, hasMore, empty } = readPresenter(html, "Videos");
-    const results: VideoResult[] = [];
+    const results: EngineResult[] = [];
     let sawList = false;
     let count = 0;
     for (const section of sections) {
@@ -673,30 +661,22 @@ export const startpageVideos: Engine<StartpageSession> = {
         continue;
       sawList = true;
       for (const item of section.results) {
+        if (item?.isSponsored) continue;
         count++;
-        if (!item || item.isSponsored) continue;
+        if (!item) continue;
         const page = recognizeVideoPage(item.clickUrl);
-        const date =
-          typeof item.publishDate === "string" ? item.publishDate.trim() : "";
-        const timestamp = Date.parse(
-          /\d{1,2} [A-Za-z]{3} \d{4}$/u.test(date) ? `${date} GMT` : date,
-        );
-        const thumb =
-          typeof item.thumbnailUrl === "string" && item.thumbnailUrl
-            ? URL.parse(item.thumbnailUrl, "https://www.startpage.com")?.href
-            : undefined;
         const result = toVideo({
           url: page?.url ?? item.clickUrl,
           title: item.title,
           snippet: item.description,
           author: item.channelTitle,
           source: page?.source ?? item.publisher,
-          thumbnail: page?.thumbnailUrl ?? thumb,
+          thumbnail:
+            page?.thumbnailUrl ??
+            webUrl(item.thumbnailUrl, "https://www.startpage.com")?.href,
           duration: item.duration,
           views: item.viewCount,
-          publishedAt: Number.isFinite(timestamp)
-            ? new Date(timestamp).toISOString()
-            : undefined,
+          publishedAt: publicationDate(item.publishDate),
         });
         if (result) results.push(result);
       }

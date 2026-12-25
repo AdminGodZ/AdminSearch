@@ -1,6 +1,6 @@
 export const AUTOCOMPLETE_DEBOUNCE_MS = 80;
-export const AUTOCOMPLETE_CACHE_TTL_MS = 2 * 60_000;
-export const AUTOCOMPLETE_CACHE_MAX_ENTRIES = 40;
+const AUTOCOMPLETE_CACHE_TTL_MS = 2 * 60_000;
+const AUTOCOMPLETE_CACHE_MAX_ENTRIES = 40;
 
 type AutocompleteFetcher = (
   input: RequestInfo | URL,

@@ -30,6 +30,7 @@
   "nextPage": [".b_pag a.sb_pagN[href]", "a.sb_pagN[href]"],
   "extra": {
     "captchaMarker": "form[action*='/turing/captcha'], form[action*='captcha/challenge'], #b_captcha, .b_captcha, #turing-challenge, .cf-turnstile, .g-recaptcha, .h-captcha, iframe[src*='captcha'], iframe[src*='challenges.cloudflare.com']",
+    "correction": ".sp_requery",
     "resultsCount": "#b_tween_searchResults .sb_count, .sb_count",
     "currentPage": ".b_pag a.sb_pagS",
     "pageLink": ".b_pag a[href*=\"first=\"]",

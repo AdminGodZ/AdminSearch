@@ -6,6 +6,7 @@ import {
   braveCookies,
   braveCountryFor,
   braveEngine,
+  classifyBraveHref,
   detectBraveBlock,
   parseBraveDate,
   parseBraveSerp,
@@ -323,6 +324,46 @@ describe("brave cloaked link resolution", () => {
   });
 });
 
+describe("brave's own site", () => {
+  test("brave.com pages are results, search.brave.com pages are not", () => {
+    for (const [href, expected] of [
+      ["https://brave.com/", { url: "https://brave.com/" }],
+      ["https://brave.com/download/", { url: "https://brave.com/download/" }],
+      ["https://search.brave.com/search?q=x", {}],
+      ["/search?q=x", {}],
+      ["/go/v1/abc", { goPath: "/go/v1/abc" }],
+    ]) {
+      assert.deepEqual(classifyBraveHref(href, selectors), expected, href);
+    }
+  });
+
+  test("a cloaked link to brave.com resolves, by page or followed redirect", async () => {
+    const entries = [
+      { url: "", title: "Brave", goPath: "/go/v1/a" },
+      { url: "", title: "Download", goPath: "/go/v1/b" },
+    ];
+    const { fetchPage } = interstitialFetcher(() => "https://brave.com/");
+    const resolved = await resolveCloakedEntries(
+      entries,
+      selectors,
+      // The HTTP client follows same-site redirects, brave.com included.
+      async (request) =>
+        request.url.endsWith("/b")
+          ? {
+              status: 200,
+              url: "https://brave.com/download/",
+              headers: new Headers(),
+              body: "<html><body>Download Brave</body></html>",
+            }
+          : fetchPage(request),
+    );
+    assert.deepEqual(
+      resolved.map((entry) => entry.url),
+      ["https://brave.com/", "https://brave.com/download/"],
+    );
+  });
+});
+
 describe("brave go-link responses", () => {
   const serp = () => parseBraveSerp(readFixture("rust-page1.html"), selectors);
   const goResponse = (request, status, { body = "", location } = {}) => ({
@@ -357,6 +398,58 @@ describe("brave go-link responses", () => {
       ],
     );
     assertCleanResults(resolved);
+  });
+
+  test("a link that never answers does not cost the other results", async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    let n = 0;
+    const page = braveEngine.resolve(
+      readFixture("rust-page1.html"),
+      query(),
+      ctx(),
+      async (request) => {
+        n += 1;
+        return n === 2
+          ? new Promise(() => {})
+          : goResponse(request, 302, { location: `https://ok${n}.example/` });
+      },
+    );
+    await new Promise((resolve) => setImmediate(resolve));
+    t.mock.timers.tick(3_000);
+    assert.equal((await page).results.length, 4);
+  });
+
+  test("a page whose links all fail says so and leaves the query out", async () => {
+    await assert.rejects(
+      braveEngine.resolve(
+        readFixture("rust-page1.html"),
+        query(),
+        ctx(),
+        async () => {
+          throw new Error("network down");
+        },
+      ),
+      (error) =>
+        error instanceof EngineParseError &&
+        /all 20 results use cloaked/u.test(error.message) &&
+        !error.message.includes(query().query),
+    );
+  });
+
+  test("a link page with oversized markup is dropped like a broken link", async () => {
+    let n = 0;
+    const page = await braveEngine.resolve(
+      readFixture("rust-page1.html"),
+      query(),
+      ctx(),
+      async (request) => {
+        n += 1;
+        return n === 2
+          ? goResponse(request, 200, { body: "<div>".repeat(1_000) })
+          : goResponse(request, 302, { location: `https://ok${n}.example/` });
+      },
+    );
+    assert.equal(page.results.length, 4);
   });
 
   test("broken links are dropped: no Location, Brave-internal target, 404", async () => {
@@ -458,6 +551,51 @@ describe("brave go-link responses", () => {
   });
 });
 
+test("a link blocked after the page was returned still suspends Brave", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const flush = () => new Promise((resolve) => setImmediate(resolve));
+  const late = Promise.withResolvers();
+  let links = 0;
+  const meta = new MetaSearch({
+    engines: [braveEngine],
+    resetClient: () => {},
+    selectors: () => selectors,
+    fetch: async (_engine, request) => {
+      if (new URL(request.url).pathname === "/search") {
+        return {
+          status: 200,
+          url: request.url,
+          headers: new Headers(),
+          body: readFixture("rust-page1.html"),
+        };
+      }
+
+      links += 1;
+      if (links > 1) await late.promise;
+      return {
+        status: links > 1 ? 429 : 302,
+        url: request.url,
+        headers: new Headers({ location: "https://ok.example/" }),
+        body: "",
+      };
+    },
+  });
+
+  const search = meta.search(query(), { bypassCache: true });
+  await flush();
+  t.mock.timers.tick(3_000);
+  const result = await search;
+  assert.equal(result.engines[0].status, "ok");
+  assert.equal(result.results.length, 1);
+
+  late.resolve();
+  await flush();
+  const again = await meta.search(query({ query: "other" }), {
+    bypassCache: true,
+  });
+  assert.equal(again.engines[0].status, "skipped");
+});
+
 describe("brave detectBlock", () => {
   const response = (
     status,
@@ -517,6 +655,15 @@ describe("brave detectBlock", () => {
         name,
       );
     }
+  });
+
+  test("scripts are found the way a browser finds them", () => {
+    const marker = '{page:"/captcha"}';
+    const kind = (body) =>
+      detectBraveBlock(response(200, body), selectors)?.kind;
+    assert.equal(kind(`<SCRIPT async>x=${marker}</SCRIPT >`), "captcha");
+    assert.equal(kind(`<script>a</script><script>x=${marker}`), "captcha");
+    assert.equal(kind(`<!-- <script>x=${marker}</script> -->`), undefined);
   });
 
   test("custom markers come from the selector config", () => {
@@ -680,6 +827,8 @@ describe("brave buildRequest", () => {
     assert.equal(braveCountryFor("en-UK"), "gb");
     assert.equal(braveCountryFor("ja"), "jp");
     assert.equal(braveCountryFor("xx-ZZ"), "all");
+    assert.equal(braveCountryFor("zh-Hant-TW"), "tw");
+    assert.equal(braveCountryFor("zh-Hant"), "cn");
     assert.equal(braveCookies(query({ language: "fr" })).country, "fr");
   });
 
@@ -689,6 +838,14 @@ describe("brave buildRequest", () => {
       ctx(),
     ).url;
     assert.equal(new URL(url).searchParams.get("q"), "Käsespätzle & co?");
+  });
+
+  test("a bang is quoted: Brave redirects it to the other site", () => {
+    const { url } = braveEngine.buildRequest(
+      query({ query: "rust !w" }),
+      ctx(),
+    );
+    assert.equal(new URL(url).searchParams.get("q"), "rust '!w'");
   });
 });
 
@@ -720,6 +877,14 @@ describe("brave dates", () => {
       snippet: "No date - here",
     });
     assert.deepEqual(splitDatePrefix(undefined), {});
+  });
+
+  test("a long snippet is never cut inside a character", () => {
+    const { snippet } = splitDatePrefix(
+      `${"漢".repeat(499)}😀${"字".repeat(9)}`,
+    );
+    assert.ok(snippet.isWellFormed());
+    assert.equal(snippet, `${"漢".repeat(499)}…`);
   });
 });
 

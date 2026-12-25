@@ -22,7 +22,10 @@ import {
   signDependencies,
   sqrtDependencies,
   subtractDependencies,
+  unaryMinusDependencies,
+  unaryPlusDependencies,
 } from "mathjs/number";
+import { formatCalculatedNumber } from "./calculator-query.ts";
 
 const calculator = create({
   ...absDependencies,
@@ -47,7 +50,12 @@ const calculator = create({
   ...signDependencies,
   ...sqrtDependencies,
   ...subtractDependencies,
+  ...unaryMinusDependencies,
+  ...unaryPlusDependencies,
 });
+
+// Repeat the operands as typed: 150000, not 1.5e+5.
+const OPERAND_FORMAT = { lowerExp: -7, upperExp: 16 };
 
 export function calculateAnswer(query: string) {
   const expression = query.trim();
@@ -58,7 +66,8 @@ export function calculateAnswer(query: string) {
 
   try {
     const node = calculator.parse(expression);
-    return `${node.toString()} = ${node.evaluate()}`;
+    const result = formatCalculatedNumber(node.evaluate());
+    return result && `${node.toString(OPERAND_FORMAT)} = ${result}`;
   } catch {
     return undefined;
   }

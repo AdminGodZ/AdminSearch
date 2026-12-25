@@ -185,6 +185,48 @@ test("DuckDuckGo applies a year range locally and separates empty from drift", (
   );
 });
 
+test("a filter does not turn changed markup into an empty result", () => {
+  const recent = new Date().toISOString();
+  assert.throws(
+    () =>
+      duckduckgoVideos.parse(
+        JSON.stringify({
+          results: [ddgRow({ content: undefined, published: recent })],
+        }),
+        { ...query, timeRange: "year" },
+      ),
+    EngineParseError,
+  );
+  const strict = { ...query, safeSearch: 2 };
+  assert.throws(
+    () =>
+      braveVideos.parse(
+        bravePage([braveRow().replace("family_friendly", "renamed")]),
+        strict,
+      ),
+    EngineParseError,
+  );
+  assert.equal(
+    braveVideos.parse(bravePage([braveRow({ friendly: false })]), strict)
+      .results.length,
+    0,
+  );
+});
+
+test("DuckDuckGo's browser lane sends no filter for a year", (t) => {
+  t.after(() => resetBrowserLaneAvailability(false));
+  resetBrowserLaneAvailability(true);
+  const refetch = (timeRange, page = 1) =>
+    duckduckgoVideos.buildRequest(
+      { ...query, timeRange, page },
+      ctx(duckduckgoVideos),
+    ).browser.refetch;
+  assert.deepEqual(refetch("month"), { f: "publishedAfter:m,,," });
+  // The year is filtered after parsing: no second request for page one.
+  assert.equal(refetch("year"), undefined);
+  assert.deepEqual(refetch("year", 2), { s: "60" });
+});
+
 test("DuckDuckGo reports blocks instead of parsing them", () => {
   const url = "https://duckduckgo.com/v.js";
   const kind = (status, body = "") =>
@@ -488,6 +530,66 @@ test("Startpage reads dedicated video results, metadata, and pagination without 
   );
   assert.throws(
     () => startpageVideos.parse("<html>Unknown</html>", query, context),
+    EngineParseError,
+  );
+});
+
+function startpageVideoPage(results) {
+  const presenter = {
+    regions: { mainline: [{ display_type: "video-youtube", results }] },
+  };
+  return `React.createElement(UIStartpage.AppSerpVideos, ${JSON.stringify({ render: { presenter } })})`;
+}
+
+test("Startpage video dates do not depend on the server's time zone", (t) => {
+  const zone = process.env.TZ;
+  t.after(() => {
+    if (zone === undefined) delete process.env.TZ;
+    else process.env.TZ = zone;
+  });
+  const day = (publishDate) =>
+    startpageVideos
+      .parse(
+        startpageVideoPage([{ clickUrl: watch, title: "x", publishDate }]),
+        query,
+        ctx(startpageVideos),
+      )
+      .results[0].publishedAt?.slice(0, 10);
+  for (const tz of ["UTC", "America/Los_Angeles", "Asia/Tokyo"]) {
+    process.env.TZ = tz;
+    for (const label of [
+      "Sun, 04 Feb 2024",
+      "Feb 4, 2024",
+      "4 February 2024",
+      "2024-02-04",
+      "2024-02-04T00:30:00",
+      "2024-02-04T23:30:00",
+      "Sun, 04 Feb 2024 10:00:00 GMT",
+    ])
+      assert.equal(day(label), "2024-02-04", `${label} in ${tz}`);
+    // Never a date the page did not state.
+    for (const label of ["12", "Season 4", "31 Feb 2024", "live", ""])
+      assert.equal(day(label), undefined, `${label} in ${tz}`);
+  }
+});
+
+test("a Startpage video page with sponsored items only is empty, not broken", () => {
+  const ad = { clickUrl: watch, title: "x", isSponsored: true };
+  assert.deepEqual(
+    startpageVideos.parse(
+      startpageVideoPage([ad]),
+      query,
+      ctx(startpageVideos),
+    ),
+    { results: [], suggestions: [], hasMore: false },
+  );
+  assert.throws(
+    () =>
+      startpageVideos.parse(
+        startpageVideoPage([ad, { title: "no link" }]),
+        query,
+        ctx(startpageVideos),
+      ),
     EngineParseError,
   );
 });

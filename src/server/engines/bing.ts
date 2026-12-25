@@ -17,6 +17,10 @@
 //   correctly. `resolve` therefore confirms an empty or wrong page with one
 //   repeat of the same request before trusting it. That is the only retry;
 //   if the repeat disagrees too, the page is reported as empty.
+// - Automated clients often get no results for ordinary queries, or a
+//   normal-looking page about something else ("potato omelette recipe"
+//   listed Roblox pages). Repeating the request does not help. A page that
+//   mentions none of the query's words is a parse failure.
 // - Challenges and bans are reported through `detectBlock` and left alone.
 //
 // Bing also offers the result list as RSS (`format=rss`). Its feed carries
@@ -65,7 +69,6 @@ import {
   type TimeRange,
 } from "./types.ts";
 
-export type { BingMarket, BingSession } from "./bing-shared.ts";
 export {
   bingAdultFilter,
   bingCookies,
@@ -80,6 +83,7 @@ export const BING_WEB_PAGE_SIZE = 10;
 const MAX_TITLE = 400;
 const MAX_SNIPPET = 500;
 const MAX_SUGGESTIONS = 8;
+const DEFAULT_CORRECTION = ".sp_requery";
 const DEFAULT_RESULTS_COUNT = "#b_tween_searchResults .sb_count, .sb_count";
 const DEFAULT_CURRENT_PAGE = ".b_pag a.sb_pagS";
 const DEFAULT_PAGE_LINK = '.b_pag a[href*="first="]';
@@ -131,13 +135,13 @@ export function bingSearchUrl(
 
 /** Total from "419,000 results" or "11-24 of 1,020,000 results". */
 export function parseTotalResults(text: string | undefined) {
-  const numbers = (text ?? "").match(/\d{1,3}(?:[.,   ]\d{3})+|\d+/gu);
+  const numbers = (text ?? "").match(/\d{1,3}(?:[.,'’   ]\d{3})+|\d+/gu);
   const last = numbers?.at(-1)?.replace(/\D/gu, "");
   const total = last ? Number(last) : Number.NaN;
   return Number.isSafeInteger(total) ? total : undefined;
 }
 
-export type BingWebPage = {
+type BingWebPage = {
   page: ParsedEnginePage;
   /** Page number Bing marks as current in its pagination bar. */
   servedPage?: number;
@@ -174,6 +178,79 @@ function readPagination(
   }
 
   return { servedPage, offsets };
+}
+
+const PLAIN_LETTERS: Record<string, string> = {
+  ß: "ss",
+  æ: "ae",
+  œ: "oe",
+  ø: "o",
+  ł: "l",
+  đ: "d",
+  ð: "d",
+  ı: "i",
+};
+
+/** Lowercase text without accents; "ü" and "ue" become the same. */
+function foldText(text: string) {
+  return text
+    .normalize("NFKD")
+    .toLowerCase()
+    .replace(/\p{M}/gu, "")
+    .replace(/[ßæœøłđðı]/gu, (letter) => PLAIN_LETTERS[letter] ?? letter)
+    .replace(/([aou])e/gu, "$1");
+}
+
+// Words that say nothing about the topic. Unrelated pages often repeat one of
+// them: "how does a refrigerator work" listed dictionary entries for "does".
+const FILLER_WORDS = new Set(
+  [
+    "does have that this what when where which with from your should",
+    "eine einen einer nicht sind wird kann oder welche warum wann",
+    "dans pour avec quel quelle comment como para donde cuando come dove",
+  ].flatMap((line) => line.split(" ").map(foldText)),
+);
+
+/** Fewer results than this say too little about a page. */
+const MIN_RESULTS_TO_JUDGE = 3;
+
+/**
+ * True when no result mentions any of the query's words of four letters or
+ * more. Only their first five letters count, so that inflected and misspelled
+ * words still match, and separators do not ("rtx5090" is "RTX 5090"). Queries
+ * in scripts that do not separate words with spaces are never judged.
+ */
+export function isUnrelatedPage(query: string, results: EngineResult[]) {
+  const words = (
+    foldText(query)
+      // Operators ("site:example.org") and excluded words.
+      .replace(/(?<=^|\s)(?:-|\p{L}+:)\S+/gu, " ")
+      .match(/[\p{L}\p{N}]+/gu) ?? []
+  ).filter(
+    (word) =>
+      word.length >= 4 && /\p{L}/u.test(word) && !FILLER_WORDS.has(word),
+  );
+
+  if (
+    results.length < MIN_RESULTS_TO_JUDGE ||
+    words.length === 0 ||
+    !words.every((word) =>
+      /^[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}\p{N}]+$/u.test(
+        word,
+      ),
+    )
+  ) {
+    return false;
+  }
+
+  const stems = words.map((word) => word.slice(0, 5));
+
+  return !results.some((result) => {
+    const text = foldText(
+      `${result.title} ${result.snippet ?? ""} ${result.url}`,
+    ).replace(/[^\p{L}\p{N}]+/gu, "");
+    return stems.some((stem) => text.includes(stem));
+  });
 }
 
 /**
@@ -248,6 +325,17 @@ export function parseBingWebPage(
     throw new EngineParseError(
       "bing",
       "no result blocks and no no-results marker",
+    );
+  }
+
+  // A corrected spelling explains why the typed words are missing.
+  if (
+    isUnrelatedPage(query.query, finalized) &&
+    !matchesAny(document, selectors.extra.correction ?? DEFAULT_CORRECTION)
+  ) {
+    throw new EngineParseError(
+      "bing",
+      `none of ${finalized.length} results mentions the query`,
     );
   }
 

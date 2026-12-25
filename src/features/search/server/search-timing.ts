@@ -1,11 +1,6 @@
 import type { MetaSearchResult } from "@/server/engines/metasearch";
 
-type SearchTimingPhase =
-  | "prepare"
-  | "rate-limit"
-  | "serialize"
-  | "transform"
-  | "upstream";
+type SearchTimingPhase = "prepare" | "rate-limit" | "serialize" | "upstream";
 
 type Now = () => number;
 
@@ -13,7 +8,6 @@ const SERVER_TIMING_PHASES: readonly SearchTimingPhase[] = [
   "rate-limit",
   "prepare",
   "upstream",
-  "transform",
   "serialize",
 ];
 
@@ -76,10 +70,6 @@ export function createSearchTiming(now: Now = () => performance.now()) {
     serviceDurationMs ??= getElapsedDuration();
   }
 
-  function recordUpstreamRequest() {
-    upstreamRequestCount += 1;
-  }
-
   // Engine IDs and statuses are closed sets. Never expose request URLs,
   // upstream error messages, input strings or headers.
   function recordEnginePage(page: MetaSearchResult) {
@@ -126,7 +116,6 @@ export function createSearchTiming(now: Now = () => performance.now()) {
     getElapsedDuration,
     measureAsync,
     measureSync,
-    recordUpstreamRequest,
     recordEnginePage,
     toServerTiming,
   };

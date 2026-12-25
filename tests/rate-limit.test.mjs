@@ -24,6 +24,30 @@ const { createRateLimitChecker, createRateLimitHeaders } = rateLimitModule;
 // Keep the production singleton imported so this test also catches module setup errors.
 assert.equal(typeof defaultCheckRateLimit, "function");
 
+const { getClientIpFromHeaders } = await import("../src/server/client-ip.ts");
+
+function withEnv(values, run) {
+  const previous = { ...process.env };
+  Object.assign(process.env, values);
+  try {
+    return run();
+  } finally {
+    for (const name of Object.keys(values)) {
+      if (previous[name] === undefined) delete process.env[name];
+      else process.env[name] = previous[name];
+    }
+  }
+}
+
+const clientIp = (headers, hops = "1") =>
+  withEnv(
+    {
+      RATE_LIMIT_TRUST_PROXY_HEADERS: "true",
+      RATE_LIMIT_TRUSTED_PROXY_HOPS: hops,
+    },
+    () => getClientIpFromHeaders(new Headers(headers)),
+  );
+
 test("Redis-backed checks use one atomic command and preserve result semantics", async () => {
   const calls = [];
   const responses = [
@@ -114,6 +138,23 @@ test("Redis failures retain the bounded memory fallback and window reset", async
   assert.equal(redisAttempts, 4);
 });
 
+test("a malformed Redis reply falls back to memory instead of locking clients out", async () => {
+  for (const reply of ["OK", [], [null, null], ["x", "y"], {}, null]) {
+    const checkRateLimit = createRateLimitChecker(
+      () => ({ adminsearchRateLimit: async () => reply }),
+      () => 25_000,
+    );
+    assert.deepEqual(
+      await checkRateLimit(`malformed-${crypto.randomUUID()}`, {
+        maxRequests: 2,
+        windowMs: 1_000,
+      }),
+      { allowed: true, limit: 2, remaining: 1, resetAt: 26_000 },
+      JSON.stringify(reply),
+    );
+  }
+});
+
 test("missing Redis configuration uses the same memory limiter", async () => {
   const checkRateLimit = createRateLimitChecker(
     () => null,
@@ -146,4 +187,107 @@ test("rate-limit headers retain their exact wire format", () => {
       "x-ratelimit-reset": "123456",
     },
   );
+});
+
+test("copies of the module share one memory limiter", async () => {
+  // Next.js can load the module once for the page and once for the API route.
+  const copies = await Promise.all(
+    ["page", "route"].map(
+      (copy) => import(`../src/server/rate-limit.ts?copy=${copy}`),
+    ),
+  );
+  const [page, route] = copies.map((copy) =>
+    copy.createRateLimitChecker(
+      () => null,
+      () => 40_000,
+    ),
+  );
+  const key = `copies-${crypto.randomUUID()}`;
+  const options = { maxRequests: 2, windowMs: 5_000 };
+
+  assert.equal((await page(key, options)).allowed, true);
+  assert.equal((await route(key, options)).allowed, true);
+  assert.equal((await page(key, options)).allowed, false);
+  assert.equal((await route(key, options)).allowed, false);
+});
+
+test("changing the address inside an IPv6 /64 does not reset the limit", async () => {
+  const keys = [];
+  const redis = {
+    async adminsearchRateLimit(key) {
+      keys.push(key.replace("adminsearch:ratelimit:", ""));
+      return [1, 5_000];
+    },
+  };
+  const checkRateLimit = createRateLimitChecker(() => redis);
+
+  for (const key of [
+    "2001:db8:1:2::1",
+    "2001:0DB8:1:2:ffff:ffff:ffff:ffff",
+    "autocomplete:2001:db8:1:2:3:4:5:6",
+    "2001:db8:1:3::1",
+    "2001:db8::1",
+    "::1",
+    "fe80::1%eth0",
+    "203.0.113.10",
+    "autocomplete:203.0.113.10",
+    "autocomplete:anonymous",
+    "anonymous",
+  ]) {
+    await checkRateLimit(key);
+  }
+
+  assert.deepEqual(keys, [
+    "2001:db8:1:2::/64",
+    "2001:db8:1:2::/64",
+    "autocomplete:2001:db8:1:2::/64",
+    "2001:db8:1:3::/64",
+    "2001:db8:0:0::/64",
+    "0:0:0:0::/64",
+    "fe80:0:0:0::/64",
+    "203.0.113.10",
+    "autocomplete:203.0.113.10",
+    "autocomplete:anonymous",
+    "anonymous",
+  ]);
+});
+
+test("the client is the entry the trusted proxies added, whatever a client sends", () => {
+  const forwarded = (value, hops) =>
+    clientIp({ "x-forwarded-for": value }, hops);
+
+  assert.equal(forwarded("203.0.113.10"), "203.0.113.10");
+  assert.equal(forwarded("6.6.6.6, 203.0.113.10"), "203.0.113.10");
+  assert.equal(forwarded("6.6.6.6, , 203.0.113.10,"), "203.0.113.10");
+  assert.equal(
+    forwarded("6.6.6.6, 203.0.113.10, 10.0.0.2", "2"),
+    "203.0.113.10",
+  );
+  assert.equal(
+    clientIp({ "x-forwarded-for": "203.0.113.10", "x-real-ip": "6.6.6.6" }),
+    "203.0.113.10",
+  );
+  assert.equal(clientIp({ "x-real-ip": "203.0.113.10" }), "203.0.113.10");
+  assert.equal(clientIp({}), "anonymous");
+  assert.equal(
+    withEnv({ RATE_LIMIT_TRUST_PROXY_HEADERS: "false" }, () =>
+      getClientIpFromHeaders(new Headers({ "x-forwarded-for": "6.6.6.6" })),
+    ),
+    "anonymous",
+  );
+});
+
+test("a port or an IPv4-mapped form does not make a client look new", () => {
+  for (const [value, expected] of [
+    ["203.0.113.10:50123", "203.0.113.10"],
+    ["::ffff:203.0.113.10", "203.0.113.10"],
+    ["[::ffff:203.0.113.10]:50123", "203.0.113.10"],
+    ["[2001:db8::10]:50123", "2001:db8::10"],
+    ["[2001:db8::10]", "2001:db8::10"],
+    ["2001:db8::10", "2001:db8::10"],
+    ["unknown", "unknown"],
+  ]) {
+    assert.equal(clientIp({ "x-forwarded-for": value }), expected, value);
+    assert.equal(clientIp({ "x-real-ip": value }), expected, value);
+  }
 });

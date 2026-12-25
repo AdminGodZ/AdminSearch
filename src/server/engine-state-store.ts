@@ -45,11 +45,7 @@ export function installEngineStateStore() {
   if (installed[installedKey] === url) return;
   installed[installedKey] = url;
 
-  try {
-    const redis = url ? getRedisClient(url) : null;
-    setEngineStateStore(redis ? createRedisEngineStateStore(redis) : undefined);
-  } catch {
-    // Without a store the engines keep their state in memory.
-    setEngineStateStore(undefined);
-  }
+  // Without a store the engines keep their state in memory.
+  const redis = url ? getRedisClient(url) : null;
+  setEngineStateStore(redis ? createRedisEngineStateStore(redis) : undefined);
 }

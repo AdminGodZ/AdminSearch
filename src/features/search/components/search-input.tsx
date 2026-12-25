@@ -8,6 +8,7 @@ import { DashRing } from "@/components/loading-ui/dash-ring";
 import { Input } from "@/components/ui/input";
 import { SearchSuggestions } from "@/features/search/components/search-suggestions";
 import { useAutocomplete } from "@/features/search/components/use-autocomplete";
+import { normalizeAutocompleteQuery } from "@/features/search/lib/autocomplete-client";
 import { SEARCH_QUERY_MAX_LENGTH } from "@/features/search/lib/limits";
 import { cn } from "@/lib/utils";
 
@@ -37,10 +38,15 @@ export function SearchInput({
   const formRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState(defaultValue);
-  // A focus event or provider change must never forward text entered while
-  // suggestions were off, or text meant for a different provider.
-  const [editedWith, setEditedWith] = useState<string | null>(null);
+  const [shownDefault, setShownDefault] = useState(defaultValue);
+  // The scope of the last edit, null if the user only turned to the field, and
+  // undefined while the text is a search that was already sent. A focus event or provider change must never forward text
+  // entered while suggestions were off, or text meant for a different provider.
+  const [editedWith, setEditedWith] = useState<string | null>();
   const [isFocused, setIsFocused] = useState(false);
+  const isEdited = editedWith !== undefined;
+  const canSuggest = editedWith === autocompleteScope;
+  const wasPendingRef = useRef(false);
   const {
     clearSuggestions,
     closeSuggestions,
@@ -51,9 +57,41 @@ export function SearchInput({
     suggestions,
   } = useAutocomplete({
     scope: autocompleteScope,
-    enabled: isFocused && !pending && editedWith === autocompleteScope,
+    enabled: isFocused && !pending && canSuggest,
     query: value,
   });
+
+  if (defaultValue !== shownDefault) {
+    setShownDefault(defaultValue);
+    setValue(defaultValue);
+    setEditedWith(undefined);
+  }
+
+  useEffect(() => {
+    const input = inputRef.current;
+
+    if (!input) {
+      return;
+    }
+
+    // The server-rendered input can be focused and filled before hydration.
+    setValue(input.value);
+    setIsFocused(document.activeElement === input);
+
+    const handleSubmit = () => setEditedWith(undefined);
+    input.form?.addEventListener("submit", handleSubmit);
+    return () => input.form?.removeEventListener("submit", handleSubmit);
+  }, []);
+
+  useEffect(() => {
+    // Once the results are here, keys should scroll them and an on-screen
+    // keyboard should close, unless the next query is already being typed.
+    if (wasPendingRef.current && !pending && !isEdited) {
+      inputRef.current?.blur();
+    }
+
+    wasPendingRef.current = pending;
+  }, [pending, isEdited]);
 
   useEffect(() => {
     function handlePointerDown(event: MouseEvent) {
@@ -69,7 +107,7 @@ export function SearchInput({
   const applySuggestion = useCallback(
     (suggestion: string) => {
       setValue(suggestion);
-      setEditedWith(null);
+      setEditedWith(undefined);
       clearSuggestions();
 
       if (inputRef.current) {
@@ -83,8 +121,16 @@ export function SearchInput({
     [clearSuggestions],
   );
 
+  /** Somebody who enters the field during a search is about to type. */
+  function keepFocusAfterSearch() {
+    if (pending) {
+      setEditedWith((scope) => (scope === undefined ? null : scope));
+    }
+  }
+
   const showValueActions = value.length > 0;
-  const isSuggestionsOpen = isOpen && suggestions.length > 0;
+  const hasSuggestions = canSuggest && suggestions.length > 0;
+  const isSuggestionsOpen = isOpen && hasSuggestions;
 
   return (
     <div ref={formRef} className="relative w-full">
@@ -103,14 +149,26 @@ export function SearchInput({
         type="text"
         value={value}
         onChange={(event) => {
-          setValue(event.target.value);
+          const nextValue = event.target.value;
+          setValue(nextValue);
           setEditedWith(autocompleteScope);
-          clearSuggestions();
+
+          // Extra spaces do not change the query, so nothing would load the
+          // suggestions for it again.
+          if (
+            !canSuggest ||
+            normalizeAutocompleteQuery(nextValue) !==
+              normalizeAutocompleteQuery(value)
+          ) {
+            clearSuggestions();
+          }
         }}
         onFocus={() => {
+          keepFocusAfterSearch();
           setIsFocused(true);
         }}
         onPointerDown={(event) => {
+          keepFocusAfterSearch();
           const input = event.currentTarget;
 
           if (event.button !== 0 || value.length === 0) {
@@ -146,7 +204,17 @@ export function SearchInput({
             return;
           }
 
-          if (!suggestions.length) {
+          if (event.key === "Escape") {
+            if (hasSuggestions) {
+              closeSuggestions();
+            } else {
+              // Suggestions still on their way must not open afterwards.
+              setEditedWith(undefined);
+            }
+            return;
+          }
+
+          if (!hasSuggestions) {
             return;
           }
 
@@ -159,11 +227,6 @@ export function SearchInput({
           if (event.key === "ArrowUp") {
             event.preventDefault();
             moveHighlight("previous");
-            return;
-          }
-
-          if (event.key === "Escape") {
-            closeSuggestions();
             return;
           }
 
@@ -188,7 +251,7 @@ export function SearchInput({
         aria-expanded={autocompleteScope ? isSuggestionsOpen : undefined}
         aria-controls={isSuggestionsOpen ? suggestionsId : undefined}
         aria-activedescendant={
-          highlightedIndex >= 0
+          isSuggestionsOpen && highlightedIndex >= 0
             ? `${suggestionsId}-item-${highlightedIndex}`
             : undefined
         }
@@ -200,6 +263,7 @@ export function SearchInput({
             type="button"
             onClick={() => {
               setValue("");
+              setEditedWith(autocompleteScope);
               clearSuggestions();
               inputRef.current?.focus();
             }}

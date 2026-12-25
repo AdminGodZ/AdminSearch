@@ -661,6 +661,13 @@ test("parseBingViews", () => {
   assert.equal(parseBingViews("733.3K views"), "733300");
   assert.equal(parseBingViews("4K views"), "4000");
   assert.equal(parseBingViews("2.15B views"), "2150000000");
+  // The short forms Bing uses in Spanish and German.
+  assert.equal(parseBingViews("1,3K visualizaciones"), "1300");
+  assert.equal(parseBingViews("6K visualizaciones"), "6000");
+  assert.equal(parseBingViews("1,4M visualizaciones"), "1400000");
+  assert.equal(parseBingViews("5,7Tsd. Aufrufe"), "5700");
+  assert.equal(parseBingViews("35Tsd. Aufrufe"), "35000");
+  assert.equal(parseBingViews("1’234 Aufrufe"), "1234");
 
   for (const label of [
     undefined,
@@ -670,6 +677,10 @@ test("parseBingViews", () => {
     "1.4 Mio. Aufrufe",
     "1.4M",
     "1.4X views",
+    "1.234K views",
+    "1,3K",
+    // Turkish "B" is a thousand, not a billion.
+    "1,3B görüntüleme",
     "-5 views",
     "1.5 views",
     "12,34 views",
@@ -831,6 +842,58 @@ test("bing news request", () => {
   // Bing's own page stops loading batches after 20.
   assert.equal(bingNews.maxPage, BING_NEWS_MAX_PAGE);
   assert.equal(BING_NEWS_MAX_PAGE, 20);
+});
+
+test("bing news keeps stories older than a requested year out", () => {
+  const year = (language, html = fixture("news-rust-page1.html")) =>
+    parseBingNews(html, newsQuery({ timeRange: "year", language }), ctx, NOW);
+
+  // Bing has no yearly filter: the same page also holds 2020 to 2023.
+  assert.deepEqual(
+    year("en-US").results.map((r) => r.publishedAt),
+    ["2026-11-30T00:00:00.000Z", "2026-12-12T17:00:00.000Z"],
+  );
+  // Without a market "2/8/2021" has no exact date, but it names its year.
+  assert.equal(year(undefined).results.length, 2);
+
+  const story = (label, id) =>
+    `<div class="news-card newsitem" url="https://example.org/${id}" data-title="${id}"><div class="source"><span aria-label="${label}"></span></div></div>`;
+  // Undated stories stay: "2 months ago" is inside the year.
+  assert.deepEqual(
+    year(
+      "en-US",
+      story("2 months ago", "a") + story("1/2/2024", "b") + story("", "c"),
+    ).results.map((r) => r.title),
+    ["a", "c"],
+  );
+  // A batch of old stories only is an empty page, not a parser failure.
+  assert.deepEqual(year("en-US", story("1/2/2024", "b")), {
+    results: [],
+    suggestions: [],
+    hasMore: false,
+  });
+});
+
+test("bing news and videos are dated in Italian and Spanish", () => {
+  const story = (label, id) =>
+    `<div class="news-card newsitem" url="https://example.org/${id}" data-title="${id}"><div class="source"><span aria-label="${label}"></span></div></div>`;
+  assert.deepEqual(
+    parseBingNews(
+      story("5 giorni fa", "a") + story("5 ore fa", "b"),
+      newsQuery({ language: "it" }),
+      ctx,
+      NOW,
+    ).results.map((r) => r.publishedAt),
+    ["2026-12-08T00:00:00.000Z", "2026-12-13T07:00:00.000Z"],
+  );
+  const { page } = parseBingVideos(
+    `<div class="dg_b" end="0"><div class="mc_vtvc" mmeta='{"pgurl":"https://vimeo.com/1"}'><div class="mc_vtvc_title" title="Tortilla"></div><span class="meta_vc_content">1,3K visualizaciones</span><span class="meta_pd_content">6 de dic de 2025</span></div></div>`,
+    videoQuery({ language: "es" }),
+    ctx,
+    NOW,
+  );
+  assert.equal(page.results[0].publishedAt, "2025-12-06T00:00:00.000Z");
+  assert.equal(page.results[0].views, "1300");
 });
 
 test("bing news drops unusable stories and tells empty from broken", () => {

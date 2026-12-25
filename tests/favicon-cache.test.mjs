@@ -3,6 +3,8 @@ import test from "node:test";
 
 import {
   createFaviconCache,
+  createFaviconHeaders,
+  fetchFavicon,
   isUsableFaviconPayload,
   normalizeFaviconAuthority,
   normalizeFaviconContentType,
@@ -195,10 +197,92 @@ test("favicon authorities must be bare hostnames", () => {
     "sub.example.co.uk",
   );
   assert.equal(normalizeFaviconAuthority("[::1]"), "[::1]");
+  assert.equal(normalizeFaviconAuthority("my_blog.test"), "my_blog.test");
   assert.equal(normalizeFaviconAuthority("example.com&size=999"), undefined);
   assert.equal(normalizeFaviconAuthority("example.com:8080"), undefined);
   assert.equal(normalizeFaviconAuthority("user@example.com"), undefined);
   assert.equal(normalizeFaviconAuthority("exa%41mple.com"), undefined);
   assert.equal(normalizeFaviconAuthority(""), undefined);
   assert.equal(normalizeFaviconAuthority(null), undefined);
+});
+
+function createFetcher(responses) {
+  const requested = [];
+  return {
+    requested,
+    fetcher: async (url, init) => {
+      assert.equal(init.redirect, "manual");
+      requested.push(url.href);
+      const respond = responses[url.href];
+      assert.ok(respond, `unexpected request to ${url.href}`);
+      return respond();
+    },
+  };
+}
+
+const redirectTo = (location) => () =>
+  new Response(null, { status: 302, headers: { location } });
+const icon = () =>
+  new Response(new Uint8Array(100), {
+    headers: { "content-type": "image/png" },
+  });
+
+test("a favicon service cannot redirect the server to another host", async () => {
+  const start = "https://icons.duckduckgo.com/ip2/example.com.ico";
+  for (const location of [
+    "http://127.0.0.1:8080/admin",
+    "http://169.254.169.254/latest/meta-data/",
+    "https://internal.example/icon.png",
+    "https://notduckduckgo.com/icon.png",
+    "http://icons.duckduckgo.com/ip2/example.com.ico",
+    "https://icons.duckduckgo.com:8443/icon.png",
+    "https://user:secret@icons.duckduckgo.com/icon.png",
+    "file:///etc/passwd",
+    "https://",
+  ]) {
+    const { fetcher, requested } = createFetcher({
+      [start]: redirectTo(location),
+    });
+    assert.equal(
+      await fetchFavicon("example.com", "duckduckgo", fetcher),
+      null,
+      location,
+    );
+    assert.deepEqual(requested, [start], location);
+  }
+});
+
+test("redirects within a favicon service are followed a few times", async () => {
+  const start = "https://icons.duckduckgo.com/ip2/example.com.ico";
+  const moved = "https://external.duckduckgo.com/icon.png";
+  const working = createFetcher({ [start]: redirectTo(moved), [moved]: icon });
+  const payload = await fetchFavicon(
+    "example.com",
+    "duckduckgo",
+    working.fetcher,
+  );
+  assert.equal(payload.contentType, "image/png");
+  assert.deepEqual(working.requested, [start, moved]);
+
+  const loop = createFetcher({ [start]: redirectTo(start) });
+  assert.equal(
+    await fetchFavicon("example.com", "duckduckgo", loop.fetcher),
+    null,
+  );
+  assert.equal(loop.requested.length, 4);
+});
+
+test("a failed favicon request is a miss", async () => {
+  assert.equal(
+    await fetchFavicon("example.com", "google", async () => {
+      throw new TypeError("fetch failed");
+    }),
+    null,
+  );
+});
+
+test("an icon opened as a page is downloaded instead of run", () => {
+  const headers = createFaviconHeaders("image/svg+xml");
+  assert.equal(headers["content-type"], "image/svg+xml");
+  assert.equal(headers["content-disposition"], "attachment");
 });

@@ -5,11 +5,10 @@ import Image from "next/image";
 import { useState } from "react";
 
 type SiteFaviconProps = {
-  hostname: string;
   src?: string;
 };
 
-export function SiteFavicon({ hostname, src }: SiteFaviconProps) {
+export function SiteFavicon({ src }: SiteFaviconProps) {
   const [failed, setFailed] = useState(false);
 
   if (!src || failed) {
@@ -24,7 +23,7 @@ export function SiteFavicon({ hostname, src }: SiteFaviconProps) {
     <span className="flex size-9 shrink-0 items-center justify-center rounded-full border border-border/70 bg-background shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] dark:border-transparent dark:bg-white">
       <Image
         src={src}
-        alt={`${hostname} favicon`}
+        alt=""
         width={23}
         height={23}
         unoptimized

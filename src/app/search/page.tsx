@@ -39,10 +39,27 @@ function toUrlSearchParams(
   return params;
 }
 
-export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations("Metadata");
+export async function generateMetadata({
+  searchParams,
+}: SearchPageProps): Promise<Metadata> {
+  const [t, values, preferences] = await Promise.all([
+    getTranslations("Metadata"),
+    searchParams,
+    getPersistedPreferences(),
+  ]);
+  const { currentQuery } = getSearchPageState(
+    toUrlSearchParams(values),
+    preferences,
+  );
 
-  return { title: t("searchTitle") };
+  // This title arrives after the client component set its own, so both have
+  // to agree on the query.
+  return {
+    title:
+      preferences.settings.queryInTitle && currentQuery
+        ? { absolute: `AdminSearch - ${currentQuery}` }
+        : t("searchTitle"),
+  };
 }
 
 async function SearchPageContent({ searchParams }: SearchPageProps) {

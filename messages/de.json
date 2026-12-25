@@ -6,8 +6,7 @@
     "privacyTitle": "Datenschutz"
   },
   "Common": {
-    "settings": "Einstellungen",
-    "search": "Suchen",
+    "notifications": "Benachrichtigungen",
     "languages": {
       "auto": "Automatisch",
       "en": "Englisch",
@@ -94,8 +93,8 @@
       "videos": "Videoergebnisse",
       "news": "Nachrichtenergebnisse"
     },
-    "showing": "{count, number} {type} werden angezeigt",
-    "showingWithDuration": "{count, number} {type} werden angezeigt ({duration}s)",
+    "showing": "{count, plural, one {# Ergebnis wird angezeigt} other {# {type} werden angezeigt}}",
+    "showingWithDuration": "{count, plural, one {# Ergebnis wird angezeigt} other {# {type} werden angezeigt}} ({duration}s)",
     "providersUnavailableStatus": "Suche konnte nicht abgeschlossen werden",
     "providersUnavailableStatusWithDuration": "Suche konnte nicht abgeschlossen werden ({duration}s)",
     "errorTitle": "Suchfehler",
@@ -118,12 +117,9 @@
     "imageSource": "Bildquelle",
     "imageAuthor": "Urheber",
     "imageResolution": "Auflösung",
-    "imageFormat": "Format",
-    "imageFileSize": "Dateigröße",
     "imagePublished": "Veröffentlicht",
     "imageViews": "Aufrufe",
     "imageEngine": "Suchmaschine",
-    "imageMetadata": "Details",
     "retry": "Erneut versuchen",
     "chooseEngines": "Suchmaschinen auswählen",
     "noEngines": "Keine Suchmaschinen aktiviert",
@@ -140,6 +136,7 @@
     "unsavedChanges": "Du hast ungespeicherte Änderungen",
     "discard": "Verwerfen",
     "saveChanges": "Änderungen speichern",
+    "saveFailed": "Speichern fehlgeschlagen. Erlaube Cookies für diese Website und versuche es erneut.",
     "nav": {
       "general": {
         "label": "Allgemein",
@@ -154,35 +151,19 @@
         "description": "Tracking-Parameter und lokaler Speicher."
       },
       "engines": {
-        "label": "Suchmaschinen",
-        "description": "Suchmaschinen pro Kategorie auswählen."
+        "label": "Suchmaschinen"
       },
       "special": {
-        "label": "Spezialanfragen",
-        "description": "Rechner, Umrechner und Schnellantworten."
+        "label": "Spezialanfragen"
       }
     },
     "engineGroups": {
-      "general": {
-        "title": "Allgemein",
-        "description": "Webergebnisse"
-      },
-      "images": {
-        "title": "Bilder",
-        "description": "Bildergebnisse"
-      },
-      "videos": {
-        "title": "Videos",
-        "description": "Videoergebnisse"
-      },
-      "news": {
-        "title": "Nachrichten",
-        "description": "Nachrichtenspezifische Suchmaschinen und Anbieter."
-      }
+      "general": "Allgemein",
+      "images": "Bilder",
+      "videos": "Videos",
+      "news": "Nachrichten"
     },
     "noEngines": "Keine Suchmaschine entspricht deinem Filter.",
-    "enableEngine": "{engine} aktivieren",
-    "disableEngine": "{engine} deaktivieren",
     "general": {
       "searchLocaleLabel": "Suchregion",
       "searchLocaleDescription": "Bevorzugte Sprache und Region, sofern unterstützt.",
@@ -255,7 +236,7 @@
       "hashLookupDescription": "Gib z. B. „sha256 Beispiel“ ein. Unterstützt werden MD5, SHA-1, SHA-224, SHA-256, SHA-384 und SHA-512.",
       "torCheckLabel": "Tor-Prüfung",
       "torCheckDescription": "Gib „tor check“ ein, um deine IP lokal mit der Exit-Liste des Tor-Projekts abzugleichen.",
-      "selfInfoLabel": "Instanzinformationen",
+      "selfInfoLabel": "Eigene IP und User-Agent",
       "selfInfoDescription": "Zeige deine IP mit \"ip\" und den Browser-User-Agent mit \"user-agent\" an.",
       "timeZoneLabel": "Zeitzone",
       "timeZoneDescription": "Zeige die aktuelle Zeit in einer anderen Zone. Beispiel: time Berlin."
@@ -267,7 +248,7 @@
     "searchRequestsTitle": "Suchanfragen",
     "searchRequestsBody": "AdminSearch sendet Suchanfragen direkt an die für den jeweiligen Bereich aktivierten Anbieter. Der Server speichert Suchbegriffe und Ergebnisse vorübergehend im Arbeitsspeicher sowie Daten zum Nachladen gegebenenfalls in Redis oder Valkey. Bei aktiver Autovervollständigung geht Text während der Eingabe an den ausgewählten Anbieter. Hash-Befehle verarbeitet nur der AdminSearch-Server. Such-URLs können im Browserverlauf und in Hosting-Protokollen erscheinen. Gib daher keine Geheimnisse ein.",
     "browserStorageTitle": "Browserspeicher",
-    "browserStorageBody": "Einstellungen werden bis zu einem Jahr in einem Erstanbieter-Cookie gespeichert oder nur für die aktuelle Sitzung, wenn dauerhafter Speicher deaktiviert ist. Sprache und Speichermodus verwenden lokalen oder Sitzungsspeicher. Wenn die Wiederverwendung von Ergebnissen aktiviert ist, können aktuelle Suchergebnisse bis zu 30 Minuten im Sitzungsspeicher verbleiben. Das Cookie wird nur an AdminSearch gesendet; lokaler und Sitzungsspeicher bleiben auf deinem Gerät. Alle diese Daten können über die Websitedaten-Einstellungen deines Browsers entfernt werden.",
+    "browserStorageBody": "Einstellungen werden bis zu einem Jahr in einem Erstanbieter-Cookie gespeichert oder nur für die aktuelle Sitzung, wenn dauerhafter Speicher deaktiviert ist. Im lokalen Speicher liegen eine Kopie des hellen oder dunklen Modus, die bei jedem Laden einer Seite aus dem Cookie erneuert wird, und der Zeitpunkt der letzten Änderung, um offene Tabs abzugleichen. Wenn die Wiederverwendung von Ergebnissen aktiviert ist, können aktuelle Suchergebnisse bis zu 30 Minuten im Sitzungsspeicher verbleiben. Das Cookie wird nur an AdminSearch gesendet; lokaler und Sitzungsspeicher bleiben auf deinem Gerät. Alle diese Daten können über die Websitedaten-Einstellungen deines Browsers entfernt werden.",
     "rateLimitingTitle": "Anfragenbegrenzung",
     "rateLimitingBody": "Der Server kann deine IP-Adresse als Teil eines temporären Redis-/Valkey-Schlüssels zur Anfragenbegrenzung verwenden. Der Schlüssel läuft nach dem konfigurierten Zeitfenster ab, standardmäßig nach einer Minute. AdminSearch führt weder eine separate Kontodatenbank noch einen serverseitigen Suchverlauf.",
     "externalContentTitle": "Externe Inhalte",
@@ -276,7 +257,7 @@
     "hostingBody": "Die betreute Bereitstellung wird bei Railway in Amsterdam gehostet. Railway verarbeitet die für den Betrieb erforderlichen Netzwerk- und technischen Anfragedaten. Infrastrukturprotokolle können Anfrage-Metadaten enthalten. Selbst gehostete AdminSearch-Instanzen können andere Anbieter sowie andere Protokollierungs- und Aufbewahrungseinstellungen verwenden.",
     "sourceTitle": "Quellcode und Fragen",
     "sourceBody": "AdminSearch ist quelloffen. Du kannst den Code einsehen oder den Maintainer über das <link>GitHub-Repository</link> kontaktieren.",
-    "lastUpdated": "Zuletzt aktualisiert am 13. Dezember 2026"
+    "lastUpdated": "Zuletzt aktualisiert am 25. Dezember 2026"
   },
   "ApiErrors": {
     "tooManySearchRequests": "Zu viele Suchanfragen. Bitte versuche es in Kürze erneut.",

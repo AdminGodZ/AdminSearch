@@ -1,76 +1,50 @@
 "use client";
 
-import { useTheme } from "next-themes";
 import { useEffect } from "react";
 
+import { useThemeTransition } from "@/components/providers/use-theme-transition";
 import {
-  SETTINGS_SYNC_EVENT,
-  SETTINGS_SYNC_STORAGE_KEY,
-} from "@/features/settings/lib/preferences";
-import {
-  broadcastSettingsSync,
-  getPersistedSettingsStorageMode,
-  persistPreferencesCookie,
   readPersistedPreferencesFromBrowser,
+  subscribeToPreferences,
+  updateStoredSettings,
 } from "@/features/settings/lib/preferences-client";
 import {
   applyColorTheme,
   isAppearanceMode,
 } from "@/features/settings/lib/themes";
 
+/** Keeps the page's appearance and the settings cookie in step. */
 export function ThemePreferencesSync() {
-  const { setTheme, theme } = useTheme();
+  const { setTheme, theme } = useThemeTransition();
 
   useEffect(() => {
-    if (!theme || !isAppearanceMode(theme)) {
-      return;
+    if (
+      theme &&
+      isAppearanceMode(theme) &&
+      readPersistedPreferencesFromBrowser().settings.theme !== theme
+    ) {
+      updateStoredSettings({ theme });
     }
-
-    const preferences = readPersistedPreferencesFromBrowser();
-
-    if (preferences.settings.theme === theme) {
-      return;
-    }
-
-    persistPreferencesCookie(
-      {
-        ...preferences,
-        settings: {
-          ...preferences.settings,
-          theme,
-        },
-      },
-      {
-        persistent: getPersistedSettingsStorageMode(),
-      },
-    );
-    broadcastSettingsSync();
   }, [theme]);
 
   useEffect(() => {
-    function applyPersistedColorTheme() {
-      const preferences = readPersistedPreferencesFromBrowser();
-      applyColorTheme(preferences.settings.colorTheme);
-    }
+    // Another tab may have changed it while this page was loading.
+    applyColorTheme(readPersistedPreferencesFromBrowser().settings.colorTheme);
+  }, []);
 
-    function syncPreferencesFromAnotherTab(event: StorageEvent) {
-      if (event.key !== SETTINGS_SYNC_STORAGE_KEY) {
-        return;
-      }
+  useEffect(
+    () =>
+      subscribeToPreferences(() => {
+        const { settings } = readPersistedPreferencesFromBrowser();
 
-      const preferences = readPersistedPreferencesFromBrowser();
-      applyColorTheme(preferences.settings.colorTheme);
-      setTheme(preferences.settings.theme);
-    }
+        applyColorTheme(settings.colorTheme);
 
-    window.addEventListener(SETTINGS_SYNC_EVENT, applyPersistedColorTheme);
-    window.addEventListener("storage", syncPreferencesFromAnotherTab);
-
-    return () => {
-      window.removeEventListener(SETTINGS_SYNC_EVENT, applyPersistedColorTheme);
-      window.removeEventListener("storage", syncPreferencesFromAnotherTab);
-    };
-  }, [setTheme]);
+        if (settings.theme !== theme) {
+          setTheme(settings.theme);
+        }
+      }),
+    [setTheme, theme],
+  );
 
   return null;
 }

@@ -14,7 +14,6 @@ export type NativePage = {
   results: PageResult[];
   suggestions: string[];
   providerFailures: SearchProviderFailure[];
-  totalAvailable?: number;
   nextEngines: EngineId[];
   nextPages?: PageNumbers;
   nextOffsets?: PageOffsets;
@@ -36,7 +35,6 @@ export type PaginationState = {
   seenResultHashes: string[];
   seenResultCount: number;
   bufferedResults: PageResult[];
-  totalAvailable?: number;
   exhausted: boolean;
 };
 
@@ -123,9 +121,6 @@ export function isPaginationState(value: unknown): value is PaginationState {
       (result) =>
         Boolean(result) && typeof result === "object" && !Array.isArray(result),
     ) &&
-    (state.totalAvailable === undefined ||
-      (Number.isFinite(state.totalAvailable) &&
-        Number(state.totalAvailable) > 0)) &&
     typeof state.exhausted === "boolean"
   );
 }
@@ -228,14 +223,6 @@ export async function consumeResultPage({
       providerFailures.push(...payload.providerFailures);
     }
 
-    if (
-      typeof payload.totalAvailable === "number" &&
-      Number.isFinite(payload.totalAvailable) &&
-      payload.totalAvailable > 0
-    ) {
-      state.totalAvailable = payload.totalAvailable;
-    }
-
     const pageResults = Array.isArray(payload.results) ? payload.results : [];
 
     let hasUsableLinks = false;
@@ -270,9 +257,7 @@ export async function consumeResultPage({
     if (
       !hasUsableLinks ||
       payload.exhausted === true ||
-      state.nextUpstreamPage > maxUpstreamPages ||
-      (state.totalAvailable !== undefined &&
-        state.seenResultCount >= state.totalAvailable)
+      state.nextUpstreamPage > maxUpstreamPages
     ) {
       state.exhausted = true;
     }
@@ -284,7 +269,7 @@ export async function consumeResultPage({
   return {
     firstPayload,
     hasMore: state.bufferedResults.length > 0 || !state.exhausted,
-    numberOfResults: state.totalAvailable ?? state.seenResultCount,
+    numberOfResults: state.seenResultCount,
     results,
     state,
     providerFailures,

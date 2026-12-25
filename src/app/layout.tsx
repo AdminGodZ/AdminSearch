@@ -5,7 +5,7 @@ import { getLocale, getMessages, getTranslations } from "next-intl/server";
 
 import { ThemePreferencesSync } from "@/components/providers/theme-preferences-sync";
 import { ThemeProvider } from "@/components/providers/theme-provider";
-import { TooltipProvider } from "@/components/ui/tooltip";
+import { getAppearanceScript } from "@/features/settings/lib/appearance-script";
 import { getPersistedPreferences } from "@/features/settings/server/preferences";
 import {
   GLOBAL_CLIENT_MESSAGE_NAMESPACES,
@@ -59,10 +59,18 @@ export default async function RootLayout({
     <html
       lang={locale}
       data-color-theme={preferences.settings.colorTheme}
+      // Next.js then jumps to the top of a new page instead of scrolling there.
+      data-scroll-behavior="smooth"
       suppressHydrationWarning
       className={`min-h-full font-sans ${geist.variable}`}
     >
       <body className="min-h-screen bg-background text-foreground antialiased">
+        <script
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: The script is fixed except for one of three appearance modes.
+          dangerouslySetInnerHTML={{
+            __html: `{${getAppearanceScript(preferences.settings.theme)}}`,
+          }}
+        />
         <NextIntlClientProvider
           messages={pickClientMessages(
             messages,
@@ -75,7 +83,7 @@ export default async function RootLayout({
             enableSystem
           >
             <ThemePreferencesSync />
-            <TooltipProvider>{children}</TooltipProvider>
+            {children}
           </ThemeProvider>
         </NextIntlClientProvider>
       </body>

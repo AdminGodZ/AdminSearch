@@ -103,4 +103,7 @@ if (values.json) {
   }
 }
 
-process.exit(result.allFailed ? 1 : 0);
+// Pooled connections would keep the process alive, but a pipe can still be
+// draining: exiting before it is done would cut the output off.
+const exit = () => process.exit(result.allFailed ? 1 : 0);
+process.stdout.once("error", exit).write("", exit);

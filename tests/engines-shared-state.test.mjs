@@ -7,7 +7,6 @@ import { EngineHealth } from "../src/server/engines/health.ts";
 import {
   exportEngineCookies,
   importEngineCookies,
-  resetEngineClient,
 } from "../src/server/engines/http.ts";
 import {
   createEngineRuntime,
@@ -429,7 +428,6 @@ test("the engine cookie jar exports and imports only named, live cookies", async
     expires,
     hostOnly: true,
   });
-  resetEngineClient("mojeek");
 
   assert.equal(
     await importEngineCookies(
@@ -459,7 +457,6 @@ test("the engine cookie jar exports and imports only named, live cookies", async
     (await exportEngineCookies("mojeek", ["chllg"]))[0].value,
     "one",
   );
-  resetEngineClient("mojeek");
 });
 
 test("a slow, failing or throwing store never breaks or stalls a search", async () => {

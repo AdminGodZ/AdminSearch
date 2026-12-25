@@ -14,6 +14,7 @@ import {
   bingTimeFilter,
   bingVideos,
   detectBingBlock,
+  isUnrelatedPage,
   needsConfirmation,
   parseBingDate,
   parseBingWebPage,
@@ -771,11 +772,80 @@ test("parseBingDate", () => {
   }
 });
 
+test("parseBingDate reads every language the app offers", () => {
+  const now = Date.UTC(2026, 11, 25, 0, 20);
+  const at = (label, market) => parseBingDate(label, { market, now });
+
+  // Italian and Spanish wording as Bing sent it on 2026-12-25.
+  assert.equal(at("5 ore fa", "it-IT"), "2026-12-24T19:00:00.000Z");
+  assert.equal(at("2 giorni fa", "it-IT"), "2026-12-23T00:00:00.000Z");
+  assert.equal(at("1 ora fa", "it-IT"), "2026-12-24T23:00:00.000Z");
+  assert.equal(at("un'ora fa", "it-IT"), "2026-12-24T23:00:00.000Z");
+  assert.equal(at("1 settimana fa", "it-IT"), "2026-12-18T00:00:00.000Z");
+  assert.equal(at("10/12/2026", "it-IT"), "2026-12-10T00:00:00.000Z");
+  assert.equal(at("Hace 3 días", "es-ES"), "2026-12-22T00:00:00.000Z");
+  assert.equal(at("Hace una hora", "es-ES"), "2026-12-24T23:00:00.000Z");
+  assert.equal(at("6 de dic de 2025", "es-ES"), "2025-12-06T00:00:00.000Z");
+  assert.equal(at("9 de mar de 2016", "es-ES"), "2016-03-09T00:00:00.000Z");
+  assert.equal(at("Il y a 3 heures", "fr-FR"), "2026-12-24T21:00:00.000Z");
+  assert.equal(at("il y a un jour", "fr-FR"), "2026-12-24T00:00:00.000Z");
+  assert.equal(at("Il y a 2 semaines", "fr-FR"), "2026-12-11T00:00:00.000Z");
+
+  for (const [labels, month] of [
+    [["3 janv. 2025", "3 ene 2025", "3 gen 2025"], "01"],
+    [["3 févr. 2025", "3 feb 2025"], "02"],
+    [["3 avr. 2025", "3 abr 2025", "3 apr 2025"], "04"],
+    [["3 mai 2025", "3 may 2025", "3 mag 2025"], "05"],
+    [["3 juin 2025", "3 jun 2025", "3 giu 2025"], "06"],
+    [["3 juil. 2025", "3 juillet 2025", "3 lug 2025"], "07"],
+    [["3 août 2025", "3 ago 2025"], "08"],
+    [["3 sept. 2025", "3 de septiembre de 2025", "3 set 2025"], "09"],
+    [["3 oct. 2025", "3 ott 2025"], "10"],
+    [["3 déc. 2025", "3 dic 2025", "3. Dez. 2025"], "12"],
+  ]) {
+    for (const label of labels) {
+      assert.equal(at(label), `2025-${month}-03T00:00:00.000Z`, label);
+    }
+  }
+
+  // Finnish "marraskuu" is November; it must not be read as March.
+  assert.equal(at("3 marras 2026", "fi-FI"), "2026-11-03T00:00:00.000Z");
+
+  // Too vague, or not enough to tell the month.
+  for (const label of [
+    "Hace 1 mes",
+    "Hace 3 meses",
+    "il y a 2 mois",
+    "2 mesi fa",
+    "2 anni fa",
+    "3 jui 2025",
+    "31 de feb de 2025",
+    "hace mucho",
+  ]) {
+    assert.equal(at(label), undefined, label);
+  }
+});
+
+test("long texts are never cut inside an emoji", () => {
+  const block = `<li class="b_algo"><h2><a href="https://example.org/">${"a".repeat(398)}🦀🦀</a></h2><div class="b_caption"><p>${"b".repeat(498)}🦀🦀</p></div></li>`;
+  const { page } = parseBingWebPage(
+    `<ol id="b_results">${block}</ol>`,
+    query(),
+    { selectors },
+    NOW,
+  );
+  assert.equal(page.results[0].title, `${"a".repeat(398)}…`);
+  assert.equal(page.results[0].snippet, `${"b".repeat(498)}…`);
+});
+
 test("parseTotalResults", () => {
   assert.equal(parseTotalResults("419,000 results"), 419_000);
   assert.equal(parseTotalResults("11-24 of 1,020,000 results"), 1_020_000);
   assert.equal(parseTotalResults("Ungefähr 1.200.000 Ergebnisse"), 1_200_000);
   assert.equal(parseTotalResults("1 780 résultats"), 1780);
+  // Swiss grouping, with either apostrophe.
+  assert.equal(parseTotalResults("1’020’000 Ergebnisse"), 1_020_000);
+  assert.equal(parseTotalResults("1'020'000 Ergebnisse"), 1_020_000);
   assert.equal(parseTotalResults("7 results"), 7);
   assert.equal(parseTotalResults("results"), undefined);
   assert.equal(parseTotalResults(undefined), undefined);
@@ -934,4 +1004,91 @@ test("bing through MetaSearch: unusable markup is a parser error", async () => {
 
   assert.equal(result.engines[0].status, "parse-error");
   assert.equal(result.allFailed, true);
+});
+
+// --- Pages about something else -------------------------------------------------
+
+const ROBLOX_PAGE = [
+  "How to get playtesters - Developer Forum",
+  "Playtester group - Roblox",
+  "Where can I find testers? - Developer Forum",
+].map((title, index) => ({
+  url: `https://devforum.example/t/${index}`,
+  title,
+  snippet: "Looking for people to test my game before release.",
+}));
+
+test("bing pages that mention none of the words are unrelated", () => {
+  for (const text of [
+    "potato omelette recipe",
+    "how does a refrigerator work",
+    "wie funktioniert ein kühlschrank",
+    "pasta",
+    "where is bali",
+    "rtx5090 price",
+  ]) {
+    assert.equal(isUnrelatedPage(text, ROBLOX_PAGE), true, text);
+  }
+});
+
+test("bing pages are only judged when that is safe", () => {
+  const about = (title, url = "https://a.example/") => [
+    ...ROBLOX_PAGE,
+    { url, title },
+  ];
+
+  // One result that fits is enough; accents, endings and typos do not matter.
+  for (const [text, page] of [
+    ["potato omelette recipe", about("Omelettes")],
+    ["kuhlschranke test", about("Kühlschrank kaufen")],
+    ["refridgerator repair", about("Refrigerator service")],
+    ["große straße", about("Grosse Strassen")],
+    ["wikipedia", about("Free encyclopedia", "https://en.wikipedia.org/")],
+    ["where is bali", about("Bali travel guide")],
+    ["should i buy aapl", about("AAPL stock price")],
+    ["please help me fix my ipad", about("iPad repair")],
+    ["rtx5090 price", about("GeForce RTX 5090")],
+    ["tshirt", about("Buy T-shirts online")],
+    ["7eleven", about("7-Eleven")],
+    ["wieviel ml sind 1 cl", about("Wie viel ml hat ein cl?")],
+    ["ısparta", about("Isparta Belediyesi")],
+    ["lodz", about("Łódź")],
+    ["muenchen", about("Landeshauptstadt München")],
+    ["smorrebrod", about("Smørrebrød")],
+  ]) {
+    assert.equal(isUnrelatedPage(text, page), false, text);
+  }
+
+  // Too little to go by: few results, short words, numbers, operators,
+  // excluded words, and scripts without spaces between words.
+  assert.equal(isUnrelatedPage("omelette", ROBLOX_PAGE.slice(0, 2)), false);
+
+  for (const text of [
+    "",
+    "a b c",
+    "+41 44 123 45 67",
+    "0441234567",
+    "site:example.org",
+    "vpn -omelette",
+    "北京天气预报",
+    "東京 ラーメン",
+    "what is this",
+  ]) {
+    assert.equal(isUnrelatedPage(text, ROBLOX_PAGE), false, text);
+  }
+});
+
+test("bing keeps a page it searched under a corrected spelling", () => {
+  const typo = query({ query: "xqzvtp" });
+  assert.ok(parse("web-misspelled.html", typo).page.results.length > 0);
+  assert.throws(() => parse("web-rust-page1.html", typo), EngineParseError);
+});
+
+test("bing through MetaSearch: an unrelated page is not asked for again", async () => {
+  const { calls, search } = metasearch([fixture("web-rust-page1.html")]);
+  const result = await search.search(query({ query: "potato omelette" }));
+
+  assert.equal(result.engines[0].status, "parse-error");
+  assert.deepEqual(result.results, []);
+  assert.equal(calls.length, 1);
 });

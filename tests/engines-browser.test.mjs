@@ -1,7 +1,19 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
 import { EventEmitter } from "node:events";
+import {
+  chmodSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { Readable, Writable } from "node:stream";
 import test from "node:test";
+import { promisify } from "node:util";
 import {
   BrowserLane,
   browserLaneConfig,
@@ -245,6 +257,15 @@ test("the lane is off unless a browser is configured", () => {
       ENGINE_BROWSER_IDLE_MS: "0",
     }).idleMs,
     60_000,
+  );
+  // Longer than a timer can wait: it would fire at once and end the browser
+  // after every request.
+  assert.equal(
+    browserLaneConfig({
+      ENGINE_BROWSER_PATH: "/x",
+      ENGINE_BROWSER_IDLE_MS: "9999999999",
+    }).idleMs,
+    2 ** 31 - 1,
   );
 });
 
@@ -675,6 +696,37 @@ test("a browser that stops answering is killed and replaced instead of holding t
   await lane.close();
 });
 
+test("a slow site ends its own tab, not the browser another request is using", async () => {
+  // Both commands are answered by the site's speed, not by the browser's.
+  for (const [method, overrides] of [
+    ["Page.navigate", {}],
+    ["Runtime.evaluate", { refetch: { s: "100" } }],
+  ]) {
+    let release;
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    const script = { stall: [method] };
+    const { lane, browsers } = laneWith(script, {}, { tabCleanupMs: 30 });
+    const slow = lane.fetch(pageRequest(overrides), { timeoutMs: 40 });
+
+    while (!browsers[0]?.sent.some((command) => command.method === method))
+      await tick(1);
+    script.stall = [];
+    script.beforeFeed = () => gate;
+    const healthy = lane.fetch(pageRequest(), { timeoutMs: 2_000 });
+
+    await assert.rejects(slow, { name: "TimeoutError" }, method);
+    // Well past the time a tab gets to confirm it is gone.
+    await tick(80);
+    assert.equal(browsers[0].killCalls, 0, method);
+    assert.equal(browsers[0].open.size, 1, method);
+    release();
+    assert.equal((await healthy).status, 200, method);
+    await lane.close();
+  }
+});
+
 test("requests waiting on a browser that exits fail at once and the next one gets a new browser", async () => {
   const { lane, browsers } = laneWith({ hang: true });
   const waiting = [
@@ -825,6 +877,79 @@ test("protocol messages survive characters split across chunks", async () => {
   await browser.closed;
   assert.ok(discarded >= 1);
   await assert.rejects(browser.send("Echo.text"), /browser exited/u);
+});
+
+test("a closed tab fails the commands it never answered", async () => {
+  const child = pipeChild();
+  const browser = await connectBrowser(child, () => {});
+  const orphan = browser.send("Runtime.evaluate", {}, "closed-tab");
+  const other = browser.send("Runtime.evaluate", {}, "open-tab");
+  const { id } = child.commands.at(-1);
+  const refused = assert.rejects(orphan, /tab closed/u);
+
+  await child.deliver([
+    Buffer.from(
+      `${JSON.stringify({ method: "Target.detachedFromTarget", params: { sessionId: "closed-tab" } })}\0`,
+    ),
+    child.answer(id, { ok: true }),
+  ]);
+  await refused;
+  assert.deepEqual(await other, { ok: true });
+  browser.kill();
+  await browser.closed;
+});
+
+test("a start without free file descriptors is an error, not a crash", async () => {
+  // Node then creates no pipes at all and still emits the error afterwards.
+  const child = new EventEmitter();
+  child.exitCode = null;
+  child.signalCode = null;
+  child.kill = () => false;
+  const started = connectBrowser(child, () => {});
+
+  await assert.rejects(started, /did not start/u);
+  child.emit("error", new Error("spawn EMFILE"));
+});
+
+test("a process that exits while the display starts leaves no display or profile", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "adminsearch-test-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const xvfb = join(root, "xvfb");
+  const pidFile = join(root, "pid");
+  // A display that never reports its number.
+  writeFileSync(xvfb, `#!/bin/sh\necho $$ > "${pidFile}"\nexec sleep 20\n`);
+  chmodSync(xvfb, 0o755);
+  const script = `
+    import { existsSync } from "node:fs";
+    Object.defineProperty(process, "platform", { value: "linux" });
+    delete process.env.DISPLAY;
+    const { BrowserLane } = await import(${JSON.stringify(new URL("../src/server/engines/browser.ts", import.meta.url).href)});
+    const lane = new BrowserLane({ config: { executable: "/nonexistent", xvfb: ${JSON.stringify(xvfb)}, noSandbox: true, idleMs: 1000, extraArgs: [] } });
+    lane.fetch({ method: "GET", url: "https://duckduckgo.com/?q=x", browser: { capture: "/i.js" } }).catch(() => {});
+    setInterval(() => { if (existsSync(${JSON.stringify(pidFile)})) process.exit(0); }, 10);
+  `;
+
+  await promisify(execFile)(
+    process.execPath,
+    ["--input-type=module", "--eval", script],
+    { env: { ...process.env, TMPDIR: root }, timeout: 10_000 },
+  );
+  const pid = Number(readFileSync(pidFile, "utf8"));
+  const alive = () => {
+    try {
+      return process.kill(pid, 0);
+    } catch {
+      return false;
+    }
+  };
+  t.after(() => alive() && process.kill(pid, "SIGKILL"));
+
+  for (let wait = 0; alive() && wait < 300; wait += 1) await tick(10);
+  assert.equal(alive(), false, "the display is gone");
+  assert.deepEqual(
+    readdirSync(root).filter((name) => name.startsWith("adminsearch-browser-")),
+    [],
+  );
 });
 
 test("a browser that floods the pipe is killed, whether or not the message ends", async () => {

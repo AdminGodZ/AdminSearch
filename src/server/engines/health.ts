@@ -53,7 +53,7 @@ function banUntil(now: number, baseMs: number, level: number) {
 
 export type FailureKind = "blocked" | "timeout" | "error" | "parse";
 
-export type EngineHealthSnapshot = {
+type EngineHealthSnapshot = {
   engine: EngineId;
   state: "ok" | "banned" | "probing";
   latencyEwmaMs?: number;
@@ -318,12 +318,15 @@ export class EngineHealth {
       this.#probeBusy(shared, now)
     )
       return 0;
-    return Math.floor(
-      Math.min(
-        BUCKET_CAPACITY,
-        state.tokens +
-          Math.max(0, now - state.tokensUpdatedAt) * BUCKET_REFILL_PER_MS,
-      ),
+    return Math.floor(this.#refilledTokens(state, now));
+  }
+
+  /** The system clock can step back; that must not take tokens away. */
+  #refilledTokens(state: HealthState, now: number) {
+    const elapsed = Math.max(0, now - state.tokensUpdatedAt);
+    return Math.min(
+      BUCKET_CAPACITY,
+      state.tokens + elapsed * BUCKET_REFILL_PER_MS,
     );
   }
 
@@ -356,10 +359,7 @@ export class EngineHealth {
       return { allowed: false, reason: "probing" };
     }
 
-    state.tokens = Math.min(
-      BUCKET_CAPACITY,
-      state.tokens + (now - state.tokensUpdatedAt) * BUCKET_REFILL_PER_MS,
-    );
+    state.tokens = this.#refilledTokens(state, now);
     state.tokensUpdatedAt = now;
 
     if (state.tokens < 1) {

@@ -16,10 +16,6 @@ import { ENGINE_IDS, isEngineId } from "@/lib/search-providers";
 export { autocompleteProviders, faviconResolvers };
 
 export const SETTINGS_COOKIE_NAME = "adminsearch-settings";
-export const UI_LANGUAGE_STORAGE_KEY = "adminsearch-language";
-export const SETTINGS_PERSIST_MODE_STORAGE_KEY = "adminsearch-settings-persist";
-export const SETTINGS_SYNC_EVENT = "adminsearch:settings-sync";
-export const SETTINGS_SYNC_STORAGE_KEY = "adminsearch-settings-sync";
 const SETTINGS_COOKIE_VERSION = 6;
 // Older cookie versions share the current shape and are rewritten on read.
 const MIGRATABLE_SETTINGS_COOKIE_VERSIONS = new Set([1, 2, 3, 4, 5]);
@@ -172,7 +168,7 @@ const stringSettingOptions = {
   readonly string[]
 >;
 
-export function cloneEngineState(source: EngineState): EngineState {
+function cloneEngineState(source: EngineState): EngineState {
   return {
     general: new Set(source.general),
     images: new Set(source.images),
@@ -377,6 +373,61 @@ export function preferencesCookieNeedsMigration(rawValue: string | undefined) {
   } catch {
     return false;
   }
+}
+
+const settingKeys = Object.keys(defaultSettingsState) as Array<
+  keyof SettingsState
+>;
+
+export function samePreferences(
+  left: PersistedPreferences,
+  right: PersistedPreferences,
+) {
+  return (
+    settingKeys.every((key) => left.settings[key] === right.settings[key]) &&
+    engineGroupKeys.every((group) =>
+      engineCatalog[group].every(
+        (engine) =>
+          left.engines[group].has(engine) === right.engines[group].has(engine),
+      ),
+    )
+  );
+}
+
+/**
+ * Applies the edits made since `base` to the preferences stored by now, so a
+ * page that has been open for a while only writes what was changed on it.
+ */
+export function rebasePreferences(
+  base: PersistedPreferences,
+  edited: PersistedPreferences,
+  stored: PersistedPreferences,
+): PersistedPreferences {
+  const engines = cloneEngineState(stored.engines);
+
+  for (const group of engineGroupKeys) {
+    for (const engine of engineCatalog[group]) {
+      const enabled = edited.engines[group].has(engine);
+
+      if (enabled === base.engines[group].has(engine)) {
+        continue;
+      }
+
+      if (enabled) {
+        engines[group].add(engine);
+      } else {
+        engines[group].delete(engine);
+      }
+    }
+  }
+
+  const editedSettings = Object.fromEntries(
+    settingKeys
+      .filter((key) => edited.settings[key] !== base.settings[key])
+      .map((key) => [key, edited.settings[key]]),
+  );
+
+  return { settings: { ...stored.settings, ...editedSettings }, engines };
 }
 
 export function serializePreferencesCookie(

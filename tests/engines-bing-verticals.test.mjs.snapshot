@@ -1437,7 +1437,8 @@ exports[`bing videos snapshots 3`] = `
         "publishedAt": "2026-12-08T00:00:00.000Z",
         "author": "Abhishek Sharma",
         "duration": "4:17:55",
-        "source": "YouTube"
+        "source": "YouTube",
+        "views": "1700"
       },
       {
         "url": "https://www.youtube.com/watch?v=1ov5RIXkg8A",
@@ -1446,7 +1447,8 @@ exports[`bing videos snapshots 3`] = `
         "publishedAt": "2026-12-08T00:00:00.000Z",
         "author": "Syntax",
         "duration": "1:22:42",
-        "source": "YouTube"
+        "source": "YouTube",
+        "views": "12200"
       },
       {
         "url": "https://www.youtube.com/watch?v=lFOvaW3m0_o",
@@ -1475,7 +1477,8 @@ exports[`bing videos snapshots 3`] = `
         "publishedAt": "2026-12-07T00:00:00.000Z",
         "author": "Oilrats",
         "duration": "1:15",
-        "source": "YouTube"
+        "source": "YouTube",
+        "views": "31400"
       },
       {
         "url": "https://www.tiktok.com/@xbardolphx/video/7716365694740237590",
@@ -1484,7 +1487,8 @@ exports[`bing videos snapshots 3`] = `
         "publishedAt": "2026-12-07T00:00:00.000Z",
         "author": "xbardolphx",
         "duration": "0:09",
-        "source": "TikTok"
+        "source": "TikTok",
+        "views": "11300"
       },
       {
         "url": "https://www.youtube.com/watch?v=4RVX-s7plbE",
@@ -1493,7 +1497,8 @@ exports[`bing videos snapshots 3`] = `
         "publishedAt": "2026-12-07T00:00:00.000Z",
         "author": "멍이지(MungEZ)",
         "duration": "1:14:53",
-        "source": "YouTube"
+        "source": "YouTube",
+        "views": "5700"
       },
       {
         "url": "https://www.youtube.com/watch?v=7DQTgqS3LLk",
@@ -1512,7 +1517,8 @@ exports[`bing videos snapshots 3`] = `
         "publishedAt": "2026-12-08T00:00:00.000Z",
         "author": "Fishka",
         "duration": "0:22",
-        "source": "YouTube"
+        "source": "YouTube",
+        "views": "7000"
       },
       {
         "url": "https://www.youtube.com/watch?v=QKuOLfzTiCc",
@@ -1521,7 +1527,8 @@ exports[`bing videos snapshots 3`] = `
         "publishedAt": "2026-12-07T00:00:00.000Z",
         "author": "dilanzito",
         "duration": "43:48",
-        "source": "YouTube"
+        "source": "YouTube",
+        "views": "4000"
       },
       {
         "url": "https://www.youtube.com/watch?v=J3uQyYIIF34",
@@ -1550,7 +1557,8 @@ exports[`bing videos snapshots 3`] = `
         "publishedAt": "2026-12-08T00:00:00.000Z",
         "author": "aloneintokyo",
         "duration": "1:01:52",
-        "source": "YouTube"
+        "source": "YouTube",
+        "views": "35000"
       },
       {
         "url": "https://www.youtube.com/watch?v=k_XIExbVqps",

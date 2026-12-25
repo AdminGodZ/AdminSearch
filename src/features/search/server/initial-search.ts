@@ -40,6 +40,8 @@ export async function loadInitialSearch({
     });
 
     if (!result.ok) {
+      // Keep the loaded pages: "load more" retries from the same cursor.
+      if (aggregated) break;
       return {
         status: "error",
         requestKey,

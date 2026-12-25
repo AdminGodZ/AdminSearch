@@ -411,6 +411,72 @@ test("Startpage reads native news sections, ignores ads and resolves relative th
   );
 });
 
+test("One damaged or sponsored Startpage section does not cost the other stories", () => {
+  const item = { clickUrl: article, title: "Storm" };
+  const page = parse(
+    startpageNews,
+    startpageBody([
+      { display_type: "news-bing", results: null },
+      { display_type: "news-opera", results: [item] },
+    ]),
+  );
+  assert.deepEqual(
+    page.results.map((r) => r.url),
+    [article],
+  );
+  // Nothing but ads is an empty page; nothing but damage is a failure.
+  assert.deepEqual(
+    parse(
+      startpageNews,
+      startpageBody([
+        {
+          display_type: "news-airfind",
+          results: [{ ...item, isSponsored: true }],
+        },
+      ]),
+    ),
+    { results: [], suggestions: [], hasMore: false },
+  );
+  assert.throws(
+    () =>
+      parse(
+        startpageNews,
+        startpageBody([{ display_type: "news-bing", results: null }]),
+      ),
+    EngineParseError,
+  );
+});
+
+test("News times without a zone keep their calendar day on every server", (t) => {
+  const zone = process.env.TZ;
+  t.after(() => {
+    if (zone === undefined) delete process.env.TZ;
+    else process.env.TZ = zone;
+  });
+  const date = (value) =>
+    parse(
+      startpageNews,
+      startpageBody([
+        {
+          display_type: "news-bing",
+          results: [{ clickUrl: article, title: "Storm", date: value }],
+        },
+      ]),
+    ).results[0].publishedAt;
+  for (const tz of ["UTC", "America/Los_Angeles", "Asia/Tokyo"]) {
+    process.env.TZ = tz;
+    for (const time of ["00:30:00", "23:30:00", "23:30:00.000"])
+      for (const separator of ["T", " "])
+        assert.equal(
+          date(`2026-12-10${separator}${time}`)?.slice(0, 10),
+          "2026-12-10",
+          `${separator}${time} in ${tz}`,
+        );
+    // A stated zone is an exact instant.
+    assert.equal(date("2026-12-10T23:30:00-08:00"), "2026-12-11T07:30:00.000Z");
+  }
+});
+
 test("Mojeek extracts news articles without promoting web, navigation or unsafe links", () => {
   const card = `<article><h2><a href="${article}">Wind &amp; rain</a></h2>
     <p class="i"><span class="src">The Paper</span> <time datetime="${publishedAt}">Today</time></p>

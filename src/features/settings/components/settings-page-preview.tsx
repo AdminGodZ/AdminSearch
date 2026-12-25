@@ -12,11 +12,10 @@ import {
   Sparkles,
   Video,
 } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Tabs } from "radix-ui";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { useThemeTransition } from "@/components/providers/use-theme-transition";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -30,33 +29,24 @@ import {
 import { formatEngineName } from "@/features/search/lib/result-engines";
 import {
   autocompleteProviders,
-  cloneEngineState,
-  defaultSettingsState,
   type EngineGroupKey,
   type EngineState,
   engineCatalog,
   engineGroupKeys,
   faviconResolvers,
-  normalizeResultReuseMode,
-  normalizeUrlFormattingMode,
+  type PersistedPreferences,
+  rebasePreferences,
   type SettingsState,
+  samePreferences,
   searchLanguageOptions,
 } from "@/features/settings/lib/preferences";
 import {
-  broadcastSettingsSync,
-  persistPreferencesCookie as persistCookie,
-  persistSettingsStorageMode,
-  persistUiLanguagePreference,
   readPersistedPreferencesFromBrowser,
-  readUiLanguagePreference,
+  storePreferences,
+  subscribeToPreferences,
 } from "@/features/settings/lib/preferences-client";
-import {
-  appearanceModes,
-  applyColorTheme,
-  colorThemes,
-  isAppearanceMode,
-  isColorTheme,
-} from "@/features/settings/lib/themes";
+import { appearanceModes, colorThemes } from "@/features/settings/lib/themes";
+import { locales } from "@/i18n/config";
 import { cn } from "@/lib/utils";
 
 type SectionId = "general" | "interface" | "privacy" | "engines" | "special";
@@ -99,11 +89,9 @@ const engineGroupIcons: Record<
 
 const selectTriggerClass =
   "h-10 w-full min-w-[200px] rounded-xl border-[var(--surface-panel-border)] bg-background px-3.5 text-[14px] font-medium shadow-none hover:border-foreground/20 focus-visible:border-foreground/30 focus-visible:ring-foreground/5 data-[state=open]:border-foreground/30";
-const settingsToastId = "settings-unsaved-changes";
 const settingsToastWidth = "min(calc(100vw - 2rem), 660px)";
 const providerLabels: Record<string, string> = {
   bing: "Bing",
-  mojeek: "Mojeek",
   brave: "Brave",
   duckduckgo: "DuckDuckGo",
   google: "Google",
@@ -171,34 +159,50 @@ function Toggle({
   );
 }
 
-function SettingSelect({
-  value,
-  onValueChange,
+type StringSettingKey = {
+  [K in keyof SettingsState]: SettingsState[K] extends string ? K : never;
+}[keyof SettingsState];
+
+function SelectSettingRow({
+  messageKey,
+  setting,
+  settings,
+  updateSetting,
   options,
 }: {
-  value: string;
-  onValueChange: (value: string) => void;
+  messageKey: string;
+  setting: StringSettingKey;
+  settings: SettingsState;
+  updateSetting: UpdateSetting;
   options: Array<{ label: string; value: string }>;
 }) {
+  const t = useTranslations("Settings");
+  const label = t(`${messageKey}Label`);
+
   return (
-    <Select value={value} onValueChange={onValueChange}>
-      <SelectTrigger className={selectTriggerClass}>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent
-        position="popper"
-        align="center"
-        className="min-w-[220px] p-1"
+    <SettingRow label={label} description={t(`${messageKey}Description`)}>
+      <Select
+        value={settings[setting]}
+        onValueChange={(value) => updateSetting(setting, value)}
       >
-        <SelectGroup className="p-0">
-          {options.map((option) => (
-            <SelectItem key={option.value} value={option.value}>
-              {option.label}
-            </SelectItem>
-          ))}
-        </SelectGroup>
-      </SelectContent>
-    </Select>
+        <SelectTrigger className={selectTriggerClass} aria-label={label}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent
+          position="popper"
+          align="center"
+          className="min-w-[220px] p-1"
+        >
+          <SelectGroup className="p-0">
+            {options.map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        </SelectContent>
+      </Select>
+    </SettingRow>
   );
 }
 
@@ -258,7 +262,6 @@ function EngineRows({ groupKey, filter, selected, onToggle }: EngineRowsProps) {
   return (
     <div className="divide-y divide-[var(--surface-panel-border)]">
       {engines.map((engine) => {
-        const checked = selected.has(engine);
         const label = formatEngineName(engine);
 
         return (
@@ -270,11 +273,9 @@ function EngineRows({ groupKey, filter, selected, onToggle }: EngineRowsProps) {
               {label}
             </p>
             <Toggle
-              checked={checked}
+              checked={selected.has(engine)}
               onToggle={() => onToggle(engine)}
-              label={t(checked ? "disableEngine" : "enableEngine", {
-                engine: label,
-              })}
+              label={label}
             />
           </div>
         );
@@ -302,36 +303,21 @@ function SectionHeader({
   );
 }
 
-type SettingsNavSection = {
-  id: SectionId;
-  icon: React.ComponentType<{ className?: string }>;
-  label: string;
-  description: string;
-};
-
-type SettingsSectionMeta = Pick<SettingsNavSection, "label" | "description">;
-
-type EngineGroupMeta = Record<
-  EngineGroupKey,
-  {
-    title: string;
-    description: string;
-    icon: React.ComponentType<{ className?: string }>;
-  }
->;
-
 type UpdateSetting = <K extends keyof SettingsState>(
   key: K,
   value: SettingsState[K],
 ) => void;
 
+type SettingsSectionProps = {
+  settings: SettingsState;
+  updateSetting: UpdateSetting;
+};
+
 function SettingsSidebar({
   activeSection,
-  navSections,
   onSelect,
 }: {
   activeSection: SectionId;
-  navSections: SettingsNavSection[];
   onSelect: (section: SectionId) => void;
 }) {
   const t = useTranslations("Settings");
@@ -352,7 +338,7 @@ function SettingsSidebar({
       </p>
 
       <nav className="flex flex-col gap-0.5" aria-label={t("sectionsAria")}>
-        {navSections.map((section) => {
+        {navSectionDefinitions.map((section) => {
           const Icon = section.icon;
           const isActive = section.id === activeSection;
 
@@ -360,6 +346,7 @@ function SettingsSidebar({
             <button
               key={section.id}
               type="button"
+              aria-current={isActive ? "true" : undefined}
               onClick={() => onSelect(section.id)}
               className={cn(
                 "group/nav relative flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[14px] font-medium transition-colors",
@@ -382,7 +369,7 @@ function SettingsSidebar({
                     : "text-[var(--text-soft)] group-hover/nav:text-[var(--text-strong)]",
                 )}
               />
-              <span className="flex-1">{section.label}</span>
+              <span className="flex-1">{t(`nav.${section.id}.label`)}</span>
             </button>
           );
         })}
@@ -401,283 +388,202 @@ function SettingsSidebar({
   );
 }
 
-function GeneralSettingsSection({
-  meta,
-  settings,
-  updateSetting,
-}: {
-  meta: SettingsSectionMeta;
-  settings: SettingsState;
-  updateSetting: UpdateSetting;
-}) {
+function GeneralSettingsSection(props: SettingsSectionProps) {
   const t = useTranslations("Settings");
   const common = useTranslations("Common");
 
   return (
     <div className="space-y-8">
-      <SectionHeader title={meta.label} description={meta.description} />
+      <SectionHeader
+        title={t("nav.general.label")}
+        description={t("nav.general.description")}
+      />
 
       <div className="divide-y divide-[var(--surface-panel-border)]">
-        <SettingRow
-          label={t("general.searchLocaleLabel")}
-          description={t("general.searchLocaleDescription")}
-        >
-          <SettingSelect
-            value={settings.locale}
-            onValueChange={(value) => updateSetting("locale", value)}
-            options={searchLanguageOptions.map((value) => ({
-              value,
-              label: common(`languages.${value.replace("-", "")}`),
-            }))}
-          />
-        </SettingRow>
-        <SettingRow
-          label={t("general.defaultTabLabel")}
-          description={t("general.defaultTabDescription")}
-        >
-          <SettingSelect
-            value={settings.defaultTab}
-            onValueChange={(value) => updateSetting("defaultTab", value)}
-            options={[
-              { value: "all", label: common("tabs.all") },
-              { value: "images", label: common("tabs.images") },
-              { value: "videos", label: common("tabs.videos") },
-              { value: "news", label: common("tabs.news") },
-            ]}
-          />
-        </SettingRow>
-        <SettingRow
-          label={t("general.safeSearchLabel")}
-          description={t("general.safeSearchDescription")}
-        >
-          <SettingSelect
-            value={settings.safeSearch}
-            onValueChange={(value) => updateSetting("safeSearch", value)}
-            options={[
-              { value: "0", label: common("safeSearch.off") },
-              { value: "1", label: common("safeSearch.moderate") },
-              { value: "2", label: common("safeSearch.strict") },
-            ]}
-          />
-        </SettingRow>
-        <SettingRow
-          label={t("general.timeRangeLabel")}
-          description={t("general.timeRangeDescription")}
-        >
-          <SettingSelect
-            value={settings.timeRange}
-            onValueChange={(value) => updateSetting("timeRange", value)}
-            options={[
-              { value: "any", label: common("timeRanges.any") },
-              { value: "day", label: common("timeRanges.day") },
-              { value: "month", label: common("timeRanges.month") },
-              { value: "year", label: common("timeRanges.year") },
-            ]}
-          />
-        </SettingRow>
-        <SettingRow
-          label={t("general.autocompleteLabel")}
-          description={t("general.autocompleteDescription")}
-        >
-          <SettingSelect
-            value={settings.autocomplete}
-            onValueChange={(value) => updateSetting("autocomplete", value)}
-            options={[
-              { value: "off", label: t("general.autocompleteOff") },
-              ...autocompleteProviders.map((value) => ({
-                value,
-                label: providerLabels[value],
-              })),
-            ]}
-          />
-        </SettingRow>
-        <SettingRow
-          label={t("general.faviconResolverLabel")}
-          description={t("general.faviconResolverDescription")}
-        >
-          <SettingSelect
-            value={settings.faviconResolver}
-            onValueChange={(value) => updateSetting("faviconResolver", value)}
-            options={faviconResolvers.map((value) => ({
+        <SelectSettingRow
+          {...props}
+          messageKey="general.searchLocale"
+          setting="locale"
+          options={searchLanguageOptions.map((value) => ({
+            value,
+            label: common(`languages.${value.replace("-", "")}`),
+          }))}
+        />
+        <SelectSettingRow
+          {...props}
+          messageKey="general.defaultTab"
+          setting="defaultTab"
+          options={[
+            { value: "all", label: common("tabs.all") },
+            { value: "images", label: common("tabs.images") },
+            { value: "videos", label: common("tabs.videos") },
+            { value: "news", label: common("tabs.news") },
+          ]}
+        />
+        <SelectSettingRow
+          {...props}
+          messageKey="general.safeSearch"
+          setting="safeSearch"
+          options={[
+            { value: "0", label: common("safeSearch.off") },
+            { value: "1", label: common("safeSearch.moderate") },
+            { value: "2", label: common("safeSearch.strict") },
+          ]}
+        />
+        <SelectSettingRow
+          {...props}
+          messageKey="general.timeRange"
+          setting="timeRange"
+          options={[
+            { value: "any", label: common("timeRanges.any") },
+            { value: "day", label: common("timeRanges.day") },
+            { value: "month", label: common("timeRanges.month") },
+            { value: "year", label: common("timeRanges.year") },
+          ]}
+        />
+        <SelectSettingRow
+          {...props}
+          messageKey="general.autocomplete"
+          setting="autocomplete"
+          options={[
+            { value: "off", label: t("general.autocompleteOff") },
+            ...autocompleteProviders.map((value) => ({
               value,
               label: providerLabels[value],
-            }))}
-          />
-        </SettingRow>
-        <SettingRow
-          label={t("general.loadMoreLabel")}
-          description={t("general.loadMoreDescription")}
-        >
-          <SettingSelect
-            value={settings.loadMoreCount}
-            onValueChange={(value) => updateSetting("loadMoreCount", value)}
-            options={[10, 20, 30, 40].map((count) => ({
-              value: String(count),
-              label: t("general.resultCount", { count }),
-            }))}
-          />
-        </SettingRow>
-        <SettingRow
-          label={t("general.resultReuseLabel")}
-          description={t("general.resultReuseDescription")}
-        >
-          <SettingSelect
-            value={normalizeResultReuseMode(settings.resultReuseMode)}
-            onValueChange={(value) =>
-              updateSetting("resultReuseMode", normalizeResultReuseMode(value))
-            }
-            options={[
-              { value: "fresh", label: t("general.fetchFresh") },
-              { value: "cache", label: t("general.cacheVisited") },
-            ]}
-          />
-        </SettingRow>
+            })),
+          ]}
+        />
+        <SelectSettingRow
+          {...props}
+          messageKey="general.faviconResolver"
+          setting="faviconResolver"
+          options={faviconResolvers.map((value) => ({
+            value,
+            label: providerLabels[value],
+          }))}
+        />
+        <SelectSettingRow
+          {...props}
+          messageKey="general.loadMore"
+          setting="loadMoreCount"
+          options={[10, 20, 30, 40].map((count) => ({
+            value: String(count),
+            label: t("general.resultCount", { count }),
+          }))}
+        />
+        <SelectSettingRow
+          {...props}
+          messageKey="general.resultReuse"
+          setting="resultReuseMode"
+          options={[
+            { value: "fresh", label: t("general.fetchFresh") },
+            { value: "cache", label: t("general.cacheVisited") },
+          ]}
+        />
       </div>
     </div>
   );
 }
 
-function InterfaceSettingsSection({
-  meta,
-  settings,
-  updateSetting,
-}: {
-  meta: SettingsSectionMeta;
-  settings: SettingsState;
-  updateSetting: UpdateSetting;
-}) {
+function InterfaceSettingsSection(props: SettingsSectionProps) {
   const t = useTranslations("Settings");
   const common = useTranslations("Common");
 
   return (
     <div className="space-y-8">
-      <SectionHeader title={meta.label} description={meta.description} />
+      <SectionHeader
+        title={t("nav.interface.label")}
+        description={t("nav.interface.description")}
+      />
       <div className="divide-y divide-[var(--surface-panel-border)]">
-        <SettingRow
-          label={t("interface.uiLanguageLabel")}
-          description={t("interface.uiLanguageDescription")}
-        >
-          <SettingSelect
-            value={settings.uiLanguage}
-            onValueChange={(value) => updateSetting("uiLanguage", value)}
-            options={[
-              { value: "en", label: common("languages.en") },
-              { value: "de", label: common("languages.de") },
-            ]}
-          />
-        </SettingRow>
-        <SettingRow
-          label={t("interface.appearanceLabel")}
-          description={t("interface.appearanceDescription")}
-        >
-          <SettingSelect
-            value={settings.theme}
-            onValueChange={(value) => {
-              if (isAppearanceMode(value)) {
-                updateSetting("theme", value);
-              }
-            }}
-            options={appearanceModes.map((value) => ({
-              value,
-              label: common(`themes.${value}`),
-            }))}
-          />
-        </SettingRow>
-        <SettingRow
-          label={t("interface.themeLabel")}
-          description={t("interface.themeDescription")}
-        >
-          <SettingSelect
-            value={settings.colorTheme}
-            onValueChange={(value) => {
-              if (isColorTheme(value)) {
-                updateSetting("colorTheme", value);
-              }
-            }}
-            options={colorThemes.map(({ label, value }) => ({ label, value }))}
-          />
-        </SettingRow>
+        <SelectSettingRow
+          {...props}
+          messageKey="interface.uiLanguage"
+          setting="uiLanguage"
+          options={locales.map((value) => ({
+            value,
+            label: common(`languages.${value}`),
+          }))}
+        />
+        <SelectSettingRow
+          {...props}
+          messageKey="interface.appearance"
+          setting="theme"
+          options={appearanceModes.map((value) => ({
+            value,
+            label: common(`themes.${value}`),
+          }))}
+        />
+        <SelectSettingRow
+          {...props}
+          messageKey="interface.theme"
+          setting="colorTheme"
+          options={colorThemes.map(({ label, value }) => ({ label, value }))}
+        />
         <ToggleSettingRow
+          {...props}
           messageKey="interface.openNewTab"
           setting="openInNewTab"
-          settings={settings}
-          updateSetting={updateSetting}
         />
-        <SettingRow
-          label={t("interface.urlFormattingLabel")}
-          description={t("interface.urlFormattingDescription")}
-        >
-          <SettingSelect
-            value={normalizeUrlFormattingMode(settings.urlFormatting)}
-            onValueChange={(value) =>
-              updateSetting("urlFormatting", normalizeUrlFormattingMode(value))
-            }
-            options={[
-              { value: "pretty", label: common("urlFormats.pretty") },
-              { value: "full", label: common("urlFormats.full") },
-              { value: "host", label: common("urlFormats.host") },
-            ]}
-          />
-        </SettingRow>
+        <SelectSettingRow
+          {...props}
+          messageKey="interface.urlFormatting"
+          setting="urlFormatting"
+          options={[
+            { value: "pretty", label: common("urlFormats.pretty") },
+            { value: "full", label: common("urlFormats.full") },
+            { value: "host", label: common("urlFormats.host") },
+          ]}
+        />
         <ToggleSettingRow
+          {...props}
           messageKey="interface.infiniteScroll"
           setting="infiniteScroll"
-          settings={settings}
-          updateSetting={updateSetting}
         />
         <ToggleSettingRow
+          {...props}
           messageKey="interface.showFavicons"
           setting="showFavicons"
-          settings={settings}
-          updateSetting={updateSetting}
         />
         <ToggleSettingRow
+          {...props}
           messageKey="interface.showThumbnails"
           setting="showThumbnails"
-          settings={settings}
-          updateSetting={updateSetting}
         />
         <ToggleSettingRow
+          {...props}
           messageKey="interface.compactDensity"
           setting="compactDensity"
-          settings={settings}
-          updateSetting={updateSetting}
         />
         <ToggleSettingRow
+          {...props}
           messageKey="interface.queryTitle"
           setting="queryInTitle"
-          settings={settings}
-          updateSetting={updateSetting}
         />
       </div>
     </div>
   );
 }
 
-function PrivacySettingsSection({
-  meta,
-  settings,
-  updateSetting,
-}: {
-  meta: SettingsSectionMeta;
-  settings: SettingsState;
-  updateSetting: UpdateSetting;
-}) {
+function PrivacySettingsSection(props: SettingsSectionProps) {
+  const t = useTranslations("Settings");
+
   return (
     <div className="space-y-8">
-      <SectionHeader title={meta.label} description={meta.description} />
+      <SectionHeader
+        title={t("nav.privacy.label")}
+        description={t("nav.privacy.description")}
+      />
       <div className="divide-y divide-[var(--surface-panel-border)]">
         <ToggleSettingRow
+          {...props}
           messageKey="privacy.trackerCleaner"
           setting="trackerCleaner"
-          settings={settings}
-          updateSetting={updateSetting}
         />
         <ToggleSettingRow
+          {...props}
           messageKey="privacy.storeDefaults"
           setting="storeDefaultsLocally"
-          settings={settings}
-          updateSetting={updateSetting}
         />
       </div>
     </div>
@@ -687,7 +593,6 @@ function PrivacySettingsSection({
 function EnginesSettingsSection({
   activeEngineGroup,
   engineFilter,
-  engineGroupMeta,
   engines,
   onActiveGroupChange,
   onFilterChange,
@@ -695,7 +600,6 @@ function EnginesSettingsSection({
 }: {
   activeEngineGroup: EngineGroupKey;
   engineFilter: string;
-  engineGroupMeta: EngineGroupMeta;
   engines: EngineState;
   onActiveGroupChange: (group: EngineGroupKey) => void;
   onFilterChange: (filter: string) => void;
@@ -720,67 +624,59 @@ function EnginesSettingsSection({
         />
       </div>
 
-      <div
-        role="tablist"
-        aria-label={t("engines.categoriesAria")}
-        className="grid grid-cols-2 gap-x-3 border-b border-[var(--surface-panel-border)] sm:flex sm:gap-0 sm:overflow-x-auto"
+      <Tabs.Root
+        value={activeEngineGroup}
+        onValueChange={(group) => onActiveGroupChange(group as EngineGroupKey)}
+        className="space-y-6"
       >
-        {engineGroupKeys.map((key, index) => {
-          const meta = engineGroupMeta[key];
-          const Icon = meta.icon;
-          const isActive = activeEngineGroup === key;
-          const availableEngines = engineCatalog[key];
-          const selectedEngineCount = availableEngines.filter((engine) =>
-            engines[key].has(engine),
-          ).length;
+        <Tabs.List
+          aria-label={t("engines.categoriesAria")}
+          className="grid grid-cols-2 gap-x-3 border-b border-[var(--surface-panel-border)] sm:flex sm:gap-0 sm:overflow-x-auto"
+        >
+          {engineGroupKeys.map((key, index) => {
+            const Icon = engineGroupIcons[key];
 
-          return (
-            <div key={key} className="flex shrink-0 items-center">
-              {index > 0 ? (
-                <span className="mx-5 hidden h-5 w-px bg-[var(--surface-panel-border)] sm:block" />
-              ) : null}
-              <button
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => onActiveGroupChange(key)}
-                className={cn(
-                  "inline-flex h-11 min-w-0 cursor-pointer items-center gap-1.5 border-b-2 px-0 text-[13px] sm:shrink-0 sm:gap-2 sm:text-[14px] font-medium transition-colors",
-                  isActive
-                    ? "border-foreground text-[var(--text-strong)]"
-                    : "border-transparent text-[var(--text-soft)] hover:text-[var(--text-strong)]",
-                )}
-              >
-                <Icon className="size-4 max-[355px]:hidden" aria-hidden />
-                <span>{meta.title}</span>
-                <span className="text-[12px] text-[var(--text-soft)]">
-                  {selectedEngineCount}/{availableEngines.length}
-                </span>
-              </button>
-            </div>
-          );
-        })}
-      </div>
+            return (
+              <div key={key} className="flex shrink-0 items-center">
+                {index > 0 ? (
+                  <span className="mx-5 hidden h-5 w-px bg-[var(--surface-panel-border)] sm:block" />
+                ) : null}
+                <Tabs.Trigger
+                  value={key}
+                  className={cn(
+                    "inline-flex h-11 min-w-0 cursor-pointer items-center gap-1.5 border-b-2 px-0 text-[13px] sm:shrink-0 sm:gap-2 sm:text-[14px] font-medium transition-colors",
+                    key === activeEngineGroup
+                      ? "border-foreground text-[var(--text-strong)]"
+                      : "border-transparent text-[var(--text-soft)] hover:text-[var(--text-strong)]",
+                  )}
+                >
+                  <Icon className="size-4 max-[355px]:hidden" aria-hidden />
+                  <span>{t(`engineGroups.${key}`)}</span>
+                  <span className="text-[12px] text-[var(--text-soft)]">
+                    {engines[key].size}/{engineCatalog[key].length}
+                  </span>
+                </Tabs.Trigger>
+              </div>
+            );
+          })}
+        </Tabs.List>
 
-      <div role="tabpanel">
-        <EngineRows
-          groupKey={activeEngineGroup}
-          filter={engineFilter}
-          selected={engines[activeEngineGroup]}
-          onToggle={(engine) => onToggle(activeEngineGroup, engine)}
-        />
-      </div>
+        {engineGroupKeys.map((key) => (
+          <Tabs.Content key={key} value={key}>
+            <EngineRows
+              groupKey={key}
+              filter={engineFilter}
+              selected={engines[key]}
+              onToggle={(engine) => onToggle(key, engine)}
+            />
+          </Tabs.Content>
+        ))}
+      </Tabs.Root>
     </div>
   );
 }
 
-function SpecialSettingsSection({
-  settings,
-  updateSetting,
-}: {
-  settings: SettingsState;
-  updateSetting: UpdateSetting;
-}) {
+function SpecialSettingsSection(props: SettingsSectionProps) {
   const t = useTranslations("Settings");
 
   return (
@@ -807,40 +703,34 @@ function SpecialSettingsSection({
           </p>
         </SettingRow>
         <ToggleSettingRow
+          {...props}
           messageKey="special.hashLookup"
           setting="hashSearch"
-          settings={settings}
-          updateSetting={updateSetting}
         />
         <ToggleSettingRow
+          {...props}
           messageKey="special.torCheck"
           setting="torCheck"
-          settings={settings}
-          updateSetting={updateSetting}
         />
         <ToggleSettingRow
+          {...props}
           messageKey="special.calculator"
           setting="calculator"
-          settings={settings}
-          updateSetting={updateSetting}
         />
         <ToggleSettingRow
+          {...props}
           messageKey="special.unitConverter"
           setting="unitConverter"
-          settings={settings}
-          updateSetting={updateSetting}
         />
         <ToggleSettingRow
+          {...props}
           messageKey="special.selfInfo"
           setting="selfInfo"
-          settings={settings}
-          updateSetting={updateSetting}
         />
         <ToggleSettingRow
+          {...props}
           messageKey="special.timeZone"
           setting="timeZone"
-          settings={settings}
-          updateSetting={updateSetting}
         />
       </div>
     </div>
@@ -849,29 +739,22 @@ function SpecialSettingsSection({
 
 type SettingsPagePreviewProps = {
   initialEngineGroup?: EngineGroupKey;
-  initialEngines: EngineState;
-  initialSettings: SettingsState;
+  initialPreferences: PersistedPreferences;
 };
 
 export function SettingsPagePreview({
   initialEngineGroup,
-  initialEngines,
-  initialSettings,
+  initialPreferences,
 }: SettingsPagePreviewProps) {
   const t = useTranslations("Settings");
-  const router = useRouter();
-  const { setTheme, theme: activeAppearanceMode } = useThemeTransition();
   const saveHandlerRef = useRef<() => void>(() => undefined);
   const discardHandlerRef = useRef<() => void>(() => undefined);
-  const [settings, setSettings] = useState<SettingsState>(initialSettings);
-  const [savedSettings, setSavedSettings] =
-    useState<SettingsState>(initialSettings);
-  const [engines, setEngines] = useState<EngineState>(() =>
-    cloneEngineState(initialEngines),
-  );
-  const [savedEngines, setSavedEngines] = useState<EngineState>(() =>
-    cloneEngineState(initialEngines),
-  );
+  const toastIdRef = useRef<number | string>(undefined);
+  const [{ saved, edited }, setPreferences] = useState({
+    saved: initialPreferences,
+    edited: initialPreferences,
+  });
+  const [saveFailed, setSaveFailed] = useState(false);
   const [activeSection, setActiveSection] = useState<SectionId>(
     initialEngineGroup ? "engines" : "general",
   );
@@ -879,173 +762,106 @@ export function SettingsPagePreview({
   const [activeEngineGroup, setActiveEngineGroup] = useState<EngineGroupKey>(
     initialEngineGroup ?? "general",
   );
-  const navSections = navSectionDefinitions.map((section) => ({
-    ...section,
-    label: t(`nav.${section.id}.label`),
-    description: t(`nav.${section.id}.description`),
-  }));
-  const engineGroupMeta = Object.fromEntries(
-    engineGroupKeys.map((key) => [
-      key,
-      {
-        title: t(`engineGroups.${key}.title`),
-        description: t(`engineGroups.${key}.description`),
-        icon: engineGroupIcons[key],
-      },
-    ]),
-  ) as Record<
-    EngineGroupKey,
-    {
-      title: string;
-      description: string;
-      icon: React.ComponentType<{ className?: string }>;
-    }
-  >;
+  const { engines, settings } = edited;
+  const isDirty = !samePreferences(saved, edited);
 
   useEffect(() => {
-    // Reading rewrites outdated cookie versions in place.
-    readPersistedPreferencesFromBrowser();
+    // The header and other tabs change preferences too. Unsaved edits stay on
+    // top of whatever is stored now.
+    function followStoredPreferences() {
+      const stored = readPersistedPreferencesFromBrowser();
 
-    const uiLanguage = readUiLanguagePreference();
-
-    if (uiLanguage === "en" || uiLanguage === "de") {
-      setSettings((current) =>
-        current.uiLanguage === uiLanguage
+      setPreferences((current) =>
+        samePreferences(current.saved, stored)
           ? current
-          : { ...current, uiLanguage },
-      );
-      setSavedSettings((current) =>
-        current.uiLanguage === uiLanguage
-          ? current
-          : { ...current, uiLanguage },
+          : {
+              saved: stored,
+              edited: rebasePreferences(current.saved, current.edited, stored),
+            },
       );
     }
+
+    followStoredPreferences();
+
+    return subscribeToPreferences(followStoredPreferences);
   }, []);
 
-  useEffect(() => {
-    if (!activeAppearanceMode || !isAppearanceMode(activeAppearanceMode)) {
-      return;
-    }
-
-    setSettings((current) =>
-      current.theme === activeAppearanceMode
-        ? current
-        : { ...current, theme: activeAppearanceMode },
-    );
-    setSavedSettings((current) =>
-      current.theme === activeAppearanceMode
-        ? current
-        : { ...current, theme: activeAppearanceMode },
-    );
-  }, [activeAppearanceMode]);
-
-  const isDirty = useMemo(() => {
-    const settingsChanged = (
-      Object.keys(defaultSettingsState) as Array<keyof SettingsState>
-    ).some((key) => settings[key] !== savedSettings[key]);
-    const enginesChanged = engineGroupKeys.some((key) => {
-      const next = engines[key];
-      const base = savedEngines[key];
-      if (next.size !== base.size) return true;
-      for (const value of next) {
-        if (!base.has(value)) return true;
-      }
-      return false;
-    });
-    return settingsChanged || enginesChanged;
-  }, [engines, savedEngines, savedSettings, settings]);
-
-  function updateSetting<K extends keyof SettingsState>(
-    key: K,
-    value: SettingsState[K],
-  ) {
-    setSettings((current) => ({ ...current, [key]: value }));
-  }
+  const updateSetting: UpdateSetting = (key, value) => {
+    setPreferences((current) => ({
+      ...current,
+      edited: {
+        ...current.edited,
+        settings: { ...current.edited.settings, [key]: value },
+      },
+    }));
+  };
 
   function toggleEngine(group: EngineGroupKey, engine: string) {
-    setEngines((current) => {
-      const next = new Set(current[group]);
-      if (next.has(engine)) {
-        next.delete(engine);
-      } else {
+    setPreferences((current) => {
+      const next = new Set(current.edited.engines[group]);
+
+      if (!next.delete(engine)) {
         next.add(engine);
       }
-      return { ...current, [group]: next };
+
+      return {
+        ...current,
+        edited: {
+          ...current.edited,
+          engines: { ...current.edited.engines, [group]: next },
+        },
+      };
     });
   }
 
   function discardChanges() {
-    setSettings(savedSettings);
-    setEngines(cloneEngineState(savedEngines));
+    setPreferences({ saved, edited: saved });
+    setSaveFailed(false);
   }
 
-  function handleSave() {
-    const nextSettings = { ...settings };
-    const nextEngines = cloneEngineState(engines);
-    const languageChanged =
-      nextSettings.uiLanguage !== savedSettings.uiLanguage;
-
-    persistCookie(
-      {
-        settings: nextSettings,
-        engines: nextEngines,
-      },
-      {
-        persistent: nextSettings.storeDefaultsLocally,
-      },
+  function saveChanges() {
+    // Another tab may have saved without this one hearing about it.
+    const next = rebasePreferences(
+      saved,
+      edited,
+      readPersistedPreferencesFromBrowser(),
     );
+    const stored = storePreferences(next);
 
-    persistSettingsStorageMode(nextSettings.storeDefaultsLocally);
+    setSaveFailed(!stored);
 
-    persistUiLanguagePreference(
-      nextSettings.uiLanguage,
-      nextSettings.storeDefaultsLocally,
-    );
-    document.documentElement.lang = nextSettings.uiLanguage;
-    applyColorTheme(nextSettings.colorTheme);
-    broadcastSettingsSync();
-
-    void setTheme(nextSettings.theme);
-
-    setSavedSettings(nextSettings);
-    setSavedEngines(nextEngines);
-
-    if (languageChanged) {
-      router.refresh();
+    if (stored) {
+      setPreferences({ saved: next, edited: next });
     }
   }
 
   useEffect(() => {
-    saveHandlerRef.current = handleSave;
+    saveHandlerRef.current = saveChanges;
     discardHandlerRef.current = discardChanges;
   });
 
   useEffect(() => {
     if (!isDirty) {
-      toast.dismiss(settingsToastId);
       return;
     }
 
-    toast.custom(
-      (toastId) => (
-        <div className="flex w-full items-center justify-between gap-4 rounded-full border border-foreground/10 bg-[color-mix(in_oklab,var(--surface-panel)_74%,transparent)] px-5 py-3 text-foreground shadow-[0_18px_60px_rgb(0_0_0_/_0.18)] backdrop-blur-2xl">
+    toastIdRef.current = toast.custom(
+      () => (
+        <div className="flex w-full flex-col items-center gap-3 rounded-3xl border border-foreground/10 bg-[color-mix(in_oklab,var(--surface-panel)_74%,transparent)] px-5 py-3 text-foreground shadow-[0_18px_60px_rgb(0_0_0_/_0.18)] backdrop-blur-2xl sm:flex-row sm:justify-between sm:gap-4 sm:rounded-full">
           <div className="flex items-center gap-2.5">
-            <span className="relative flex size-2">
+            <span className="relative flex size-2 shrink-0">
               <span className="absolute inline-flex size-full animate-ping rounded-full bg-foreground/25 opacity-75" />
               <span className="relative inline-flex size-2 rounded-full bg-foreground/70" />
             </span>
             <p className="text-[13.5px] font-medium text-[var(--text-strong)]">
-              {t("unsavedChanges")}
+              {t(saveFailed ? "saveFailed" : "unsavedChanges")}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => {
-                toast.dismiss(toastId);
-                discardHandlerRef.current();
-              }}
+              onClick={() => discardHandlerRef.current()}
               className="cursor-pointer rounded-full px-4 text-[var(--text-soft)] hover:bg-foreground/[0.06] hover:text-[var(--text-strong)]"
             >
               {t("discard")}
@@ -1053,9 +869,7 @@ export function SettingsPagePreview({
             <Button
               variant="inverse"
               size="sm"
-              onClick={() => {
-                saveHandlerRef.current();
-              }}
+              onClick={() => saveHandlerRef.current()}
               className="cursor-pointer rounded-full px-5"
             >
               {t("saveChanges")}
@@ -1064,52 +878,53 @@ export function SettingsPagePreview({
         </div>
       ),
       {
-        id: settingsToastId,
+        id: toastIdRef.current,
         duration: Infinity,
+        // It holds the only save button, so it must not be swiped away.
+        dismissible: false,
         position: "bottom-center",
         style: { width: settingsToastWidth },
         unstyled: true,
       },
     );
-  }, [isDirty, t]);
+  }, [isDirty, saveFailed, t]);
 
   useEffect(() => {
-    return () => {
-      toast.dismiss(settingsToastId);
-    };
-  }, []);
+    if (!isDirty) {
+      return;
+    }
 
-  const activeMeta = navSections.find(
-    (section) => section.id === activeSection,
-  );
+    return () => {
+      toast.dismiss(toastIdRef.current);
+      // The next bar needs its own id. One that reuses the id of a bar that
+      // is still closing disappears with it.
+      toastIdRef.current = undefined;
+    };
+  }, [isDirty]);
 
   return (
     <section className="relative mx-auto flex w-full max-w-[1360px] flex-1 flex-col px-6 pt-10 pb-32 sm:px-8 lg:px-10">
       <div className="grid grid-cols-1 gap-10 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-0">
         <SettingsSidebar
           activeSection={activeSection}
-          navSections={navSections}
           onSelect={setActiveSection}
         />
 
         <div className="min-w-0 lg:pl-10 xl:pl-14">
-          {activeSection === "general" && activeMeta ? (
+          {activeSection === "general" ? (
             <GeneralSettingsSection
-              meta={activeMeta}
               settings={settings}
               updateSetting={updateSetting}
             />
           ) : null}
-          {activeSection === "interface" && activeMeta ? (
+          {activeSection === "interface" ? (
             <InterfaceSettingsSection
-              meta={activeMeta}
               settings={settings}
               updateSetting={updateSetting}
             />
           ) : null}
-          {activeSection === "privacy" && activeMeta ? (
+          {activeSection === "privacy" ? (
             <PrivacySettingsSection
-              meta={activeMeta}
               settings={settings}
               updateSetting={updateSetting}
             />
@@ -1118,7 +933,6 @@ export function SettingsPagePreview({
             <EnginesSettingsSection
               activeEngineGroup={activeEngineGroup}
               engineFilter={engineFilter}
-              engineGroupMeta={engineGroupMeta}
               engines={engines}
               onActiveGroupChange={setActiveEngineGroup}
               onFilterChange={setEngineFilter}

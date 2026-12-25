@@ -27,6 +27,8 @@ const {
   getAutocompleteScope,
   parsePreferencesCookie,
   preferencesCookieNeedsMigration,
+  rebasePreferences,
+  samePreferences,
   serializePreferencesCookie,
 } = await import("../src/features/settings/lib/preferences.ts");
 
@@ -250,4 +252,41 @@ test("a suggestion cache belongs to the selected provider and locale and disappe
     new Set(autocompleteProviders.map((id) => scope(id))).size,
     autocompleteProviders.length,
   );
+});
+
+test("saving a page that was open for a while keeps what changed elsewhere", () => {
+  const base = parsePreferencesCookie();
+  const edited = parsePreferencesCookie();
+  edited.settings.compactDensity = true;
+  edited.engines.general.delete("bing");
+  edited.engines.news.delete("brave");
+  const stored = parsePreferencesCookie();
+  stored.settings.uiLanguage = "de";
+  stored.settings.trackerCleaner = true;
+  stored.engines.general.delete("mojeek");
+  stored.engines.images.clear();
+
+  const saved = rebasePreferences(base, edited, stored);
+
+  assert.equal(saved.settings.compactDensity, true);
+  assert.equal(saved.settings.uiLanguage, "de");
+  assert.equal(saved.settings.trackerCleaner, true);
+  assert.deepEqual(
+    [...saved.engines.general],
+    ["duckduckgo", "brave", "startpage"],
+  );
+  assert.equal(saved.engines.news.has("brave"), false);
+  assert.equal(saved.engines.images.size, 0);
+  assert.equal(stored.engines.general.has("bing"), true);
+});
+
+test("preferences are compared by value, whatever order engines were enabled in", () => {
+  const left = parsePreferencesCookie();
+  const right = parsePreferencesCookie();
+  right.engines.videos.delete("duckduckgo");
+  assert.equal(samePreferences(left, right), false);
+  right.engines.videos.add("duckduckgo");
+  assert.equal(samePreferences(left, right), true);
+  right.settings.safeSearch = "2";
+  assert.equal(samePreferences(left, right), false);
 });

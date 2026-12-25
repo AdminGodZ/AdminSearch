@@ -24,7 +24,6 @@ test("continuation pagination never refetches previously consumed upstream pages
     fetchedPages.push(page);
 
     return {
-      totalAvailable: 80,
       results: createResults((page - 1) * 20 + 1, 20),
     };
   };
@@ -73,7 +72,6 @@ test("advancing directly to a later UI page remains linear", async () => {
     fetchedPages.push(page);
 
     return {
-      totalAvailable: 120,
       results: createResults((page - 1) * 10 + 1, 10),
     };
   };
@@ -101,7 +99,6 @@ test("consuming a page does not mutate the cursor state used by retries", async 
   const initialState = createPaginationState();
   const snapshot = structuredClone(initialState);
   const fetchPage = async (page) => ({
-    totalAvailable: 40,
     results: createResults((page - 1) * 20 + 1, 20),
   });
 
@@ -223,7 +220,6 @@ for (const resultsPerPage of [20, 40]) {
       fetchedPages.push(page);
 
       return {
-        totalAvailable: resultsPerPage * 12,
         results: createResults((page - 1) * resultsPerPage + 1, resultsPerPage),
       };
     };

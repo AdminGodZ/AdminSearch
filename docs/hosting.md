@@ -15,15 +15,31 @@ for a reverse proxy on the same host. Set `PUBLIC_BIND_ADDRESS=0.0.0.0` only
 if other machines should reach the port. Terminate TLS at the public proxy
 or configure [Caddy](../docker/caddy/Caddyfile) for your domain.
 
-Trust forwarding headers only if your proxy replaces incoming values. Set
-`RATE_LIMIT_TRUSTED_PROXY_HOPS` to the number of trusted proxies. For direct
-connections, set `RATE_LIMIT_TRUST_PROXY_HEADERS=false`.
+Rate limits and the `ip` command use the client address from
+`X-Forwarded-For`. Caddy always adds the address that connected to it, so
+clients cannot fake theirs. Set `RATE_LIMIT_TRUSTED_PROXY_HOPS` to the number
+of proxies in front of the app:
+
+| Setup                             | Value         |
+| --------------------------------- | ------------- |
+| Clients connect to Caddy          | `1` (default) |
+| Another reverse proxy, then Caddy | `2`           |
+
+The outer proxy must connect from a private address and set or extend
+`X-Forwarded-For`, and clients must not be able to reach Caddy around it.
+With the value `1` behind another proxy, all visitors share one rate limit.
 
 ## Railway
 
 Deploy the [Dockerfile](../Dockerfile) from the repository root. Set
-`NEXT_PUBLIC_APP_URL` before the build and `RATE_LIMIT_REDIS_URL` to the private
-Redis connection URL. Only the app needs a public domain.
+`NEXT_PUBLIC_APP_URL` before the build, `RATE_LIMIT_REDIS_URL` to the private
+Redis connection URL and `RATE_LIMIT_TRUST_PROXY_HEADERS=true`. Without the
+last one, which only Compose turns on by default, all visitors share one rate
+limit. Only the app needs a public domain.
+
+Railway's edge and a CDN such as Cloudflare are proxies too. After deploying,
+search for `ip`: if the answer is not your own public address, raise
+`RATE_LIMIT_TRUSTED_PROXY_HOPS` by one and try again.
 
 Use `/api/health` for health checks. It lists the configured providers and
 tabs without querying them. Sleeping instances lose in-memory caches, so the

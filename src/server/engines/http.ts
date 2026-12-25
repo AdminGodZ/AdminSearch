@@ -18,10 +18,16 @@ import type {
 
 // Pinned to a current Chrome: the bare "chrome" alias is an old release
 // (124) that Brave already treats as suspicious.
-export const BROWSER_PROFILE = "chrome157";
-export const DEFAULT_ACCEPT_LANGUAGE = "en-US,en;q=0.9";
+const BROWSER_PROFILE = "chrome157";
+const DEFAULT_ACCEPT_LANGUAGE = "en-US,en;q=0.9";
 const DEFAULT_TIMEOUT_MS = 6_000;
 const MAX_BODY_BYTES = 4 * 1024 * 1024;
+// Browsers bound their jars too (RFC 6265: at least 50 cookies per domain,
+// 4096 bytes each). Without a limit, a site that keeps adding cookies makes
+// the header outgrow what its own servers accept, and the engine then stays
+// refused until the process restarts.
+const MAX_COOKIES = 50;
+const MAX_COOKIE_BYTES = 4096;
 
 type EngineClient = {
   impit: Impit;
@@ -64,9 +70,21 @@ function getClient(engine: EngineId) {
   return client;
 }
 
-/** Drops an engine's cookies and connections, for example after a block. */
-export function resetEngineClient(engine: EngineId) {
-  clients.delete(engine);
+/** Drops oversized cookies, then the oldest ones above the limit. */
+async function trimCookies({ store }: CookieJar) {
+  const isOversized = ({ key, value }: Cookie) =>
+    Buffer.byteLength(key) + Buffer.byteLength(value) > MAX_COOKIE_BYTES;
+  // In the order they were created.
+  const cookies = await store.getAllCookies();
+  const kept = cookies.filter((cookie) => !isOversized(cookie));
+  const dropped = [
+    ...cookies.filter(isOversized),
+    ...kept.slice(0, Math.max(0, kept.length - MAX_COOKIES)),
+  ];
+
+  for (const { domain, path, key } of dropped) {
+    await store.removeCookie(domain ?? "", path ?? "/", key);
+  }
 }
 
 /** A cookie as tough-cookie serializes it. Values are credentials: never log. */
@@ -210,6 +228,7 @@ export async function engineFetch(
       timeout: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
       redirect: "manual",
     });
+    await trimCookies(jar);
     const location = response.headers.get("location");
     const target =
       REDIRECT_STATUSES.has(response.status) && location

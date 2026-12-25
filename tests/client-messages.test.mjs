@@ -4,6 +4,8 @@ import { extname, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { createTranslator } from "next-intl";
+
 import {
   GLOBAL_CLIENT_MESSAGE_NAMESPACES,
   pickClientMessages,
@@ -146,4 +148,57 @@ test("each route mounts only its scoped provider", async () => {
   for (const source of routeSources) {
     assert.equal(source.match(/<ScopedIntlClientProvider\b/gu)?.length, 1);
   }
+});
+
+async function readMessages(locale) {
+  return JSON.parse(
+    await readFile(resolve(projectRoot, `messages/${locale}.json`), "utf8"),
+  );
+}
+
+function flattenMessages(messages, prefix = "") {
+  return Object.entries(messages).flatMap(([key, value]) =>
+    typeof value === "string"
+      ? [[prefix + key, value]]
+      : flattenMessages(value, `${prefix}${key}.`),
+  );
+}
+
+test("English and German have the same keys, placeholders and tags", async () => {
+  const [en, de] = (await Promise.all(["en", "de"].map(readMessages))).map(
+    (messages) => new Map(flattenMessages(messages)),
+  );
+  const names = (message) =>
+    [...new Set(message.match(/\{\w+(?=[,}])|<\/?\w+>/gu))].sort();
+
+  assert.deepEqual([...de.keys()], [...en.keys()]);
+  for (const [key, message] of en) {
+    assert.deepEqual(names(de.get(key)), names(message), key);
+  }
+});
+
+test("a single result is announced in the singular", async () => {
+  const status = async (locale, count) => {
+    const t = createTranslator({
+      locale,
+      messages: await readMessages(locale),
+      namespace: "Search",
+    });
+    const values = { count, type: t("resultTypes.images") };
+    return [
+      t("showing", values),
+      t("showingWithDuration", { ...values, duration: "0" }),
+    ];
+  };
+
+  assert.deepEqual(await status("en", 1), [
+    "Showing 1 result",
+    "Showing 1 result (0s)",
+  ]);
+  assert.deepEqual(await status("de", 1), [
+    "1 Ergebnis wird angezeigt",
+    "1 Ergebnis wird angezeigt (0s)",
+  ]);
+  assert.equal((await status("en", 1200))[0], "Showing 1,200 image results");
+  assert.equal((await status("de", 0))[0], "0 Bildergebnisse werden angezeigt");
 });

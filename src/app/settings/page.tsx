@@ -47,8 +47,7 @@ export default async function SettingsPage({
           <SettingsPagePreview
             key={initialEngineGroup ?? "settings"}
             initialEngineGroup={initialEngineGroup}
-            initialSettings={preferences.settings}
-            initialEngines={preferences.engines}
+            initialPreferences={preferences}
           />
         </ScopedIntlClientProvider>
 

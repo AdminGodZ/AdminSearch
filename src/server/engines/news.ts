@@ -10,6 +10,7 @@ import {
 } from "./brave.ts";
 import { browserLaneAvailable } from "./browser.ts";
 import { duckBrowserPage, duckduckgoEngine, regionFor } from "./duckduckgo.ts";
+import { webUrl } from "./fields.ts";
 import {
   elementAttr,
   elementText,
@@ -26,6 +27,7 @@ import {
   normalizeResultUrl,
   parseMojeekDate,
 } from "./mojeek.ts";
+import { quoteBangs } from "./query.ts";
 import {
   detectStartpageBlock,
   type StartpageSession,
@@ -42,20 +44,8 @@ import {
   type ParsedEnginePage,
 } from "./types.ts";
 
-function webUrl(value: unknown, origin?: string) {
-  if (typeof value !== "string" || !value.trim() || value.length > 4096) return;
-  const url = URL.parse(
-    value.startsWith("//") ? `https:${value}` : value,
-    origin,
-  );
-  if (
-    !url ||
-    !["http:", "https:"].includes(url.protocol) ||
-    url.username ||
-    url.password
-  )
-    return;
-  return url.href;
+function webHref(value: unknown, origin?: string) {
+  return webUrl(value, origin)?.href;
 }
 
 // News feeds often contain highlighted terms and encoded entities.
@@ -71,7 +61,12 @@ const AGE_SECONDS: Record<string, number> = {
   week: 604800,
 };
 
-function publicationDate(value: unknown) {
+/**
+ * Publication date as ISO 8601 from an epoch number, an ISO or RFC 2822
+ * date, an English date ("Dec 12, 2025", "Fri, 12 Dec 2025") or a short age.
+ * A time without a zone keeps only its calendar day.
+ */
+export function publicationDate(value: unknown): string | undefined {
   if (
     typeof value === "number" &&
     Number.isFinite(value) &&
@@ -81,7 +76,10 @@ function publicationDate(value: unknown) {
     return new Date(value < 1e10 ? value * 1000 : value).toISOString();
   }
   if (typeof value !== "string") return;
-  const label = normalizeText(value);
+  const label = normalizeText(value)?.replace(
+    /^(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*,? /iu,
+    "",
+  );
   if (!label) return;
   // The English news cards can give only an age. This is approximate.
   const age = /^(\d{1,5}) (second|minute|hour|day|week)s? ago$/u.exec(
@@ -91,7 +89,7 @@ function publicationDate(value: unknown) {
     return new Date(
       Date.now() - Number(age[1]) * AGE_SECONDS[age[2]] * 1000,
     ).toISOString();
-  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/u.test(label)) {
+  if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/u.test(label)) {
     // News sources omit the zone. Preserve the calendar date instead of
     // inventing an instant in the deployment region.
     return publicationDate(label.slice(0, 10));
@@ -103,6 +101,16 @@ function publicationDate(value: unknown) {
       new Date(label.slice(0, 10)).getUTCDate() === Number(label.slice(8, 10))
     )
       return date.toISOString();
+  }
+  const rfc =
+    /^(\d{1,2} [a-z]{3} \d{4}) \d{2}:\d{2}(?::\d{2})? (?:GMT|UTC|[+-]\d{4})$/iu.exec(
+      label,
+    );
+  if (rfc) {
+    const date = new Date(label);
+    return parseMojeekDate(rfc[1]) && Number.isFinite(date.getTime())
+      ? date.toISOString()
+      : undefined;
   }
   return parseBraveDate(label) ?? parseMojeekDate(label);
 }
@@ -151,7 +159,7 @@ export const duckduckgoNews: Engine<DuckNewsSession> = {
     const key = duckKey(query);
     if (ctx.session.tokens.has(key)) return;
     const params = new URLSearchParams({
-      q: query.query,
+      q: quoteBangs(query.query),
       iar: "news",
       ia: "news",
     });
@@ -181,7 +189,7 @@ export const duckduckgoNews: Engine<DuckNewsSession> = {
       throw new EngineParseError("duckduckgo", "Expired news query token");
     const p = duckSafety(query);
     const params = new URLSearchParams({
-      q: query.query,
+      q: quoteBangs(query.query),
       l: regionFor(query.language),
       o: "json",
       noamp: "1",
@@ -220,7 +228,7 @@ export const duckduckgoNews: Engine<DuckNewsSession> = {
       throw new EngineParseError("duckduckgo", "Missing news results");
     const stories: EngineResult[] = [];
     for (const item of feed.results) {
-      const url = webUrl(item?.url);
+      const url = webHref(item?.url);
       const title = feedText(item?.title);
       if (!url || !title) continue;
       stories.push({
@@ -228,7 +236,7 @@ export const duckduckgoNews: Engine<DuckNewsSession> = {
         title,
         snippet: feedText(item.excerpt),
         source: feedText(item.source),
-        thumbnailUrl: webUrl(item.image),
+        thumbnailUrl: webHref(item.image),
         publishedAt: publicationDate(item.date),
       });
     }
@@ -265,7 +273,7 @@ export const braveNews: Engine<BraveSession> = {
     const stories: EngineResult[] = [];
     for (const card of cards) {
       const link = queryOne(card, [".result-content > a[href]", "a.l1[href]"]);
-      const url = webUrl(
+      const url = webHref(
         classifyBraveHref(elementAttr(link, "href"), ctx.selectors).url,
       );
       const title = elementText(queryOne(card, ".title"));
@@ -280,7 +288,7 @@ export const braveNews: Engine<BraveSession> = {
           ),
         ),
         snippet: elementText(queryOne(card, ".description")),
-        thumbnailUrl: webUrl(
+        thumbnailUrl: webHref(
           elementAttr(queryOne(card, ".thumbnail img"), "src"),
         ),
         publishedAt: publicationDate(
@@ -314,11 +322,11 @@ const STARTPAGE_NEWS_SECTIONS = [
  * article itself is in `redirectURL`.
  */
 function articleUrl(value: unknown) {
-  const url = webUrl(value);
+  const url = webHref(value);
   if (!url) return;
   const parsed = new URL(url);
   return parsed.hostname === "api.airfind.com"
-    ? webUrl(parsed.searchParams.get("redirectURL"))
+    ? webHref(parsed.searchParams.get("redirectURL"))
     : url;
 }
 
@@ -344,17 +352,16 @@ export const startpageNews: Engine<StartpageSession> = {
     let count = 0;
     for (const section of sections) {
       if (!STARTPAGE_NEWS_SECTIONS.includes(section?.display_type)) continue;
-      if (!Array.isArray(section.results))
-        throw new EngineParseError("startpage", "Invalid news section");
+      if (!Array.isArray(section.results)) continue;
       hasNewsSection = true;
       for (const item of section.results) {
+        if (item?.isSponsored) continue;
         count++;
         const url = articleUrl(item?.clickUrl);
         const title = feedText(item?.title);
         if (
           !url ||
           !title ||
-          item.isSponsored ||
           /(^|\.)startpage\.com$/u.test(new URL(url).hostname)
         )
           continue;
@@ -363,7 +370,7 @@ export const startpageNews: Engine<StartpageSession> = {
           title,
           snippet: feedText(item.description),
           source: feedText(item.source),
-          thumbnailUrl: webUrl(item.thumbnailUrl, "https://www.startpage.com"),
+          thumbnailUrl: webHref(item.thumbnailUrl, "https://www.startpage.com"),
           publishedAt:
             publicationDate(item.date) ??
             publicationDate(item.publishTime) ??
@@ -403,7 +410,7 @@ export const mojeekNews: Engine<MojeekSession> = {
     const stories: EngineResult[] = [];
     for (const card of cards) {
       const link = queryOne(card, "h2 a[href], h3 a[href]");
-      const url = webUrl(normalizeResultUrl(elementAttr(link, "href")));
+      const url = webHref(normalizeResultUrl(elementAttr(link, "href")));
       const title = elementText(link);
       if (!url || !title) continue;
       const date = queryOne(card, ["time", ".mdate", ".date"]);
@@ -415,7 +422,7 @@ export const mojeekNews: Engine<MojeekSession> = {
         source: elementText(queryOne(card, [".source", ".src", "p.i"]))
           ?.replace(/^Source:\s*/iu, "")
           .split(" • ")[0],
-        thumbnailUrl: webUrl(
+        thumbnailUrl: webHref(
           elementAttr(img, "data-src") ?? elementAttr(img, "src"),
           "https://www.mojeek.com",
         ),

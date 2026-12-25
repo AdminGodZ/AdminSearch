@@ -63,11 +63,7 @@ export function ResultSource({
   return (
     <div className="flex items-start gap-3">
       {showFavicon ? (
-        <SiteFavicon
-          key={meta.faviconUrl}
-          hostname={meta.host}
-          src={meta.faviconUrl}
-        />
+        <SiteFavicon key={meta.faviconUrl} src={meta.faviconUrl} />
       ) : null}
 
       <div className="min-w-0 space-y-0.5">

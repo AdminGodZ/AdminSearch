@@ -2,7 +2,11 @@ import { createHash, randomBytes, randomInt, randomUUID } from "node:crypto";
 import { isIP } from "node:net";
 import type { SettingsState } from "@/features/settings/lib/preferences";
 import { readLimitedBody } from "../../../server/response-body.ts";
-import { looksLikeCalculatorExpression } from "../lib/calculator-query.ts";
+import {
+  formatCalculatedNumber,
+  isNumberLookup,
+  looksLikeCalculatorExpression,
+} from "../lib/calculator-query.ts";
 import { HASH_COMMAND } from "../lib/private-queries.ts";
 
 type AnswerContext = {
@@ -21,24 +25,72 @@ const stats = {
   range: (v: number[]) => Math.max(...v) - Math.min(...v),
 };
 
-function statistics(query: string) {
+// In German a comma starts the decimals and dots only group digits: "1.000" is
+// a thousand. The dot of "1.5" cannot group, so it still starts the decimals.
+const GERMAN_GROUPS = /(?<![\d.,])[1-9]\d{0,2}(?:\.\d{3})+(?![\d.])/gu;
+
+function dropGermanGroups(query: string) {
+  return query.replace(GERMAN_GROUPS, (number) =>
+    isIP(number) ? number : number.replaceAll(".", ""),
+  );
+}
+
+/** Rewrites German notation, "pow(1,5; 2)", to the calculator's own. */
+function readGermanNumbers(query: string) {
+  return dropGermanGroups(query)
+    .replace(/(?<=\d),(?=\d)/gu, ".")
+    .replaceAll(";", ",");
+}
+
+function writeGermanNumbers(answer: string) {
+  return answer.replaceAll(", ", "; ").replace(/(?<=\d)\.(?=\d)/gu, ",");
+}
+
+/**
+ * Commas separate the numbers when nothing else does. Next to spaces they can
+ * also be decimal or thousands marks: only German decimals are clear then.
+ */
+function parseNumberList(list: string, de: boolean) {
+  const tokens = list
+    .split(/\s*,\s+|\s+,?/u)
+    .map((token) => token.replace(/^,+|,+$/gu, ""))
+    .filter(Boolean);
+  let numbers = tokens;
+
+  if (tokens.some((token) => token.includes(","))) {
+    if (de && tokens.every((token) => /^[-+]?\d+(?:,\d+)?$/u.test(token)))
+      numbers = tokens.map((token) => token.replace(",", "."));
+    else if (tokens.length === 1 && !(de && list.includes(".")))
+      numbers = tokens[0].split(/,+/u);
+    else return [];
+  }
+
+  // The "000" in "1,000,000" shows that the commas group digits.
+  return numbers.some((number) => /^[-+]?0\d/u.test(number))
+    ? []
+    : numbers.map(Number);
+}
+
+function statistics(query: string, de: boolean) {
   const match =
-    /^(min|max|sum|product|avg|average|range)\s+([-+.\d,\s]+)$/iu.exec(query);
+    /^(min|max|sum|product|avg|average|range)\s+([-+.\d,\s]+)$/i.exec(query);
   if (!match) return;
   const name = match[1].toLowerCase();
-  const values = match[2]
-    .split(/[,\s]+/u)
-    .filter(Boolean)
-    .map(Number);
+  const values = parseNumberList(
+    de ? dropGermanGroups(match[2]) : match[2],
+    de,
+  );
   if (values.length < 2 || !values.every(Number.isFinite)) return;
   const key = name === "average" ? "avg" : name;
-  const result = stats[key as keyof typeof stats](values);
-  return Number.isFinite(result) ? `${name} = ${result}` : undefined;
+  const result = formatCalculatedNumber(
+    stats[key as keyof typeof stats](values),
+  );
+  return result && `${name} = ${result}`;
 }
 
 function randomAnswer(query: string) {
   const match =
-    /^random\s+(uuid|color|hash|string|number)(?:\s+(\d{1,9})(?:\s+(\d{1,9}))?)?$/iu.exec(
+    /^random\s+(uuid|color|hash|string|number)(?:\s+(\d{1,9})(?:\s+(\d{1,9}))?)?$/i.exec(
       query,
     );
   if (!match) return;
@@ -97,15 +149,56 @@ async function torStatus(address: string | undefined, de: boolean) {
   }
 }
 
+// Current names of zones that Intl still lists under their former ones.
+const RENAMED_ZONES = [
+  "Africa/Asmara",
+  "America/Nuuk",
+  "Asia/Ho_Chi_Minh",
+  "Asia/Kathmandu",
+  "Asia/Kolkata",
+  "Asia/Yangon",
+  "Atlantic/Faroe",
+  "Europe/Kyiv",
+  "Pacific/Chuuk",
+  "Pacific/Kanton",
+  "Pacific/Pohnpei",
+];
+
+// Zone cities that usually mean another place or no place at all: San Juan is
+// in Puerto Rico, Norfolk and Petersburg in Virginia. They need the full name.
+const AMBIGUOUS_CITIES = new Set([
+  "casey",
+  "center",
+  "christmas",
+  "cordoba",
+  "davis",
+  "easter",
+  "knox",
+  "la_rioja",
+  "marengo",
+  "midway",
+  "monticello",
+  "norfolk",
+  "palmer",
+  "petersburg",
+  "san_juan",
+  "vincennes",
+  "wake",
+]);
+
 let zoneNames: string[] | undefined;
 function timeInZone(query: string, locale: string, now: Date) {
-  const city =
-    /^(?:time(?: in)?|uhrzeit(?: in)?)\s+([\p{L} _/-]{2,70})$/iu.exec(
-      query,
-    )?.[1];
+  const city = /^(?:time(?: in)?|uhrzeit(?: in)?)\s+([\p{L} _/-]{2,70})$/iu
+    // Zone names are plain ASCII: "Zürich" is Europe/Zurich.
+    .exec(query.normalize("NFD").replace(/\p{M}/gu, ""))?.[1];
   if (!city) return;
   const name = city.toLowerCase().replaceAll(" ", "_");
-  zoneNames ??= ["UTC", ...Intl.supportedValuesOf("timeZone")];
+  if (AMBIGUOUS_CITIES.has(name)) return;
+  zoneNames ??= [
+    "UTC",
+    ...RENAMED_ZONES,
+    ...Intl.supportedValuesOf("timeZone"),
+  ];
   const zone = zoneNames.find(
     (z) => z.toLowerCase() === name || z.toLowerCase().endsWith(`/${name}`),
   );
@@ -163,32 +256,40 @@ export async function instantAnswer(
       return de
         ? "Hash-Berechnung ist deaktiviert."
         : "Hash calculation is disabled.";
-    return createHash(hash[1].toLowerCase().replace("-", ""))
-      .update(hash[2])
-      .digest("hex");
+    // The pattern also accepts "ſha256"; NFKC turns that into "sha256".
+    const algorithm = hash[1].normalize("NFKC").toLowerCase().replace("-", "");
+    return createHash(algorithm).update(hash[2]).digest("hex");
   }
   const simple =
-    statistics(query) ??
     randomAnswer(query) ??
     (settings.timeZone
       ? timeInZone(query, settings.uiLanguage, now ?? new Date())
       : undefined);
   if (simple) return simple;
+  const calculated = await calculatedAnswer(query, settings, de);
+  return calculated && de ? writeGermanNumbers(calculated) : calculated;
+}
+
+async function calculatedAnswer(
+  query: string,
+  settings: SettingsState,
+  de: boolean,
+) {
+  const statistic = statistics(query, de);
+  if (statistic) return statistic;
+  const input = de ? readGermanNumbers(query) : query;
   if (settings.unitConverter) {
-    const conversion = await convertUnits(query);
+    const conversion = await convertUnits(input);
     if (conversion) return conversion;
   }
   // Plain numbers and single words such as "pi" remain searchable.
   if (
     settings.calculator &&
     /[+*/^%!()-]/u.test(query) &&
-    // Avoid interpreting ISO dates, phone numbers, ISBNs and ranges as
-    // exclusive calculator commands. Spaced subtraction is unambiguous.
-    !/^\+?\d+(?:-\d+){2,}$/u.test(query) &&
-    !/^\d{4}-\d{1,4}$/u.test(query) &&
-    looksLikeCalculatorExpression(query)
+    !isNumberLookup(query) &&
+    looksLikeCalculatorExpression(input)
   ) {
     const { calculateAnswer } = await import("../lib/calculator.ts");
-    return calculateAnswer(query);
+    return calculateAnswer(input);
   }
 }

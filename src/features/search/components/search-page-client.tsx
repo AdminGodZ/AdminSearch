@@ -1,4 +1,3 @@
-// biome-ignore-all lint/performance/noImgElement: Suggestion thumbnails reuse unbounded third-party search-result URLs.
 "use client";
 
 import {
@@ -21,15 +20,17 @@ import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Filters } from "@/features/search/components/filters";
 import { ImagePreviewRoot } from "@/features/search/components/image-grid";
-import { instantAnswerCardClassName } from "@/features/search/components/instant-answer-card-style";
+import { ResultImage } from "@/features/search/components/result-image";
 import { ResultList } from "@/features/search/components/result-list";
 import { SearchForm } from "@/features/search/components/search-form";
 import { SearchTabs } from "@/features/search/components/search-tabs";
+import { useSearchNavigation } from "@/features/search/components/use-search-navigation";
 import { useSearchResults } from "@/features/search/components/use-search-results";
 import { formatEngineName } from "@/features/search/lib/result-engines";
 import {
   buildHref,
   getSearchPageState,
+  mergeSearchParams,
   type SearchPageState,
 } from "@/features/search/lib/url-state";
 import type { InitialSearchResult, SearchTab } from "@/features/search/types";
@@ -107,17 +108,20 @@ function LoadingResults({
   );
 }
 
+type SuggestionNavigation = Pick<
+  ReturnType<typeof useSearchNavigation>,
+  "target" | "startSearch"
+>;
+
 function ImageSuggestionStrip({
   suggestions,
   thumbnails,
-  pathname,
-  searchParams,
+  target,
+  startSearch,
 }: {
   suggestions: string[];
   thumbnails: Array<string | undefined>;
-  pathname: string;
-  searchParams: ReturnType<typeof useSearchParams>;
-}) {
+} & SuggestionNavigation) {
   const t = useTranslations("Search");
   const scrollRef = useRef<HTMLDivElement>(null);
   const [showScrollLeftButton, setShowScrollLeftButton] = useState(false);
@@ -167,29 +171,29 @@ function ImageSuggestionStrip({
       >
         <div className="flex min-w-max gap-2.5 pr-12">
           {suggestions.slice(0, 16).map((suggestion, index) => {
-            const thumbnailUrl = thumbnails[index];
+            const params = mergeSearchParams(target, {
+              q: suggestion,
+              page: null,
+            });
 
             return (
               <Link
                 key={suggestion}
-                href={buildHref(pathname, searchParams, {
-                  q: suggestion,
-                  page: null,
-                })}
+                href={`/search?${params}`}
                 prefetch={false}
+                onNavigate={(event) => {
+                  event.preventDefault();
+                  startSearch(params);
+                }}
                 className="group flex h-9 min-w-0 max-w-[220px] items-center gap-2 rounded-full border border-[var(--surface-chip-border)] bg-[var(--surface-panel)] pr-3.5 pl-1 text-left transition-colors hover:bg-accent"
               >
                 <div className="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[var(--control-bg)]">
-                  {thumbnailUrl ? (
-                    // react-doctor-disable-next-line nextjs-no-img-element
-                    <img
-                      src={thumbnailUrl}
-                      alt=""
-                      loading="lazy"
-                      referrerPolicy="no-referrer"
-                      className="h-full w-full object-cover"
-                    />
-                  ) : null}
+                  <ResultImage
+                    alt=""
+                    className="h-full w-full object-cover"
+                    fallback={null}
+                    sources={[thumbnails[index]]}
+                  />
                 </div>
                 <span className="truncate text-[13px] font-medium text-[var(--text-strong)] transition-colors group-hover:text-foreground">
                   {suggestion}
@@ -239,7 +243,7 @@ function SearchAnswers({ answers }: { answers: string[] }) {
   }
 
   return (
-    <Card className={instantAnswerCardClassName}>
+    <Card className="gap-0 rounded-2xl border-transparent bg-[var(--surface-panel)] py-0 ring-0 shadow-none">
       <CardContent className="space-y-1.5 px-5 py-3">
         {answers.map((answer) => (
           <p
@@ -261,7 +265,14 @@ function SearchPageHeader({
   currentLanguage,
   currentTimeRange,
   currentSafeSearch,
-}: SearchPageState & { autocompleteScope: string | null }) {
+  startSearch,
+  changeSearch,
+}: SearchPageState & {
+  autocompleteScope: string | null;
+} & Pick<
+    ReturnType<typeof useSearchNavigation>,
+    "startSearch" | "changeSearch"
+  >) {
   const t = useTranslations("Search");
 
   return (
@@ -285,6 +296,7 @@ function SearchPageHeader({
               safeSearch={currentSafeSearch}
               size="compact"
               placeholder={t("searchPlaceholder")}
+              onSearch={startSearch}
             />
           </div>
         </div>
@@ -299,11 +311,15 @@ function SearchPageHeader({
             <div className="hidden lg:block" />
             <SearchTabs
               tab={currentTab}
+              onTabChange={(tab) => changeSearch({ tab })}
               trailingContent={
                 <Filters
                   language={currentLanguage}
                   timeRange={currentTimeRange}
                   safeSearch={currentSafeSearch}
+                  onFilterChange={(group, value) =>
+                    changeSearch({ [group]: value })
+                  }
                 />
               }
             />
@@ -355,11 +371,13 @@ function SearchResultsSection({
   currentTab,
   interfacePreferences,
   searchResults,
+  suggestionNavigation,
 }: {
   currentQuery: string;
   currentTab: SearchTab;
   interfacePreferences: SearchInterfacePreferences;
   searchResults: ReturnType<typeof useSearchResults>;
+  suggestionNavigation: SuggestionNavigation;
 }) {
   const t = useTranslations("Search");
   const format = useFormatter();
@@ -446,6 +464,7 @@ function SearchResultsSection({
         >
           {activeData && (hasResults || !visibleAnswers.length) ? (
             <p
+              role="status"
               className={cn(
                 "text-sm text-[var(--text-soft-alt)]",
                 resultsSectionClass,
@@ -466,8 +485,7 @@ function SearchResultsSection({
                         .map((result) => result.thumbnailUrl)
                     : []
                 }
-                pathname={pathname}
-                searchParams={searchParams}
+                {...suggestionNavigation}
               />
             </div>
           ) : null}
@@ -481,6 +499,7 @@ function SearchResultsSection({
 
             {state.status === "error" ? (
               <Card
+                role="alert"
                 className={cn(
                   "rounded-[28px] border-destructive/20 bg-destructive/5 shadow-[0_1px_2px_rgba(28,31,38,0.04)]",
                   resultsSectionClass,
@@ -620,7 +639,8 @@ function SearchResultsSection({
                           )
                       : handleLoadMore
                   }
-                  disabled={isLoadingMore}
+                  aria-disabled={isLoadingMore}
+                  className="aria-disabled:opacity-50"
                 >
                   {t(state.expired ? "refreshResults" : "retry")}
                 </Button>
@@ -638,9 +658,10 @@ function SearchResultsSection({
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="mx-4 size-10 shrink-0 cursor-pointer rounded-full border-transparent bg-[var(--control-bg)] shadow-none hover:bg-[var(--control-hover)] dark:hover:bg-[var(--control-hover)] focus-visible:border-transparent focus-visible:bg-[var(--control-active)] dark:focus-visible:bg-[var(--control-active)] focus-visible:ring-0"
+                  className="mx-4 size-10 shrink-0 cursor-pointer rounded-full border-transparent bg-[var(--control-bg)] shadow-none hover:bg-[var(--control-hover)] dark:hover:bg-[var(--control-hover)] focus-visible:border-transparent focus-visible:bg-[var(--control-active)] dark:focus-visible:bg-[var(--control-active)] focus-visible:ring-0 aria-disabled:opacity-50"
                   onClick={handleLoadMore}
-                  disabled={isLoadingMore}
+                  // A disabled button would drop the keyboard focus.
+                  aria-disabled={isLoadingMore}
                   aria-label={t("loadMore")}
                 >
                   {isLoadingMore ? (
@@ -663,12 +684,14 @@ type SearchPageResultsProps = {
   route: SearchPageState;
   initialSearchPromise?: Promise<InitialSearchResult>;
   interfacePreferences: SearchInterfacePreferences;
+  suggestionNavigation: SuggestionNavigation;
 };
 
 function SearchPageResults({
   route,
   initialSearchPromise,
   interfacePreferences,
+  suggestionNavigation,
 }: SearchPageResultsProps) {
   const { currentQuery, currentTab } = route;
   const initialSearch = initialSearchPromise
@@ -696,6 +719,7 @@ function SearchPageResults({
       currentTab={currentTab}
       interfacePreferences={interfacePreferences}
       searchResults={searchResults}
+      suggestionNavigation={suggestionNavigation}
     />
   );
 }
@@ -715,6 +739,11 @@ export function SearchPageClient({
     [searchParams, preferences],
   );
   const { currentQuery, currentTab, requestKey } = route;
+  const { target, startSearch, changeSearch } = useSearchNavigation();
+  const targetRoute = useMemo(
+    () => getSearchPageState(target, preferences),
+    [target, preferences],
+  );
   const interfacePreferences = useMemo<SearchInterfacePreferences>(
     () => getSearchInterfacePreferences(preferences.settings),
     [preferences.settings],
@@ -738,6 +767,7 @@ export function SearchPageClient({
         route={route}
         initialSearchPromise={initialSearchPromise}
         interfacePreferences={interfacePreferences}
+        suggestionNavigation={{ target, startSearch }}
       />
     </Suspense>
   );
@@ -745,8 +775,10 @@ export function SearchPageClient({
     <main className="w-full flex-1 bg-background px-5 py-8 sm:px-8 lg:px-10">
       <div className="space-y-8">
         <SearchPageHeader
-          {...route}
+          {...targetRoute}
           autocompleteScope={getAutocompleteScope(preferences.settings)}
+          startSearch={startSearch}
+          changeSearch={changeSearch}
         />
         {currentTab === "images" ? (
           <ImagePreviewRoot

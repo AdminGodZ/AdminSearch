@@ -23,7 +23,7 @@ type FaviconCacheOptions = {
   successTtlMs: number;
 };
 
-const HOSTNAME_PATTERN = /^(?:[a-z0-9.-]+|\[[0-9a-f:.]+\])$/u;
+const HOSTNAME_PATTERN = /^(?:[a-z0-9._-]+|\[[0-9a-f:.]+\])$/u;
 
 /** Accepts a bare hostname (as produced by `URL#hostname`) and nothing else. */
 export function normalizeFaviconAuthority(value: string | null) {
@@ -105,6 +105,88 @@ export async function readFaviconPayload(
     // A truncated, oversized or timed-out icon is a cacheable miss.
     return null;
   }
+}
+
+const MAX_REDIRECTS = 3;
+const RESOLVER_DOMAINS: Record<FaviconResolver, string> = {
+  duckduckgo: "duckduckgo.com",
+  google: "gstatic.com",
+  kagi: "kagi.com",
+  yandex: "yandex.net",
+};
+
+function getResolverUrl(authority: string, resolver: FaviconResolver) {
+  const encodedAuthority = encodeURIComponent(authority);
+
+  switch (resolver) {
+    case "duckduckgo":
+      return `https://icons.duckduckgo.com/ip2/${encodedAuthority}.ico`;
+    case "kagi":
+      return `https://news.kagi.com/api/favicon-proxy?domain=${encodedAuthority}&quality=fast`;
+    case "yandex":
+      return `https://favicon.yandex.net/favicon/${encodedAuthority}`;
+    default:
+      return `https://t1.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=${encodeURIComponent(`https://${authority}`)}&size=32`;
+  }
+}
+
+function resolveRedirect(
+  location: string | null,
+  current: URL,
+  resolver: FaviconResolver,
+) {
+  const next = location ? URL.parse(location, current) : null;
+  const domain = RESOLVER_DOMAINS[resolver];
+
+  return next?.protocol === "https:" &&
+    !next.port &&
+    !next.username &&
+    !next.password &&
+    (next.hostname === domain || next.hostname.endsWith(`.${domain}`))
+    ? next
+    : undefined;
+}
+
+/**
+ * Asks the selected service for an icon. Its redirects may carry an address
+ * chosen by the looked-up site, so they are never followed to another host.
+ */
+export async function fetchFavicon(
+  authority: string,
+  resolver: FaviconResolver,
+  fetcher: (url: URL, init: RequestInit) => Promise<Response>,
+): Promise<FaviconPayload | null> {
+  let url: URL | undefined = new URL(getResolverUrl(authority, resolver));
+
+  try {
+    for (let hop = 0; url && hop <= MAX_REDIRECTS; hop += 1) {
+      const response = await fetcher(url, {
+        method: "GET",
+        headers: { accept: "image/*" },
+        redirect: "manual",
+      });
+
+      if (response.status < 300 || response.status >= 400) {
+        return await readFaviconPayload(response, resolver);
+      }
+
+      await discardBody(response.body);
+      url = resolveRedirect(response.headers.get("location"), url, resolver);
+    }
+  } catch {
+    // An unreachable service is a cacheable miss too.
+  }
+
+  return null;
+}
+
+/** Icons may be SVG: opened as a page, their scripts would run on this site. */
+export function createFaviconHeaders(contentType: string) {
+  return {
+    "cache-control": "public, max-age=86400, stale-while-revalidate=604800",
+    "content-disposition": "attachment",
+    "content-type": contentType,
+  };
 }
 
 export function createFaviconCache({

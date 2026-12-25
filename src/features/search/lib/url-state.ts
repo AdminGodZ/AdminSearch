@@ -1,4 +1,4 @@
-import { SEARCH_MAX_PAGE } from "@/features/search/lib/limits";
+import { LANGUAGE_TAG, SEARCH_MAX_PAGE } from "@/features/search/lib/limits";
 import {
   createSearchRequestKey,
   createSearchRuntimeKey,
@@ -10,7 +10,38 @@ import {
   type SearchPreferenceDefaults,
 } from "@/features/settings/lib/preferences";
 
-type QueryParamValue = string | number | null | undefined;
+export type QueryParamUpdates = Record<
+  string,
+  string | number | null | undefined
+>;
+
+// The filters of a search. The search API rejects any other value.
+const searchFilterChecks = {
+  tab: (value: string) =>
+    value === "all" || normalizeSearchTab(value) !== "all",
+  language: (value: string) =>
+    value.trim() === "auto" || LANGUAGE_TAG.test(value.trim()),
+  timeRange: (value: string) => normalizeSearchTimeRange(value) !== undefined,
+  safeSearch: (value: string) => [0, 1, 2].includes(Number(value)),
+};
+
+/**
+ * Drops filter values the search does not know, for example from an old
+ * bookmark. The page would show a default for them while the search fails.
+ */
+function dropUnknownFilters(current: { toString(): string }) {
+  const params = new URLSearchParams(current.toString());
+
+  for (const [name, isKnown] of Object.entries(searchFilterChecks)) {
+    const value = params.get(name);
+
+    if (value !== null && !isKnown(value)) {
+      params.delete(name);
+    }
+  }
+
+  return params;
+}
 
 /**
  * Fills in the user's saved search defaults for parameters the URL does not
@@ -42,7 +73,7 @@ export function applySearchPreferenceDefaults(
   return params;
 }
 
-export function normalizeSearchTab(value: string | null): SearchTab {
+function normalizeSearchTab(value: string | null): SearchTab {
   return value === "images" || value === "videos" || value === "news"
     ? value
     : "all";
@@ -57,12 +88,12 @@ export function normalizeSearchTimeRange(value: string | null) {
     : undefined;
 }
 
-export function normalizeSearchSafeSearch(value: string | null): 0 | 1 | 2 {
+function normalizeSearchSafeSearch(value: string | null): 0 | 1 | 2 {
   const level = Number(value);
   return level === 1 || level === 2 ? level : 0;
 }
 
-export function normalizeSearchPage(value: string | null) {
+function normalizeSearchPage(value: string | null) {
   const page = Number(value ?? "1");
   return Number.isInteger(page) && page > 0
     ? Math.min(page, SEARCH_MAX_PAGE)
@@ -75,7 +106,7 @@ export function getSearchPageState(
   preferences: PersistedPreferences,
 ) {
   const params = applySearchPreferenceDefaults(
-    current,
+    dropUnknownFilters(current),
     getSearchPreferenceDefaults(preferences.settings),
   );
   const requestedPage = normalizeSearchPage(params.get("page"));
@@ -131,7 +162,7 @@ export function createSearchPageParams(
 
 export function mergeSearchParams(
   current: URLSearchParams | { toString(): string },
-  updates: Record<string, QueryParamValue>,
+  updates: QueryParamUpdates,
 ) {
   const next = new URLSearchParams(current.toString());
 
@@ -150,7 +181,7 @@ export function mergeSearchParams(
 export function buildHref(
   pathname: string,
   current: URLSearchParams | { toString(): string },
-  updates: Record<string, QueryParamValue> = {},
+  updates: QueryParamUpdates = {},
 ) {
   const params = mergeSearchParams(current, updates);
   const query = params.toString();

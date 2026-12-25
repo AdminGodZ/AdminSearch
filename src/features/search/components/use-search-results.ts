@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
 import { SEARCH_MAX_PAGE } from "@/features/search/lib/limits";
 import {
   continuesResults,
@@ -29,9 +35,16 @@ type SearchState =
       expired: boolean;
     };
 
-class ExpiredResultsError extends Error {}
+/** An error whose message comes translated from the server. */
+class SearchRequestError extends Error {}
+class ExpiredResultsError extends SearchRequestError {}
 
-async function fetchSearchPageData(
+/** Browser errors such as "Failed to fetch" are neither translated nor helpful. */
+export function getSearchErrorMessage(error: unknown, fallback: string) {
+  return error instanceof SearchRequestError ? error.message : fallback;
+}
+
+export async function fetchSearchPageData(
   paramsString: string,
   page: number,
   signal: AbortSignal,
@@ -61,7 +74,57 @@ async function fetchSearchPageData(
       : fallbackMessage;
 
   if (response.status === 410) throw new ExpiredResultsError(message);
-  throw new Error(message);
+  throw new SearchRequestError(message);
+}
+
+/**
+ * Loads the requested pages in order. A later page that fails is reported
+ * next to the ones before it, so they can stay on screen for a retry.
+ */
+export async function fetchSearchPages(
+  paramsString: string,
+  requestedPage: number,
+  signal: AbortSignal,
+  fallbackMessage: string,
+): Promise<{ data: SearchResponse; error?: unknown }> {
+  let data = await fetchSearchPageData(
+    paramsString,
+    1,
+    signal,
+    fallbackMessage,
+  );
+
+  for (let page = 2; page <= requestedPage && data.hasMore; page += 1) {
+    try {
+      data = mergeSearchResponses(
+        data,
+        await fetchSearchPageData(
+          paramsString,
+          page,
+          signal,
+          fallbackMessage,
+          data.nextPageCursor,
+        ),
+      );
+    } catch (error) {
+      return { data, error };
+    }
+  }
+
+  return { data };
+}
+
+function createLoadMoreError(
+  previous: SearchResponse,
+  error: unknown,
+  fallbackMessage: string,
+): SearchState {
+  return {
+    status: "load-more-error",
+    expired: error instanceof ExpiredResultsError,
+    message: getSearchErrorMessage(error, fallbackMessage),
+    previous,
+  };
 }
 
 function searchDataMatchesCurrentView(
@@ -132,6 +195,9 @@ export function useSearchResults({
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const infiniteScrollSentinelRef = useRef<HTMLDivElement>(null);
   const loadMoreControllerRef = useRef<AbortController | null>(null);
+  // Changing this setting in another tab applies to the next search. It must
+  // not cut the list on screen back to its first page.
+  const getResultReuseMode = useEffectEvent(() => resultReuseMode);
 
   // URL-driven searches use an abortable request and the user-selected cache policy.
   // react-doctor-disable-next-line no-fetch-in-effect, react-doctor/no-set-state-after-await-in-effect
@@ -160,7 +226,7 @@ export function useSearchResults({
         : undefined;
     const cachedData = initial?.transient
       ? undefined
-      : readSearchCache(resultReuseMode, searchCacheKey, requestedPage);
+      : readSearchCache(getResultReuseMode(), searchCacheKey, requestedPage);
     // A server render contains only the requested pages. Keep a previous
     // visit's longer result list and the matching next-page cursor together,
     // unless that would reorder the results the server already painted.
@@ -175,7 +241,7 @@ export function useSearchResults({
       return;
     }
     if (initial) {
-      writeSearchCache(resultReuseMode, searchCacheKey, initial);
+      writeSearchCache(getResultReuseMode(), searchCacheKey, initial);
       setState((previous) =>
         previous.status === "success" && previous.data === initial
           ? previous
@@ -192,41 +258,24 @@ export function useSearchResults({
 
     void (async () => {
       try {
-        let aggregated: SearchResponse | null = null;
-        let nextPageCursor: string | undefined;
-
-        for (let page = 1; page <= requestedPage; page += 1) {
-          const payload = await fetchSearchPageData(
-            queryStringWithoutPage,
-            page,
-            controller.signal,
-            requestFailedMessage,
-            nextPageCursor,
-          );
-
-          aggregated = aggregated
-            ? mergeSearchResponses(aggregated, payload)
-            : payload;
-          nextPageCursor = payload.nextPageCursor;
-
-          if (!payload.hasMore) {
-            break;
-          }
-        }
-
-        if (!aggregated) {
-          throw new Error(requestFailedMessage);
-        }
+        const { data, error } = await fetchSearchPages(
+          queryStringWithoutPage,
+          requestedPage,
+          controller.signal,
+          requestFailedMessage,
+        );
 
         if (controller.signal.aborted) {
           return;
         }
 
-        writeSearchCache(resultReuseMode, searchCacheKey, aggregated);
-        setState({
-          status: "success",
-          data: aggregated,
-        });
+        if (error) {
+          setState(createLoadMoreError(data, error, requestFailedMessage));
+          return;
+        }
+
+        writeSearchCache(getResultReuseMode(), searchCacheKey, data);
+        setState({ status: "success", data });
       } catch (error: unknown) {
         if (controller.signal.aborted) {
           return;
@@ -234,8 +283,7 @@ export function useSearchResults({
 
         setState((previous) => ({
           status: "error",
-          message:
-            error instanceof Error ? error.message : requestFailedMessage,
+          message: getSearchErrorMessage(error, requestFailedMessage),
           previous: getRetainedData(previous, currentTab, currentQuery),
         }));
       }
@@ -252,7 +300,6 @@ export function useSearchResults({
     requestKey,
     requestedPage,
     requestFailedMessage,
-    resultReuseMode,
     searchCacheKey,
   ]);
 
@@ -294,18 +341,12 @@ export function useSearchResults({
         return;
       }
 
-      const expired = error instanceof ExpiredResultsError;
-      if (expired)
+      if (error instanceof ExpiredResultsError)
         writeSearchCache(resultReuseMode, searchCacheKey, {
           ...activeData,
           transient: true,
         });
-      setState({
-        status: "load-more-error",
-        expired,
-        message: error instanceof Error ? error.message : requestFailedMessage,
-        previous: activeData,
-      });
+      setState(createLoadMoreError(activeData, error, requestFailedMessage));
     } finally {
       if (loadMoreControllerRef.current === controller) {
         loadMoreControllerRef.current = null;

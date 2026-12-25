@@ -29,11 +29,9 @@ test("successful search timing reports bounded phases and upstream requests", as
   await timing.measureAsync("rate-limit", async () => clock.advance(3));
   await timing.measureAsync("prepare", async () => clock.advance(4));
   await timing.measureAsync("upstream", async () => {
-    timing.recordUpstreamRequest();
-    timing.recordUpstreamRequest();
+    timing.recordEnginePage({ requestCount: 2, cache: "fresh" });
     clock.advance(12);
   });
-  timing.measureSync("transform", () => clock.advance(1.25));
   timing.finishService();
 
   clock.advance(100);
@@ -61,7 +59,7 @@ test("successful search timing reports bounded phases and upstream requests", as
   assert.deepEqual(await response.json(), payload);
   assert.equal(
     serverTiming,
-    'rate-limit;dur=3, prepare;dur=6, upstream;dur=12;desc="requests=2", transform;dur=1.25, total;dur=22.25, serialize;dur=0',
+    'rate-limit;dur=3, prepare;dur=6, upstream;dur=12;desc="requests=2", total;dur=21, serialize;dur=0, results-cache;desc="fresh"',
   );
   for (const privateValue of [
     payload.clientIp,
@@ -78,7 +76,7 @@ test("error timing exposes only phases reached before the response", async () =>
 
   await assert.rejects(
     timing.measureAsync("upstream", async () => {
-      timing.recordUpstreamRequest();
+      timing.recordEnginePage({ requestCount: 1, cache: "miss", engines: [] });
       clock.advance(8_000);
       throw new DOMException("Upstream timed out", "TimeoutError");
     }),
@@ -99,7 +97,6 @@ test("error timing exposes only phases reached before the response", async () =>
     serverTiming,
     'upstream;dur=8000;desc="requests=1", total;dur=8000',
   );
-  assert.equal(serverTiming?.includes("transform"), false);
   assert.equal(serverTiming?.includes("serialize"), false);
 });
 
@@ -111,7 +108,7 @@ test("client-aborted responses keep partial timing and remain bodyless", async (
   await timing.measureAsync("prepare", async () => clock.advance(1));
   await assert.rejects(
     timing.measureAsync("upstream", async () => {
-      timing.recordUpstreamRequest();
+      timing.recordEnginePage({ requestCount: 1, cache: "miss", engines: [] });
       clock.advance(5);
       throw reason;
     }),
@@ -130,7 +127,6 @@ test("client-aborted responses keep partial timing and remain bodyless", async (
     serverTiming,
     'prepare;dur=1, upstream;dur=5;desc="requests=1", total;dur=6',
   );
-  assert.equal(serverTiming?.includes("transform"), false);
   assert.equal(serverTiming?.includes("serialize"), false);
 });
 
@@ -155,7 +151,6 @@ test("validation and rate-limit paths omit upstream-only metrics", async () => {
     "rate-limit;dur=0.5, prepare;dur=1.5, total;dur=2, serialize;dur=0",
   );
   assert.equal(serverTiming?.includes("upstream"), false);
-  assert.equal(serverTiming?.includes("transform"), false);
 });
 
 test("unstarted and invalid timing values never leak invalid header data", () => {

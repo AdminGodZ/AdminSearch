@@ -46,9 +46,10 @@ engine. An engine that fails backs off independently.
 
 ## Autocomplete
 
-Autocomplete uses a separate provider in Settings. It caches suggestions for
-one minute and never switches providers on failure. Turn it off to stop
-suggestion requests. Digest commands are excluded from suggestions.
+Autocomplete uses a separate provider in Settings. The server caches
+suggestions for one minute, the browser for two. It never switches providers on
+failure. Turn it off to stop suggestion requests. Digest commands are excluded
+from suggestions.
 
 ## Command line
 

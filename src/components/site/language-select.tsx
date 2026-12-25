@@ -12,14 +12,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { UI_LANGUAGE_STORAGE_KEY } from "@/features/settings/lib/preferences";
 import {
-  broadcastSettingsSync,
-  getPersistedSettingsStorageMode,
-  persistPreferencesCookie,
-  persistUiLanguagePreference,
   readPersistedPreferencesFromBrowser,
-  readUiLanguagePreference,
+  subscribeToPreferences,
+  updateStoredSettings,
 } from "@/features/settings/lib/preferences-client";
 import { type AppLocale, defaultLocale, isAppLocale } from "@/i18n/config";
 import { cn } from "@/lib/utils";
@@ -27,24 +23,6 @@ import { cn } from "@/lib/utils";
 type LanguageSelectProps = {
   className?: string;
 };
-
-function persistLanguage(next: AppLocale) {
-  const persistent = getPersistedSettingsStorageMode();
-  const preferences = readPersistedPreferencesFromBrowser();
-
-  persistPreferencesCookie(
-    {
-      ...preferences,
-      settings: {
-        ...preferences.settings,
-        uiLanguage: next,
-      },
-    },
-    { persistent },
-  );
-  persistUiLanguagePreference(next, persistent);
-  broadcastSettingsSync();
-}
 
 export function LanguageSelect({ className }: LanguageSelectProps) {
   const locale = useLocale();
@@ -55,48 +33,27 @@ export function LanguageSelect({ className }: LanguageSelectProps) {
   const [language, setLanguage] = useState<AppLocale>(activeLocale);
 
   useEffect(() => {
-    setLanguage(activeLocale);
-    document.documentElement.lang = activeLocale;
-  }, [activeLocale]);
+    // The server picks the language from the settings cookie, so a page in
+    // another language is rendered again. This covers changes made in the
+    // settings, in another tab and while an earlier refresh was still loading.
+    function followStoredLanguage() {
+      const { uiLanguage } = readPersistedPreferencesFromBrowser().settings;
 
-  useEffect(() => {
-    const saved = readUiLanguagePreference();
-
-    if (saved && isAppLocale(saved) && saved !== activeLocale) {
-      setLanguage(saved);
-      persistLanguage(saved);
-      document.documentElement.lang = saved;
-      router.refresh();
-    }
-
-    function handleStorage(event: StorageEvent) {
-      if (event.key !== UI_LANGUAGE_STORAGE_KEY) {
-        return;
-      }
-
-      const stored = readUiLanguagePreference();
-
-      if (stored && isAppLocale(stored)) {
-        setLanguage(stored);
-        document.documentElement.lang = stored;
+      if (uiLanguage !== activeLocale) {
         router.refresh();
       }
     }
 
-    window.addEventListener("storage", handleStorage);
+    setLanguage(activeLocale);
+    followStoredLanguage();
 
-    return () => {
-      window.removeEventListener("storage", handleStorage);
-    };
+    return subscribeToPreferences(followStoredLanguage);
   }, [activeLocale, router]);
 
   function onValueChange(value: string) {
-    const next = isAppLocale(value) ? value : defaultLocale;
-
-    setLanguage(next);
-    persistLanguage(next);
-    document.documentElement.lang = next;
-    router.refresh();
+    if (isAppLocale(value) && updateStoredSettings({ uiLanguage: value })) {
+      setLanguage(value);
+    }
   }
 
   return (

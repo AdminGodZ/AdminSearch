@@ -5,6 +5,7 @@
 
 import { LRUCache } from "lru-cache";
 
+import { clampText, webUrl } from "./fields.ts";
 import { matchesAny, normalizeText, parseHtml } from "./html.ts";
 import type {
   BlockSignal,
@@ -48,7 +49,7 @@ const DEFAULT_MARKET: Record<string, string> = {
   zh: "zh-CN",
 };
 
-export type BingMarket = {
+type BingMarket = {
   /** Market code such as "de-CH". */
   market: string;
   /** Interface language Bing renders labels and dates in. */
@@ -199,7 +200,7 @@ export function rememberBingOffset(
 
 // Elements only: every ordinary Bing page mentions "challenge" and
 // "turnstile" somewhere in its scripts.
-export const DEFAULT_CAPTCHA_MARKER = [
+const DEFAULT_CAPTCHA_MARKER = [
   "form[action*='/turing/captcha']",
   "form[action*='captcha/challenge']",
   "#b_captcha",
@@ -266,35 +267,6 @@ export function detectBingBlock(
 }
 
 // --- Links and text ----------------------------------------------------------
-
-const MAX_URL_LENGTH = 4096;
-
-/** Absolute http(s) URL without credentials, else undefined. */
-export function webUrl(value: unknown, base?: string): URL | undefined {
-  if (
-    typeof value !== "string" ||
-    !value.trim() ||
-    value.length > MAX_URL_LENGTH
-  ) {
-    return undefined;
-  }
-
-  const url = URL.parse(
-    value.startsWith("//") ? `https:${value}` : value.trim(),
-    base,
-  );
-
-  if (
-    !url ||
-    (url.protocol !== "https:" && url.protocol !== "http:") ||
-    url.username ||
-    url.password
-  ) {
-    return undefined;
-  }
-
-  return url;
-}
 
 function isBingHost(hostname: string) {
   return /(?:^|\.)bing\.com$/iu.test(hostname);
@@ -372,9 +344,7 @@ export function cleanText(value: unknown, max: number): string | undefined {
     return undefined;
   }
 
-  return normalized.length > max
-    ? `${normalized.slice(0, max - 1).trimEnd()}…`
-    : normalized;
+  return clampText(normalized, max);
 }
 
 /** Reads a JSON object from an HTML attribute; anything else is undefined. */
@@ -397,40 +367,86 @@ export function readJsonAttribute(
 
 // --- Dates -------------------------------------------------------------------
 
+// Month names of the languages the app offers (en, de, fr, es, it), by their
+// first three letters, or four where three are shared by two months. A name
+// that is not listed gives no date.
 const MONTHS: Record<string, number> = {
   jan: 1,
+  ene: 1,
+  gen: 1,
   feb: 2,
+  fév: 2,
   mar: 3,
   mär: 3,
   apr: 4,
+  avr: 4,
+  abr: 4,
   may: 5,
   mai: 5,
+  mag: 5,
   jun: 6,
+  juin: 6,
+  giu: 6,
   jul: 7,
+  juil: 7,
+  lug: 7,
   aug: 8,
+  aoû: 8,
+  ago: 8,
   sep: 9,
+  set: 9,
   oct: 10,
   okt: 10,
+  ott: 10,
   nov: 11,
+  // Finnish "marraskuu", which would otherwise read as March.
+  marr: 11,
   dec: 12,
   dez: 12,
+  déc: 12,
+  dic: 12,
 };
 
-const AGE_UNIT_MS: Record<string, number> = {
-  second: 1000,
-  sekunde: 1000,
-  minute: 60_000,
-  hour: 3_600_000,
-  stunde: 3_600_000,
-  day: 86_400_000,
-  tag: 86_400_000,
-  week: 7 * 86_400_000,
-  woche: 7 * 86_400_000,
-};
+function monthNumber(name: string): number | undefined {
+  const lower = name.toLowerCase();
+  return MONTHS[lower.slice(0, 4)] ?? MONTHS[lower.slice(0, 3)];
+}
 
-const ENGLISH_AGE = /^(\d{1,4}) (second|minute|hour|day|week)s? ago$/iu;
-const GERMAN_AGE =
-  /^vor (\d{1,4}|einem|einer) (sekunde|minute|stunde|tag|woche)(?:n|en)?$/iu;
+const DAY_MS = 86_400_000;
+
+const AGE_UNITS: [RegExp, number][] = [
+  [/^(?:seconds?|sekunden?|secondes?|segundos?|second[oi])$/iu, 1000],
+  [/^(?:minutes?|minuten?|minutos?|minut[oi])$/iu, 60_000],
+  [/^(?:hours?|stunden?|heures?|horas?|or[ae])$/iu, 3_600_000],
+  [/^(?:days?|tag(?:en?)?|jours?|días?|giorn[oi])$/iu, DAY_MS],
+  [/^(?:weeks?|wochen?|semaines?|semanas?|settiman[ae])$/iu, 7 * DAY_MS],
+];
+
+// "3 days ago", "vor 3 Tagen", "il y a 3 jours", "hace 3 días", "3 giorni fa"
+const AGE_LABELS = [
+  /^(\d{1,4}) (\p{L}+) ago$/iu,
+  /^vor (\d{1,4}|einem|einer) (\p{L}+)$/iu,
+  /^il y a (\d{1,4}|une?) (\p{L}+)$/iu,
+  /^hace (\d{1,4}|una?) (\p{L}+)$/iu,
+  /^(\d{1,4}|una?)[ '’](\p{L}+) fa$/iu,
+];
+
+/** Milliseconds per unit and unit count of a short relative label. */
+function parseAge(text: string): { count: number; unit: number } | undefined {
+  for (const label of AGE_LABELS) {
+    const match = label.exec(text);
+    const unit =
+      match && AGE_UNITS.find(([pattern]) => pattern.test(match[2]))?.[1];
+
+    if (match && unit) {
+      // The words are all forms of "one".
+      return { count: /^\d+$/u.test(match[1]) ? Number(match[1]) : 1, unit };
+    }
+  }
+
+  return undefined;
+}
+
 // Markets that write numeric dates month first.
 const MONTH_FIRST_MARKETS = new Set(["en-US", "en-PH", "es-US"]);
 // Canada mixes both orders.
@@ -447,7 +463,7 @@ function isoDate(year: number, month: number, day: number) {
   return date.getUTCDate() === day ? date.toISOString() : undefined;
 }
 
-export type BingDateOptions = {
+type BingDateOptions = {
   /** Market the label was rendered for, to read "7/8/2026" correctly. */
   market?: string;
   /** Reference time for relative labels. */
@@ -457,11 +473,11 @@ export type BingDateOptions = {
 /**
  * Converts a date label from a Bing result to ISO 8601.
  *
- * Absolute dates are exact to the day. Short relative labels ("19 hours
- * ago", "vor 3 Tagen") are resolved against `now` and cut to the precision
- * of the label; "2 months ago" and coarser are left out as too vague. A
- * numeric date whose day and month cannot be told apart is left out as
- * well.
+ * Labels are read in English, German, French, Spanish and Italian. Absolute
+ * dates are exact to the day. Short relative labels ("19 hours ago", "vor 3
+ * Tagen") are resolved against `now` and cut to the precision of the label;
+ * "2 months ago" and coarser are left out as too vague. A numeric date whose
+ * day and month cannot be told apart is left out as well.
  */
 export function parseBingDate(
   label: string | undefined,
@@ -473,14 +489,13 @@ export function parseBingDate(
     return undefined;
   }
 
-  const age = ENGLISH_AGE.exec(text) ?? GERMAN_AGE.exec(text);
+  const age = parseAge(text);
 
   if (age) {
-    const count = /^\d+$/u.test(age[1]) ? Number(age[1]) : 1;
-    const unit = AGE_UNIT_MS[age[2].toLowerCase()];
     // "3 days ago" is known to the day, "19 hours ago" to the hour.
-    const precision = Math.min(unit, 86_400_000);
-    const time = Math.floor((now - count * unit) / precision) * precision;
+    const precision = Math.min(age.unit, DAY_MS);
+    const time =
+      Math.floor((now - age.count * age.unit) / precision) * precision;
     return new Date(time).toISOString();
   }
 
@@ -488,17 +503,19 @@ export function parseBingDate(
   const english = /^([a-z]{3,9})\.? (\d{1,2}), (\d{4})$/iu.exec(text);
 
   if (english) {
-    const month = MONTHS[english[1].slice(0, 3).toLowerCase()];
+    const month = monthNumber(english[1]);
     return month
       ? isoDate(Number(english[3]), month, Number(english[2]))
       : undefined;
   }
 
-  // "8. Juni 2023", "8 Jun 2023", "8. Dez. 2023"
-  const dayFirst = /^(\d{1,2})\.? ([a-zä]{3,9})\.? (\d{4})$/iu.exec(text);
+  // "8. Juni 2023", "8 Jun 2023", "8. Dez. 2023", "8 juin 2023",
+  // "8 de jun de 2023"
+  const dayFirst =
+    /^(\d{1,2})\.? (?:de )?(\p{L}{3,10})\.? (?:de )?(\d{4})$/iu.exec(text);
 
   if (dayFirst) {
-    const month = MONTHS[dayFirst[2].slice(0, 3).toLowerCase()];
+    const month = monthNumber(dayFirst[2]);
     return month
       ? isoDate(Number(dayFirst[3]), month, Number(dayFirst[1]))
       : undefined;
@@ -556,3 +573,25 @@ export const TIME_RANGE_MINUTES: Record<TimeRange, number> = {
   month: 44_640,
   year: 525_600,
 };
+
+const YEAR_MS = 366 * DAY_MS;
+
+/**
+ * True when a label is certainly more than a year old. An ambiguous
+ * "2/8/2021" has no exact date but still names its year; a label without
+ * either, such as "2 months ago", is not old.
+ */
+export function isOlderThanYear(
+  label: string | undefined,
+  options: BingDateOptions = {},
+): boolean {
+  const since = (options.now ?? Date.now()) - YEAR_MS;
+  const date = parseBingDate(label, options);
+
+  if (date) {
+    return Date.parse(date) < since;
+  }
+
+  const year = /\b\d{4}\b/u.exec(label ?? "")?.[0];
+  return year !== undefined && Number(year) < new Date(since).getUTCFullYear();
+}
