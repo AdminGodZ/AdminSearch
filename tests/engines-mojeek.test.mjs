@@ -416,7 +416,8 @@ function stubFetch({ verifyBody = '{"ok":true,"verified":true}' } = {}) {
 }
 
 test("mojeek clearChallenge solves and submits the ALTCHA challenge", async () => {
-  const ctx = context();
+  const outcomes = [];
+  const ctx = { ...context(), onCheck: (outcome) => outcomes.push(outcome) };
   const { calls, fetchPage } = stubFetch();
   const cleared = await mojeekEngine.clearChallenge(
     response(fixture("altcha-challenge.html")),
@@ -444,7 +445,8 @@ test("mojeek clearChallenge solves and submits the ALTCHA challenge", async () =
     payload.solution.derivedKey,
     /^a3c9f24ad2d14a13b8c9cf4a38b101b2/u,
   );
-  assert.equal(typeof ctx.session.altcha.lastSolveMs, "number");
+  assert.equal(outcomes.length, 1);
+  assert.match(outcomes[0], /^passed, solved in \d+ ms$/u);
   assert.equal(ctx.session.altcha.inflight, undefined);
 });
 
@@ -463,19 +465,20 @@ test("mojeek clearChallenge shares one solve between concurrent queries", async 
 });
 
 test("mojeek clearChallenge reports a rejected solution and cools down", async () => {
-  const ctx = context();
+  const outcomes = [];
+  const ctx = { ...context(), onCheck: (outcome) => outcomes.push(outcome) };
   const { calls, fetchPage } = stubFetch({
     verifyBody: '{"ok":false,"verified":false,"error":"bad"}',
   });
   const page = response(fixture("altcha-challenge.html"));
 
   assert.equal(await mojeekEngine.clearChallenge(page, ctx, fetchPage), false);
-  assert.match(ctx.session.altcha.lastFailure ?? "", /verify HTTP 200/u);
   assert.equal(calls.length, 2);
 
   // No second attempt during the cool-down.
   assert.equal(await mojeekEngine.clearChallenge(page, ctx, fetchPage), false);
   assert.equal(calls.length, 2);
+  assert.deepEqual(outcomes, ["failed: solution rejected (HTTP 200)"]);
 });
 
 test("mojeek clearChallenge never touches other CAPTCHAs", async () => {
@@ -504,7 +507,8 @@ test("mojeek clearChallenge never touches other CAPTCHAs", async () => {
 });
 
 test("mojeek clearChallenge treats a malformed challenge as not cleared", async () => {
-  const ctx = context();
+  const outcomes = [];
+  const ctx = { ...context(), onCheck: (outcome) => outcomes.push(outcome) };
   const fetchPage = async (request) => ({
     ...response('{"unexpected":true}'),
     url: request.url,
@@ -518,7 +522,9 @@ test("mojeek clearChallenge treats a malformed challenge as not cleared", async 
     ),
     false,
   );
-  assert.match(ctx.session.altcha.lastFailure ?? "", /ALTCHA/u);
+  assert.deepEqual(outcomes, [
+    "failed: v1 challenge needs a known algorithm and a salt",
+  ]);
 });
 
 test("mojeek clearChallenge retries with a fresh verification instead of verifying again", async () => {

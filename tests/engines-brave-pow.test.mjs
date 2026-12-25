@@ -17,6 +17,7 @@ import {
   createEngineRuntime,
   createTabSearch,
 } from "../src/server/engines/index.ts";
+import { CheckError } from "../src/server/engines/solver-threads.ts";
 
 const fixture = (name) =>
   readFileSync(
@@ -87,20 +88,34 @@ test("the puzzle is read from the page, unless it asks for far more work", () =>
   for (const [from, to] of [
     ["zero_count:1", "zero_count:3"],
     ["memory_size:512", "memory_size:65536"],
+    [
+      /tokens:.*memory_size:512/u,
+      'tokens:["88847598ed434d947f562f58ddb9918e"],zero_count:0,hash_function_params:{iterations:1,memory_size:99999',
+    ],
     ["hash_length:32", "hash_length:0"],
+    ["parallelism:1", "parallelism:99"],
+    ['tokens:["', 'tokens:["x","'],
     ["challengeSet:", "other:"],
   ]) {
     const page = captchaPage.replace(from, to);
     assert.notEqual(page, captchaPage, from);
     assert.equal(parseBraveChallenge(page), undefined, to);
   }
+
+  // The order of the fields does not matter.
+  const reordered = captchaPage.replace(
+    /(set_token:"\w+"),(tokens:\[[^\]]+\]),(zero_count:1)/u,
+    "$3,$2,$1",
+  );
+  assert.notEqual(reordered, captchaPage);
+  assert.deepEqual(parseBraveChallenge(reordered), challenge);
 });
 
 test("a puzzle without a solution ends", async () => {
   const challenge = parseBraveChallenge(captchaPage);
-  assert.equal(
-    await solveBraveChallenge({ ...challenge, zeroCount: 8, solutionLimit: 3 }),
-    undefined,
+  await assert.rejects(
+    solveBraveChallenge({ ...challenge, zeroCount: 8, solutionLimit: 3 }),
+    CheckError,
   );
 });
 
@@ -108,7 +123,7 @@ test("a puzzle without a solution ends", async () => {
  * Brave's side: checks every solution, signs passes and accepts each pass
  * until it is spent.
  */
-function fakeBrave({ accept = true } = {}) {
+function fakeBrave({ accept = true, garble } = {}) {
   const key = 1234567890123456789n;
   const today = new Date().toISOString().slice(0, 10);
   const spent = new Set();
@@ -171,12 +186,14 @@ function fakeBrave({ accept = true } = {}) {
       }
       if (!accept) return reply(request, 400, {});
       return reply(request, 200, {
-        signed_tokens: body.blinded_messages.map((blinded) =>
-          Buffer.from(
-            Point.fromBytes(Buffer.from(blinded, "base64"))
-              .multiply(key)
-              .toBytes(),
-          ).toString("base64"),
+        signed_tokens: body.blinded_messages.map((blinded, index) =>
+          index === garble
+            ? "garbled"
+            : Buffer.from(
+                Point.fromBytes(Buffer.from(blinded, "base64"))
+                  .multiply(key)
+                  .toBytes(),
+              ).toString("base64"),
         ),
         batch_proof: "unused",
       });
@@ -217,9 +234,11 @@ test("Brave's check is solved once, for every tab and link", async () => {
     "/api/captcha/pow",
     "/search",
   ]);
-  assert.deepEqual(logs, [
-    ["info", "[engines] brave: automated check passed (tab all)"],
-  ]);
+  assert.equal(logs.length, 1);
+  assert.match(
+    logs[0].join(" "),
+    /^info \[engines\] brave: automated check passed, solved in \d+ ms \(tab all\)$/u,
+  );
 
   // Another tab sends the same pass.
   const videos = createTabSearch("videos", runtime, options);
@@ -228,10 +247,10 @@ test("Brave's check is solved once, for every tab and link", async () => {
 
   // A spent pass is replaced by the next one, without a new puzzle.
   const passes = runtime.sessions.brave;
-  const spent = passes.active.value;
+  const spent = passes.active;
   brave.spend(spent);
   assert.equal((await search("go")).engines[0].status, "ok");
-  assert.notEqual(passes.active.value, spent);
+  assert.notEqual(passes.active, spent);
   assert.equal(count(brave.calls, "/api/captcha/pow"), 1);
 });
 
@@ -283,24 +302,48 @@ test("concurrent requests share one solve", async () => {
 test("a refused solution is not tried again at once", async () => {
   const brave = fakeBrave({ accept: false });
   const passes = createBravePasses();
+  const outcomes = [];
   const clear = () =>
-    clearBraveChallenge(pageResponse(captchaPage), request, passes, (next) =>
-      brave.fetch("brave", next),
+    clearBraveChallenge(
+      pageResponse(captchaPage),
+      request,
+      passes,
+      (next) => brave.fetch("brave", next),
+      (outcome) => outcomes.push(outcome),
     );
 
   assert.equal(await clear(), false);
   assert.equal(await clear(), false);
   assert.equal(count(brave.calls, "/api/captcha/pow"), 1);
+  assert.deepEqual(outcomes, ["failed: solution rejected (HTTP 400)"]);
   assert.deepEqual(bravePassCookie(passes), {});
+});
+
+test("a garbled signature is skipped", async () => {
+  const brave = fakeBrave({ garble: 0 });
+  const passes = createBravePasses();
+  assert.equal(
+    await clearBraveChallenge(
+      pageResponse(captchaPage),
+      request,
+      passes,
+      (next) => brave.fetch("brave", next),
+    ),
+    true,
+  );
+  assert.ok(passes.active);
+  assert.equal(passes.spare.length, 1);
 });
 
 test("passes of an expired key are dropped", async () => {
   const passes = createBravePasses();
-  passes.active = { keyId: "2020-01-01", value: "old" };
-  passes.spare = [{ keyId: "2020-01-01", value: "older" }];
+  const { preimage, blind, blinded } = blindPass();
+  passes.active = "old";
+  passes.spare = [{ keyId: "2020-01-01", preimage, blind, signed: blinded }];
+  passes.nextSolveAt = Number.POSITIVE_INFINITY;
   assert.equal(
     await clearBraveChallenge(
-      pageResponse("no puzzle"),
+      pageResponse(captchaPage),
       { ...request, cookies: bravePassCookie(passes) },
       passes,
       () => assert.fail("no request expected"),
@@ -316,13 +359,20 @@ test("Brave's slider for humans is never touched", async () => {
     'captcha:{id:"abc",image:"/api/captcha/image"}',
   );
   assert.notEqual(slider, captchaPage);
-  assert.equal(
-    await clearBraveChallenge(
-      pageResponse(slider),
-      request,
-      createBravePasses(),
-      () => assert.fail("no request expected"),
-    ),
-    false,
-  );
+  // Also not while a puzzle is being solved or with a pass to spare.
+  for (const state of [
+    {},
+    { inflight: Promise.resolve(true) },
+    { active: "pass" },
+  ]) {
+    assert.equal(
+      await clearBraveChallenge(
+        pageResponse(slider),
+        request,
+        { ...createBravePasses(), ...state },
+        () => assert.fail("no request expected"),
+      ),
+      false,
+    );
+  }
 });

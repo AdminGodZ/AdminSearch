@@ -12,45 +12,42 @@
 //   {challenge: {parameters, signature}, solution: {counter, derivedKey,
 //   time}}.
 //
-// Solving never blocks the event loop: key derivations that Node can run on
-// the libuv thread pool (PBKDF2, scrypt) are awaited there, plain hashes are
-// computed in short slices with a setImmediate yield between slices (an
-// iterated hash may be suspended in the middle of one attempt).
-//
 // The challenge decides how much work one attempt costs, so its parameters
 // are checked against fixed ceilings before any work starts (see
-// assertV2Workload); a server asking for more is refused, not obeyed.
+// readV2Parameters); a server asking for more is refused, not obeyed.
 
 import {
-  type BinaryLike,
-  createHash,
-  pbkdf2,
-  type ScryptOptions,
-  scrypt,
-} from "node:crypto";
+  CheckError,
+  type SearchTools,
+  solveOnThreads,
+} from "./solver-threads.ts";
 
 export type AltchaChallengeV1 = {
   version: 1;
   /** "SHA-1", "SHA-256" or "SHA-512". */
   algorithm: string;
+  /** Node's name for the hash. */
+  digest: string;
   /** Hex digest the solver must reproduce. */
   challenge: string;
   salt: string;
   signature?: string;
-  /** Upper bound for `number` announced by the server, if any. */
-  maxNumber?: number;
+  /** Upper bound for `number`. */
+  maxNumber: number;
 };
 
 export type AltchaV2Parameters = {
-  /** "PBKDF2/SHA-256", "SHA-256", "SCRYPT", ... */
-  algorithm: string;
+  /** From the algorithm: "PBKDF2/SHA-256", "SCRYPT" or "SHA-256". */
+  kind: "pbkdf2" | "scrypt" | "hash";
+  /** Node's name for the hash; unused by scrypt. */
+  digest: string;
   nonce: string;
   salt: string;
   cost: number;
   keyLength: number;
   keyPrefix: string;
-  memoryCost?: number;
-  parallelism?: number;
+  memoryCost: number;
+  parallelism: number;
 };
 
 export type AltchaChallengeV2 = {
@@ -75,38 +72,14 @@ export type AltchaSolution = {
   tookMs: number;
 };
 
-export type SolveAltchaOptions = {
-  signal?: AbortSignal;
-  /** Highest number/counter to try; the search gives up after it. */
-  maxNumber?: number;
-  /** Parallel key derivations on the thread pool (PBKDF2, scrypt). */
-  concurrency?: number;
-};
-
-export class AltchaError extends Error {
-  constructor(message: string) {
-    super(`ALTCHA: ${message}`);
-    this.name = "AltchaError";
-  }
-}
-
+/** ALTCHA's own default when the server names no limit. */
 const DEFAULT_V1_MAX_NUMBER = 1_000_000;
-/** Hard ceiling for a v1 search, whatever the server's maxnumber says. */
-const V1_MAX_NUMBER_CEILING = 10_000_000;
-const DEFAULT_V2_MAX_NUMBER = 100_000;
-const DEFAULT_CONCURRENCY = 2;
-/** Longest synchronous hashing slice before yielding, in ms. */
-const SLICE_MS = 8;
 const HEX = /^[0-9a-f]*$/iu;
 
 /** Workload ceilings for v2 parameters. Anything above is refused. */
 const ALTCHA_LIMITS = {
-  /** PBKDF2 iterations (Mojeek uses 8000). */
-  pbkdf2MaxCost: 100_000,
-  /** Rounds of an iterated plain hash. */
-  hashMaxCost: 100_000,
-  /** scrypt N: a power of two in 2..2^16. */
-  scryptMaxCost: 2 ** 16,
+  /** Iterations of PBKDF2 (Mojeek uses 8000) or of a hash, or scrypt's N. */
+  maxCost: 100_000,
   /** scrypt r (block size). */
   scryptMaxBlockSize: 16,
   /** scrypt p (parallelization). */
@@ -118,8 +91,13 @@ const ALTCHA_LIMITS = {
   /** Hex characters of nonce and salt. */
   maxHexLength: 1024,
 } as const;
-/** Rounds of an iterated hash between clock checks (well under 1 ms). */
-const HASH_ROUNDS_PER_CHECK = 64;
+
+const DIGESTS: Record<string, string | undefined> = {
+  "SHA-1": "sha1",
+  "SHA-256": "sha256",
+  "SHA-384": "sha384",
+  "SHA-512": "sha512",
+};
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -141,170 +119,22 @@ function readHex(record: Record<string, unknown>, key: string) {
   const value = readString(record, key);
 
   if (value === undefined || !HEX.test(value)) {
-    throw new AltchaError(`challenge field "${key}" is missing or not hex`);
+    throw new CheckError(`challenge field "${key}" is missing or not hex`);
   }
 
   return value.toLowerCase();
 }
 
-/**
- * Validates a challenge as returned by an ALTCHA challenge endpoint (the
- * parsed JSON body). Throws AltchaError when it is neither v1 nor v2.
- */
-export function parseAltchaChallenge(input: unknown): AltchaChallenge {
-  const data = typeof input === "string" ? safeJson(input) : input;
-
-  if (!isRecord(data)) {
-    throw new AltchaError("challenge is not a JSON object");
+function safeJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new CheckError("challenge is not valid JSON");
   }
-
-  if (isRecord(data.parameters)) {
-    const raw = data.parameters;
-    const algorithm = readString(raw, "algorithm");
-    const cost = readNumber(raw, "cost");
-    const keyLength = readNumber(raw, "keyLength") ?? 32;
-
-    if (!algorithm || cost === undefined || cost < 1) {
-      throw new AltchaError("v2 challenge needs an algorithm and a cost");
-    }
-
-    const parameters: AltchaV2Parameters = {
-      algorithm,
-      nonce: readHex(raw, "nonce"),
-      salt: readHex(raw, "salt"),
-      cost,
-      keyLength,
-      keyPrefix: readHex(raw, "keyPrefix"),
-    };
-    const memoryCost = readNumber(raw, "memoryCost");
-    const parallelism = readNumber(raw, "parallelism");
-
-    if (memoryCost !== undefined) parameters.memoryCost = memoryCost;
-    if (parallelism !== undefined) parameters.parallelism = parallelism;
-
-    assertV2Workload(parameters);
-
-    return {
-      version: 2,
-      parameters,
-      signature: readString(data, "signature"),
-      raw: data,
-    };
-  }
-
-  const algorithm = readString(data, "algorithm");
-  const salt = readString(data, "salt");
-
-  if (!algorithm || salt === undefined) {
-    throw new AltchaError("v1 challenge needs an algorithm and a salt");
-  }
-
-  const maxNumber =
-    readNumber(data, "maxnumber") ?? readNumber(data, "maxNumber");
-
-  if (
-    maxNumber !== undefined &&
-    (!Number.isSafeInteger(maxNumber) || maxNumber < 0)
-  ) {
-    throw new AltchaError("v1 maxnumber must be a non-negative integer");
-  }
-
-  if (salt.length > ALTCHA_LIMITS.maxHexLength) {
-    throw new AltchaError("v1 salt is too long");
-  }
-
-  return {
-    version: 1,
-    algorithm,
-    challenge: readHex(data, "challenge"),
-    salt,
-    signature: readString(data, "signature"),
-    maxNumber,
-  };
 }
 
-function isIntegerIn(value: number | undefined, min: number, max: number) {
-  return (
-    value !== undefined &&
-    Number.isInteger(value) &&
-    value >= min &&
-    value <= max
-  );
-}
-
-/**
- * Throws AltchaError unless the v2 parameters stay within ALTCHA_LIMITS:
- * integer costs and sizes in range, a supported algorithm, and a key prefix
- * that fits the key. Runs before any key is derived.
- */
-function assertV2Workload(parameters: AltchaV2Parameters) {
-  const { algorithm, cost, keyLength, keyPrefix, nonce, salt } = parameters;
-  const upper = algorithm.toUpperCase();
-
-  if (!isIntegerIn(keyLength, 1, ALTCHA_LIMITS.maxKeyLength)) {
-    throw new AltchaError(
-      `keyLength must be an integer in 1..${ALTCHA_LIMITS.maxKeyLength}`,
-    );
-  }
-
-  if (keyPrefix.length > keyLength * 2) {
-    throw new AltchaError("keyPrefix is longer than the derived key");
-  }
-
-  if (
-    nonce.length > ALTCHA_LIMITS.maxHexLength ||
-    salt.length > ALTCHA_LIMITS.maxHexLength
-  ) {
-    throw new AltchaError("nonce or salt is too long");
-  }
-
-  if (upper.startsWith("PBKDF2/")) {
-    if (!isIntegerIn(cost, 1, ALTCHA_LIMITS.pbkdf2MaxCost)) {
-      throw new AltchaError(
-        `PBKDF2 cost must be an integer in 1..${ALTCHA_LIMITS.pbkdf2MaxCost}`,
-      );
-    }
-    return;
-  }
-
-  if (upper === "SCRYPT") {
-    const blockSize = parameters.memoryCost ?? 8;
-    const parallelism = parameters.parallelism ?? 1;
-
-    if (
-      !isIntegerIn(cost, 2, ALTCHA_LIMITS.scryptMaxCost) ||
-      (cost & (cost - 1)) !== 0
-    ) {
-      throw new AltchaError(
-        `scrypt cost must be a power of two in 2..${ALTCHA_LIMITS.scryptMaxCost}`,
-      );
-    }
-
-    if (!isIntegerIn(blockSize, 1, ALTCHA_LIMITS.scryptMaxBlockSize)) {
-      throw new AltchaError(
-        `scrypt block size must be an integer in 1..${ALTCHA_LIMITS.scryptMaxBlockSize}`,
-      );
-    }
-
-    if (!isIntegerIn(parallelism, 1, ALTCHA_LIMITS.scryptMaxParallelism)) {
-      throw new AltchaError(
-        `scrypt parallelism must be an integer in 1..${ALTCHA_LIMITS.scryptMaxParallelism}`,
-      );
-    }
-
-    if (
-      scryptMemory(cost, blockSize, parallelism) > ALTCHA_LIMITS.scryptMaxMemory
-    ) {
-      throw new AltchaError("scrypt parameters need too much memory");
-    }
-    return;
-  }
-
-  if (!isIntegerIn(cost, 1, ALTCHA_LIMITS.hashMaxCost)) {
-    throw new AltchaError(
-      `hash cost must be an integer in 1..${ALTCHA_LIMITS.hashMaxCost}`,
-    );
-  }
+function isIntegerIn(value: number, min: number, max: number) {
+  return Number.isInteger(value) && value >= min && value <= max;
 }
 
 /** Bytes scrypt allocates (as OpenSSL counts them for its maxmem check). */
@@ -312,327 +142,204 @@ function scryptMemory(cost: number, blockSize: number, parallelism: number) {
   return 128 * blockSize * (cost + 2) + 128 * blockSize * parallelism;
 }
 
-function safeJson(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    throw new AltchaError("challenge is not valid JSON");
+/**
+ * Validates a challenge as returned by an ALTCHA challenge endpoint (the
+ * parsed JSON body). Throws CheckError when it is neither v1 nor v2, uses an
+ * unknown algorithm or asks for too much work.
+ */
+export function parseAltchaChallenge(input: unknown): AltchaChallenge {
+  const data = typeof input === "string" ? safeJson(input) : input;
+
+  if (!isRecord(data)) {
+    throw new CheckError("challenge is not a JSON object");
   }
-}
 
-type AsyncDerive = (password: Buffer) => Promise<Buffer>;
-/** An iterated plain hash: `rounds` applications of `digest`. */
-type IteratedHash = { digest: string; rounds: number; salt: Buffer };
-
-function shaDigest(name: string) {
-  switch (name.toUpperCase()) {
-    case "SHA-1":
-      return "sha1";
-    case "SHA-256":
-      return "sha256";
-    case "SHA-384":
-      return "sha384";
-    case "SHA-512":
-      return "sha512";
-    default:
-      return undefined;
-  }
-}
-
-function v2Deriver(
-  parameters: AltchaV2Parameters,
-): { iterated: IteratedHash } | { async: AsyncDerive } {
-  assertV2Workload(parameters);
-  const salt = Buffer.from(parameters.salt, "hex");
-  const { algorithm, cost, keyLength } = parameters;
-  const upper = algorithm.toUpperCase();
-
-  if (upper.startsWith("PBKDF2/")) {
-    const digest = shaDigest(upper.slice("PBKDF2/".length));
-
-    if (!digest) {
-      throw new AltchaError(`unsupported algorithm ${algorithm}`);
-    }
-
+  if (isRecord(data.parameters)) {
     return {
-      async: (password) =>
-        new Promise((resolve, reject) => {
-          pbkdf2(password, salt, cost, keyLength, digest, (error, key) =>
-            error ? reject(error) : resolve(key),
-          );
-        }),
+      version: 2,
+      parameters: readV2Parameters(data.parameters),
+      signature: readString(data, "signature"),
+      raw: data,
     };
   }
 
-  if (upper === "SCRYPT") {
-    const options: ScryptOptions = {
-      cost,
-      blockSize: parameters.memoryCost ?? 8,
-      parallelization: parameters.parallelism ?? 1,
-      // Fixed, never derived from the challenge.
-      maxmem: ALTCHA_LIMITS.scryptMaxMemory,
-    };
+  const algorithm = readString(data, "algorithm") ?? "";
+  const digest = DIGESTS[algorithm.toUpperCase()];
+  const salt = readString(data, "salt");
+  const maxNumber =
+    readNumber(data, "maxnumber") ??
+    readNumber(data, "maxNumber") ??
+    DEFAULT_V1_MAX_NUMBER;
 
-    return {
-      async: (password) =>
-        new Promise((resolve, reject) => {
-          scrypt(
-            password as BinaryLike,
-            salt,
-            keyLength,
-            options,
-            (error, key) => (error ? reject(error) : resolve(key)),
-          );
-        }),
-    };
+  if (!digest || salt === undefined) {
+    throw new CheckError("v1 challenge needs a known algorithm and a salt");
   }
 
-  const digest = shaDigest(upper);
-
-  if (!digest) {
-    throw new AltchaError(`unsupported algorithm ${algorithm}`);
+  if (!isIntegerIn(maxNumber, 0, Number.MAX_SAFE_INTEGER)) {
+    throw new CheckError("v1 maxnumber must be a non-negative integer");
   }
 
-  // Iterated hash: the first round hashes salt + password, every further
-  // round hashes the previous digest.
-  return { iterated: { digest, rounds: cost, salt } };
-}
-
-function keyMatcher(keyPrefix: string) {
-  if (keyPrefix.length % 2 === 0) {
-    const prefix = Buffer.from(keyPrefix, "hex");
-    return (key: Buffer) =>
-      key.length >= prefix.length &&
-      key.subarray(0, prefix.length).equals(prefix);
-  }
-
-  return (key: Buffer) => key.toString("hex").startsWith(keyPrefix);
-}
-
-function yieldToEventLoop() {
-  return new Promise<void>((resolve) => setImmediate(resolve));
-}
-
-/**
- * Runs `attempt(n)` for n = 0..maxNumber in short synchronous slices and
- * returns the first n it accepts, or undefined when the range is exhausted.
- */
-async function searchSliced(
-  maxNumber: number,
-  attempt: (n: number) => boolean,
-  options: SolveAltchaOptions,
-) {
-  let n = 0;
-
-  while (n <= maxNumber) {
-    options.signal?.throwIfAborted();
-    const sliceEnd = performance.now() + SLICE_MS;
-
-    do {
-      if (attempt(n)) {
-        return n;
-      }
-      n++;
-      // Checking the clock every 16 attempts keeps its cost negligible.
-    } while (
-      n <= maxNumber &&
-      ((n & 15) !== 0 || performance.now() < sliceEnd)
-    );
-
-    await yieldToEventLoop();
-  }
-
-  return undefined;
-}
-
-/**
- * Like searchSliced for an iterated hash, but the time slice is checked
- * every HASH_ROUNDS_PER_CHECK rounds, so a single expensive attempt is
- * suspended and resumed instead of running past the slice. Returns the
- * first counter whose key `matches`, with that key.
- */
-async function searchIterated(
-  maxNumber: number,
-  hash: IteratedHash,
-  password: (n: number) => Buffer,
-  keyLength: number,
-  matches: (key: Buffer) => boolean,
-  options: SolveAltchaOptions,
-): Promise<{ counter: number; key: Buffer } | undefined> {
-  let n = 0;
-  let key: Buffer | undefined;
-  let round = 0;
-
-  while (n <= maxNumber) {
-    options.signal?.throwIfAborted();
-    const sliceEnd = performance.now() + SLICE_MS;
-    let sinceCheck = 0;
-
-    while (n <= maxNumber) {
-      if (!key) {
-        key = createHash(hash.digest)
-          .update(hash.salt)
-          .update(password(n))
-          .digest();
-        round = 1;
-      }
-
-      while (round < hash.rounds && sinceCheck < HASH_ROUNDS_PER_CHECK) {
-        key = createHash(hash.digest).update(key).digest();
-        round++;
-        sinceCheck++;
-      }
-
-      if (round >= hash.rounds) {
-        const derived = key.subarray(0, keyLength);
-
-        if (matches(derived)) {
-          return { counter: n, key: derived };
-        }
-
-        n++;
-        key = undefined;
-        sinceCheck++;
-      }
-
-      if (sinceCheck >= HASH_ROUNDS_PER_CHECK) {
-        sinceCheck = 0;
-
-        if (performance.now() >= sliceEnd) {
-          break;
-        }
-      }
-    }
-
-    await yieldToEventLoop();
-  }
-
-  return undefined;
-}
-
-/**
- * Searches n = 0..maxNumber with up to `concurrency` derivations in flight.
- * Every candidate is a separate thread-pool job, so the event loop stays
- * free throughout.
- */
-async function searchParallel(
-  maxNumber: number,
-  attempt: (n: number) => Promise<boolean>,
-  options: SolveAltchaOptions,
-) {
-  const concurrency = Math.max(
-    1,
-    Math.trunc(options.concurrency ?? DEFAULT_CONCURRENCY),
-  );
-  let next = 0;
-  let found: number | undefined;
-
-  const worker = async () => {
-    while (found === undefined && next <= maxNumber) {
-      options.signal?.throwIfAborted();
-      const n = next++;
-
-      if ((await attempt(n)) && (found === undefined || n < found)) {
-        found = n;
-      }
-    }
-  };
-
-  await Promise.all(Array.from({ length: concurrency }, worker));
-  options.signal?.throwIfAborted();
-  return found;
-}
-
-/**
- * Finds the number (v1) or counter (v2) that solves a challenge. Resolves to
- * null when nothing up to `maxNumber` works and rejects with the signal's
- * reason when aborted.
- */
-export async function solveAltcha(
-  challenge: AltchaChallenge,
-  options: SolveAltchaOptions = {},
-): Promise<AltchaSolution | null> {
-  const started = performance.now();
-  options.signal?.throwIfAborted();
-
-  if (challenge.version === 1) {
-    const digest = shaDigest(challenge.algorithm);
-
-    if (!digest) {
-      throw new AltchaError(`unsupported algorithm ${challenge.algorithm}`);
-    }
-
-    const maxNumber = Math.min(
-      options.maxNumber ?? Number.POSITIVE_INFINITY,
-      challenge.maxNumber ?? DEFAULT_V1_MAX_NUMBER,
-      V1_MAX_NUMBER_CEILING,
-    );
-    const target = challenge.challenge;
-    const number = await searchSliced(
-      maxNumber,
-      (n) =>
-        createHash(digest).update(`${challenge.salt}${n}`).digest("hex") ===
-        target,
-      options,
-    );
-
-    return number === undefined
-      ? null
-      : { number, tookMs: Math.round(performance.now() - started) };
-  }
-
-  const { parameters } = challenge;
-  const maxNumber = Math.min(
-    options.maxNumber ?? DEFAULT_V2_MAX_NUMBER,
-    0xffff_ffff,
-  );
-  const nonce = Buffer.from(parameters.nonce, "hex");
-  const password = (n: number) => {
-    const buffer = Buffer.allocUnsafe(nonce.length + 4);
-    nonce.copy(buffer);
-    buffer.writeUInt32BE(n, nonce.length);
-    return buffer;
-  };
-  const matches = keyMatcher(parameters.keyPrefix);
-  const deriver = v2Deriver(parameters);
-  let derivedKey: Buffer | undefined;
-  let counter: number | undefined;
-
-  if ("iterated" in deriver) {
-    const found = await searchIterated(
-      maxNumber,
-      deriver.iterated,
-      password,
-      parameters.keyLength,
-      matches,
-      options,
-    );
-    counter = found?.counter;
-    derivedKey = found?.key;
-  } else {
-    const keys = new Map<number, Buffer>();
-    counter = await searchParallel(
-      maxNumber,
-      async (n) => {
-        const key = await deriver.async(password(n));
-        if (!matches(key)) return false;
-        keys.set(n, key);
-        return true;
-      },
-      options,
-    );
-    derivedKey = counter === undefined ? undefined : keys.get(counter);
-  }
-
-  if (counter === undefined || !derivedKey) {
-    return null;
+  if (salt.length > ALTCHA_LIMITS.maxHexLength) {
+    throw new CheckError("v1 salt is too long");
   }
 
   return {
-    number: counter,
-    derivedKey: derivedKey.toString("hex"),
-    tookMs: Math.round(performance.now() - started),
+    version: 1,
+    algorithm,
+    digest,
+    challenge: readHex(data, "challenge"),
+    salt,
+    signature: readString(data, "signature"),
+    maxNumber,
   };
+}
+
+/**
+ * Throws CheckError unless the parameters stay within ALTCHA_LIMITS: integer
+ * costs and sizes in range, a supported algorithm, and a key prefix that
+ * fits the key.
+ */
+function readV2Parameters(raw: Record<string, unknown>): AltchaV2Parameters {
+  const algorithm = (readString(raw, "algorithm") ?? "").toUpperCase();
+  const isPbkdf2 = algorithm.startsWith("PBKDF2/");
+  const kind = isPbkdf2 ? "pbkdf2" : algorithm === "SCRYPT" ? "scrypt" : "hash";
+  const digest =
+    kind === "scrypt" ? "" : DIGESTS[algorithm.replace("PBKDF2/", "")];
+  const parameters = {
+    kind,
+    nonce: readHex(raw, "nonce"),
+    salt: readHex(raw, "salt"),
+    cost: readNumber(raw, "cost") ?? 0,
+    keyLength: readNumber(raw, "keyLength") ?? 32,
+    keyPrefix: readHex(raw, "keyPrefix"),
+    memoryCost: readNumber(raw, "memoryCost") ?? 8,
+    parallelism: readNumber(raw, "parallelism") ?? 1,
+  } as const;
+  const { cost, keyLength, keyPrefix, memoryCost, nonce, parallelism, salt } =
+    parameters;
+
+  if (digest === undefined) {
+    throw new CheckError("unsupported algorithm");
+  }
+
+  if (!isIntegerIn(keyLength, 1, ALTCHA_LIMITS.maxKeyLength)) {
+    throw new CheckError("key length out of range");
+  }
+
+  if (keyPrefix.length > keyLength * 2) {
+    throw new CheckError("key prefix is longer than the derived key");
+  }
+
+  if (
+    nonce.length > ALTCHA_LIMITS.maxHexLength ||
+    salt.length > ALTCHA_LIMITS.maxHexLength
+  ) {
+    throw new CheckError("nonce or salt is too long");
+  }
+
+  if (!isIntegerIn(cost, 1, ALTCHA_LIMITS.maxCost)) {
+    throw new CheckError("cost out of range");
+  }
+
+  if (
+    kind === "scrypt" &&
+    // A power of two from 2 on.
+    (cost < 2 ||
+      (cost & (cost - 1)) !== 0 ||
+      !isIntegerIn(memoryCost, 1, ALTCHA_LIMITS.scryptMaxBlockSize) ||
+      !isIntegerIn(parallelism, 1, ALTCHA_LIMITS.scryptMaxParallelism) ||
+      scryptMemory(cost, memoryCost, parallelism) >
+        ALTCHA_LIMITS.scryptMaxMemory)
+  ) {
+    throw new CheckError("scrypt parameters out of range");
+  }
+
+  return { ...parameters, digest };
+}
+
+/**
+ * Tries numbers from 0 on. Runs on worker threads, so it uses nothing from
+ * outside.
+ */
+function searchNumbers(
+  { challenge, scryptMaxMemory }: NumberSearch,
+  { claim, found, crypto }: SearchTools<Omit<AltchaSolution, "tookMs">>,
+) {
+  if (challenge.version === 1) {
+    const { digest, salt, maxNumber } = challenge;
+    for (let number = claim(); number <= maxNumber; number = claim()) {
+      if (crypto.hash(digest, `${salt}${number}`) === challenge.challenge) {
+        found({ number });
+        return;
+      }
+    }
+    return;
+  }
+
+  const { kind, digest, cost, keyLength, keyPrefix, memoryCost, parallelism } =
+    challenge.parameters;
+  const salt = Buffer.from(challenge.parameters.salt, "hex");
+  const nonce = Buffer.from(challenge.parameters.nonce, "hex");
+  const password = Buffer.concat([nonce, Buffer.alloc(4)]);
+  const deriveKey = () => {
+    if (kind === "pbkdf2") {
+      return crypto.pbkdf2Sync(password, salt, cost, keyLength, digest);
+    }
+    if (kind === "scrypt") {
+      return crypto.scryptSync(password, salt, keyLength, {
+        cost,
+        blockSize: memoryCost,
+        parallelization: parallelism,
+        maxmem: scryptMaxMemory,
+      });
+    }
+    // The first round hashes salt and password, each further one the
+    // previous digest.
+    let key = crypto.hash(digest, Buffer.concat([salt, password]), "buffer");
+    for (let round = 1; round < cost; round += 1) {
+      key = crypto.hash(digest, key, "buffer");
+    }
+    return key.subarray(0, keyLength);
+  };
+
+  for (;;) {
+    const number = claim();
+    password.writeUInt32BE(number, nonce.length);
+    const derivedKey = deriveKey().toString("hex");
+    if (derivedKey.startsWith(keyPrefix)) {
+      found({ number, derivedKey });
+      return;
+    }
+  }
+}
+
+type NumberSearch = {
+  challenge: AltchaChallengeV1 | Omit<AltchaChallengeV2, "raw">;
+  scryptMaxMemory: number;
+};
+
+/**
+ * Finds the number (v1) or counter (v2) that solves a challenge. Throws
+ * CheckError when there is none in range or in time.
+ */
+export async function solveAltcha(
+  challenge: AltchaChallenge,
+): Promise<AltchaSolution> {
+  const started = performance.now();
+  const [solution] = await solveOnThreads(searchNumbers, {
+    // Without `raw`: threads only get what was checked.
+    challenge:
+      challenge.version === 1
+        ? challenge
+        : { version: 2, parameters: challenge.parameters },
+    scryptMaxMemory: ALTCHA_LIMITS.scryptMaxMemory,
+  });
+
+  if (!solution) {
+    throw new CheckError("no solution in range or in time");
+  }
+
+  return { ...solution, tookMs: Math.round(performance.now() - started) };
 }
 
 /**

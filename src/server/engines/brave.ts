@@ -685,8 +685,8 @@ export const braveEngine: BraveEngine = {
     return detectBraveBlock(response, ctx?.selectors);
   },
 
-  clearChallenge(response, { session }, fetchPage, request) {
-    return clearBraveChallenge(response, request, session, fetchPage);
+  clearChallenge(response, { session, onCheck }, fetchPage, request) {
+    return clearBraveChallenge(response, request, session, fetchPage, onCheck);
   },
 
   parse(html, query, ctx) {
@@ -701,7 +701,13 @@ export const braveEngine: BraveEngine = {
       const response = await fetchPage(request);
 
       return detectBraveBlock(response)?.kind === "captcha" &&
-        (await clearBraveChallenge(response, request, ctx.session, fetchPage))
+        (await clearBraveChallenge(
+          response,
+          request,
+          ctx.session,
+          fetchPage,
+          ctx.onCheck,
+        ))
         ? fetchPage({ ...link, cookies: bravePassCookie(ctx.session) })
         : response;
     };

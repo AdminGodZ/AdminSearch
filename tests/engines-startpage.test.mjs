@@ -370,17 +370,20 @@ describe("startpage buildRequest", () => {
   });
 });
 
+/** Anubis accepts a solution with a redirect. */
+const accepted = () => response("", { status: 302 });
+
 describe("startpage Anubis challenge", () => {
-  test("clearChallenge solves, submits to the challenged page and refreshes sc", async () => {
-    const ctx = makeCtx();
+  test("clearChallenge solves and submits for the challenged page", async () => {
+    const outcomes = [];
+    const ctx = { ...makeCtx(), onCheck: (outcome) => outcomes.push(outcome) };
     const requests = [];
     const cleared = await startpageEngine.clearChallenge(
       response(easyChallenge()),
       ctx,
       async (request) => {
         requests.push(request);
-        // Startpage redirects back and replays the search.
-        return response(readFixture("rust-page1.html"));
+        return accepted();
       },
     );
 
@@ -393,25 +396,10 @@ describe("startpage Anubis challenge", () => {
       url.searchParams.get("id"),
       "01a26b28-aa66-7468-87e5-f731658538f9",
     );
-    assert.ok(ctx.session.anubis.passedAt);
-    assert.equal(ctx.session.anubis.inflight, undefined);
-    assert.ok(ctx.session.sc);
+    assert.equal(outcomes.length, 1);
+    assert.match(outcomes[0], /^passed, solved in \d+ ms$/u);
+    assert.equal(ctx.session.solving, undefined);
     assert.equal(ctx.session.challengedAt, undefined);
-  });
-
-  test("an Access Denied replay still counts as passed, without a new sc", async () => {
-    const ctx = makeCtx();
-    const cleared = await clearStartpageChallenge(
-      response(easyChallenge()),
-      ctx,
-      async () =>
-        response(readFixture("access-denied.html"), {
-          url: "https://cdn.startpage.com/sp/cdn/error-pages/blocked.html",
-        }),
-    );
-
-    assert.equal(cleared, true);
-    assert.equal(ctx.session.sc, undefined);
   });
 
   test("concurrent challenges share one solve", async () => {
@@ -419,7 +407,7 @@ describe("startpage Anubis challenge", () => {
     let calls = 0;
     const fetchPage = async () => {
       calls += 1;
-      return response(readFixture("rust-page1.html"));
+      return accepted();
     };
     const results = await Promise.all([
       clearStartpageChallenge(response(easyChallenge()), ctx, fetchPage),
@@ -431,7 +419,8 @@ describe("startpage Anubis challenge", () => {
   });
 
   test("a failed solve starts the cool-down; no second attempt meanwhile", async () => {
-    const ctx = makeCtx();
+    const outcomes = [];
+    const ctx = { ...makeCtx(), onCheck: (outcome) => outcomes.push(outcome) };
     let calls = 0;
     const challengedAgain = async () => {
       calls += 1;
@@ -446,7 +435,7 @@ describe("startpage Anubis challenge", () => {
       ),
       false,
     );
-    assert.match(ctx.session.anubis.lastFailure, /challenged again/u);
+    assert.deepEqual(outcomes, ["failed: solution rejected (HTTP 200)"]);
     assert.ok(ctx.session.challengedAt);
 
     assert.equal(
@@ -469,21 +458,26 @@ describe("startpage Anubis challenge", () => {
   });
 
   test("human captchas and over-difficult challenges are never submitted", async () => {
-    const ctx = makeCtx();
+    const outcomes = [];
+    const ctx = { ...makeCtx(), onCheck: (outcome) => outcomes.push(outcome) };
     let calls = 0;
     const fetchPage = async () => {
       calls += 1;
       return response("");
     };
 
-    assert.equal(
-      await clearStartpageChallenge(
-        response('<form action="/sp/captcha"><input name="captcha"></form>'),
-        ctx,
-        fetchPage,
-      ),
-      false,
-    );
+    // Also not while a challenge is being solved.
+    for (const solving of [Promise.resolve(true), undefined]) {
+      ctx.session.solving = solving;
+      assert.equal(
+        await clearStartpageChallenge(
+          response('<form action="/sp/captcha"><input name="captcha"></form>'),
+          ctx,
+          fetchPage,
+        ),
+        false,
+      );
+    }
     assert.equal(ctx.session.challengedAt, undefined);
 
     const tooHard = readFixture("anubis-challenge.html").replaceAll(
@@ -494,7 +488,7 @@ describe("startpage Anubis challenge", () => {
       await clearStartpageChallenge(response(tooHard), ctx, fetchPage),
       false,
     );
-    assert.match(ctx.session.anubis.lastFailure, /above the cap/u);
+    assert.deepEqual(outcomes, ["failed: difficulty 9 is above the cap of 7"]);
     assert.equal(calls, 0);
   });
 });
@@ -520,15 +514,54 @@ describe("startpage session", () => {
     const requests = [];
     await startpageEngine.prepare(makeQuery(), ctx, async (request) => {
       requests.push(request);
-      return requests.length === 1
-        ? response(easyChallenge(), { url: HOME_URL })
-        : response(readFixture("rust-page1.html"), { url: HOME_URL });
+      return [
+        response(easyChallenge(), { url: HOME_URL }),
+        accepted(),
+        response(readFixture("rust-page1.html"), { url: HOME_URL }),
+      ][requests.length - 1];
     });
 
-    assert.equal(requests.length, 2);
+    assert.equal(requests.length, 3);
     assert.equal(new URL(requests[1].url).searchParams.get("redir"), HOME_URL);
     assert.ok(ctx.session.sc?.value);
     assert.equal(ctx.session.challengedAt, undefined);
+  });
+
+  test("concurrent searches share one warm-up", async () => {
+    const ctx = makeCtx();
+    const requests = [];
+    const fetchPage = async (request) => {
+      requests.push(request);
+      return [
+        response(easyChallenge(), { url: HOME_URL }),
+        accepted(),
+        response(readFixture("rust-page1.html"), { url: HOME_URL }),
+      ][requests.length - 1];
+    };
+    await Promise.all([
+      startpageEngine.prepare(makeQuery(), ctx, fetchPage),
+      startpageEngine.prepare(makeQuery(), ctx, fetchPage),
+    ]);
+
+    assert.equal(requests.length, 3);
+    assert.ok(ctx.session.sc?.value);
+    assert.equal(ctx.session.preparing, undefined);
+  });
+
+  test("prepare solves only one challenge", async () => {
+    const ctx = makeCtx();
+    let calls = 0;
+    await assert.rejects(
+      startpageEngine.prepare(makeQuery(), ctx, async (request) => {
+        calls += 1;
+        return request.url === HOME_URL
+          ? response(easyChallenge(), { url: HOME_URL })
+          : accepted();
+      }),
+      EngineBlockedError,
+    );
+    assert.equal(calls, 3);
+    assert.ok(ctx.session.challengedAt);
   });
 
   test("prepare throws a block it cannot clear, then backs off", async () => {
@@ -613,7 +646,6 @@ describe("startpage through MetaSearch", () => {
     const requests = [];
     const meta = new MetaSearch({
       engines: [startpageEngine],
-      resetClient: () => {},
       selectors: (id) => getBundledEngineSelectors(id),
       fetch: async (_engine, request) => {
         requests.push(request);

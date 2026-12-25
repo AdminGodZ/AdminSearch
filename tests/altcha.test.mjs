@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
-import { createHash, pbkdf2Sync } from "node:crypto";
+import { createHash, pbkdf2Sync, scryptSync } from "node:crypto";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
-  AltchaError,
   encodeAltchaPayload,
   parseAltchaChallenge,
   solveAltcha,
 } from "../src/server/engines/altcha.ts";
+import { CheckError } from "../src/server/engines/solver-threads.ts";
 
 // Mojeek's /captcha/challenge response, captured live on 2026-12-12. Its
 // solution (counter 227) was found offline once and is pinned here.
@@ -37,6 +37,12 @@ function deriveV2(parameters, counter) {
       parameters.keyLength,
       "sha256",
     );
+  }
+
+  if (parameters.algorithm === "SCRYPT") {
+    return scryptSync(secret, salt, parameters.keyLength, {
+      cost: parameters.cost,
+    });
   }
 
   let key = createHash("sha256").update(salt).update(secret).digest();
@@ -95,7 +101,8 @@ test("altcha parses Mojeek's real v2 challenge", () => {
   const challenge = parseAltchaChallenge(JSON.parse(mojeekChallengeJson));
 
   assert.equal(challenge.version, 2);
-  assert.equal(challenge.parameters.algorithm, "PBKDF2/SHA-256");
+  assert.equal(challenge.parameters.kind, "pbkdf2");
+  assert.equal(challenge.parameters.digest, "sha256");
   assert.equal(challenge.parameters.cost, 8000);
   assert.equal(challenge.parameters.keyLength, 32);
   assert.equal(challenge.parameters.keyPrefix.length, 32);
@@ -115,7 +122,7 @@ test("altcha parses Mojeek's real v2 challenge", () => {
 test("altcha solves Mojeek's real challenge and builds the verify payload", async () => {
   const original = JSON.parse(mojeekChallengeJson);
   const challenge = parseAltchaChallenge(original);
-  const solution = await solveAltcha(challenge, { maxNumber: 10_000 });
+  const solution = await solveAltcha(challenge);
 
   assert.ok(solution);
   assert.equal(solution.number, 227);
@@ -131,15 +138,24 @@ test("altcha solves Mojeek's real challenge and builds the verify payload", asyn
   assert.equal(decoded.solution.counter, 227);
 });
 
-test("altcha solves synthetic v2 challenges (PBKDF2 and iterated SHA)", async () => {
+test("altcha threads do not get unchecked parts of the challenge", async () => {
+  // Nested too deeply to be copied to a thread.
+  const extra = JSON.parse("[".repeat(4_000) + "]".repeat(4_000));
+  const original = { ...makeV2Challenge(5), extra };
+  const solution = await solveAltcha(parseAltchaChallenge(original));
+  assert.equal(solution.number, 5);
+});
+
+test("altcha solves synthetic v2 challenges (PBKDF2, scrypt, iterated SHA)", async () => {
   for (const options of [
     { algorithm: "PBKDF2/SHA-256", cost: 50 },
+    { algorithm: "SCRYPT", cost: 16 },
     { algorithm: "SHA-256", cost: 3 },
   ]) {
     for (const counter of [0, 1, 173]) {
       const original = makeV2Challenge(counter, options);
       const challenge = parseAltchaChallenge(original);
-      const solution = await solveAltcha(challenge, { concurrency: 3 });
+      const solution = await solveAltcha(challenge);
 
       assert.equal(solution?.number, counter, options.algorithm);
       verifyV2Payload(encodeAltchaPayload(challenge, solution), original);
@@ -190,93 +206,14 @@ test("altcha solves a v1 challenge and encodes the v1 payload", async () => {
 });
 
 test("altcha gives up at the number cap", async () => {
-  assert.equal(
-    await solveAltcha(parseAltchaChallenge(makeV2Challenge(300)), {
-      maxNumber: 100,
-    }),
-    null,
-  );
-  assert.equal(
-    await solveAltcha(parseAltchaChallenge(makeV1Challenge(900)), {
-      maxNumber: 500,
-    }),
-    null,
-  );
-  // The server's own maxnumber caps a v1 search too.
   const capped = { ...makeV1Challenge(900), maxnumber: 10 };
-  assert.equal(await solveAltcha(parseAltchaChallenge(capped)), null);
-});
-
-test("altcha solving can be aborted", async () => {
-  const unreachable = parseAltchaChallenge(makeV1Challenge(5_000_000));
-  unreachable.maxNumber = 10_000_000;
-
   await assert.rejects(
-    solveAltcha(unreachable, { signal: AbortSignal.abort() }),
-    { name: "AbortError" },
-  );
-  await assert.rejects(
-    solveAltcha(unreachable, { signal: AbortSignal.timeout(30) }),
-    { name: "TimeoutError" },
-  );
-
-  const pbkdf2Challenge = parseAltchaChallenge(
-    makeV2Challenge(5, { cost: 10 }),
-  );
-  pbkdf2Challenge.parameters.keyPrefix = "ff".repeat(16);
-  await assert.rejects(
-    solveAltcha(pbkdf2Challenge, {
-      maxNumber: 1_000_000,
-      signal: AbortSignal.timeout(30),
-    }),
-    { name: "TimeoutError" },
+    solveAltcha(parseAltchaChallenge(capped)),
+    new CheckError("no solution in range or in time"),
   );
 });
 
-/**
- * Runs an endless solve until the event loop has turned 20 times, which it
- * never does while a solver blocks it, and returns the most time in ms the
- * main thread worked between two turns. That is CPU time: on a busy machine
- * the whole process waits, which says nothing about the solver.
- */
-async function longestTurn(challenge) {
-  const cpuMs = () => {
-    const { user, system } = process.threadCpuUsage();
-    return (user + system) / 1000;
-  };
-  const controller = new AbortController();
-  let turns = 0;
-  let longest = 0;
-  let last = cpuMs();
-  const timer = setInterval(() => {
-    const now = cpuMs();
-    longest = Math.max(longest, now - last);
-    last = now;
-    turns += 1;
-    if (turns === 20) controller.abort();
-  }, 1);
-
-  try {
-    await assert.rejects(
-      solveAltcha(challenge, { signal: controller.signal }),
-      { name: "AbortError" },
-    );
-  } finally {
-    clearInterval(timer);
-  }
-
-  return longest;
-}
-
-test("altcha solving does not block the event loop", async () => {
-  const unreachable = parseAltchaChallenge(makeV1Challenge(5_000_000));
-  unreachable.maxNumber = 10_000_000;
-  const longest = await longestTurn(unreachable);
-
-  assert.ok(longest < 40, `event loop stalled for ${longest} ms`);
-});
-
-test("altcha rejects malformed or unsupported challenges", async () => {
+test("altcha rejects malformed or unsupported challenges", () => {
   for (const input of [
     null,
     "not json",
@@ -284,16 +221,14 @@ test("altcha rejects malformed or unsupported challenges", async () => {
     { parameters: { algorithm: "PBKDF2/SHA-256" } },
     { parameters: { ...makeV2Challenge(1).parameters, nonce: "xyz" } },
     { algorithm: "SHA-256", salt: "s" },
+    { ...makeV1Challenge(1), algorithm: "MD5" },
+    { parameters: { ...makeV2Challenge(1).parameters, algorithm: "ARGON2ID" } },
   ]) {
-    assert.throws(() => parseAltchaChallenge(input), AltchaError);
+    assert.throws(() => parseAltchaChallenge(input), CheckError);
   }
-
-  const argon = parseAltchaChallenge(makeV2Challenge(1));
-  argon.parameters.algorithm = "ARGON2ID";
-  await assert.rejects(solveAltcha(argon), AltchaError);
 });
 
-test("altcha refuses v2 workloads above the ceilings without doing work", async () => {
+test("altcha refuses v2 workloads above the ceilings without doing work", () => {
   const base = makeV2Challenge(1).parameters;
   const excessive = [
     { ...base, cost: 100_001 },
@@ -314,16 +249,11 @@ test("altcha refuses v2 workloads above the ceilings without doing work", async 
     const started = performance.now();
     assert.throws(
       () => parseAltchaChallenge({ parameters, signature: "s" }),
-      AltchaError,
+      CheckError,
       JSON.stringify({ ...parameters, nonce: parameters.nonce.length }),
     );
     assert.ok(performance.now() - started < 20);
   }
-
-  // A challenge object built or changed after parsing is checked again.
-  const tampered = parseAltchaChallenge(makeV2Challenge(1));
-  tampered.parameters.cost = 5_000_000;
-  await assert.rejects(solveAltcha(tampered), AltchaError);
 
   // Allowed scrypt parameters still parse.
   assert.equal(
@@ -334,7 +264,7 @@ test("altcha refuses v2 workloads above the ceilings without doing work", async 
   );
   assert.throws(
     () => parseAltchaChallenge({ ...makeV1Challenge(1), maxnumber: -1 }),
-    AltchaError,
+    CheckError,
   );
 });
 
@@ -345,15 +275,4 @@ test("altcha solves a high-cost iterated SHA challenge", async () => {
 
   assert.equal(solution?.number, 3);
   verifyV2Payload(encodeAltchaPayload(parsed, solution), challenge);
-});
-
-test("a high-cost iterated SHA challenge does not stall the event loop", async () => {
-  // One attempt alone takes longer than a turn may.
-  const unreachable = parseAltchaChallenge(
-    makeV2Challenge(1, { algorithm: "SHA-256", cost: 100_000 }),
-  );
-  unreachable.parameters.keyPrefix = "ff".repeat(16);
-  const longest = await longestTurn(unreachable);
-
-  assert.ok(longest < 40, `event loop stalled for ${longest} ms`);
 });

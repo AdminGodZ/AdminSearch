@@ -47,6 +47,8 @@ export type EngineHttpRequest = {
   form?: Record<string, string>;
   /** JSON body for POST requests, instead of `form`. */
   json?: unknown;
+  /** Return a redirect as the response; its cookies are kept. */
+  keepRedirect?: boolean;
   /**
    * Load `url` in the real-browser lane (see browser.ts) instead of fetching
    * it. The response handed to the engine is the one the page itself gets
@@ -139,6 +141,11 @@ export type EngineContext<Session> = PageContext & {
    * page, so that it still suspends the engine.
    */
   onLateBlock?: (block: BlockSignal) => void;
+  /**
+   * Logs how an automated check went, for example "passed, solved in
+   * 300 ms". Never pass text from a page or a query.
+   */
+  onCheck?: (outcome: string) => void;
 };
 
 /**

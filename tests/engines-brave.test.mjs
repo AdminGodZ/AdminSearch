@@ -514,7 +514,6 @@ describe("brave go-link responses", () => {
     const requests = [];
     const meta = new MetaSearch({
       engines: [braveEngine],
-      resetClient: () => {},
       selectors: () => selectors,
       fetch: async (_engine, request) => {
         requests.push(request.url);
@@ -559,7 +558,6 @@ test("a link blocked after the page was returned still suspends Brave", async (t
   let links = 0;
   const meta = new MetaSearch({
     engines: [braveEngine],
-    resetClient: () => {},
     selectors: () => selectors,
     fetch: async (_engine, request) => {
       if (new URL(request.url).pathname === "/search") {

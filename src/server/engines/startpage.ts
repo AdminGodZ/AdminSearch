@@ -2,10 +2,8 @@
 //
 // Startpage's search form carries an `sc` token that is read from the
 // homepage form and cached in the session. Language, region and the family
-// filter travel as form fields (`language`, `qsr`, `qadf`), never as a
-// per-request cookie: an explicit Cookie header is resent unchanged on every
-// redirect hop, which loops Startpage's post-challenge replay redirect.
-// Pagination re-posts the hidden fields of the "next" form, cached per query.
+// filter travel as form fields (`language`, `qsr`, `qadf`). Pagination
+// re-posts the hidden fields of the "next" form, cached per query.
 //
 // Startpage sits behind Anubis. Its proof-of-work page is solved
 // automatically (owner decision; see anubis.ts), once per process at a time,
@@ -30,9 +28,11 @@ import {
 import { acceptLanguageFor } from "./http.ts";
 import { splitLanguage } from "./query.ts";
 import type { EngineSelectors } from "./selectors.ts";
+import { CheckError } from "./solver-threads.ts";
 import type {
   BlockSignal,
   Engine,
+  EngineContext,
   EngineHttpRequest,
   EngineHttpResponse,
   EngineQuery,
@@ -50,21 +50,15 @@ const SEARCH_URL = `${ORIGIN}/sp/search`;
 const SC_TTL_MS = 30 * 60_000;
 /** After a block or a failed solve, skip warm-up and solving for this long. */
 export const CHALLENGE_COOLDOWN_MS = 5 * 60_000;
-/** Solving must leave room for the search in the 5 s engine budget. */
-const SOLVE_TIME_LIMIT_MS = 3_000;
 const PAGE_FORM_TTL_MS = 30 * 60_000;
 
 export type StartpageSession = {
   sc?: { value: string; fetchedAt: number };
   /** Last block that could not be cleared; starts the cool-down. */
   challengedAt?: number;
-  anubis: {
-    /** The one solve in flight for this process, shared by all queries. */
-    inflight?: Promise<boolean>;
-    passedAt?: number;
-    lastSolveMs?: number;
-    lastFailure?: string;
-  };
+  /** The warm-up and the solve in flight, each shared by all queries. */
+  preparing?: Promise<void>;
+  solving?: Promise<boolean>;
   /** Hidden fields of the "next page" form, keyed by query and page. */
   pageForms: LRUCache<string, Record<string, string>>;
 };
@@ -329,68 +323,49 @@ function inCooldown(session: StartpageSession, time: number) {
 }
 
 /**
- * Solves the Anubis proof-of-work in `response` and submits it. Startpage
- * then redirects back to the challenged page (replaying a challenged search
- * from its `sp_return` cookie), which also refreshes `sc`. Redirecting
- * anywhere else ends on the Access Denied page. At most one solve runs per
- * process; concurrent callers share its outcome. Anything that is not an
- * Anubis proof-of-work page returns false untouched.
+ * Solves the Anubis proof-of-work in `response` and submits it, which puts
+ * the pass cookie into the engine's jar. Startpage's pass lasts 5 minutes.
+ * At most one solve runs per process; concurrent callers share its outcome.
+ * Anything that is not an Anubis proof-of-work page returns false untouched.
  */
 export function clearStartpageChallenge(
   response: EngineHttpResponse,
-  ctx: { session: StartpageSession; selectors: EngineSelectors },
+  ctx: Pick<EngineContext<StartpageSession>, "session" | "onCheck">,
   fetchPage: (request: EngineHttpRequest) => Promise<EngineHttpResponse>,
 ): Promise<boolean> {
-  const { session, selectors } = ctx;
+  const { session } = ctx;
 
-  if (session.anubis.inflight) {
-    return session.anubis.inflight;
-  }
-
-  if (inCooldown(session, now()) || !parseAnubisChallenge(response.body)) {
+  // First of all, so that a human CAPTCHA never counts as cleared.
+  if (!parseAnubisChallenge(response.body)) {
     return Promise.resolve(false);
   }
 
-  const attempt = (async () => {
-    try {
-      const result = await passAnubisChallenge(response, fetchPage, {
-        timeLimitMs: SOLVE_TIME_LIMIT_MS,
-      });
-      session.anubis.lastSolveMs = result.solution?.elapsedMs;
+  if (session.solving) {
+    return session.solving;
+  }
 
-      if (!result.passed) {
-        session.anubis.lastFailure = result.reason;
-        session.challengedAt = now();
-        return false;
-      }
+  if (inCooldown(session, now())) {
+    return Promise.resolve(false);
+  }
 
-      session.anubis.passedAt = now();
-      session.anubis.lastFailure = undefined;
+  session.solving = passAnubisChallenge(response, fetchPage)
+    .then(({ elapsedMs }) => {
       session.challengedAt = undefined;
-
-      // The replayed page is sometimes the Access Denied page even though
-      // the pass cookie was set; the retried search then still works.
-      if (!detectStartpageBlock(result.response, ctx)) {
-        const sc = extractScToken(parseHtml(result.response.body), selectors);
-
-        if (sc) {
-          session.sc = { value: sc, fetchedAt: now() };
-        }
-      }
-
+      ctx.onCheck?.(`passed, solved in ${elapsedMs} ms`);
       return true;
-    } catch (error) {
-      session.anubis.lastFailure =
-        error instanceof Error ? error.message : String(error);
+    })
+    .catch((error: unknown) => {
       session.challengedAt = now();
+      ctx.onCheck?.(
+        `failed: ${error instanceof CheckError ? error.message : "request error"}`,
+      );
       return false;
-    } finally {
-      session.anubis.inflight = undefined;
-    }
-  })();
+    })
+    .finally(() => {
+      session.solving = undefined;
+    });
 
-  session.anubis.inflight = attempt;
-  return attempt;
+  return session.solving;
 }
 
 // Startpage renders "blocked" and "try again" notices where the no-results
@@ -522,6 +497,58 @@ function baseForm(query: EngineQuery, session: StartpageSession) {
   return form;
 }
 
+/**
+ * Reads the `sc` token from the homepage. A blocked homepage (429, 403,
+ * Access Denied, a human captcha, or an Anubis challenge that could not be
+ * passed) throws EngineBlockedError, so the search itself is never sent into
+ * the same block. During the cool-down after such a block the warm-up is
+ * skipped and the search goes out cold, as the health tracker's probe.
+ * Network errors and unexpected statuses also fall back to a cold search.
+ */
+async function warmUp(
+  ctx: EngineContext<StartpageSession>,
+  fetchPage: (request: EngineHttpRequest) => Promise<EngineHttpResponse>,
+): Promise<void> {
+  const { session } = ctx;
+  let response: EngineHttpResponse;
+  let block: BlockSignal | null;
+
+  try {
+    response = await fetchPage({ url: HOME_URL, method: "GET" });
+    block = detectStartpageBlock(response, ctx);
+
+    if (
+      block?.kind === "captcha" &&
+      (await clearStartpageChallenge(response, ctx, fetchPage))
+    ) {
+      response = await fetchPage({ url: HOME_URL, method: "GET" });
+      block = detectStartpageBlock(response, ctx);
+    }
+  } catch {
+    // A cold search without `sc` still works most of the time.
+    return;
+  }
+
+  if (!block) {
+    const sc = extractScToken(parseHtml(response.body), ctx.selectors);
+    session.sc = sc ? { value: sc, fetchedAt: now() } : undefined;
+    session.challengedAt = undefined;
+    return;
+  }
+
+  session.sc = undefined;
+
+  if (block.kind === "unexpected") {
+    return;
+  }
+
+  session.challengedAt ??= now();
+  throw new EngineBlockedError("startpage", {
+    kind: block.kind,
+    detail: `homepage warm-up: ${block.detail}`,
+  });
+}
+
 export const startpageEngine: Engine<StartpageSession> = {
   id: "startpage",
   displayName: "Startpage",
@@ -529,7 +556,6 @@ export const startpageEngine: Engine<StartpageSession> = {
 
   createSession() {
     return {
-      anubis: {},
       pageForms: new LRUCache<string, Record<string, string>>({
         max: 200,
         ttl: PAGE_FORM_TTL_MS,
@@ -537,61 +563,18 @@ export const startpageEngine: Engine<StartpageSession> = {
     };
   },
 
-  // A blocked homepage (429, 403, Access Denied, a human captcha, or an
-  // Anubis challenge that could not be passed) throws EngineBlockedError, so
-  // the search itself is never sent into the same block. During the
-  // cool-down after such a block the warm-up is skipped and the search goes
-  // out cold, as the health tracker's probe. Network errors and unexpected
-  // statuses also fall back to a cold search.
-  async prepare(_query, ctx, fetchPage) {
+  prepare(_query, ctx, fetchPage) {
     const { session } = ctx;
-    const time = now();
+    const isFresh = session.sc && now() - session.sc.fetchedAt < SC_TTL_MS;
 
-    if (session.sc && time - session.sc.fetchedAt < SC_TTL_MS) {
-      return;
+    if (isFresh || inCooldown(session, now())) {
+      return Promise.resolve();
     }
 
-    if (inCooldown(session, time)) {
-      return;
-    }
-
-    let response: EngineHttpResponse;
-
-    try {
-      response = await fetchPage({ url: HOME_URL, method: "GET" });
-    } catch {
-      // A cold search without `sc` still works most of the time.
-      return;
-    }
-
-    const block = detectStartpageBlock(response, ctx);
-
-    if (!block) {
-      const sc = extractScToken(parseHtml(response.body), ctx.selectors);
-      session.sc = sc ? { value: sc, fetchedAt: time } : undefined;
-      session.challengedAt = undefined;
-      return;
-    }
-
-    session.sc = undefined;
-
-    if (block.kind === "unexpected") {
-      return;
-    }
-
-    // A solved challenge also brings the homepage (and `sc`) back.
-    if (
-      block.kind === "captcha" &&
-      (await clearStartpageChallenge(response, ctx, fetchPage))
-    ) {
-      return;
-    }
-
-    session.challengedAt ??= time;
-    throw new EngineBlockedError("startpage", {
-      kind: block.kind,
-      detail: `homepage warm-up: ${block.detail}`,
+    session.preparing ??= warmUp(ctx, fetchPage).finally(() => {
+      session.preparing = undefined;
     });
+    return session.preparing;
   },
 
   buildRequest(query, ctx) {

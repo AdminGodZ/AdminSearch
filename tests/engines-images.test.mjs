@@ -307,7 +307,6 @@ test("only selected native providers are used, including failures and stale sett
   const calls = [];
   registries.images = new MetaSearch({
     engines: [braveImages, mojeekImages],
-    resetClient: () => {},
     fetch: async (id, request) => {
       calls.push(id);
       if (id === "brave") return { status: 429, url: request.url, body: "" };

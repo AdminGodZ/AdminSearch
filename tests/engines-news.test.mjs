@@ -554,7 +554,6 @@ test("Challenges stop each news provider after one request, including warm-ups",
   const calls = [];
   const registry = new MetaSearch({
     engines,
-    resetClient: () => {},
     log: () => {},
     fetch: async (id, request) => {
       calls.push(id);
@@ -601,14 +600,13 @@ test("Startpage news solves an Anubis challenge on the news request and retries 
   let searches = 0;
   const registry = new MetaSearch({
     engines: [startpageNews],
-    resetClient: () => {},
     log: () => {},
     fetch: async (_id, request) => {
       const url = new URL(request.url);
       calls.push(`${request.method} ${url.pathname}`);
-      // An accepted solution redirects back to the challenged page.
+      // Anubis accepts a solution with a redirect.
       if (url.pathname === ANUBIS_PASS_PATH)
-        return response("https://www.startpage.com/sp/search", news);
+        return response(request.url, "", 302);
       if (request.method === "GET")
         return response(request.url, '<input name="sc" value="test">');
       searches += 1;
@@ -634,7 +632,6 @@ test("Mojeek news solves the ALTCHA page on the news feed and retries it", async
   let verified = false;
   const registry = new MetaSearch({
     engines: [mojeekNews],
-    resetClient: () => {},
     log: () => {},
     fetch: async (_id, request) => {
       const url = new URL(request.url);
@@ -667,7 +664,6 @@ test("A partial news search merges article metadata and advances only providers 
   const calls = [];
   const registry = new MetaSearch({
     engines,
-    resetClient: () => {},
     fetch: async (id, request) => {
       const url = new URL(request.url);
       calls.push(url.hostname + url.pathname);

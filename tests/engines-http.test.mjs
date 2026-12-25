@@ -112,6 +112,19 @@ test("redirects rebuild cookies from the jar on every hop", async () => {
   assert.equal(requests[1].body, "");
 });
 
+test("keepRedirect returns the redirect and keeps its cookies", async () => {
+  const response = await engineFetch(engine, {
+    method: "GET",
+    url: `${origin}/login`,
+    keepRedirect: true,
+  });
+
+  assert.equal(response.status, 302);
+  assert.equal(requests.length, 1);
+  await engineFetch(engine, { method: "GET", url: `${origin}/echo` });
+  assert.equal(requests[1].cookie, "session=abc");
+});
+
 test("307 keeps the method and body", async () => {
   const response = await engineFetch(engine, {
     method: "POST",

@@ -16,7 +16,6 @@
 //   cookie jar. Any other CAPTCHA is only reported as a block.
 
 import {
-  AltchaError,
   encodeAltchaPayload,
   parseAltchaChallenge,
   solveAltcha,
@@ -32,6 +31,7 @@ import {
 } from "./html.ts";
 import { splitLanguage } from "./query.ts";
 import type { EngineSelectors } from "./selectors.ts";
+import { CheckError } from "./solver-threads.ts";
 import type {
   BlockEndpoint,
   BlockSignal,
@@ -58,10 +58,6 @@ const MOJEEK_NAVIGATION = /^\/(?:ads|image|images|search)(?:\/|$)/u;
 const DEFAULT_ALTCHA_MARKER = "altcha-widget, script[src*='altcha']";
 // Never touch a page that also carries a human CAPTCHA.
 const HUMAN_CAPTCHA = /recaptcha|hcaptcha|h-captcha|cf-turnstile|turnstile/iu;
-// Counters seen so far are a few hundred; the cap and timeout keep a solve
-// well inside the aggregator's 5 s per-engine budget.
-const ALTCHA_MAX_NUMBER = 10_000;
-const ALTCHA_SOLVE_TIMEOUT_MS = 2_500;
 // After a failed attempt, report the block instead of re-solving at once.
 const ALTCHA_RETRY_AFTER_MS = 5 * 60_000;
 // A request sent before a verification finished can still come back
@@ -84,8 +80,6 @@ export type MojeekSession = {
     failedAt?: number;
     /** When the latest verification succeeded. */
     verifiedAt?: number;
-    lastSolveMs?: number;
-    lastFailure?: string;
   };
 };
 
@@ -296,14 +290,14 @@ function throwIfNetworkBlock(
 }
 
 /**
- * Fetches, solves and submits one ALTCHA challenge. Resolves to true once
- * Mojeek confirms the solution (its `chllg` cookie is then in the jar).
+ * Fetches, solves and submits one ALTCHA challenge. Resolves to the solve
+ * time once Mojeek confirms the solution (its `chllg` cookie is then in the
+ * jar) and throws CheckError when it does not.
  */
 async function passAltcha(
   referer: string,
-  session: MojeekSession,
   fetchPage: FetchPage,
-): Promise<boolean> {
+): Promise<number> {
   const xhrHeaders = {
     accept: "*/*",
     referer,
@@ -319,22 +313,11 @@ async function passAltcha(
   throwIfNetworkBlock(challengeResponse, "challenge");
 
   if (challengeResponse.status !== 200) {
-    session.altcha.lastFailure = `challenge HTTP ${challengeResponse.status}`;
-    return false;
+    throw new CheckError(`no challenge (HTTP ${challengeResponse.status})`);
   }
 
   const challenge = parseAltchaChallenge(challengeResponse.body);
-  const solution = await solveAltcha(challenge, {
-    maxNumber: ALTCHA_MAX_NUMBER,
-    signal: AbortSignal.timeout(ALTCHA_SOLVE_TIMEOUT_MS),
-  });
-
-  if (!solution) {
-    session.altcha.lastFailure = "no solution below the counter cap";
-    return false;
-  }
-
-  session.altcha.lastSolveMs = solution.tookMs;
+  const solution = await solveAltcha(challenge);
   // Mojeek's page posts the widget's form as multipart; it accepts the same
   // field URL-encoded.
   const verify = await fetchPage({
@@ -364,10 +347,10 @@ async function passAltcha(
     (verdict as { verified?: unknown }).verified === true;
 
   if (!verified) {
-    session.altcha.lastFailure = `verify HTTP ${verify.status}: ${verify.body.slice(0, 120)}`;
+    throw new CheckError(`solution rejected (HTTP ${verify.status})`);
   }
 
-  return verified;
+  return solution.tookMs;
 }
 
 function isChallengePage(body: string, selectors: EngineSelectors) {
@@ -460,7 +443,7 @@ export const mojeekEngine: Engine<MojeekSession> = {
     return null;
   },
 
-  clearChallenge(response, { session, selectors }, fetchPage) {
+  clearChallenge(response, { session, selectors, onCheck }, fetchPage) {
     if (!isAltchaPage(response.body, selectors)) {
       return Promise.resolve(false);
     }
@@ -489,28 +472,27 @@ export const mojeekEngine: Engine<MojeekSession> = {
       return Promise.resolve(false);
     }
 
-    const attempt = passAltcha(response.url, session, fetchPage)
-      .catch((error: unknown) => {
-        if (error instanceof AltchaError) {
-          state.lastFailure = error.message;
-          return false;
-        }
-        throw error;
+    state.inflight = passAltcha(response.url, fetchPage)
+      .then((solveMs) => {
+        state.failedAt = undefined;
+        state.verifiedAt = Date.now();
+        onCheck?.(`passed, solved in ${solveMs} ms`);
+        return true;
       })
-      // Network errors, timeouts and blocks propagate without a cool-down
-      // (a block bans the engine anyway); a rejected or unsolvable challenge
-      // pauses solving for a while.
-      .then((cleared) => {
-        state.failedAt = cleared ? undefined : Date.now();
-        if (cleared) state.verifiedAt = Date.now();
-        return cleared;
+      // Network errors and blocks propagate without a cool-down (a block
+      // bans the engine anyway); a rejected or unsolvable challenge pauses
+      // solving for a while.
+      .catch((error: unknown) => {
+        if (!(error instanceof CheckError)) throw error;
+        state.failedAt = Date.now();
+        onCheck?.(`failed: ${error.message}`);
+        return false;
       })
       .finally(() => {
         state.inflight = undefined;
       });
 
-    state.inflight = attempt;
-    return attempt;
+    return state.inflight;
   },
 
   parse(html, _query, { selectors }): ParsedEnginePage {

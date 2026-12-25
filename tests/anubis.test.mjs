@@ -5,13 +5,12 @@ import { describe, test } from "node:test";
 
 import {
   ANUBIS_PASS_PATH,
-  AnubisError,
   parseAnubisChallenge,
   passAnubisChallenge,
-  searchAnubisNonces,
   solveAnubisChallenge,
   submitAnubisSolution,
 } from "../src/server/engines/anubis.ts";
+import { CheckError } from "../src/server/engines/solver-threads.ts";
 
 const realChallengePage = readFileSync(
   new URL(
@@ -85,6 +84,10 @@ describe("parseAnubisChallenge", () => {
       ),
       undefined,
     );
+    assert.equal(
+      parseAnubisChallenge(challengePage({ difficulty: { toString: 0 } })),
+      undefined,
+    );
   });
 
   test("reads broken pages in linear time", () => {
@@ -122,122 +125,56 @@ describe("parseAnubisChallenge", () => {
   });
 });
 
-describe("searchAnubisNonces", () => {
-  test("hashes match node:crypto across block boundaries", () => {
-    // Prefix lengths around the 55/56/64-byte padding edges.
-    for (const length of [0, 1, 50, 54, 55, 56, 60, 63, 64, 65, 119, 128]) {
-      const prefix = "x".repeat(length);
-
-      for (const start of [0, 9, 10, 99_999, 123_456_789]) {
-        const found = searchAnubisNonces(prefix, 0, start, 1, 1);
-        assert.deepEqual(found, [start, sha256(prefix + start)]);
-      }
-    }
-
-    assert.deepEqual(searchAnubisNonces("ü€", 0, 7, 1, 1), [7, sha256("ü€7")]);
-  });
-
-  test("finds the first nonce with enough leading zeros", () => {
-    const prefix = "ab".repeat(64);
-    const [nonce, hash] = searchAnubisNonces(prefix, 3, 0, 1, 1_000_000);
-
-    assert.equal(hash, sha256(prefix + nonce));
-    assert.ok(hash.startsWith("000"));
-
-    for (let n = 0; n < nonce; n++) {
-      assert.ok(!sha256(prefix + n).startsWith("000"), `missed nonce ${n}`);
-    }
-
-    assert.equal(searchAnubisNonces(prefix, 3, 0, 1, nonce), null);
-  });
-});
-
 describe("solveAnubisChallenge", () => {
-  const challenge = parseAnubisChallenge(challengePage({ difficulty: 3 }));
+  const challenge = parseAnubisChallenge(challengePage());
 
-  for (const threads of [0, 2]) {
-    test(`solves a low-difficulty challenge (threads: ${threads})`, async () => {
-      const solution = await solveAnubisChallenge(challenge, { threads });
+  test("solves challenges of every length", async () => {
+    // Around the edges where the nonce or the padding starts a new block.
+    const lengths = [1, 2, 3, 41, 44, 45, 47, 48, 52, 55, 56, 60, 63, 64, 128];
+    const prefixes = lengths.map((length) => "x".repeat(length));
 
-      assert.equal(
-        solution.hash,
-        sha256(challenge.randomData + solution.nonce),
-      );
-      assert.ok(solution.hash.startsWith("000"));
-      assert.ok(Number.isInteger(solution.elapsedMs));
-    });
-  }
-
-  test("keeps the event loop responsive on the main thread", async () => {
-    const harder = { ...challenge, difficulty: 5 };
-    let ticks = 0;
-    const timer = setInterval(() => {
-      ticks += 1;
-    }, 1);
-
-    try {
-      const solution = await solveAnubisChallenge(harder, { threads: 0 });
-      assert.ok(solution.hash.startsWith("00000"));
-
-      if (solution.elapsedMs > 50) {
-        assert.ok(
-          ticks > 5,
-          `only ${ticks} timer ticks in ${solution.elapsedMs} ms`,
-        );
-      }
-    } finally {
-      clearInterval(timer);
+    for (const randomData of [...prefixes, "ü€"]) {
+      const { nonce, hash } = await solveAnubisChallenge({
+        ...challenge,
+        randomData,
+        difficulty: 3,
+      });
+      assert.equal(hash, sha256(randomData + nonce));
+      assert.ok(hash.startsWith("000"), `${randomData.length}: ${hash}`);
     }
+  });
+
+  test("solves Startpage's difficulty", async () => {
+    const real = parseAnubisChallenge(realChallengePage);
+    const { nonce, hash, elapsedMs } = await solveAnubisChallenge(real);
+
+    assert.equal(hash, sha256(real.randomData + nonce));
+    assert.ok(hash.startsWith("000000"));
+    assert.ok(Number.isInteger(elapsedMs));
+  });
+
+  test("continues with longer nonces when the short ones run out", async () => {
+    // With this length the first nonces have 5 digits, and none is valid.
+    const randomData = "y".repeat(63);
+    for (let nonce = 10_000; nonce < 100_000; nonce++) {
+      assert.ok(!sha256(randomData + nonce).startsWith("00000"));
+    }
+    const { nonce, hash } = await solveAnubisChallenge({
+      ...challenge,
+      randomData,
+      difficulty: 5,
+    });
+    assert.equal(String(nonce).length, 9);
+    assert.equal(hash, sha256(randomData + nonce));
+    assert.ok(hash.startsWith("00000"));
   });
 
   test("refuses difficulties above the cap", async () => {
-    const real = parseAnubisChallenge(realChallengePage);
-
     await assert.rejects(
-      solveAnubisChallenge({ ...real, difficulty: 7 }),
-      AnubisError,
-    );
-    await assert.rejects(
-      solveAnubisChallenge(real, { maxDifficulty: 4 }),
-      /difficulty 6 is above the cap of 4/u,
-    );
-    await assert.rejects(
-      solveAnubisChallenge({ ...real, difficulty: 9 }, { maxDifficulty: 20 }),
-      /above the cap of 8/u,
+      solveAnubisChallenge({ ...challenge, difficulty: 8 }),
+      new CheckError("difficulty 8 is above the cap of 7"),
     );
   });
-
-  for (const threads of [0, 2]) {
-    test(`aborts on signal and time limit (threads: ${threads})`, async () => {
-      const impossible = { ...challenge, difficulty: 8 };
-      const options = { threads, maxDifficulty: 8 };
-
-      await assert.rejects(
-        solveAnubisChallenge(impossible, {
-          ...options,
-          signal: AbortSignal.abort(new Error("stop")),
-        }),
-        /stop/u,
-      );
-
-      const controller = new AbortController();
-      const started = performance.now();
-      setTimeout(() => controller.abort(new Error("cancelled")), 30);
-      await assert.rejects(
-        solveAnubisChallenge(impossible, {
-          ...options,
-          signal: controller.signal,
-        }),
-        /cancelled/u,
-      );
-      assert.ok(performance.now() - started < 1_000);
-
-      await assert.rejects(
-        solveAnubisChallenge(impossible, { ...options, timeLimitMs: 30 }),
-        (error) => error.name === "TimeoutError",
-      );
-    });
-  }
 });
 
 describe("submitAnubisSolution", () => {
@@ -307,7 +244,7 @@ describe("submitAnubisSolution", () => {
       };
       assert.throws(
         () => submitAnubisSolution(challenge, solution, pageUrl),
-        AnubisError,
+        CheckError,
         basePrefix,
       );
     }
@@ -317,104 +254,54 @@ describe("submitAnubisSolution", () => {
 describe("passAnubisChallenge", () => {
   const page = challengePage({ difficulty: 2 });
 
-  test("solves, submits once and returns the redirect target", async () => {
+  test("solves and submits once, without following the redirect", async () => {
     const requests = [];
-    const result = await passAnubisChallenge(
+    const { nonce } = await passAnubisChallenge(
       response(page),
       async (request) => {
         requests.push(request);
-        return response("<html>results</html>");
+        return response("", { status: 302, url: request.url });
       },
-      { threads: 0 },
     );
 
-    assert.equal(result.passed, true);
-    assert.equal(result.response.body, "<html>results</html>");
     assert.equal(requests.length, 1);
+    assert.equal(requests[0].keepRedirect, true);
 
     const url = new URL(requests[0].url);
     assert.equal(url.pathname, ANUBIS_PASS_PATH);
+    assert.equal(url.searchParams.get("nonce"), String(nonce));
     assert.equal(
       url.searchParams.get("response"),
-      sha256("ab".repeat(64) + url.searchParams.get("nonce")),
+      sha256("ab".repeat(64) + nonce),
     );
-  });
-
-  test("a redirect status without following also counts as accepted", async () => {
-    const result = await passAnubisChallenge(
-      response(page),
-      async (request) => response("", { status: 302, url: request.url }),
-      { threads: 0 },
-    );
-    assert.equal(result.passed, true);
   });
 
   test("reports a rejected solution or a new challenge", async () => {
-    const rejected = await passAnubisChallenge(
-      response(page),
-      async (request) =>
+    await assert.rejects(
+      passAnubisChallenge(response(page), async (request) =>
         response("invalid response", { status: 403, url: request.url }),
-      { threads: 0 },
+      ),
+      new CheckError("solution rejected (HTTP 403)"),
     );
-    assert.equal(rejected.passed, false);
-    assert.match(rejected.reason, /rejected the solution \(HTTP 403\)/u);
-    assert.ok(rejected.solution);
-
-    const again = await passAnubisChallenge(
-      response(page),
-      async () => response(page),
-      { threads: 0 },
+    await assert.rejects(
+      passAnubisChallenge(response(page), async () => response(page)),
+      new CheckError("solution rejected (HTTP 200)"),
     );
-    assert.equal(again.passed, false);
-    assert.match(again.reason, /challenged again/u);
   });
 
-  test("does nothing for pages without a proof-of-work challenge", async () => {
-    let called = false;
-    const result = await passAnubisChallenge(
-      response("<form action='/sp/captcha'></form>"),
-      async () => {
-        called = true;
-        return response("");
-      },
-    );
-
-    assert.equal(result.passed, false);
-    assert.equal(called, false);
-  });
-
-  test("a page-supplied base prefix cannot move the submission off-origin", async () => {
-    let called = false;
-    const started = performance.now();
-    const result = await passAnubisChallenge(
-      response(challengePage({ basePrefix: "//evil.example", difficulty: 6 })),
-      async () => {
-        called = true;
-        return response("");
-      },
-      { threads: 0 },
-    );
-
-    assert.equal(result.passed, false);
-    assert.match(result.reason, /refusing base prefix/u);
-    assert.equal(result.solution, undefined);
-    assert.equal(called, false);
-    // Refused before solving: difficulty 6 would take far longer.
-    assert.ok(performance.now() - started < 100);
-  });
-
-  test("does not submit when the difficulty is above the cap", async () => {
-    let called = false;
-    const result = await passAnubisChallenge(
-      response(challengePage({ difficulty: 7 })),
-      async () => {
-        called = true;
-        return response("");
-      },
-    );
-
-    assert.equal(result.passed, false);
-    assert.match(result.reason, /above the cap/u);
-    assert.equal(called, false);
+  test("sends nothing for a page it cannot or must not solve", async () => {
+    for (const [body, reason] of [
+      ["<form action='/sp/captcha'></form>", /no proof-of-work/u],
+      // Refused before any work is done.
+      [challengePage({ basePrefix: "//evil.example" }), /base prefix/u],
+      [challengePage({ difficulty: 8 }), /above the cap/u],
+    ]) {
+      await assert.rejects(
+        passAnubisChallenge(response(body), () =>
+          assert.fail("no request expected"),
+        ),
+        (error) => error instanceof CheckError && reason.test(error.message),
+      );
+    }
   });
 });

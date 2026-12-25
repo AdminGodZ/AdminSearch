@@ -232,7 +232,9 @@ export async function engineFetch(
     await trimCookies(jar);
     const location = response.headers.get("location");
     const target =
-      REDIRECT_STATUSES.has(response.status) && location
+      !request.keepRedirect &&
+      REDIRECT_STATUSES.has(response.status) &&
+      location
         ? resolveRedirect(url, location)
         : undefined;
 

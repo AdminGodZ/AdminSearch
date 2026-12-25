@@ -697,6 +697,11 @@ export class MetaSearch {
             block.kind,
             block,
           ),
+        onCheck: (outcome: string) =>
+          this.#log(
+            "info",
+            `[engines] ${id}: automated check ${outcome} (tab ${this.#label})`,
+          ),
       };
       await raceSignal(
         Promise.resolve(
@@ -731,12 +736,6 @@ export class MetaSearch {
           parseHtml: ctx.parseHtml,
           request,
         });
-        if (!block) {
-          this.#log(
-            "info",
-            `[engines] ${id}: automated check passed (tab ${this.#label})`,
-          );
-        }
       }
 
       if (block) {
