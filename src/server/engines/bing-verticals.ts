@@ -7,6 +7,7 @@
 // be absolute http(s), durations clock-shaped, view counts numeric, dates
 // parseable (see parseBingDate). Anything doubtful is left out.
 
+import { confirmBingAccess, prepareBingAccess } from "./bing-access.ts";
 import { isUnrelatedPage } from "./bing-relevance.ts";
 import {
   BING_ORIGIN,
@@ -246,6 +247,10 @@ export const bingImages: Engine<BingSession> = {
   weight: 1,
   createSession: createBingSession,
 
+  async prepare(_query, { session, onCheck }, fetchPage) {
+    prepareBingAccess(session.access, fetchPage, onCheck);
+  },
+
   buildRequest(query, { session }) {
     const params = new URLSearchParams({
       q: query.query,
@@ -264,7 +269,7 @@ export const bingImages: Engine<BingSession> = {
     return {
       method: "GET",
       url: `${BING_ORIGIN}/images/async?${params.toString()}`,
-      cookies: bingCookies(query),
+      cookies: bingCookies(query, session.access),
     };
   },
 
@@ -298,6 +303,7 @@ export const bingImages: Engine<BingSession> = {
   },
 
   updateSession(response, query, ctx, parsed) {
+    confirmBingAccess(ctx.session.access, parsed?.results.length ?? 0);
     const nextFirst = parsed
       ? parsed.nextOffset
       : parseBingImages(response.body, query, ctx).nextFirst;
@@ -493,6 +499,10 @@ export const bingVideos: Engine<BingSession> = {
   weight: 1,
   createSession: createBingSession,
 
+  async prepare(_query, { session, onCheck }, fetchPage) {
+    prepareBingAccess(session.access, fetchPage, onCheck);
+  },
+
   buildRequest(query, { session }) {
     const params = new URLSearchParams({
       q: query.query,
@@ -512,7 +522,7 @@ export const bingVideos: Engine<BingSession> = {
     return {
       method: "GET",
       url: `${BING_ORIGIN}/videos/asyncv2?${params.toString()}`,
-      cookies: bingCookies(query),
+      cookies: bingCookies(query, session.access),
     };
   },
 
@@ -527,6 +537,7 @@ export const bingVideos: Engine<BingSession> = {
   },
 
   updateSession(response, query, ctx, parsed) {
+    confirmBingAccess(ctx.session.access, parsed?.results.length ?? 0);
     const nextFirst = parsed
       ? parsed.nextOffset
       : parseBingVideos(response.body, query, ctx).nextFirst;

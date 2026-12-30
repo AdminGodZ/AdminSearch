@@ -20,13 +20,15 @@
 // - Automated clients often get no results for ordinary queries, or a
 //   normal-looking page about something else ("potato omelette recipe"
 //   listed Roblox pages). Repeating the request does not help. Such a page
-//   is a parse failure (bing-relevance.ts).
+//   is a parse failure (bing-relevance.ts). With the cookies of a browser
+//   visit, requests are answered properly (bing-access.ts).
 // - Challenges and bans are reported through `detectBlock` and left alone.
 //
 // Bing also offers the result list as RSS (`format=rss`). Its feed carries
 // a notice limiting use to personal RSS readers and it returned no items
 // for a market, so it is not used.
 
+import { confirmBingAccess, prepareBingAccess } from "./bing-access.ts";
 import { isUnrelatedPage } from "./bing-relevance.ts";
 import {
   BING_ORIGIN,
@@ -324,6 +326,10 @@ export const bingEngine: Engine<BingSession> = {
 
   createSession: createBingSession,
 
+  async prepare(_query, { session, onCheck }, fetchPage) {
+    prepareBingAccess(session.access, fetchPage, onCheck);
+  },
+
   buildRequest(query: EngineQuery, { session }): EngineHttpRequest {
     return {
       url: bingSearchUrl(
@@ -331,7 +337,7 @@ export const bingEngine: Engine<BingSession> = {
         bingOffsetFor(session, query, BING_WEB_PAGE_SIZE),
       ),
       method: "GET",
-      cookies: bingCookies(query),
+      cookies: bingCookies(query, session.access),
     };
   },
 
@@ -375,6 +381,10 @@ export const bingEngine: Engine<BingSession> = {
     rememberOffsets(ctx.session, query, parsed);
     const nextOffset = parsed.offsets.get(query.page + 1);
     return nextOffset ? { ...parsed.page, nextOffset } : parsed.page;
+  },
+
+  updateSession(_response, _query, { session }, parsed) {
+    confirmBingAccess(session.access, parsed?.results.length ?? 0);
   },
 };
 

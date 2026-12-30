@@ -52,11 +52,13 @@ export type EngineHttpRequest = {
   /**
    * Load `url` in the real-browser lane (see browser.ts) instead of fetching
    * it. The response handed to the engine is the one the page itself gets
-   * for its request to the path `capture`.
+   * for its request to the path `capture`, or the page when that is left out.
    */
   browser?: {
     /** Path of the page's own request to capture, for example "/i.js". */
-    capture: string;
+    capture?: string;
+    /** Return the site's cookies once the page's scripts have run. */
+    cookies?: boolean;
     /**
      * Query parameters to change on the captured request; the page then
      * repeats it once and that answer is returned (paging, filters).
@@ -76,6 +78,8 @@ export type EngineHttpResponse = {
   url: string;
   headers: Headers;
   body: string;
+  /** Only for a browser request that asks for them. */
+  cookies?: Record<string, string>;
 };
 
 export type EngineResult = {
