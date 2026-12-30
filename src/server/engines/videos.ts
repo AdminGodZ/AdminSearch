@@ -1,7 +1,6 @@
 // Native video search.
 //
-// DuckDuckGo, Brave and Startpage expose video-specific results.
-// Mojeek uses video links from its own web index.
+// Mojeek is missing here: it has no video search.
 // Video metadata (author, duration, source, views) is only set when the
 // engine states it. `source` names the platform that hosts the video, never
 // the engine's own upstream (DDG reports "Bing" as provider; that is not
@@ -15,12 +14,12 @@ import {
   braveEngine,
   detectBraveBlock,
 } from "./brave.ts";
+import { braveRecord, braveString, readBraveResults } from "./brave-data.ts";
 import { browserLaneAvailable } from "./browser.ts";
 import { duckBrowserPage, parseResultDate, regionFor } from "./duckduckgo.ts";
 import { clampText, webUrl } from "./fields.ts";
 import { normalizeText } from "./html.ts";
 import { acceptLanguageFor } from "./http.ts";
-import { type MojeekSession, mojeekEngine } from "./mojeek.ts";
 import { publicationDate } from "./news.ts";
 import { quoteBangs } from "./query.ts";
 import { type StartpageSession, startpageEngine } from "./startpage.ts";
@@ -181,7 +180,7 @@ function youtube(id: string | null | undefined): VideoPage | undefined {
 /**
  * Returns the canonical page when `value` is a single video on a known
  * platform (not a channel, playlist, search or embed page), else undefined.
- * Used to filter generic web results; never fetches anything.
+ * Never fetches anything.
  */
 export function recognizeVideoPage(value: unknown): VideoPage | undefined {
   const url = webUrl(value);
@@ -262,14 +261,6 @@ export function recognizeVideoPage(value: unknown): VideoPage | undefined {
   }
 }
 
-const VIDEO_WORD = /\b(?:videos?|clips?|vlogs?|trailers?)\b/iu;
-
-/** The query sent to a general web index: asks for videos explicitly. */
-export function videoWebQuery(query: string) {
-  const trimmed = query.trim();
-  return VIDEO_WORD.test(trimmed) ? trimmed : `${trimmed} video`;
-}
-
 /** Strips a trailing " - YouTube" style platform suffix from a page title. */
 function stripPlatformSuffix(title: string, source: string | undefined) {
   if (!source) return title;
@@ -278,33 +269,6 @@ function stripPlatformSuffix(title: string, source: string | undefined) {
     "iu",
   );
   return title.replace(suffix, "") || title;
-}
-
-/**
- * Keeps the recognizable video pages of a parsed web results page. Web
- * pages that hold no videos are an honest empty answer, not a parse error.
- */
-function filterVideoPages(page: ParsedEnginePage): ParsedEnginePage {
-  const results: EngineResult[] = [];
-  for (const result of page.results) {
-    const video = recognizeVideoPage(result.url);
-    if (!video) continue;
-    const entry = toVideo({
-      url: video.url,
-      title: stripPlatformSuffix(result.title, video.source),
-      snippet: result.snippet,
-      thumbnail: video.thumbnailUrl,
-      publishedAt: result.publishedAt,
-      source: video.source,
-    });
-    if (entry) results.push(entry);
-  }
-  const unique = dedupe(results);
-  return {
-    results: unique,
-    suggestions: page.suggestions,
-    hasMore: unique.length > 0 && page.hasMore,
-  };
 }
 
 // --- DuckDuckGo (v.js) -----------------------------------------------------
@@ -498,78 +462,6 @@ export const duckduckgoVideos: Engine<DuckVideoSession> = {
 
 // --- Brave (/videos) -------------------------------------------------------
 
-/**
- * Index just past the `]` closing the array whose `[` is at `open`, scanning
- * a JS object literal while skipping string contents. -1 when unbalanced.
- */
-function closingBracket(source: string, open: number) {
-  let depth = 0;
-  let quote = "";
-  for (let i = open; i < source.length; i++) {
-    const c = source[i];
-    if (quote) {
-      if (c === "\\") i++;
-      else if (c === quote) quote = "";
-    } else if (c === '"' || c === "'" || c === "`") quote = c;
-    else if (c === "[" || c === "{") depth++;
-    else if (c === "]" || c === "}") {
-      depth--;
-      if (depth === 0) return i + 1;
-    }
-  }
-  return -1;
-}
-
-/** Top-level `{...}` items of an array literal body. */
-function topLevelObjects(list: string) {
-  const items: string[] = [];
-  for (let i = 0; i < list.length; i++) {
-    if (list[i] !== "{") continue;
-    const end = closingBracket(list, i);
-    if (end < 0) break;
-    items.push(list.slice(i, end));
-    i = end - 1;
-  }
-  return items;
-}
-
-const STRING = String.raw`"(?:[^"\\]|\\.)*"`;
-
-// Brave serializes page data as JS object literals. Only quoted string and
-// number fields are read (via JSON.parse); the page is never executed.
-function stringField(row: string, pattern: RegExp) {
-  const value = pattern.exec(row)?.[1];
-  if (!value || value === "null") return;
-  try {
-    const parsed = JSON.parse(value);
-    return typeof parsed === "string" ? parsed : undefined;
-  } catch {
-    return;
-  }
-}
-
-const BRAVE_FIELDS = {
-  title: new RegExp(`^\\{title:(${STRING}),url:`, "u"),
-  url: new RegExp(`^\\{title:${STRING},url:(${STRING})`, "u"),
-  description: new RegExp(`,description:(${STRING})`, "u"),
-  pageAge: new RegExp(`,page_age:(${STRING})`, "u"),
-  duration: new RegExp(`,video:\\{duration:(${STRING}|null)`, "u"),
-  views: /,video:\{duration:(?:"(?:[^"\\]|\\.)*"|null),views:(\d{1,15}),/u,
-  creator: new RegExp(
-    `,video:\\{duration:[^{}]*?,creator:(${STRING}|null)`,
-    "u",
-  ),
-  publisher: new RegExp(
-    `,video:\\{duration:[^{}]*?,publisher:(${STRING}|null)`,
-    "u",
-  ),
-  thumbnail: new RegExp(`,thumbnail:\\{src:(${STRING})`, "u"),
-  original: new RegExp(
-    `,thumbnail:\\{src:${STRING}[^{}]*?,original:(${STRING})`,
-    "u",
-  ),
-};
-
 export const braveVideos: Engine<BraveSession> = {
   id: "brave",
   displayName: "Brave Videos",
@@ -601,38 +493,30 @@ export const braveVideos: Engine<BraveSession> = {
   detectBlock: (response) => detectBraveBlock(response),
   clearChallenge: braveEngine.clearChallenge,
   parse(html, query) {
-    const marker = html.indexOf(',type:"videos",');
-    const open = marker < 0 ? -1 : html.indexOf("results:[", marker);
-    const start = open < 0 ? -1 : open + "results:".length;
-    const end = start < 0 ? -1 : closingBracket(html, start);
-    if (end < 0) throw new EngineParseError("brave", "Missing video list");
-    const header = html.slice(
-      Math.max(0, html.lastIndexOf("response:{", marker)),
-      marker,
-    );
-    const hasMore = /more_results_available:true\b/u.test(header);
-    const rows = topLevelObjects(html.slice(start + 1, end - 1));
+    const list = readBraveResults(html, "videos");
+    if (!list) throw new EngineParseError("brave", "Missing video list");
+    const hasMore = list.query.more_results_available === true;
     const results: EngineResult[] = [];
     let filtered = 0;
-    for (const row of rows) {
-      if (query.safeSearch === 2 && !row.includes(",family_friendly:true,")) {
-        if (row.includes(",family_friendly:false,")) filtered++;
+    for (const row of list.rows) {
+      if (query.safeSearch === 2 && row.family_friendly !== true) {
+        if (row.family_friendly === false) filtered++;
         continue;
       }
-      const source = stringField(row, BRAVE_FIELDS.publisher);
-      const title = stringField(row, BRAVE_FIELDS.title);
+      const details = braveRecord(row.video);
+      const thumbnail = braveRecord(row.thumbnail);
+      const source = braveString(details.publisher);
+      const title = braveString(row.title);
       const video = toVideo({
-        url: stringField(row, BRAVE_FIELDS.url),
+        url: row.url,
         title: title && stripPlatformSuffix(title, source),
-        snippet: stringField(row, BRAVE_FIELDS.description),
-        thumbnail:
-          stringField(row, BRAVE_FIELDS.thumbnail) ??
-          stringField(row, BRAVE_FIELDS.original),
-        publishedAt: parseResultDate(stringField(row, BRAVE_FIELDS.pageAge)),
-        author: stringField(row, BRAVE_FIELDS.creator),
-        duration: stringField(row, BRAVE_FIELDS.duration),
+        snippet: row.description,
+        thumbnail: thumbnail.src ?? thumbnail.original,
+        publishedAt: parseResultDate(braveString(row.page_age)),
+        author: details.creator,
+        duration: details.duration,
         source,
-        views: BRAVE_FIELDS.views.exec(row)?.[1],
+        views: details.views,
       });
       if (video) results.push(video);
     }
@@ -640,7 +524,7 @@ export const braveVideos: Engine<BraveSession> = {
       "brave",
       results,
       hasMore && page(query) < BRAVE_MAX_PAGE,
-      rows.length === 0 || filtered > 0,
+      list.rows.length === 0 || filtered > 0,
     );
   },
 };
@@ -695,34 +579,4 @@ export const startpageVideos: Engine<StartpageSession> = {
       (sawList || empty) && count === 0,
     );
   },
-};
-
-// --- Mojeek ----------------------------------------------------------------
-const WEB_FALLBACK_MAX_PAGE = 5;
-
-/**
- * Mojeek has no video search. Asked for "<query> video" its web index
- * mostly returns articles, which the video filter then drops; restricted to
- * YouTube it returns watch pages. A query that already names a site is
- * left as the user wrote it.
- */
-export function mojeekVideoQuery(query: string) {
-  const trimmed = query.trim();
-  return /(?:^|\s)-?site:/iu.test(trimmed)
-    ? videoWebQuery(trimmed)
-    : `${trimmed} site:youtube.com`;
-}
-
-function asVideoQuery(query: EngineQuery): EngineQuery {
-  return { ...query, query: mojeekVideoQuery(query.query) };
-}
-
-export const mojeekVideos: Engine<MojeekSession> = {
-  ...mojeekEngine,
-  displayName: "Mojeek Videos",
-  maxPage: WEB_FALLBACK_MAX_PAGE,
-  buildRequest: (query, ctx) =>
-    mojeekEngine.buildRequest(asVideoQuery(query), ctx),
-  parse: (html, query, ctx) =>
-    filterVideoPages(mojeekEngine.parse(html, asVideoQuery(query), ctx)),
 };

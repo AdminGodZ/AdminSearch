@@ -2,6 +2,7 @@
 // separate: different photos often share the same source page.
 import { LRUCache } from "lru-cache";
 import { type BraveSession, braveCookies, braveEngine } from "./brave.ts";
+import { braveRecord, readBraveResults } from "./brave-data.ts";
 import { browserLaneAvailable } from "./browser.ts";
 import { duckBrowserPage, duckduckgoEngine, regionFor } from "./duckduckgo.ts";
 import { clampText, webUrl } from "./fields.ts";
@@ -64,13 +65,6 @@ function finish(
   return { results, suggestions: [], hasMore: results.length > 0 && hasMore };
 }
 
-// Brave serializes the image list as JS object literals. Read only quoted
-// string fields via JSON.parse, never execute a page or its inline scripts.
-function readStringField(text: string, pattern: RegExp) {
-  const value = pattern.exec(text)?.[1];
-  return value ? (JSON.parse(value) as string) : undefined;
-}
-
 export const braveImages: Engine<BraveSession> = {
   id: "brave",
   displayName: "Brave Images",
@@ -94,39 +88,33 @@ export const braveImages: Engine<BraveSession> = {
   detectBlock: braveEngine.detectBlock,
   clearChallenge: braveEngine.clearChallenge,
   parse(html, query) {
-    const start = html.indexOf('response:{type:"images"');
-    const list = start < 0 ? -1 : html.indexOf("},results:[", start);
-    const end = list < 0 ? -1 : html.indexOf("]},blurImages:", list);
-    if (list < 0 || end < 0)
-      throw new EngineParseError("brave", "Missing image list");
-    const items = html.slice(list + "},results:[".length, end);
+    const page = readBraveResults(html, "images");
+    if (!page) throw new EngineParseError("brave", "Missing image list");
     const results: EngineResult[] = [];
     let filtered = 0;
     // Leave room in the bounded continuation for other engines' results.
-    for (const row of items.split(/\},(?=\{title:)/u)) {
+    for (const row of page.rows) {
       if (results.length >= 60) break;
-      if (query.safeSearch === 2 && !row.includes(",family_friendly:true,")) {
-        if (row.includes(",family_friendly:false,")) filtered++;
+      if (query.safeSearch === 2 && row.family_friendly !== true) {
+        if (row.family_friendly === false) filtered++;
         continue;
       }
-      try {
-        const dimensions = /,height:(\d+),width:(\d+),format:/u.exec(row);
-        addImage(results, {
-          title: readStringField(row, /^\{title:("(?:[^"\\]|\\.)*")/u),
-          source: readStringField(row, /,url:("(?:[^"\\]|\\.)*")/u),
-          original: readStringField(
-            row,
-            /,properties:\{url:("(?:[^"\\]|\\.)*")/u,
-          ),
-          thumb: readStringField(row, /,thumbnail:\{src:("(?:[^"\\]|\\.)*")/u),
-          height: dimensions?.[1],
-          width: dimensions?.[2],
-        });
-      } catch {
-        // Unsupported string escapes invalidate only this item.
-      }
+      const original = braveRecord(row.properties);
+      addImage(results, {
+        title: row.title,
+        source: row.url,
+        original: original.url,
+        thumb: braveRecord(row.thumbnail).src,
+        height: original.height,
+        width: original.width,
+      });
     }
-    return finish("brave", results, false, items.trim() === "" || filtered > 0);
+    return finish(
+      "brave",
+      results,
+      false,
+      page.rows.length === 0 || filtered > 0,
+    );
   },
 };
 

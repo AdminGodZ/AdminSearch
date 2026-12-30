@@ -70,6 +70,33 @@ function getClient(engine: EngineId) {
   return client;
 }
 
+let anonymousClient: Promise<Impit> | undefined;
+
+/**
+ * One GET with the engines' browser fingerprint and none of their cookies,
+ * for suggestions. Redirects are returned, not followed.
+ */
+export async function browserFetch(
+  url: URL,
+  { accept, signal }: { accept: string; signal: AbortSignal },
+) {
+  anonymousClient ??= import("impit").then(
+    ({ Impit }) =>
+      new Impit({ browser: BROWSER_PROFILE, followRedirects: false }),
+  );
+  anonymousClient.catch(() => {
+    anonymousClient = undefined;
+  });
+
+  return (await anonymousClient).fetch(url.href, {
+    method: "GET",
+    headers: { accept },
+    signal,
+    timeout: DEFAULT_TIMEOUT_MS,
+    redirect: "manual",
+  });
+}
+
 /** Drops oversized cookies, then the oldest ones above the limit. */
 async function trimCookies({ store }: CookieJar) {
   const isOversized = ({ key, value }: Cookie) =>

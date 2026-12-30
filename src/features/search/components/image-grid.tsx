@@ -58,10 +58,7 @@ function ImagePreviewDialog({
   const engineNames = formatResultEngineNames(result);
   const metadataRows = [
     { label: t("imageSource"), value: result.imageSource },
-    { label: t("imageAuthor"), value: result.author },
     { label: t("imageResolution"), value: result.resolution },
-    { label: t("imagePublished"), value: result.publishedAt },
-    { label: t("imageViews"), value: result.views },
     { label: t("imageEngine"), value: engineNames },
   ].filter((item): item is { label: string; value: string } =>
     Boolean(item.value?.trim()),

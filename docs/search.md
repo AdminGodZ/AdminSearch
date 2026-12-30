@@ -40,8 +40,8 @@ engine. An engine that fails backs off independently.
 
 - **Images** use `imageUrl` for the image and `url` for the source page.
   Several photos can come from one page. Brave and Mojeek return a single batch.
-- **Videos** link to individual videos. Mojeek uses its web index and filters
-  out channels and listing pages.
+- **Videos** link to individual videos. Mojeek has no video search, so this tab
+  uses the other four engines.
 - **News** can include older articles. Relative publication times are approximate.
 
 ## Autocomplete

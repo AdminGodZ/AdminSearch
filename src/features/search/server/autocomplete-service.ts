@@ -5,6 +5,7 @@
 // honours Retry-After; nothing retries, solves challenges or switches to a
 // different provider. Failures resolve to no suggestions.
 
+import { browserFetch } from "../../../server/engines/http.ts";
 import { discardBody, readLimitedBody } from "../../../server/response-body.ts";
 import {
   AUTOCOMPLETE_MAX_QUERY_LENGTH,
@@ -14,6 +15,7 @@ import {
 import {
   type AutocompleteLocale,
   type AutocompleteProviderId,
+  autocompleteAdapters,
   buildAutocompleteUrl,
   parseAutocompleteSuggestions,
 } from "./autocomplete-providers.ts";
@@ -32,12 +34,21 @@ const ACCEPTED_CONTENT_TYPE =
 // Anti-JSON-hijacking prefixes some suggestion APIs put before the payload.
 const XSSI_PREFIX = /^\)\]\}'?\s*/;
 
+type UpstreamResponse = Pick<Response, "headers" | "status"> & {
+  body: ReadableStream<Uint8Array> | null;
+};
+
 export type AutocompleteFetcher = (
   input: URL,
   init: RequestInit,
-) => Promise<Response>;
+) => Promise<UpstreamResponse>;
 
 export type AutocompleteServiceOptions = {
+  /** Used for the providers that answer browsers only. */
+  browserFetcher?: (
+    input: URL,
+    init: { accept: string; signal: AbortSignal },
+  ) => Promise<UpstreamResponse>;
   cacheMaxEntriesPerProvider?: number;
   cacheTtlMs?: number;
   cooldownMs?: number;
@@ -111,6 +122,7 @@ export function parseRetryAfter(value: string | null, now: number) {
 }
 
 export function createAutocompleteService({
+  browserFetcher = browserFetch,
   cacheMaxEntriesPerProvider = AUTOCOMPLETE_SERVER_CACHE_MAX_ENTRIES,
   cacheTtlMs = AUTOCOMPLETE_SERVER_CACHE_TTL_MS,
   cooldownMs = AUTOCOMPLETE_COOLDOWN_MS,
@@ -186,7 +198,7 @@ export function createAutocompleteService({
     }
   }
 
-  function startCooldown(state: ProviderState, response: Response) {
+  function startCooldown(state: ProviderState, response: UpstreamResponse) {
     const currentTime = now();
     const retryAfter = parseRetryAfter(
       response.headers.get("retry-after"),
@@ -216,21 +228,21 @@ export function createAutocompleteService({
       controller.signal,
       AbortSignal.timeout(timeoutMs),
     ]);
-    let response: Response;
+    const accept = "application/json, text/javascript;q=0.9, */*;q=0.1";
+    let response: UpstreamResponse;
 
     try {
-      response = await fetcher(url, {
-        method: "GET",
-        headers: {
-          accept: "application/json, text/javascript;q=0.9, */*;q=0.1",
-          "user-agent": AUTOCOMPLETE_USER_AGENT,
-        },
-        cache: "no-store",
-        credentials: "omit",
-        redirect: "manual",
-        referrerPolicy: "no-referrer",
-        signal,
-      });
+      response = autocompleteAdapters[request.provider].browserOnly
+        ? await browserFetcher(url, { accept, signal })
+        : await fetcher(url, {
+            method: "GET",
+            headers: { accept, "user-agent": AUTOCOMPLETE_USER_AGENT },
+            cache: "no-store",
+            credentials: "omit",
+            redirect: "manual",
+            referrerPolicy: "no-referrer",
+            signal,
+          });
     } catch {
       return [];
     }

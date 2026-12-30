@@ -37,7 +37,7 @@ function ctx(engine) {
   };
 }
 
-test("each tab has the five native providers and independent health", () => {
+test("each tab has its native providers and independent health", () => {
   assert.notEqual(getImageSearch().health, getMetaSearch().health);
   const tabs = ["all", "images", "videos", "news"];
   assert.deepEqual(ENGINE_IDS, [
@@ -48,7 +48,11 @@ test("each tab has the five native providers and independent health", () => {
     "bing",
   ]);
   for (const tab of tabs)
-    assert.deepEqual(getSearchEngines(tab).engineIds, ENGINE_IDS);
+    assert.deepEqual(
+      getSearchEngines(tab).engineIds,
+      // Mojeek has no video search.
+      ENGINE_IDS.filter((id) => tab !== "videos" || id !== "mojeek"),
+    );
   assert.equal(
     new Set(tabs.map((tab) => getSearchEngines(tab).health)).size,
     4,
@@ -127,6 +131,45 @@ test("Brave extracts literal fields without executing scripts and honors strict 
   assert.equal(data.results[0].url, source);
   assert.equal(data.results[0].resolution, "120 × 90");
   assert.equal(data.hasMore, false);
+});
+
+test("Brave images are read whatever fields Brave adds or moves", () => {
+  // The order of December 2026, with a field in front of the title.
+  const row = (n) =>
+    `{publisher_flags:null,title:"Photo ${n}",url:"${source}?p=${n}",page_age:null,family_friendly:true,bo_debug:{},thumbnail:{src:"${thumb}",height:336,width:500,original:"${url}"},properties:{url:"${url}?p=${n}",resized:"${thumb}",height:403,width:600,format:null},meta_url:{favicon:l,path:"› photos  › },{title:"}}`;
+  const moved = `{properties:{width:600,height:403,url:"${url}?p=3"},thumbnail:{src:"${thumb}"},url:"${source}?p=3",added:[void 0,{title:"no"}],title:"Photo 3",family_friendly:true}`;
+  const body = `<script>data:{response:{query:{original:"q"},results:[${row(1)},${row(2)},${moved}],type:"images"},blurImages:false}</script>`;
+  const { results } = braveImages.parse(body, { ...query, safeSearch: 2 });
+  assert.deepEqual(
+    results.map(({ title, url, imageUrl, thumbnailUrl, resolution }) => [
+      title,
+      url,
+      imageUrl,
+      thumbnailUrl,
+      resolution,
+    ]),
+    [1, 2, 3].map((n) => [
+      `Photo ${n}`,
+      `${source}?p=${n}`,
+      `${url}?p=${n}`,
+      thumb,
+      "600 × 403",
+    ]),
+  );
+});
+
+test("Brave images whose address is written elsewhere on the page are kept", () => {
+  const row = (n, address) =>
+    `{publisher_flags:null,title:"Photo ${n}",url:"${source}?p=${n}",family_friendly:c,thumbnail:{src:"${thumb}"},properties:{url:${address},height:403,width:600}}`;
+  const response = `{type:"images",query:{},results:[${row(1, "a")},${row(2, "$")},${row(3, "missing")}]}`;
+  // Another function comes first and uses the same names for other values.
+  const html = `<script>data:[(function(a,$){return {other:a}}("no","no")),(function(a,$,c){return {data:{body:{response:${response},blurImages:false}}}}("${url}?p=1","${url}?p=2",true))]</script>`;
+  assert.deepEqual(
+    braveImages
+      .parse(html, { ...query, safeSearch: 2 })
+      .results.map(({ imageUrl }) => imageUrl),
+    [`${url}?p=1`, `${url}?p=2`],
+  );
 });
 
 test("a Brave page left empty by strict filtering is not a parser failure", () => {

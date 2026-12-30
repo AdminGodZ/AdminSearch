@@ -11,7 +11,7 @@ import {
   DEFAULT_APPEARANCE_MODE,
   DEFAULT_COLOR_THEME,
 } from "@/features/settings/lib/themes";
-import { ENGINE_IDS, isEngineId } from "@/lib/search-providers";
+import { ENGINE_IDS } from "@/lib/search-providers";
 
 export { autocompleteProviders, faviconResolvers };
 
@@ -100,15 +100,16 @@ export const defaultSettingsState: SettingsState = {
 export const engineCatalog: Record<EngineGroupKey, readonly string[]> = {
   general: ENGINE_IDS,
   images: ENGINE_IDS,
-  videos: ENGINE_IDS,
+  // Mojeek has no video search.
+  videos: ENGINE_IDS.filter((id) => id !== "mojeek"),
   news: ENGINE_IDS,
 };
 
 export const defaultEngineState: EngineState = {
-  general: new Set(ENGINE_IDS),
-  images: new Set(ENGINE_IDS),
-  videos: new Set(ENGINE_IDS),
-  news: new Set(ENGINE_IDS),
+  general: new Set(engineCatalog.general),
+  images: new Set(engineCatalog.images),
+  videos: new Set(engineCatalog.videos),
+  news: new Set(engineCatalog.news),
 };
 
 export type PersistedPreferences = {
@@ -240,7 +241,12 @@ function sanitizeEngineSelection(
       legacy && group !== "general"
         ? value.replace(/[. ](images|videos|news)$/u, "")
         : value;
-    if (isEngineId(id)) enabled.add(id);
+    if (engineCatalog[group].includes(id)) enabled.add(id);
+  }
+  // Mojeek was once offered for videos. A selection of nothing else would
+  // leave the tab without an engine.
+  if (group === "videos" && enabled.size === 0 && stored.has("mojeek")) {
+    return new Set(defaultEngineState.videos);
   }
   // Migrate image configurations that only had retired sources, or the
   // previously unavailable Google + DuckDuckGo image combination.
