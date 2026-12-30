@@ -1,7 +1,6 @@
-// Brave's image and video pages carry their results as a JavaScript object
-// literal. It is read as data, by field name, so a field that Brave adds or
-// moves changes nothing. Strings go through JSON.parse; the page is never
-// executed.
+// Brave's pages carry their results as a JavaScript object literal. It is read
+// as data, by field name, so a field that Brave adds or moves changes nothing.
+// Strings go through JSON.parse; the page is never executed.
 
 /** Deeper values are left out: results need five levels. */
 const MAX_DEPTH = 8;
@@ -121,7 +120,10 @@ export function braveString(value: unknown) {
  * The results of a Brave page of the given type and the data of its query.
  * Undefined when the page holds no such list.
  */
-export function readBraveResults(html: string, type: "images" | "videos") {
+export function readBraveResults(
+  html: string,
+  type: "images" | "videos" | "search",
+) {
   const marker = "response:{";
   let at = html.indexOf(marker);
   while (at >= 0) {
@@ -131,10 +133,12 @@ export function readBraveResults(html: string, type: "images" | "videos") {
     const response = braveRecord(
       readLiteral(html.slice(open, body.end + 1), sharedValues(html, at)),
     );
-    if (response.type === type && Array.isArray(response.results)) {
+    // A web page has one list per kind of result; "web" holds the links.
+    const list = type === "search" ? braveRecord(response.web) : response;
+    if (list.type === type && Array.isArray(list.results)) {
       return {
         query: braveRecord(response.query),
-        rows: response.results.map(braveRecord),
+        rows: list.results.map(braveRecord),
       };
     }
     at = html.indexOf(marker, body.end);

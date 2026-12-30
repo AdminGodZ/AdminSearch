@@ -12,6 +12,7 @@ import {
   parseBraveSerp,
   parseGoLinkInterstitial,
   resolveCloakedEntries,
+  shownAddress,
   splitDatePrefix,
 } from "../src/server/engines/brave.ts";
 import { createBravePasses } from "../src/server/engines/brave-pow.ts";
@@ -60,6 +61,15 @@ function uncloak(html) {
     return `href="${targets.get(path)}"`;
   });
 }
+
+// Shows a menu path above every result, as Brave does for about half of them.
+// Then no address can be read from the page and all of them stay cloaked.
+const allCloaked = (name) =>
+  readFixture(name).replaceAll(/\bpath:"(?=[›"])/gu, 'path:"  › home  ');
+
+// A link token for an address: only its length matters.
+const linkFor = (url) =>
+  `/go/v1/${Buffer.alloc(115 + url.length, 1).toString("base64url")}`;
 
 // Swaps the query Brave echoed into a page for another one, escaped the way
 // Brave's SvelteKit renderer does: as a JS string literal inside inline
@@ -142,7 +152,7 @@ describe("brave fixtures: snapshots", () => {
 });
 
 describe("brave parse", () => {
-  test("a normal page yields full entries, all cloaked behind /go/v1", () => {
+  test("a normal page yields full entries, known or behind /go/v1", () => {
     const serp = parseBraveSerp(readFixture("rust-page1.html"), selectors);
 
     assert.equal(serp.blockCount, 20);
@@ -152,10 +162,18 @@ describe("brave parse", () => {
     assert.ok(serp.suggestions.includes("rust programming language pdf"));
 
     for (const entry of serp.entries) {
-      assert.equal(entry.url, "");
-      assert.match(entry.goPath, GO_PATH);
+      if (entry.url) assert.equal(entry.goPath, undefined);
+      else assert.match(entry.goPath, GO_PATH);
       assert.ok(entry.title.length > 0);
     }
+
+    const known = serp.entries.filter((entry) => entry.url);
+    assert.equal(known.length, 13);
+    assertCleanResults(known);
+    assert.equal(
+      serp.entries[1].url,
+      "https://en.wikipedia.org/wiki/Rust_(programming_language)",
+    );
 
     const withSnippet = serp.entries.filter((entry) => entry.snippet);
     assert.ok(withSnippet.length >= 18, `${withSnippet.length} snippets`);
@@ -163,7 +181,7 @@ describe("brave parse", () => {
 
   test("parse refuses a page whose links are all cloaked", () => {
     assert.throws(
-      () => braveEngine.parse(readFixture("rust-page1.html"), query(), ctx()),
+      () => braveEngine.parse(allCloaked("rust-page1.html"), query(), ctx()),
       (error) =>
         error instanceof EngineParseError &&
         /all 20 results use cloaked \/go\/v1 links/u.test(error.message),
@@ -284,7 +302,7 @@ describe("brave cloaked link resolution", () => {
       (_path, n) => `https://resolved${n}.example/article?id=${n}`,
     );
     const page = await braveEngine.resolvePage(
-      readFixture("rust-page1.html"),
+      allCloaked("rust-page1.html"),
       query(),
       ctx(),
       fetchPage,
@@ -305,7 +323,7 @@ describe("brave cloaked link resolution", () => {
   });
 
   test("failed or Brave-internal resolutions are dropped, limit is honoured", async () => {
-    const serp = parseBraveSerp(readFixture("rust-page1.html"), selectors);
+    const serp = parseBraveSerp(allCloaked("rust-page1.html"), selectors);
     const { fetchPage, calls } = interstitialFetcher((_path, n) => {
       if (n === 1) return new Error("network down");
       if (n === 2) return "https://search.brave.com/";
@@ -322,6 +340,80 @@ describe("brave cloaked link resolution", () => {
     assert.equal(resolved.length, 3);
     assert.ok(resolved.every((entry) => entry.goPath === undefined));
     assertCleanResults(resolved);
+  });
+});
+
+describe("brave addresses shown on the page", () => {
+  const shown = (path, extra = {}) => ({
+    scheme: "https",
+    hostname: "en.wikipedia.org",
+    path,
+    ...extra,
+  });
+
+  test("an address as long as the hidden one is the target", () => {
+    for (const [url, path, extra] of [
+      ["https://en.wikipedia.org/wiki/Purr", "› wiki  › Purr"],
+      ["https://en.wikipedia.org/wiki/Purr/", "› wiki  › Purr"],
+      ["https://en.wikipedia.org/", ""],
+      ["https://en.wikipedia.org/wiki/K%C3%A4se", "› wiki  › Käse"],
+    ]) {
+      assert.equal(shownAddress(linkFor(url), shown(path, extra)), url);
+    }
+  });
+
+  test("an http address is one longer in the token", () => {
+    const http = shown("› a.html", { scheme: "http" });
+    assert.equal(
+      shownAddress(linkFor("https://en.wikipedia.org/a.html"), http),
+      "http://en.wikipedia.org/a.html",
+    );
+  });
+
+  test("an address without its query is not the target", () => {
+    const link = linkFor("https://news.ycombinator.com/item?id=46435308");
+    const item = shown("› item", { hostname: "news.ycombinator.com" });
+    assert.equal(shownAddress(link, item), undefined);
+  });
+
+  test("a menu path is not an address, even at the right length", () => {
+    const link = linkFor("https://www.thetrainline.com/de-ch/bahn-fahrplan");
+    const extra = { hostname: "www.thetrainline.com" };
+    assert.equal(
+      shownAddress(link, shown("  › home  › sbb fahrplan", extra)),
+      undefined,
+    );
+    assert.equal(shownAddress(link, {}), undefined);
+    assert.equal(shownAddress("/go/v1/", shown("› wiki")), undefined);
+  });
+
+  test("only the other links are looked up, and the order stays", async () => {
+    const html = readFixture("rust-page1.html");
+    const { entries } = parseBraveSerp(html, selectors);
+    const { fetchPage, calls } = interstitialFetcher(
+      (path) =>
+        `https://ok.example/${entries.findIndex((e) => e.goPath === path)}`,
+    );
+    const { results } = await braveEngine.resolve(
+      html,
+      query(),
+      ctx(),
+      fetchPage,
+    );
+
+    assert.equal(calls.length, 5);
+    assert.equal(results.length, 18);
+    const unknown = entries.filter((entry) => entry.goPath).slice(5);
+    assert.deepEqual(
+      results.map((result) => result.url),
+      entries
+        .map((entry, index) =>
+          unknown.includes(entry)
+            ? ""
+            : entry.url || `https://ok.example/${index}`,
+        )
+        .filter(Boolean),
+    );
   });
 });
 
@@ -366,7 +458,7 @@ describe("brave's own site", () => {
 });
 
 describe("brave go-link responses", () => {
-  const serp = () => parseBraveSerp(readFixture("rust-page1.html"), selectors);
+  const serp = () => parseBraveSerp(allCloaked("rust-page1.html"), selectors);
   const goResponse = (request, status, { body = "", location } = {}) => ({
     status,
     url: request.url,
@@ -405,7 +497,7 @@ describe("brave go-link responses", () => {
     t.mock.timers.enable({ apis: ["setTimeout"] });
     let n = 0;
     const page = braveEngine.resolve(
-      readFixture("rust-page1.html"),
+      allCloaked("rust-page1.html"),
       query(),
       ctx(),
       async (request) => {
@@ -423,7 +515,7 @@ describe("brave go-link responses", () => {
   test("a page whose links all fail says so and leaves the query out", async () => {
     await assert.rejects(
       braveEngine.resolve(
-        readFixture("rust-page1.html"),
+        allCloaked("rust-page1.html"),
         query(),
         ctx(),
         async () => {
@@ -440,7 +532,7 @@ describe("brave go-link responses", () => {
   test("a link page with oversized markup is dropped like a broken link", async () => {
     let n = 0;
     const page = await braveEngine.resolve(
-      readFixture("rust-page1.html"),
+      allCloaked("rust-page1.html"),
       query(),
       ctx(),
       async (request) => {
@@ -496,7 +588,7 @@ describe("brave go-link responses", () => {
 
       await assert.rejects(
         braveEngine.resolve(
-          readFixture("rust-page1.html"),
+          allCloaked("rust-page1.html"),
           query(),
           ctx(),
           fetchPage,
@@ -510,7 +602,7 @@ describe("brave go-link responses", () => {
   }
 
   test("through MetaSearch a blocked interstitial bans Brave", async () => {
-    const serpHtml = readFixture("rust-page1.html");
+    const serpHtml = allCloaked("rust-page1.html");
     const requests = [];
     const meta = new MetaSearch({
       engines: [braveEngine],
@@ -565,7 +657,7 @@ test("a link blocked after the page was returned still suspends Brave", async (t
           status: 200,
           url: request.url,
           headers: new Headers(),
-          body: readFixture("rust-page1.html"),
+          body: allCloaked("rust-page1.html"),
         };
       }
 
