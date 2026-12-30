@@ -202,8 +202,6 @@ function fakeBrowser(script = {}) {
             };
       }
 
-      if (method === "Network.getCookies") return { cookies: script.cookies };
-
       if (method === "Runtime.evaluate")
         return script.refetchThrows
           ? { exceptionDetails: { text: "Uncaught" } }
@@ -277,7 +275,7 @@ test("only https URLs on the search site and its subdomains count as its own", (
     "https://external-content.duckduckgo.com/iu/?u=x",
     "https://links.duckduckgo.com/d.js",
   ])
-    assert.equal(isLaneUrl(url, "duckduckgo.com"), true, url);
+    assert.equal(isLaneUrl(url), true, url);
 
   for (const url of [
     "http://duckduckgo.com/",
@@ -286,15 +284,13 @@ test("only https URLs on the search site and its subdomains count as its own", (
     "https://duckduckgo.com.example.org/",
     "https://notduckduckgo.com/",
     "https://example.org/?u=duckduckgo.com",
-    // Another engine's own page is no place for this engine's tab either.
-    "https://www.bing.com/",
     "https://93.184.216.34/",
     "file:///etc/passwd",
     "data:text/html,x",
     "not a url",
     undefined,
   ])
-    assert.equal(isLaneUrl(url, "duckduckgo.com"), false, String(url));
+    assert.equal(isLaneUrl(url), false, String(url));
 });
 
 test("the lane returns the response the page received and closes the tab", async () => {
@@ -326,69 +322,6 @@ test("the lane returns the response the page received and closes the tab", async
   assert.equal(methods(browser).includes("Runtime.evaluate"), false);
   await lane.close();
   assert.equal(browser.closeCalls, 1);
-});
-
-test("a visit returns the page itself and the cookies its scripts set", async () => {
-  const { lane, browsers } = laneWith({
-    hang: true,
-    cookies: [
-      { name: "MUID", value: "1", domain: ".bing.com" },
-      { name: "ak_bmsc", value: "2", domain: ".bing.com" },
-    ],
-  });
-  const visit = (url) =>
-    lane.fetch({ method: "GET", url, browser: { cookies: true } });
-  const response = await visit("https://www.bing.com/");
-  const [browser] = browsers;
-
-  assert.equal(response.status, 200);
-  assert.equal(response.body, "<html>challenge</html>");
-  assert.deepEqual(response.cookies, { MUID: "1", ak_bmsc: "2" });
-  assert.deepEqual(
-    browser.sent.find(({ method }) => method === "Network.getCookies").params,
-    { urls: ["https://www.bing.com/"] },
-  );
-  assert.equal(browser.open.size, 0);
-
-  // Only the search host opens as a page, not the rest of the domain.
-  await assert.rejects(visit("https://login.bing.com/"), /does not open/u);
-  await lane.close();
-});
-
-test("a tab only loads from the domain of its own engine", async () => {
-  const { lane, browsers } = laneWith({ hang: true, cookies: [] });
-  const pending = lane.fetch({
-    method: "GET",
-    url: "https://www.bing.com/",
-    browser: { cookies: true },
-  });
-  while (!browsers[0]?.sent.some(({ method }) => method === "Page.navigate"))
-    await tick();
-  const [browser] = browsers;
-  const { sessionId } = browser.sent.find(
-    ({ method }) => method === "Page.navigate",
-  );
-
-  for (const [requestId, url] of [
-    ["script", "https://r.bing.com/rp/app.js"],
-    ["other-engine", "https://duckduckgo.com/"],
-    ["login", "https://login.live.com/"],
-  ])
-    browser.emit(sessionId, "Fetch.requestPaused", {
-      requestId,
-      request: { url },
-    });
-
-  await pending;
-  const verdict = (id) =>
-    browser.sent.find(
-      ({ method, params }) =>
-        method.startsWith("Fetch.") && params.requestId === id,
-    )?.method;
-  assert.equal(verdict("script"), "Fetch.continueRequest");
-  assert.equal(verdict("other-engine"), "Fetch.failRequest");
-  assert.equal(verdict("login"), "Fetch.failRequest");
-  await lane.close();
 });
 
 test("a tab only reaches the search site: other hosts and blocked hosts are refused", async () => {

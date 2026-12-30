@@ -1,15 +1,11 @@
-// Real-browser lane for the few places that only answer a genuine browser:
-// - DuckDuckGo's image, video and news feeds check a value the search page's
-//   own script computes in the rendering engine; an HTTP client cannot
-//   produce it and a headless browser is turned away. The lane loads the
-//   search page and hands back the response the page itself received.
-// - Bing answers searches properly only with the cookies of a browser visit.
-//   The lane opens its home page and hands back those cookies.
-// Pages load in a regular Chromium, on a virtual display where the host has
-// no screen. No script is injected and no value a page reads is replaced,
-// with one exception the owner asked for: the browser does not announce that
-// a program controls it (`navigator.webdriver`), which Bing answers with a
-// check made for people.
+// Real-browser lane for the few endpoints that only answer a genuine
+// browser. DuckDuckGo's image, video and news feeds check a value the search
+// page's own script computes in the rendering engine; an HTTP client cannot
+// produce it and a headless browser is turned away. The lane loads the
+// search page in an unmodified Chromium (on a virtual display where the host
+// has no screen) and hands back the response the page itself received.
+// Nothing is patched, spoofed or injected: the page runs exactly as it does
+// for a person.
 //
 // The lane is opt-in through ENGINE_BROWSER_PATH (the container image sets
 // it). The browser starts on first use, serves a few tabs at a time, and
@@ -17,10 +13,10 @@
 //
 // Containment. Containers rarely allow Chromium's own sandbox, so the
 // browser is kept on a short leash instead: it resolves no host other than
-// the engines' (a resolver rule for the whole process), every request a tab
-// makes is checked against the hosts of its own engine before it leaves
-// (redirects included), and it starts with a minimal environment that holds
-// none of the app's configuration.
+// the engine's (a resolver rule for the whole process), every request a tab
+// makes is checked against the same allowlist before it leaves (redirects
+// included), and it starts with a minimal environment that holds none of
+// the app's configuration.
 
 import { type ChildProcess, spawn } from "node:child_process";
 import {
@@ -43,16 +39,8 @@ import type {
   EngineId,
 } from "./types.ts";
 
-/**
- * The hosts whose pages the lane opens, each with the domain its tab may
- * load from.
- */
-const SITES = new Map([
-  ["duckduckgo.com", "duckduckgo.com"],
-  ["www.bing.com", "bing.com"],
-]);
-/** How long a page's scripts may set cookies after the page has arrived. */
-const COOKIE_SETTLE_MS = 500;
+/** The one site the lane serves. Tabs open only pages on this host. */
+const SITE = "duckduckgo.com";
 const DEFAULT_TIMEOUT_MS = 5_000;
 const LAUNCH_TIMEOUT_MS = 15_000;
 const DEFAULT_IDLE_MS = 60_000;
@@ -174,11 +162,8 @@ export function resetBrowserLaneAvailability(value?: boolean) {
   laneState().available = value;
 }
 
-/** True for https URLs on the engine's domain or one of its subdomains. */
-export function isLaneUrl(
-  value: string | URL | undefined | null,
-  domain: string,
-) {
+/** True for https URLs on the engine's site or one of its subdomains. */
+export function isLaneUrl(value: string | URL | undefined | null) {
   const url = typeof value === "string" ? URL.parse(value) : value;
 
   return Boolean(
@@ -187,7 +172,7 @@ export function isLaneUrl(
       url.port === "" &&
       !url.username &&
       !url.password &&
-      (url.hostname === domain || url.hostname.endsWith(`.${domain}`)),
+      (url.hostname === SITE || url.hostname.endsWith(`.${SITE}`)),
   );
 }
 
@@ -333,16 +318,8 @@ async function launchBrowser(config: BrowserLaneConfig): Promise<LaneBrowser> {
       `--user-data-dir=${profile}`,
       "--remote-debugging-pipe",
       `--window-size=${WINDOW.width},${WINDOW.height}`,
-      // The whole process resolves the engines' hosts and nothing else.
-      `--host-resolver-rules=${[
-        "MAP * ~NOTFOUND",
-        ...[...SITES.values()].flatMap((domain) => [
-          `EXCLUDE ${domain}`,
-          `EXCLUDE *.${domain}`,
-        ]),
-      ].join(", ")}`,
-      // The debugging pipe would otherwise set `navigator.webdriver`.
-      "--disable-blink-features=AutomationControlled",
+      // The whole process resolves the engine's hosts and nothing else.
+      `--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE ${SITE}, EXCLUDE *.${SITE}`,
       "--no-first-run",
       "--no-default-browser-check",
       // No traffic of its own: an idle app must be able to sleep.
@@ -719,8 +696,7 @@ export class BrowserLane {
 
   /**
    * Opens `request.url` in a new tab and resolves to the response the page
-   * received for `request.browser.capture`, or to the page itself when
-   * nothing is to be captured. A main document that is not a
+   * received for `request.browser.capture`. A main document that is not a
    * plain 200 (the engine's challenge page) is returned as it is, so the
    * engine's own block detection sees it.
    */
@@ -735,9 +711,7 @@ export class BrowserLane {
       throw new Error("not a browser request");
     }
 
-    const domain = SITES.get(target.hostname);
-
-    if (!domain || !isLaneUrl(target, domain)) {
+    if (!isLaneUrl(target) || target.hostname !== SITE) {
       throw new Error(`browser lane does not open ${target.hostname}`);
     }
 
@@ -769,7 +743,7 @@ export class BrowserLane {
         startFailed ? started : this.#ensure(),
         signal,
       );
-      const work = loadAndCapture(browser, target, domain, plan, signal);
+      const work = loadAndCapture(browser, target, plan, signal);
       tab = { browser, work };
       return await raceAbort(work, signal);
     } finally {
@@ -855,7 +829,6 @@ function refetchExpression(url: string) {
 async function loadAndCapture(
   browser: LaneBrowser,
   target: URL,
-  domain: string,
   plan: NonNullable<EngineHttpRequest["browser"]>,
   signal: AbortSignal,
 ): Promise<EngineHttpResponse> {
@@ -921,8 +894,7 @@ async function loadAndCapture(
         const url = URL.parse(
           String((params?.request as { url?: unknown })?.url),
         );
-        const allowed =
-          isLaneUrl(url, domain) && !blocked.has(url?.hostname ?? "");
+        const allowed = isLaneUrl(url) && !blocked.has(url?.hostname ?? "");
         send(
           allowed ? "Fetch.continueRequest" : "Fetch.failRequest",
           allowed
@@ -939,15 +911,15 @@ async function loadAndCapture(
         if (params?.type === "Document" && page.mainRequestId === undefined) {
           page.mainRequestId = requestId;
 
-          if (!isLaneUrl(url, domain) || url?.hostname !== target.hostname) {
+          if (!isLaneUrl(url) || url?.hostname !== SITE) {
             fail(new Error("browser left the search site"));
-          } else if (response.status !== 200 || plan.capture === undefined) {
+          } else if (response.status !== 200) {
             page.wanted = { requestId, response };
           }
         } else if (
           !page.wanted &&
-          isLaneUrl(url, domain) &&
-          url?.hostname === target.hostname &&
+          isLaneUrl(url) &&
+          url?.hostname === SITE &&
           url.pathname === plan.capture
         ) {
           page.wanted = { requestId, response };
@@ -1061,18 +1033,6 @@ async function loadAndCapture(
         headers: new Headers(),
         body: again.body,
       };
-    }
-
-    if (plan.cookies) {
-      await delay(COOKIE_SETTLE_MS);
-      check();
-      const { cookies } = (await send("Network.getCookies", {
-        urls: [target.href],
-      })) as { cookies: { name: string; value: string }[] };
-      check();
-      response.cookies = Object.fromEntries(
-        cookies.map(({ name, value }) => [name, value]),
-      );
     }
 
     return response;
