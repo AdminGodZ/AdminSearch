@@ -66,14 +66,10 @@ script cache. Point `RATE_LIMIT_TEST_REDIS_URL` at a disposable instance.
 
 ## Search providers
 
-The Docker image includes Chromium and Xvfb for two engines. DuckDuckGo images,
-videos and news are loaded in it. For Bing it opens the home page when the app
-starts and again about every 90 minutes while people search; the searches
-themselves are HTTP requests with the cookies of that visit. Chromium uses about
-320 MB and exits after one idle minute. Set `ENGINE_BROWSER_IDLE_MS` to change
-that interval. Without `ENGINE_BROWSER_PATH`, the app only uses HTTP requests:
-DuckDuckGo may decline them, and Bing answers many searches with unrelated
-results, which the app leaves out.
+The Docker image includes Chromium and Xvfb for DuckDuckGo images, videos and
+news. Chromium starts on demand, uses about 320 MB and exits after one idle
+minute. Set `ENGINE_BROWSER_IDLE_MS` to change that interval. Without
+`ENGINE_BROWSER_PATH`, the app uses HTTP requests, which DuckDuckGo may decline.
 
 To override web result selectors, copy the relevant [provider JSON](../src/server/engines/config)
 into a mounted directory. Set `ENGINE_SELECTORS_DIR` to its path inside the

@@ -5,7 +5,6 @@
 
 import { LRUCache } from "lru-cache";
 
-import { type BingAccess, createBingAccess } from "./bing-access.ts";
 import { clampText, webUrl } from "./fields.ts";
 import { matchesAny, normalizeText, parseHtml } from "./html.ts";
 import type {
@@ -105,18 +104,15 @@ export function bingMarketFor(
  */
 export function bingCookies(
   query: EngineQuery,
-  access?: BingAccess,
 ): Record<string, string> | undefined {
   const market = bingMarketFor(query.language);
-  const visit = access?.cookies;
 
   return market
     ? {
-        ...visit,
         _EDGE_CD: `m=${market.market}&u=${market.ui}`,
         _EDGE_S: `mkt=${market.market}&ui=${market.ui}`,
       }
-    : visit;
+    : undefined;
 }
 
 const ADULT_FILTER: Record<SafeSearch, string> = {
@@ -143,15 +139,10 @@ export function normalizePage(page: number) {
  */
 export type BingSession = {
   offsets: LRUCache<string, Map<number, number>>;
-  /** Cookies of a browser visit, shared by all tabs (see bing-access.ts). */
-  access: BingAccess;
 };
 
 export function createBingSession(): BingSession {
-  return {
-    offsets: new LRUCache({ max: 200, ttl: 30 * 60_000 }),
-    access: createBingAccess(),
-  };
+  return { offsets: new LRUCache({ max: 200, ttl: 30 * 60_000 }) };
 }
 
 function offsetKey(query: EngineQuery) {
