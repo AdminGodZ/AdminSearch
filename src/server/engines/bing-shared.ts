@@ -98,9 +98,8 @@ export function bingMarketFor(
 }
 
 /**
- * Bing reads the market from its own `_EDGE_CD` / `_EDGE_S` cookies. The
- * `mkt` URL parameter is not used: live checks (2026-12) got an empty result
- * page for it, also inside an established session.
+ * Market of an image, video or news search. Bing reads it from its own
+ * `_EDGE_CD` / `_EDGE_S` cookies; web searches use bingWebCookies.
  */
 export function bingCookies(
   query: EngineQuery,
@@ -112,6 +111,30 @@ export function bingCookies(
         _EDGE_CD: `m=${market.market}&u=${market.ui}`,
         _EDGE_S: `mkt=${market.market}&ui=${market.ui}`,
       }
+    : undefined;
+}
+
+/**
+ * Markets Bing serves properly only to addresses inside the country. From
+ * anywhere else, naming one of them brings the page for automated clients.
+ */
+const HOME_ONLY_MARKET = /-(?:US|CN|RU)$/u;
+
+/**
+ * Market of a web search. More picky than the other tabs: `_EDGE_CD` next to
+ * `_EDGE_S` or a market from HOME_ONLY_MARKET gets no proper results. Bing
+ * then goes by the address and the Accept-Language header alone. English
+ * without a country becomes British English, which works from everywhere.
+ */
+export function bingWebCookies(
+  query: EngineQuery,
+): Record<string, string> | undefined {
+  const market = bingMarketFor(
+    /^en$/iu.test(query.language?.trim() ?? "") ? "en-GB" : query.language,
+  );
+
+  return market && !HOME_ONLY_MARKET.test(market.market)
+    ? { _EDGE_S: `mkt=${market.market}&ui=${market.ui}` }
     : undefined;
 }
 
@@ -139,10 +162,35 @@ export function normalizePage(page: number) {
  */
 export type BingSession = {
   offsets: LRUCache<string, Map<number, number>>;
+  /**
+   * Token (`FPIG`) in the page links of a web search. Bing only opens a
+   * later page with the one it gave out for the same search.
+   */
+  pageTokens: LRUCache<string, string>;
 };
 
+const SESSION_LIMITS = { max: 200, ttl: 30 * 60_000 };
+
 export function createBingSession(): BingSession {
-  return { offsets: new LRUCache({ max: 200, ttl: 30 * 60_000 }) };
+  return {
+    offsets: new LRUCache(SESSION_LIMITS),
+    pageTokens: new LRUCache(SESSION_LIMITS),
+  };
+}
+
+export function bingPageToken(
+  session: BingSession | undefined,
+  query: EngineQuery,
+) {
+  return session?.pageTokens.get(offsetKey(query));
+}
+
+export function rememberBingPageToken(
+  session: BingSession,
+  query: EngineQuery,
+  token: string,
+) {
+  session.pageTokens.set(offsetKey(query), token);
 }
 
 function offsetKey(query: EngineQuery) {

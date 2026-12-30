@@ -265,6 +265,7 @@ export const bingImages: Engine<BingSession> = {
       method: "GET",
       url: `${BING_ORIGIN}/images/async?${params.toString()}`,
       cookies: bingCookies(query),
+      safari: {},
     };
   },
 
@@ -513,6 +514,7 @@ export const bingVideos: Engine<BingSession> = {
       method: "GET",
       url: `${BING_ORIGIN}/videos/asyncv2?${params.toString()}`,
       cookies: bingCookies(query),
+      safari: {},
     };
   },
 
@@ -653,6 +655,7 @@ export const bingNews: Engine<undefined> = {
       method: "GET",
       url: `${BING_ORIGIN}/news/infinitescrollajax?${params.toString()}`,
       cookies: bingCookies(query),
+      safari: {},
     };
   },
 

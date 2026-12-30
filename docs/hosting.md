@@ -71,6 +71,16 @@ news. Chromium starts on demand, uses about 320 MB and exits after one idle
 minute. Set `ENGINE_BROWSER_IDLE_MS` to change that interval. Without
 `ENGINE_BROWSER_PATH`, the app uses HTTP requests, which DuckDuckGo may decline.
 
+Bing gives real results only to connections that look like a current browser.
+The image includes [curl-impersonate](https://github.com/lexiforest/curl-impersonate)
+for that, which needs outgoing UDP on port 443 (HTTP/3). Outside Docker, point
+`ENGINE_CURL_PATH` at its program; without it, Bing mostly returns pages that
+the app rejects. Bing also goes by the address: a home connection is reliable,
+while data center addresses can be refused for a while, whatever the app does.
+If a home connection is refused too, update curl-impersonate in the
+`Dockerfile` and set `ENGINE_CURL_PROFILE` to a newer browser (the default is
+`safari270`).
+
 To override web result selectors, copy the relevant [provider JSON](../src/server/engines/config)
 into a mounted directory. Set `ENGINE_SELECTORS_DIR` to its path inside the
 container. Invalid edits leave the last working configuration in memory.
