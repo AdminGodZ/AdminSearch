@@ -14,13 +14,16 @@ import {
   bingTimeFilter,
   bingVideos,
   detectBingBlock,
-  isUnrelatedPage,
   needsConfirmation,
   parseBingDate,
   parseBingWebPage,
   parseTotalResults,
   unwrapBingUrl,
 } from "../src/server/engines/bing.ts";
+import {
+  isUnrelatedPage,
+  queryCoverage,
+} from "../src/server/engines/bing-relevance.ts";
 import {
   bingOffsetFor,
   rememberBingOffset,
@@ -1027,38 +1030,62 @@ test("bing pages that mention none of the words are unrelated", () => {
     "where is bali",
     "rtx5090 price",
   ]) {
+    assert.equal(queryCoverage(text, ROBLOX_PAGE), 0, text);
     assert.equal(isUnrelatedPage(text, ROBLOX_PAGE), true, text);
   }
 });
 
-test("bing pages are only judged when that is safe", () => {
-  const about = (title, url = "https://a.example/") => [
-    ...ROBLOX_PAGE,
-    { url, title },
-  ];
+/** A page of three results with this title. */
+const pageAbout = (title, url = "https://a.example/") =>
+  [1, 2, 3].map(() => ({ url, title }));
 
-  // One result that fits is enough; accents, endings and typos do not matter.
+test("bing pages about a single word of the query are unrelated", () => {
   for (const [text, page] of [
-    ["potato omelette recipe", about("Omelettes")],
-    ["kuhlschranke test", about("Kühlschrank kaufen")],
-    ["refridgerator repair", about("Refrigerator service")],
-    ["große straße", about("Grosse Strassen")],
-    ["wikipedia", about("Free encyclopedia", "https://en.wikipedia.org/")],
-    ["where is bali", about("Bali travel guide")],
-    ["should i buy aapl", about("AAPL stock price")],
-    ["please help me fix my ipad", about("iPad repair")],
-    ["rtx5090 price", about("GeForce RTX 5090")],
-    ["tshirt", about("Buy T-shirts online")],
-    ["7eleven", about("7-Eleven")],
-    ["wieviel ml sind 1 cl", about("Wie viel ml hat ein cl?")],
-    ["ısparta", about("Isparta Belediyesi")],
-    ["lodz", about("Łódź")],
-    ["muenchen", about("Landeshauptstadt München")],
-    ["smorrebrod", about("Smørrebrød")],
+    ["best soil for blueberries", pageAbout("Gemeente Best")],
+    ["leather boots waterproofing wax", pageAbout("Leather - Wikipedia")],
+    ["kids birthday party games indoors", pageAbout("YouTube Kids")],
+    // One accidental mention among unrelated results.
+    [
+      "small kitchen design",
+      [...ROBLOX_PAGE, ...ROBLOX_PAGE, ...pageAbout("Graphic design").slice(2)],
+    ],
+  ]) {
+    assert.equal(isUnrelatedPage(text, page), true, text);
+    // With a limit of 0, as for videos, one mention keeps the page.
+    assert.equal(isUnrelatedPage(text, page, 0), false, text);
+  }
+});
+
+test("bing pages about the query are kept", () => {
+  // Accents, endings, separators and typos do not matter, and neither does
+  // the part of a long question that no result repeats.
+  for (const [text, page] of [
+    ["potato omelette recipe", pageAbout("Omelettes with potatoes")],
+    ["kuhlschranke test", pageAbout("Kühlschrank kaufen")],
+    ["refridgerator repair", pageAbout("Refrigerator service")],
+    ["große straße", pageAbout("Grosse Strassen")],
+    ["wikipedia", pageAbout("Free encyclopedia", "https://en.wikipedia.org/")],
+    ["where is bali", pageAbout("Bali travel guide")],
+    ["should i buy aapl", pageAbout("AAPL stock price")],
+    ["rtx5090 price", pageAbout("GeForce RTX 5090")],
+    ["tshirt", pageAbout("Buy T-shirts online")],
+    ["7eleven", pageAbout("7-Eleven")],
+    ["wieviel ml sind 1 cl", pageAbout("Wie viel ml hat ein cl?")],
+    ["ısparta", pageAbout("Isparta Belediyesi")],
+    ["lodz", pageAbout("Łódź")],
+    ["muenchen", pageAbout("Landeshauptstadt München")],
+    ["smorrebrod", pageAbout("Smørrebrød")],
+    ["brittney speers", pageAbout("Britney Spears")],
+    [
+      "please show me how to fold a fitted sheet without any wrinkles",
+      pageAbout("Fold a fitted sheet"),
+    ],
   ]) {
     assert.equal(isUnrelatedPage(text, page), false, text);
   }
+});
 
+test("bing pages are only judged when that is safe", () => {
   // Too little to go by: few results, short words, numbers, operators,
   // excluded words, and scripts without spaces between words.
   assert.equal(isUnrelatedPage("omelette", ROBLOX_PAGE.slice(0, 2)), false);
@@ -1074,7 +1101,26 @@ test("bing pages are only judged when that is safe", () => {
     "東京 ラーメン",
     "what is this",
   ]) {
+    assert.equal(queryCoverage(text, ROBLOX_PAGE), undefined, text);
     assert.equal(isUnrelatedPage(text, ROBLOX_PAGE), false, text);
+  }
+});
+
+test("bing images and videos about something else are rejected", () => {
+  for (const [engine, name, asked] of [
+    [bingImages, "images-red-panda-page1.html", "red panda"],
+    [bingVideos, "videos-rust-tutorial-page1.html", "rust tutorial"],
+  ]) {
+    const html = fixture(name);
+    const parsePage = (text) =>
+      engine.parse(html, query({ query: text }), context());
+
+    assert.ok(parsePage(asked).results.length > 0, name);
+    assert.throws(
+      () => parsePage("omelette aux champignons"),
+      EngineParseError,
+      name,
+    );
   }
 });
 
