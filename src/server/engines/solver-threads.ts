@@ -1,5 +1,5 @@
-// Runs the searches of the automated checks (anubis.ts, altcha.ts and
-// brave-pow.ts) on worker threads. The server's own thread stays free, and
+// Runs the searches of the automated checks (anubis.ts and brave-pow.ts) on
+// worker threads. The server's own thread stays free, and
 // so does Node's thread pool, which file and DNS access need.
 //
 // Threads are started per check: they are ready within about 30 ms, and

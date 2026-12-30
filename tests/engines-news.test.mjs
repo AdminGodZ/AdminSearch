@@ -4,11 +4,9 @@ import test from "node:test";
 import { ANUBIS_PASS_PATH } from "../src/server/engines/anubis.ts";
 import { resetBrowserLaneAvailability } from "../src/server/engines/browser.ts";
 import { MetaSearch } from "../src/server/engines/metasearch.ts";
-import { mojeekEngine } from "../src/server/engines/mojeek.ts";
 import {
   braveNews,
   duckduckgoNews,
-  mojeekNews,
   startpageNews,
 } from "../src/server/engines/news.ts";
 import { getBundledEngineSelectors } from "../src/server/engines/selectors.ts";
@@ -21,7 +19,7 @@ import {
 // These tests cover the plain HTTP path, whatever the machine has installed.
 resetBrowserLaneAvailability(false);
 
-const engines = [duckduckgoNews, braveNews, startpageNews, mojeekNews];
+const engines = [duckduckgoNews, braveNews, startpageNews];
 const query = {
   query: "Zürich & climate",
   page: 1,
@@ -140,22 +138,7 @@ test("News requests preserve provider-specific locale, filters and page numberin
     RangeError,
   );
 
-  const mojeek = mojeekNews.buildRequest(q, context(mojeekNews));
-  const url = new URL(mojeek.url);
-  assert.equal(url.origin + url.pathname, "https://www.mojeek.com/search");
-  assert.equal(url.searchParams.get("fmt"), "news");
-  assert.equal(url.searchParams.get("q"), q.query);
-  assert.equal(url.searchParams.get("s"), "21");
-  assert.equal(url.searchParams.get("safe"), "1");
-  assert.match(url.searchParams.get("since"), /^\d{8}$/u);
-  assert.deepEqual(mojeek.cookies, { lb: "de", arc: "ch" });
   const plain = { query: "news", page: 1, safeSearch: 0 };
-  const first = new URL(
-    mojeekNews.buildRequest(plain, context(mojeekNews)).url,
-  );
-  assert.equal(first.searchParams.has("s"), false);
-  assert.equal(first.searchParams.has("since"), false);
-  assert.equal(first.searchParams.get("safe"), "0");
   assert.equal(
     braveNews.buildRequest(plain, context(braveNews)).cookies.safesearch,
     "off",
@@ -166,11 +149,11 @@ test("News requests preserve provider-specific locale, filters and page numberin
 test("News requests encode each time range, including moderate safe search", async (t) => {
   const now = Date.parse(publishedAt);
   t.mock.timers.enable({ apis: ["Date"], now });
-  for (const [timeRange, abbreviation, days] of [
-    ["day", "d", 1],
-    ["week", "w", 7],
-    ["month", "m", 31],
-    ["year", "y", 366],
+  for (const [timeRange, abbreviation] of [
+    ["day", "d"],
+    ["week", "w"],
+    ["month", "m"],
+    ["year", "y"],
   ]) {
     const q = { ...query, timeRange, safeSearch: 1 };
     const ctx = context(duckduckgoNews);
@@ -186,13 +169,6 @@ test("News requests encode each time range, including moderate safe search", asy
     const sp = startpageNews.buildRequest(q, context(startpageNews));
     assert.equal(sp.form.with_date, abbreviation);
     assert.equal(sp.form.qadf, "moderate");
-    const mj = new URL(mojeekNews.buildRequest(q, context(mojeekNews)).url);
-    assert.equal(mj.searchParams.get("safe"), "1");
-    const since = new Date(Date.now() - days * 86_400_000);
-    assert.equal(
-      mj.searchParams.get("since"),
-      since.toISOString().slice(0, 10).replaceAll("-", ""),
-    );
   }
 });
 
@@ -477,28 +453,6 @@ test("News times without a zone keep their calendar day on every server", (t) =>
   }
 });
 
-test("Mojeek extracts news articles without promoting web, navigation or unsafe links", () => {
-  const card = `<article><h2><a href="${article}">Wind &amp; rain</a></h2>
-    <p class="i"><span class="src">The Paper</span> <time datetime="${publishedAt}">Today</time></p>
-    <p class="s">A <b>storm</b> report</p><figure><img data-src="/photo.jpg"></figure></article>`;
-  const body = `<ul class="results-standard"><li><h2><a href="https://web.example/">Web</a></h2></li></ul>
-    <div class="results news-results"><section class="news-search-result">
-    ${card}${card.replace(article, "/search?q=next")}${card.replace(article, "javascript:bad")}</section></div>
-    <div class="pagination"><a href="/search?fmt=news&amp;s=11">Next</a></div>`;
-  const page = parse(mojeekNews, body);
-  assert.equal(page.hasMore, true);
-  assert.deepEqual(page.results, [
-    {
-      url: article,
-      title: "Wind & rain",
-      snippet: "A storm report",
-      source: "The Paper",
-      thumbnailUrl: "https://www.mojeek.com/photo.jpg",
-      publishedAt,
-    },
-  ]);
-});
-
 test("Only explicit no-news responses count as successful empty pages", () => {
   const cases = [
     [
@@ -515,11 +469,6 @@ test("Only explicit no-news responses count as successful empty pages", () => {
       startpageNews,
       startpageBody([{ display_type: "notice-noresults-empty" }]),
       startpageBody([{ display_type: "news-bing", results: [null] }]),
-    ],
-    [
-      mojeekNews,
-      '<div class="no-results"></div>',
-      '<div class="news-results"><article></article></div>',
     ],
   ];
   for (const [engine, empty, broken] of cases) {
@@ -549,7 +498,6 @@ test("Challenges stop each news provider after one request, including warm-ups",
     duckduckgo: fixture("duckduckgo/challenge-202.html"),
     brave: fixture("brave/captcha-429.html"),
     startpage: fixture("startpage/anubis-challenge.html"),
-    mojeek: fixture("mojeek/altcha-challenge.html"),
   };
   const calls = [];
   const registry = new MetaSearch({
@@ -561,14 +509,12 @@ test("Challenges stop each news provider after one request, including warm-ups",
     },
   });
   const result = await registry.search(query);
-  // Brave, Startpage and Mojeek make one attempt at their proof-of-work (the
+  // Brave and Startpage make one attempt at their proof-of-work (the
   // challenge here never clears) and never retry the search itself.
   assert.deepEqual(calls.sort(), [
     "brave",
     "brave",
     "duckduckgo",
-    "mojeek",
-    "mojeek",
     "startpage",
     "startpage",
   ]);
@@ -581,7 +527,6 @@ test("Challenges stop each news provider after one request, including warm-ups",
     assert.equal(engine.resolve, undefined);
   assert.equal(startpageNews.prepare, startpageEngine.prepare);
   assert.equal(startpageNews.clearChallenge, startpageEngine.clearChallenge);
-  assert.equal(mojeekNews.clearChallenge, mojeekEngine.clearChallenge);
 });
 
 test("Startpage news solves an Anubis challenge on the news request and retries it", async () => {
@@ -624,42 +569,6 @@ test("Startpage news solves an Anubis challenge on the news request and retries 
   ]);
 });
 
-test("Mojeek news solves the ALTCHA page on the news feed and retries it", async () => {
-  const card = `<article><h2><a href="${article}">Wind &amp; rain</a></h2>
-    <p class="s">A storm report</p></article>`;
-  const news = `<div class="results news-results"><section class="news-search-result">${card}</section></div>`;
-  const calls = [];
-  let verified = false;
-  const registry = new MetaSearch({
-    engines: [mojeekNews],
-    log: () => {},
-    fetch: async (_id, request) => {
-      const url = new URL(request.url);
-      calls.push(`${request.method} ${url.pathname}`);
-      if (url.pathname === "/captcha/challenge")
-        return response(request.url, fixture("mojeek/captcha-challenge.json"));
-      if (url.pathname === "/captcha/verify") {
-        verified = true;
-        return response(request.url, '{"ok":true,"verified":true}');
-      }
-      assert.equal(url.searchParams.get("fmt"), "news");
-      return response(
-        request.url,
-        verified ? news : fixture("mojeek/altcha-challenge.html"),
-      );
-    },
-  });
-  const result = await registry.search(query);
-  assert.equal(result.engines[0].status, "ok");
-  assert.equal(result.results[0].url, article);
-  assert.deepEqual(calls, [
-    "GET /search",
-    "GET /captcha/challenge",
-    "POST /captcha/verify",
-    "GET /search",
-  ]);
-});
-
 test("A partial news search merges article metadata and advances only providers with another page", async () => {
   const calls = [];
   const registry = new MetaSearch({
@@ -667,9 +576,7 @@ test("A partial news search merges article metadata and advances only providers 
     fetch: async (id, request) => {
       const url = new URL(request.url);
       calls.push(url.hostname + url.pathname);
-      if (id === "mojeek") return response(request.url, "", 429);
-      if (id === "brave")
-        return response(request.url, '<div class="fallback-snippet"></div>');
+      if (id === "brave") return response(request.url, "", 429);
       if (id === "startpage") {
         if (request.method === "GET")
           return response(request.url, '<input name="sc" value="test">');
@@ -708,14 +615,14 @@ test("A partial news search merges article metadata and advances only providers 
   assert.equal(first.results[0].thumbnailUrl, thumb);
   assert.equal(first.results[0].imageUrl, undefined);
   assert.equal(
-    first.engines.find((e) => e.engine === "mojeek").status,
+    first.engines.find((e) => e.engine === "brave").status,
     "blocked",
   );
-  assert.equal(calls.length, 6);
+  assert.equal(calls.length, 5);
   const last = await registry.search(
     { ...query, page: 2 },
     { engines: first.nextEngines },
   );
   assert.equal(last.hasMore, false);
-  assert.deepEqual(calls.slice(6), ["duckduckgo.com/news.js"]);
+  assert.deepEqual(calls.slice(5), ["duckduckgo.com/news.js"]);
 });

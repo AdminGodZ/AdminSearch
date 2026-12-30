@@ -39,9 +39,8 @@ engine. An engine that fails backs off independently.
 ## Result types
 
 - **Images** use `imageUrl` for the image and `url` for the source page.
-  Several photos can come from one page. Brave and Mojeek return a single batch.
-- **Videos** link to individual videos. Mojeek has no video search, so this tab
-  uses the other four engines.
+  Several photos can come from one page. Brave returns a single batch.
+- **Videos** link to individual videos.
 - **News** can include older articles. Relative publication times are approximate.
 
 ## Autocomplete

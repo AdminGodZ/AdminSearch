@@ -100,8 +100,7 @@ export const defaultSettingsState: SettingsState = {
 export const engineCatalog: Record<EngineGroupKey, readonly string[]> = {
   general: ENGINE_IDS,
   images: ENGINE_IDS,
-  // Mojeek has no video search.
-  videos: ENGINE_IDS.filter((id) => id !== "mojeek"),
+  videos: ENGINE_IDS,
   news: ENGINE_IDS,
 };
 
@@ -243,10 +242,10 @@ function sanitizeEngineSelection(
         : value;
     if (engineCatalog[group].includes(id)) enabled.add(id);
   }
-  // Mojeek was once offered for videos. A selection of nothing else would
-  // leave the tab without an engine.
-  if (group === "videos" && enabled.size === 0 && stored.has("mojeek")) {
-    return new Set(defaultEngineState.videos);
+  // Mojeek was removed. A selection of nothing else would leave the tab
+  // without an engine.
+  if (enabled.size === 0 && stored.has("mojeek")) {
+    return new Set(defaultEngineState[group]);
   }
   // Migrate image configurations that only had retired sources, or the
   // previously unavailable Google + DuckDuckGo image combination.

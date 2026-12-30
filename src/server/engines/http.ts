@@ -7,7 +7,7 @@
 // its own keep-alive connection pool.
 
 import type { Impit } from "impit";
-import { Cookie, CookieJar } from "tough-cookie";
+import { type Cookie, CookieJar } from "tough-cookie";
 
 import { discardBody, readLimitedBody } from "../response-body.ts";
 import type {
@@ -132,74 +132,10 @@ async function trimCookies({ store }: CookieJar) {
   }
 }
 
-/** A cookie as tough-cookie serializes it. Values are credentials: never log. */
-export type StoredCookie = Record<string, unknown>;
-
-function isLive(cookie: Cookie, now: number) {
-  return (cookie.expiryTime() ?? Number.POSITIVE_INFINITY) > now;
-}
-
-/** Unexpired cookies with one of `names` from an engine's jar. */
-export async function exportEngineCookies(
-  engine: EngineId,
-  names: readonly string[],
-): Promise<StoredCookie[]> {
-  const { jar } = await getClient(engine);
-  const now = Date.now();
-  const cookies = await jar.store.getAllCookies();
-  return cookies
-    .filter((cookie) => names.includes(cookie.key) && isLive(cookie, now))
-    .map((cookie) => cookie.toJSON() as StoredCookie);
-}
-
-/**
- * Puts stored cookies with one of `names` into an engine's jar, unless the
- * jar already holds a cookie of that name (a newer one from this process).
- * Returns how many were added.
- */
-export async function importEngineCookies(
-  engine: EngineId,
-  cookies: readonly unknown[],
-  names: readonly string[],
-): Promise<number> {
-  const { jar } = await getClient(engine);
-  const now = Date.now();
-  const present = new Set(
-    (await jar.store.getAllCookies()).map((cookie) => cookie.key),
-  );
-  let added = 0;
-
-  for (const value of cookies) {
-    const cookie = Cookie.fromJSON(value);
-
-    if (
-      !cookie?.domain ||
-      !cookie.path ||
-      !names.includes(cookie.key) ||
-      present.has(cookie.key) ||
-      !isLive(cookie, now)
-    ) {
-      continue;
-    }
-
-    await jar.store.putCookie(cookie);
-    present.add(cookie.key);
-    added += 1;
-  }
-
-  return added;
-}
-
 export type EngineFetchOptions = {
   acceptLanguage?: string;
   signal?: AbortSignal;
   timeoutMs?: number;
-  /**
-   * Called immediately before every request goes out, redirect hops
-   * included; throwing stops the fetch. The aggregator uses it to send
-   * nothing once the engine was suspended engine-wide.
-   */
-  checkAdmission?: () => void;
 };
 
 const MAX_REDIRECTS = 5;
@@ -278,7 +214,6 @@ export async function engineFetch(
       );
     }
 
-    options.checkAdmission?.();
     const response = await impit.fetch(url, {
       method,
       headers,

@@ -7,7 +7,6 @@ import { resetBrowserLaneAvailability } from "../src/server/engines/browser.ts";
 import {
   braveImages,
   duckduckgoImages,
-  mojeekImages,
   startpageImages,
 } from "../src/server/engines/images.ts";
 import {
@@ -40,19 +39,9 @@ function ctx(engine) {
 test("each tab has its native providers and independent health", () => {
   assert.notEqual(getImageSearch().health, getMetaSearch().health);
   const tabs = ["all", "images", "videos", "news"];
-  assert.deepEqual(ENGINE_IDS, [
-    "duckduckgo",
-    "brave",
-    "startpage",
-    "mojeek",
-    "bing",
-  ]);
+  assert.deepEqual(ENGINE_IDS, ["duckduckgo", "brave", "startpage", "bing"]);
   for (const tab of tabs)
-    assert.deepEqual(
-      getSearchEngines(tab).engineIds,
-      // Mojeek has no video search.
-      ENGINE_IDS.filter((id) => tab !== "videos" || id !== "mojeek"),
-    );
+    assert.deepEqual(getSearchEngines(tab).engineIds, ENGINE_IDS);
   assert.equal(
     new Set(tabs.map((tab) => getSearchEngines(tab).health)).size,
     4,
@@ -70,11 +59,6 @@ test("image request builders carry the query, safe search and supported paginati
   assert.equal(sp.form.cat, "images");
   assert.equal(sp.form.page, "2");
   assert.equal(sp.form.query, query.query);
-  const mojeek = new URL(
-    mojeekImages.buildRequest(query, ctx(mojeekImages)).url,
-  );
-  assert.equal(mojeek.searchParams.get("fmt"), "images");
-  assert.equal(mojeek.searchParams.get("safe"), "1");
 });
 
 test("DuckDuckGo parses image JSON, reuses query tokens and reports challenges", async () => {
@@ -266,22 +250,8 @@ test("Startpage reads only image sections and preserves the next page and thumbn
   assert.equal(data.hasMore, true);
 });
 
-test("Mojeek keeps the source and resolves relative previews, rejecting invalid schemes", () => {
-  const html = `<div class="images" id="results"><div class="image"><a href="${source}" data-title="A &amp; B" data-largesrc="/image?large"><img src="/small"></a><a href="javascript:bad"><img src="/small"></a></div></div>`;
-  const data = mojeekImages.parse(html);
-  assert.equal(data.results.length, 1);
-  assert.equal(data.results[0].title, "A & B");
-  assert.equal(data.results[0].imageUrl, "https://www.mojeek.com/image?large");
-  assert.equal(data.results[0].thumbnailUrl, "https://www.mojeek.com/small");
-});
-
 test("markup drift is never cached as a successful empty image page", () => {
-  for (const engine of [
-    braveImages,
-    duckduckgoImages,
-    mojeekImages,
-    startpageImages,
-  ]) {
+  for (const engine of [braveImages, duckduckgoImages, startpageImages]) {
     assert.throws(
       () => engine.parse("<html>Unknown</html>", query, ctx(engine)),
       EngineParseError,
@@ -349,32 +319,32 @@ test("only selected native providers are used, including failures and stale sett
   );
   const calls = [];
   registries.images = new MetaSearch({
-    engines: [braveImages, mojeekImages],
+    engines: [braveImages, duckduckgoImages],
     fetch: async (id, request) => {
       calls.push(id);
-      if (id === "brave") return { status: 429, url: request.url, body: "" };
-      const cards = ["a", "b", "c"]
-        .map(
-          (name) =>
-            `<div class="image"><a href="${source}" data-title="${name}"><img src="/${name}.png"></a></div>`,
-        )
-        .join("");
+      if (id === "duckduckgo")
+        return { status: 429, url: request.url, body: "" };
+      const rows = ["a", "b", "c"].map(
+        (name) =>
+          `{title:"${name}",url:"${source}",properties:{url:"https://example.org/${name}.png"}}`,
+      );
       return {
         status: 200,
         url: request.url,
-        body: `<div id="results" class="images">${cards}</div>`,
+        headers: new Headers(),
+        body: `response:{type:"images",query:{},results:[${rows}]},blurImages:false`,
       };
     },
   });
   const request = { tab: "images", q: "fable 5.2", page: 1 };
   const options = {
-    enabledEngines: ["brave", "mojeek"],
+    enabledEngines: ["brave", "duckduckgo"],
     resultsPerPage: 2,
   };
   const first = await fetchNativeResults(request, options);
   assert.equal(first.results.length, 2);
   assert.deepEqual(first.providerFailures, [
-    { engine: "brave", reason: "blocked (rate-limited)" },
+    { engine: "duckduckgo", reason: "blocked (rate-limited)" },
   ]);
   assert.ok(first.nextPageCursor);
   const next = await fetchNativeResults(
@@ -382,9 +352,9 @@ test("only selected native providers are used, including failures and stale sett
     options,
   );
   assert.equal(next.results.length, 1);
-  assert.equal(next.results[0].imageUrl, "https://www.mojeek.com/c.png");
+  assert.equal(next.results[0].imageUrl, "https://example.org/c.png");
   assert.equal(next.hasMore, false);
-  for (const enabledEngines of [[], ["google images"], ["brave"]]) {
+  for (const enabledEngines of [[], ["google images"], ["duckduckgo"]]) {
     const empty = await fetchNativeResults(request, {
       enabledEngines,
       resultsPerPage: 2,
@@ -392,7 +362,7 @@ test("only selected native providers are used, including failures and stale sett
     assert.equal(empty.results.length, 0);
     assert.equal(empty.hasMore, false);
   }
-  assert.deepEqual(calls.sort(), ["brave", "mojeek"]);
+  assert.deepEqual(calls.sort(), ["brave", "duckduckgo"]);
   assert.equal(mock.mock.callCount(), 0);
 });
 

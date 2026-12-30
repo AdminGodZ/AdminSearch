@@ -140,11 +140,8 @@ test("search tabs map onto engine groups", () => {
 });
 
 test("every tab offers its providers with an independent selection", () => {
-  const all = ["duckduckgo", "brave", "startpage", "mojeek", "bing"];
+  const expected = ["duckduckgo", "brave", "startpage", "bing"];
   for (const group of ["general", "images", "videos", "news"]) {
-    // Mojeek has no video search.
-    const expected =
-      group === "videos" ? all.filter((id) => id !== "mojeek") : all;
     assert.deepEqual(engineCatalog[group], expected);
     assert.deepEqual([...defaultEngineState[group]], expected);
   }
@@ -175,7 +172,7 @@ test("stored provider choices migrate by category, including legacy defaults and
   assert.deepEqual([...prefs.engines.images], ["bing", "brave"]);
   for (const group of ["general", "videos"])
     assert.deepEqual(prefs.engines[group], defaultEngineState[group]);
-  assert.deepEqual([...prefs.engines.news], ["brave", "mojeek"]);
+  assert.deepEqual([...prefs.engines.news], ["brave"]);
   assert.equal(prefs.settings.colorTheme, "linear");
   const fresh = serializePreferencesCookie(prefs);
   assert.equal(preferencesCookieNeedsMigration(fresh), false);
@@ -210,14 +207,17 @@ test("stored provider choices migrate by category, including legacy defaults and
   assert.ok(!current.engines.images.has("bing"));
 });
 
-test("a saved Mojeek choice for videos is dropped without emptying the tab", () => {
-  const videos = (selection) =>
-    parsePreferencesCookie(
-      encodeCookie({ version: 6, engines: { videos: selection } }),
-    ).engines.videos;
-  assert.deepEqual([...videos(["mojeek", "brave"])], ["brave"]);
-  assert.deepEqual(videos(["mojeek"]), defaultEngineState.videos);
-  assert.deepEqual([...videos([])], []);
+test("a saved Mojeek choice is dropped without emptying the tab", () => {
+  const groups = ["general", "images", "videos", "news"];
+  for (const group of groups) {
+    const saved = (selection) =>
+      parsePreferencesCookie(
+        encodeCookie({ version: 6, engines: { [group]: selection } }),
+      ).engines[group];
+    assert.deepEqual([...saved(["mojeek", "brave"])], ["brave"]);
+    assert.deepEqual(saved(["mojeek"]), defaultEngineState[group]);
+    assert.deepEqual([...saved([])], []);
+  }
 });
 
 test("mixed old selections preserve the remaining providers instead of enabling every engine", () => {
@@ -228,14 +228,14 @@ test("mixed old selections preserve the remaining providers instead of enabling 
         general: ["duckduckgo", "ddg definitions"],
         news: ["brave.news", "reuters"],
         videos: ["bing videos", "youtube"],
-        images: ["mojeek images", "qwant images"],
+        images: ["startpage images", "qwant images"],
       },
     }),
   );
   assert.deepEqual([...engines.general], ["duckduckgo"]);
   assert.deepEqual([...engines.news], ["brave"]);
   assert.deepEqual([...engines.videos], ["bing"]);
-  assert.deepEqual([...engines.images], ["mojeek"]);
+  assert.deepEqual([...engines.images], ["startpage"]);
 });
 
 test("a removed suggestion provider cannot silently select another one", () => {
@@ -276,7 +276,7 @@ test("saving a page that was open for a while keeps what changed elsewhere", () 
   const stored = parsePreferencesCookie();
   stored.settings.uiLanguage = "de";
   stored.settings.trackerCleaner = true;
-  stored.engines.general.delete("mojeek");
+  stored.engines.general.delete("startpage");
   stored.engines.images.clear();
 
   const saved = rebasePreferences(base, edited, stored);
@@ -284,10 +284,7 @@ test("saving a page that was open for a while keeps what changed elsewhere", () 
   assert.equal(saved.settings.compactDensity, true);
   assert.equal(saved.settings.uiLanguage, "de");
   assert.equal(saved.settings.trackerCleaner, true);
-  assert.deepEqual(
-    [...saved.engines.general],
-    ["duckduckgo", "brave", "startpage"],
-  );
+  assert.deepEqual([...saved.engines.general], ["duckduckgo", "brave"]);
   assert.equal(saved.engines.news.has("brave"), false);
   assert.equal(saved.engines.images.size, 0);
   assert.equal(stored.engines.general.has("bing"), true);

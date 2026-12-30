@@ -1,6 +1,5 @@
 // Native video search.
 //
-// Mojeek is missing here: it has no video search.
 // Video metadata (author, duration, source, views) is only set when the
 // engine states it. `source` names the platform that hosts the video, never
 // the engine's own upstream (DDG reports "Bing" as provider; that is not
