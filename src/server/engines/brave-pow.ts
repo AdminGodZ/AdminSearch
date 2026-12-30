@@ -8,12 +8,14 @@
 // - The solutions go to /api/captcha/pow together with blinded tokens, which
 //   Brave signs. That makes about 30 anonymous passes, valid for the day of
 //   their key and the next (github.com/brave-intl/challenge-bypass-ristretto).
-// - One pass at a time is sent as a cookie. When Brave asks again, the next
-//   pass takes over, and only without any left is a new page solved.
+// - One pass at a time is sent as a cookie. Brave deletes the cookie once it
+//   used the pass up, which it does for one web search. The next pass then
+//   takes over, and only without any left is a new page solved.
 
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { setImmediate } from "node:timers/promises";
 import { ristretto255, ristretto255_hasher } from "@noble/curves/ed25519.js";
+import { SCRIPT_REQUEST_HEADERS } from "./http.ts";
 import {
   CheckError,
   type SearchTools,
@@ -206,13 +208,12 @@ export function passValue(
   ].join(",");
 }
 
-const JSON_HEADERS = {
+/** Brave shows its check at the address that was asked for. */
+const apiHeaders = (page: string) => ({
+  ...SCRIPT_REQUEST_HEADERS,
   accept: "application/json",
-  referer: `${BRAVE_ORIGIN}/captcha`,
-  "sec-fetch-dest": "empty",
-  "sec-fetch-mode": "cors",
-  "sec-fetch-site": "same-origin",
-};
+  referer: page,
+});
 
 function parseJson(response: EngineHttpResponse): Record<string, unknown> {
   try {
@@ -226,12 +227,12 @@ function parseJson(response: EngineHttpResponse): Record<string, unknown> {
 }
 
 /** The newest signing key that is already valid. Keys are named by day. */
-async function fetchSigningKey(fetchPage: FetchPage) {
+async function fetchSigningKey(page: string, fetchPage: FetchPage) {
   const { keys, tokens_per_challenge: count } = parseJson(
     await fetchPage({
       url: `${BRAVE_ORIGIN}/api/tokens/keys`,
       method: "GET",
-      headers: JSON_HEADERS,
+      headers: apiHeaders(page),
     }),
   );
   const now = new Date().toISOString();
@@ -249,8 +250,8 @@ async function fetchSigningKey(fetchPage: FetchPage) {
  * Fetches the signing key and blinds the passes to sign. Each takes 1 to
  * 2 ms, so other work gets its turn in between.
  */
-async function preparePasses(fetchPage: FetchPage) {
-  const key = await fetchSigningKey(fetchPage);
+async function preparePasses(page: string, fetchPage: FetchPage) {
+  const key = await fetchSigningKey(page, fetchPage);
   const blinded: ReturnType<typeof blindPass>[] = [];
   while (blinded.length < key.passes) {
     blinded.push(blindPass());
@@ -259,7 +260,11 @@ async function preparePasses(fetchPage: FetchPage) {
   return { keyId: key.id, blinded };
 }
 
-async function earnPasses(challenge: BraveChallenge, fetchPage: FetchPage) {
+async function earnPasses(
+  challenge: BraveChallenge,
+  page: string,
+  fetchPage: FetchPage,
+) {
   const started = performance.now();
   const solve = async () => ({
     solutions: await solveBraveChallenge(challenge),
@@ -268,12 +273,12 @@ async function earnPasses(challenge: BraveChallenge, fetchPage: FetchPage) {
   // The threads work on the puzzle while this one prepares the passes.
   const [{ solutions, solveMs }, { keyId, blinded }] = await Promise.all([
     solve(),
-    preparePasses(fetchPage),
+    preparePasses(page, fetchPage),
   ]);
   const response = await fetchPage({
     url: `${BRAVE_ORIGIN}/api/captcha/pow?brave=0`,
     method: "POST",
-    headers: { ...JSON_HEADERS, origin: BRAVE_ORIGIN },
+    headers: { ...apiHeaders(page), origin: BRAVE_ORIGIN },
     json: {
       set_token: challenge.setToken,
       solutions,
@@ -326,6 +331,23 @@ function takeNextPass(passes: BravePasses) {
 }
 
 /**
+ * Moves on to the next pass when Brave used up the current one for this
+ * response. Sent again, a used pass costs a refused request first.
+ */
+export function dropSpentPass(
+  response: EngineHttpResponse,
+  passes: BravePasses,
+) {
+  const spent = response.headers
+    .getSetCookie()
+    .some((cookie) => cookie.startsWith(`${PASS_COOKIE}=;`));
+  if (!spent) return;
+  takeNextPass(passes);
+  // The passes help, so the next puzzle may be solved whenever it comes.
+  passes.nextSolveAt = 0;
+}
+
+/**
  * Gets a pass for a request that Brave answered with its /captcha page.
  * Resolves to true when the request is worth repeating with the pass, and
  * always to false for a page without the puzzle, such as the slider.
@@ -348,7 +370,7 @@ export async function clearBraveChallenge(
 
   if (Date.now() < passes.nextSolveAt) return false;
   passes.nextSolveAt = Date.now() + SOLVE_INTERVAL_MS;
-  passes.inflight = earnPasses(challenge, fetchPage)
+  passes.inflight = earnPasses(challenge, request.url, fetchPage)
     .then(({ passes: earned, solveMs }) => {
       passes.spare = earned;
       if (!takeNextPass(passes)) throw new CheckError("no usable pass");

@@ -25,6 +25,7 @@ import {
   bravePassCookie,
   clearBraveChallenge,
   createBravePasses,
+  dropSpentPass,
 } from "./brave-pow.ts";
 import {
   type Document,
@@ -687,6 +688,10 @@ export const braveEngine: BraveEngine = {
 
   clearChallenge(response, { session, onCheck }, fetchPage, request) {
     return clearBraveChallenge(response, request, session, fetchPage, onCheck);
+  },
+
+  updateSession(response, _query, { session }) {
+    dropSpentPass(response, session);
   },
 
   parse(html, query, ctx) {

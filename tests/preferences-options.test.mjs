@@ -139,9 +139,12 @@ test("search tabs map onto engine groups", () => {
   assert.equal(getEngineGroupForTab("news"), "news");
 });
 
-test("every tab offers the same five providers with an independent selection", () => {
-  const expected = ["duckduckgo", "brave", "startpage", "mojeek", "bing"];
+test("every tab offers its providers with an independent selection", () => {
+  const all = ["duckduckgo", "brave", "startpage", "mojeek", "bing"];
   for (const group of ["general", "images", "videos", "news"]) {
+    // Mojeek has no video search.
+    const expected =
+      group === "videos" ? all.filter((id) => id !== "mojeek") : all;
     assert.deepEqual(engineCatalog[group], expected);
     assert.deepEqual([...defaultEngineState[group]], expected);
   }
@@ -205,6 +208,16 @@ test("stored provider choices migrate by category, including legacy defaults and
     }),
   );
   assert.ok(!current.engines.images.has("bing"));
+});
+
+test("a saved Mojeek choice for videos is dropped without emptying the tab", () => {
+  const videos = (selection) =>
+    parsePreferencesCookie(
+      encodeCookie({ version: 6, engines: { videos: selection } }),
+    ).engines.videos;
+  assert.deepEqual([...videos(["mojeek", "brave"])], ["brave"]);
+  assert.deepEqual(videos(["mojeek"]), defaultEngineState.videos);
+  assert.deepEqual([...videos([])], []);
 });
 
 test("mixed old selections preserve the remaining providers instead of enabling every engine", () => {

@@ -6,6 +6,7 @@ import {
   coldOffset,
   duckBrowserPage,
   duckduckgoEngine,
+  fetchFeedToken,
   parseResultDate,
   regionFor,
   unwrapResultUrl,
@@ -473,4 +474,25 @@ test("duckduckgo: a bang in the query is quoted, on every kind of request", () =
     new URL(duckBrowserPage(q, "images").url).searchParams.get("q"),
     "'!w' rust",
   );
+});
+
+test("a feed token counts, even on a page sent with HTTP 202", async () => {
+  const request = { method: "GET", url: "https://duckduckgo.com/?q=rust" };
+  const token = (status, body) =>
+    fetchFeedToken(
+      request,
+      async () => ({ status, url: request.url, headers: new Headers(), body }),
+      selectors,
+    );
+  const page = '<script>vqd="4-123";</script>';
+
+  assert.equal(await token(200, page), "4-123");
+  assert.equal(await token(202, page), "4-123");
+  for (const [status, body] of [
+    [202, ""],
+    [202, `${fixture("challenge-202.html")}${page}`],
+    [403, page],
+  ])
+    await assert.rejects(token(status, body), { name: "EngineBlockedError" });
+  await assert.rejects(token(200, ""), { name: "EngineParseError" });
 });

@@ -20,8 +20,7 @@ type RouteClientMessageNamespace =
   (typeof ROUTE_CLIENT_MESSAGE_NAMESPACES)[keyof typeof ROUTE_CLIENT_MESSAGE_NAMESPACES][number];
 
 export type ClientMessageNamespace =
-  | GlobalClientMessageNamespace
-  | RouteClientMessageNamespace;
+  GlobalClientMessageNamespace | RouteClientMessageNamespace;
 
 export function pickClientMessages(
   messages: AbstractIntlMessages,

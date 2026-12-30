@@ -34,12 +34,7 @@ import {
 } from "./news.ts";
 import { startpageEngine } from "./startpage.ts";
 import type { Engine, EngineId } from "./types.ts";
-import {
-  braveVideos,
-  duckduckgoVideos,
-  mojeekVideos,
-  startpageVideos,
-} from "./videos.ts";
+import { braveVideos, duckduckgoVideos, startpageVideos } from "./videos.ts";
 
 export { ENGINE_IDS, isEngineId } from "../../lib/search-providers.ts";
 
@@ -58,13 +53,8 @@ const adapters = {
     mojeekImages,
     bingImages,
   ],
-  videos: [
-    duckduckgoVideos,
-    braveVideos,
-    startpageVideos,
-    mojeekVideos,
-    bingVideos,
-  ],
+  // Mojeek has no video search.
+  videos: [duckduckgoVideos, braveVideos, startpageVideos, bingVideos],
   news: [duckduckgoNews, braveNews, startpageNews, mojeekNews, bingNews],
 } satisfies Record<SearchTab, { id: EngineId }[]>;
 

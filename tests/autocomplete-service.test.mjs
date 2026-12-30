@@ -22,17 +22,17 @@ function createRecordingFetcher(respond) {
 
 test("only the selected provider is contacted, with a plain honest request", async () => {
   const { calls, fetcher } = createRecordingFetcher((url) =>
-    openSearch(url.searchParams.get("q"), ["rust lang", "rust book"]),
+    openSearch(url.searchParams.get("query"), ["rust lang", "rust book"]),
   );
   const service = createAutocompleteService({ fetcher });
 
   assert.deepEqual(
-    await service.getSuggestions({ provider: "brave", query: " rust " }),
+    await service.getSuggestions({ provider: "bing", query: " rust " }),
     ["rust lang", "rust book"],
   );
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].url.hostname, "search.brave.com");
-  assert.equal(calls[0].url.searchParams.get("q"), "rust");
+  assert.equal(calls[0].url.hostname, "www.bing.com");
+  assert.equal(calls[0].url.searchParams.get("query"), "rust");
 
   const { init } = calls[0];
   assert.equal(init.redirect, "manual");
@@ -40,6 +40,47 @@ test("only the selected provider is contacted, with a plain honest request", asy
   assert.equal(init.headers["user-agent"], AUTOCOMPLETE_USER_AGENT);
   assert.deepEqual(Object.keys(init.headers).sort(), ["accept", "user-agent"]);
   assert.ok(init.signal instanceof AbortSignal);
+});
+
+test("Brave, which refuses other clients, is asked like by a browser", async () => {
+  const plain = createRecordingFetcher(() => openSearch("q", ["plain"]));
+  const browser = createRecordingFetcher(() =>
+    openSearch("rust", ["rust lang"]),
+  );
+  const service = createAutocompleteService({
+    fetcher: plain.fetcher,
+    browserFetcher: browser.fetcher,
+  });
+
+  assert.deepEqual(
+    await service.getSuggestions({ provider: "brave", query: "rust" }),
+    ["rust lang"],
+  );
+  assert.equal(plain.calls.length, 0);
+  assert.equal(browser.calls.length, 1);
+  assert.equal(browser.calls[0].url.hostname, "search.brave.com");
+  // Nothing but the query leaves the server: no cookies, no own user agent.
+  assert.deepEqual(Object.keys(browser.calls[0].init).sort(), [
+    "accept",
+    "signal",
+  ]);
+});
+
+test("a refusal of the browser connection still starts the cooldown", async () => {
+  const browser = createRecordingFetcher(
+    () => new Response("", { status: 429 }),
+  );
+  const service = createAutocompleteService({
+    browserFetcher: browser.fetcher,
+  });
+
+  for (const query of ["one", "two"])
+    assert.deepEqual(
+      await service.getSuggestions({ provider: "brave", query }),
+      [],
+    );
+  assert.equal(browser.calls.length, 1);
+  assert.ok(service.getCooldownMs("brave") > 0);
 });
 
 test("the cache is per provider and never answers for another provider", async () => {
@@ -323,8 +364,8 @@ test("upstream refusals pause that provider only, honouring Retry-After within b
   );
   assert.equal(calls.length, 1, "no request while cooling down");
   assert.deepEqual(
-    await service.getSuggestions({ provider: "brave", query: "two" }),
-    ["ok search.brave.com"],
+    await service.getSuggestions({ provider: "bing", query: "two" }),
+    ["ok www.bing.com"],
     "other providers are unaffected",
   );
 

@@ -6,13 +6,10 @@ import { EngineParseError } from "../src/server/engines/types.ts";
 import {
   braveVideos,
   duckduckgoVideos,
-  mojeekVideoQuery,
-  mojeekVideos,
   normalizeDuration,
   normalizeViews,
   recognizeVideoPage,
   startpageVideos,
-  videoWebQuery,
 } from "../src/server/engines/videos.ts";
 
 // These tests cover the plain HTTP path, whatever the machine has installed.
@@ -31,10 +28,8 @@ function ctx(engine) {
 
 test("each video adapter keeps its provider id", () => {
   assert.deepEqual(
-    [duckduckgoVideos, braveVideos, startpageVideos, mojeekVideos].map(
-      (engine) => engine.id,
-    ),
-    ["duckduckgo", "brave", "startpage", "mojeek"],
+    [duckduckgoVideos, braveVideos, startpageVideos].map(({ id }) => id),
+    ["duckduckgo", "brave", "startpage"],
   );
 });
 
@@ -249,7 +244,7 @@ function braveRow({
   duration = '"01:09:13"',
   creator = '"Example Kitchen"',
 } = {}) {
-  return `{title:${JSON.stringify(title)},url:${JSON.stringify(url)},is_source_local:false,description:"Day one \\"feed\\" {notes}",page_age:"2026-02-27T08:00:46",profile:null,family_friendly:${friendly},bo_debug:{},type:"video_result",video:{duration:${duration},views:${views},creator:${creator},publisher:"YouTube",thumbnail:null,tags:["how to"],author:{name:"Example Kitchen",url:"http://www.youtube.com/@example",long_name:null,img:null},requires_subscription:false},meta_url:{scheme:"https",netloc:"youtube.com",hostname:"www.youtube.com",favicon:a,path:"› watch"},thumbnail:{src:${JSON.stringify(thumb)},alt:null,height:null,width:null,original:"https://i.ytimg.com/vi/AAAAAAAAAAA/maxresdefault.jpg",logo:null},age:"February 27, 2026",publisher:null}`;
+  return `{publisher_flags:null,title:${JSON.stringify(title)},url:${JSON.stringify(url)},is_source_local:false,description:"Day one \\"feed\\" {notes}",page_age:"2026-02-27T08:00:46",profile:null,family_friendly:${friendly},bo_debug:{},type:"video_result",video:{duration:${duration},views:${views},creator:${creator},publisher:"YouTube",thumbnail:null,tags:["how to"],author:{name:"Example Kitchen",url:"http://www.youtube.com/@example",long_name:null,img:null},requires_subscription:false},meta_url:{scheme:"https",netloc:"youtube.com",hostname:"www.youtube.com",favicon:a,path:"› watch"},thumbnail:{src:${JSON.stringify(thumb)},alt:null,height:null,width:null,original:"https://i.ytimg.com/vi/AAAAAAAAAAA/maxresdefault.jpg",logo:null},age:"February 27, 2026",publisher:null}`;
 }
 
 function bravePage(rows, more = true) {
@@ -331,6 +326,23 @@ test("Brave reads literal page data without executing it", () => {
   );
 });
 
+test("Brave videos are read whatever fields Brave adds or moves", () => {
+  const moved = `{video:{publisher:"YouTube",views:5,creator:"Kitchen",extra:{duration:"9:99"},duration:"3:53"},page_age:"2026-02-27T08:00:46",thumbnail:{original:"${thumb}"},url:"${watch}",title:"Moved - YouTube"}`;
+  const { results } = braveVideos.parse(bravePage([moved]), query);
+  assert.deepEqual(results, [
+    {
+      url: watch,
+      title: "Moved",
+      thumbnailUrl: thumb,
+      publishedAt: "2026-02-27T08:00:46.000Z",
+      author: "Kitchen",
+      duration: "3:53",
+      source: "YouTube",
+      views: "5",
+    },
+  ]);
+});
+
 test("Brave reports its challenge page as a captcha", () => {
   const block = braveVideos.detectBlock({
     status: 200,
@@ -400,91 +412,10 @@ test("only single videos on known platforms are recognized", () => {
     assert.equal(recognizeVideoPage(bad), undefined, bad);
 });
 
-test("Mojeek filters web hits and Startpage uses its own video category", () => {
-  assert.equal(videoWebQuery(" sourdough "), "sourdough video");
-  assert.equal(videoWebQuery("cat videos"), "cat videos");
-  const mojeek = new URL(
-    mojeekVideos.buildRequest({ ...query, page: 2 }, ctx(mojeekVideos)).url,
-  );
-  // Mojeek's web index is asked for YouTube pages; an explicit site stays.
-  assert.equal(
-    mojeek.searchParams.get("q"),
-    "sourdough starter site:youtube.com",
-  );
-  assert.equal(mojeekVideoQuery(" bread "), "bread site:youtube.com");
-  assert.equal(
-    mojeekVideoQuery("bread site:vimeo.com"),
-    "bread site:vimeo.com video",
-  );
-  assert.equal(
-    mojeekVideoQuery("bread videos -site:example.org"),
-    "bread videos -site:example.org",
-  );
-  assert.equal(mojeek.searchParams.get("s"), "11");
-  const context = ctx(startpageVideos);
-  const sp = startpageVideos.buildRequest(query, context);
+test("Startpage uses its own video category", () => {
+  const sp = startpageVideos.buildRequest(query, ctx(startpageVideos));
   assert.equal(sp.form.query, query.query);
   assert.equal(sp.form.cat, "video");
-  assert.equal(mojeekVideos.maxPage, 5);
-});
-
-function mojeekPage(links, next = true) {
-  const items = links
-    .map(
-      ([href, title]) =>
-        `<li><h2><a class="title" href="${href}">${title}</a></h2><p class="s">About starters.</p></li>`,
-    )
-    .join("");
-  return `<div class="result-col"><ul class="results-standard">${items}</ul>${next ? '<div class="pagination"><a href="/search?s=11">Next</a></div>' : ""}</div>`;
-}
-
-test("Mojeek keeps only recognizable video pages from web results", () => {
-  const html = mojeekPage([
-    ["https://example.org/blog/starter", "A blog post"],
-    [
-      "https://www.youtube.com/watch?v=AAAAAAAAAAA&list=PL1",
-      "Starter basics - YouTube",
-    ],
-    ["https://youtu.be/AAAAAAAAAAA", "Duplicate"],
-    ["https://www.youtube.com/@channel", "A channel"],
-    ["https://vimeo.com/123456", "Vimeo clip"],
-  ]);
-  const data = mojeekVideos.parse(html, query, ctx(mojeekVideos));
-  assert.deepEqual(
-    data.results.map(({ url, title, source, thumbnailUrl }) => ({
-      url,
-      title,
-      source,
-      thumbnailUrl,
-    })),
-    [
-      {
-        url: watch,
-        title: "Starter basics",
-        source: "YouTube",
-        thumbnailUrl: "https://i.ytimg.com/vi/AAAAAAAAAAA/hqdefault.jpg",
-      },
-      {
-        url: "https://vimeo.com/123456",
-        title: "Vimeo clip",
-        source: "Vimeo",
-        thumbnailUrl: undefined,
-      },
-    ],
-  );
-  assert.equal(data.results[0].author, undefined);
-  assert.equal(data.hasMore, true);
-  const none = mojeekVideos.parse(
-    mojeekPage([["https://example.org/a", "Text only"]]),
-    query,
-    ctx(mojeekVideos),
-  );
-  assert.equal(none.results.length, 0);
-  assert.equal(none.hasMore, false);
-  assert.throws(
-    () => mojeekVideos.parse("<html>Unknown</html>", query, ctx(mojeekVideos)),
-    EngineParseError,
-  );
 });
 
 test("Startpage reads dedicated video results, metadata, and pagination without evaluating scripts", () => {

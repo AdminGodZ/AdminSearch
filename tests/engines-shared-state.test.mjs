@@ -310,7 +310,7 @@ test("a persisted ban keeps a fresh process completely silent towards the engine
     calls.push(id);
     return status(500, request.url);
   };
-  for (const tab of ["all", "news", "videos"]) {
+  for (const tab of ["all", "news", "images"]) {
     const search = createTabSearch(tab, runtime, {
       fetch,
       now: () => 1_000_000,

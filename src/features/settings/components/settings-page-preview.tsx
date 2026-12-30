@@ -3,7 +3,6 @@
 import {
   Globe,
   Image as ImageIcon,
-  Info,
   Monitor,
   Newspaper,
   Palette,
@@ -374,16 +373,6 @@ function SettingsSidebar({
           );
         })}
       </nav>
-
-      <div className="mt-8 hidden pr-2 lg:block">
-        <div className="flex items-center gap-2 px-2.5 text-[12px] font-semibold text-[var(--text-soft)]">
-          <Info className="size-3.5" />
-          {t("cookieDefaultsTitle")}
-        </div>
-        <p className="mt-1.5 px-2.5 text-[12px] leading-relaxed text-[var(--text-soft)]">
-          {t("cookieDefaultsDescription")}
-        </p>
-      </div>
     </aside>
   );
 }

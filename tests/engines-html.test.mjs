@@ -114,7 +114,7 @@ test("oversized markup fails its own engine and leaves the others alone", async 
 for (const tab of ["images", "videos", "news"]) {
   test(`oversized markup is never an empty result (${tab})`, async () => {
     const { engines } = await searchWith(tab, () => tooDeep);
-    assert.equal(engines.length, 5);
+    assert.equal(engines.length, tab === "videos" ? 4 : 5);
     for (const { engine, status } of engines) {
       assert.match(status, /^(?:error|parse-error)$/u, engine);
     }

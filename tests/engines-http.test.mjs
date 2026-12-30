@@ -3,7 +3,11 @@ import http from "node:http";
 import test from "node:test";
 import { gzipSync } from "node:zlib";
 
-import { engineFetch, resolveRedirect } from "../src/server/engines/http.ts";
+import {
+  engineFetch,
+  resolveRedirect,
+  SCRIPT_REQUEST_HEADERS,
+} from "../src/server/engines/http.ts";
 
 // A local server only; these tests never reach the internet.
 const requests = [];
@@ -17,6 +21,7 @@ const server = http.createServer((req, res) => {
       url: req.url,
       method: req.method,
       cookie: req.headers.cookie ?? null,
+      headers: req.headers,
       body,
     });
 
@@ -123,6 +128,44 @@ test("keepRedirect returns the redirect and keeps its cookies", async () => {
   assert.equal(requests.length, 1);
   await engineFetch(engine, { method: "GET", url: `${origin}/echo` });
   assert.equal(requests[1].cookie, "session=abc");
+});
+
+test("a script's request has none of the headers of opening a page", async () => {
+  const get = (headers) =>
+    engineFetch(engine, { method: "GET", url: `${origin}/echo`, headers });
+  await get();
+  await get(SCRIPT_REQUEST_HEADERS);
+
+  // Brave and DuckDuckGo refuse requests that mix the two.
+  const [page, script] = requests.map(({ headers }) => headers);
+  assert.equal(page["sec-fetch-dest"], "document");
+  assert.equal(page["sec-fetch-user"], "?1");
+  assert.equal(page["upgrade-insecure-requests"], "1");
+  assert.equal(script["sec-fetch-dest"], "empty");
+  assert.equal(script["sec-fetch-mode"], "cors");
+  assert.equal(script["sec-fetch-user"], undefined);
+  assert.equal(script["upgrade-insecure-requests"], undefined);
+  assert.equal(script["user-agent"], page["user-agent"]);
+});
+
+test("a page that was opened from a link says so", async () => {
+  const site = async (headers) => {
+    await engineFetch(engine, {
+      method: "GET",
+      url: `${origin}/echo`,
+      headers,
+    });
+    return requests.at(-1).headers["sec-fetch-site"];
+  };
+
+  assert.equal(await site(), "none");
+  assert.equal(await site({ referer: `${origin}/` }), "same-origin");
+  assert.equal(await site({ referer: "https://example.com/" }), "cross-site");
+  assert.equal(
+    await site({ referer: `${origin}/`, "sec-fetch-site": "same-site" }),
+    "same-site",
+    "an engine can still set it",
+  );
 });
 
 test("307 keeps the method and body", async () => {

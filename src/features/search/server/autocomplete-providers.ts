@@ -66,6 +66,8 @@ export function resolveAutocompleteLocale(
 
 type ProviderAdapter = {
   hosts: readonly string[];
+  /** Answers only clients that connect like a browser. */
+  browserOnly?: boolean;
   buildUrl: (query: string, locale: AutocompleteLocale | undefined) => URL;
   parse: (payload: unknown) => unknown[];
 };
@@ -133,6 +135,8 @@ export const autocompleteAdapters: Record<
   },
   brave: {
     hosts: ["search.brave.com"],
+    // Any other client gets HTTP 429, whatever its headers say.
+    browserOnly: true,
     buildUrl: (query) =>
       createUrl("https://search.brave.com/api/suggest", { q: query }),
     parse: parseOpenSearch,
