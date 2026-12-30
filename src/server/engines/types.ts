@@ -50,6 +50,12 @@ export type EngineHttpRequest = {
   /** Return a redirect as the response; its cookies are kept. */
   keepRedirect?: boolean;
   /**
+   * Send this GET request as a current Safari over HTTP/3 (see safari.ts)
+   * where that is installed, else like any other. Reading stops at the text
+   * `until`, for pages that are kept open long after the part that matters.
+   */
+  safari?: { until?: string };
+  /**
    * Load `url` in the real-browser lane (see browser.ts) instead of fetching
    * it. The response handed to the engine is the one the page itself gets
    * for its request to the path `capture`.

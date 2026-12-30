@@ -3,10 +3,19 @@
 // re-exported at the bottom.
 //
 // What live checks (2026-12) showed, and how the engine deals with it:
-// - Market and interface language travel in Bing's own `_EDGE_CD` and
-//   `_EDGE_S` cookies. The `mkt` URL parameter returned an empty page.
+// - Clients taken for automated get a small stand-in page: the usual layout,
+//   but results for a part of the query or for something else ("potato
+//   omelette recipe" listed Roblox pages). Repeating the request does not
+//   help. Two things avoid it: requests go out as Safari over HTTP/3
+//   (safari.ts), and their URLs look like the ones Bing's own pages lead to
+//   (bingSearchUrl). What still comes back unrelated is a parse failure
+//   (bing-relevance.ts).
+// - The market travels in Bing's own `_EDGE_S` cookie (bingWebCookies).
 // - Result links are wrapped as `/ck/a?...&u=a1<base64url>`; the target is
 //   decoded locally (bing-shared.ts), never by following the wrapper.
+// - Later pages only open with the token (`FPIG`) from the page links of the
+//   same search, in the same session; without it Bing sends page 1. `prepare`
+//   loads page 1 first when the session holds no token for a search.
 // - Pages have no fixed size. The offset of each page (`first`) is read from
 //   the pagination bar of the previous page and kept in the session; a cold
 //   page N falls back to (N - 1) * 10 + 1.
@@ -17,10 +26,6 @@
 //   correctly. `resolve` therefore confirms an empty or wrong page with one
 //   repeat of the same request before trusting it. That is the only retry;
 //   if the repeat disagrees too, the page is reported as empty.
-// - Automated clients often get no results for ordinary queries, or a
-//   normal-looking page about something else ("potato omelette recipe"
-//   listed Roblox pages). Repeating the request does not help. Such a page
-//   is a parse failure (bing-relevance.ts).
 // - Challenges and bans are reported through `detectBlock` and left alone.
 //
 // Bing also offers the result list as RSS (`format=rss`). Its feed carries
@@ -32,15 +37,17 @@ import {
   BING_ORIGIN,
   type BingSession,
   bingAdultFilter,
-  bingCookies,
   bingMarketFor,
   bingOffsetFor,
+  bingPageToken,
+  bingWebCookies,
   cleanText,
   createBingSession,
   detectBingBlock,
   normalizePage,
   parseBingDate,
   rememberBingOffset,
+  rememberBingPageToken,
   unwrapBingUrl,
 } from "./bing-shared.ts";
 import {
@@ -74,6 +81,7 @@ export {
   bingAdultFilter,
   bingCookies,
   bingMarketFor,
+  bingWebCookies,
   detectBingBlock,
   parseBingDate,
   unwrapBingUrl,
@@ -89,6 +97,8 @@ const DEFAULT_RESULTS_COUNT = "#b_tween_searchResults .sb_count, .sb_count";
 const DEFAULT_CURRENT_PAGE = ".b_pag a.sb_pagS";
 const DEFAULT_PAGE_LINK = '.b_pag a[href*="first="]';
 const DEFAULT_SNIPPET_TRIM = "a.b_algoReadMore";
+/** Follows the results and the page links. The rest can take seconds. */
+const RESULTS_END = 'id="b_context"';
 
 const TIME_FILTER: Record<Exclude<TimeRange, "year">, string> = {
   day: "ez1",
@@ -109,26 +119,43 @@ export function bingTimeFilter(range: TimeRange, now: number = Date.now()) {
   return `ex1:"ez5_${today - 365}_${today}"`;
 }
 
-/** Search URL for a query; `first` is the 1-based offset of the page. */
+/**
+ * Search URL for a query; `first` is the 1-based offset of the page, `token`
+ * the one of the page links. Parameters and their order are the ones of
+ * Bing's own search box and page links: an `adlt` without the box's `form`,
+ * for example, is enough to be taken for an automated client.
+ */
 export function bingSearchUrl(
   query: EngineQuery,
   first = bingOffsetFor(undefined, query, BING_WEB_PAGE_SIZE),
   now: number = Date.now(),
+  token?: string,
 ): string {
   const params = new URLSearchParams({ q: query.query });
   const page = normalizePage(query.page);
+  const adultFilter = bingAdultFilter(query.safeSearch);
 
-  // Mirrors Bing's own pagination links: no offset on the first page, then
-  // FORM=PERE, PERE1, PERE2, ...
-  if (page > 1) {
-    params.set("first", String(first));
-    params.set("FORM", page === 2 ? "PERE" : `PERE${page - 2}`);
+  if (page === 1) {
+    params.set("form", "QBLH");
   }
 
-  params.set("adlt", bingAdultFilter(query.safeSearch));
+  // Moderate is what Bing does without being told.
+  if (adultFilter !== "moderate") {
+    params.set("adlt", adultFilter);
+  }
 
   if (query.timeRange) {
     params.set("filters", bingTimeFilter(query.timeRange, now));
+  }
+
+  if (page > 1) {
+    if (token) {
+      params.set("FPIG", token);
+    }
+
+    // FORM=PERE, PERE1, PERE2, ...
+    params.set("first", String(first));
+    params.set("FORM", page === 2 ? "PERE" : `PERE${page - 2}`);
   }
 
   return `${BING_ORIGIN}/search?${params.toString()}`;
@@ -148,12 +175,14 @@ type BingWebPage = {
   servedPage?: number;
   /** Page number to `first` offset, from the pagination bar. */
   offsets: Map<number, number>;
+  /** Token of the links in the pagination bar. */
+  token?: string;
 };
 
 function readPagination(
   document: Document,
   ctx: PageContext,
-): Pick<BingWebPage, "servedPage" | "offsets"> {
+): Pick<BingWebPage, "servedPage" | "offsets" | "token"> {
   const { extra } = ctx.selectors;
   const current = Number(
     elementText(queryOne(document, extra.currentPage ?? DEFAULT_CURRENT_PAGE)),
@@ -161,6 +190,7 @@ function readPagination(
   const servedPage =
     Number.isSafeInteger(current) && current > 0 ? current : undefined;
   const offsets = new Map<number, number>();
+  let token: string | undefined;
 
   for (const link of queryAll(document, extra.pageLink ?? DEFAULT_PAGE_LINK)) {
     const target = URL.parse(elementAttr(link, "href") ?? "", BING_ORIGIN);
@@ -175,10 +205,11 @@ function readPagination(
 
     if (page && page > 1 && Number.isSafeInteger(first) && first > 1) {
       offsets.set(page, first);
+      token ??= target?.searchParams.get("FPIG") ?? undefined;
     }
   }
 
-  return { servedPage, offsets };
+  return { servedPage, offsets, token };
 }
 
 /**
@@ -305,11 +336,15 @@ export function needsConfirmation(parsed: BingWebPage, query: EngineQuery) {
   );
 }
 
-function rememberOffsets(
+function rememberPagination(
   session: BingSession,
   query: EngineQuery,
   parsed: BingWebPage,
 ) {
+  if (parsed.token) {
+    rememberBingPageToken(session, query, parsed.token);
+  }
+
   for (const [page, first] of parsed.offsets) {
     rememberBingOffset(session, query, page, first);
   }
@@ -324,14 +359,38 @@ export const bingEngine: Engine<BingSession> = {
 
   createSession: createBingSession,
 
+  /** Loads page 1 for the token that a later page needs. */
+  async prepare(query, ctx, fetchPage) {
+    if (normalizePage(query.page) === 1 || bingPageToken(ctx.session, query)) {
+      return;
+    }
+
+    const firstPage = { ...query, page: 1 };
+    const response = await fetchPage(bingEngine.buildRequest(firstPage, ctx));
+    const block = detectBingBlock(response, ctx);
+
+    if (block) {
+      throw new EngineBlockedError("bing", block);
+    }
+
+    rememberPagination(
+      ctx.session,
+      query,
+      parseBingWebPage(response.body, firstPage, ctx),
+    );
+  },
+
   buildRequest(query: EngineQuery, { session }): EngineHttpRequest {
     return {
       url: bingSearchUrl(
         query,
         bingOffsetFor(session, query, BING_WEB_PAGE_SIZE),
+        Date.now(),
+        bingPageToken(session, query),
       ),
       method: "GET",
-      cookies: bingCookies(query),
+      cookies: bingWebCookies(query),
+      safari: { until: RESULTS_END },
     };
   },
 
@@ -367,12 +426,12 @@ export const bingEngine: Engine<BingSession> = {
         parsed.servedPage !== undefined &&
         parsed.servedPage !== normalizePage(query.page)
       ) {
-        rememberOffsets(ctx.session, query, parsed);
+        rememberPagination(ctx.session, query, parsed);
         return { results: [], suggestions: [], hasMore: false };
       }
     }
 
-    rememberOffsets(ctx.session, query, parsed);
+    rememberPagination(ctx.session, query, parsed);
     const nextOffset = parsed.offsets.get(query.page + 1);
     return nextOffset ? { ...parsed.page, nextOffset } : parsed.page;
   },

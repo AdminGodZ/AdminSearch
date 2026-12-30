@@ -13,6 +13,7 @@ import {
   bingSearchUrl,
   bingTimeFilter,
   bingVideos,
+  bingWebCookies,
   detectBingBlock,
   needsConfirmation,
   parseBingDate,
@@ -478,18 +479,17 @@ test("bing buildRequest page 1", () => {
   assert.equal(request.method, "GET");
   assert.equal(url.origin + url.pathname, "https://www.bing.com/search");
   assert.equal(url.searchParams.get("q"), "rust programming language");
-  // Bing's own first-page links carry no offset.
+  // What Bing's search box sends, and nothing else.
+  assert.equal(url.search, "?q=rust+programming+language&form=QBLH");
   assert.equal(url.searchParams.has("first"), false);
   assert.equal(url.searchParams.has("FORM"), false);
   assert.equal(url.searchParams.has("filters"), false);
-  // The market is never sent as a URL parameter (see bingCookies).
+  // The market is never sent as a URL parameter (see bingWebCookies).
   assert.equal(url.searchParams.has("mkt"), false);
   assert.equal(url.searchParams.has("setlang"), false);
   assert.equal(url.searchParams.has("format"), false);
-  assert.deepEqual(request.cookies, {
-    _EDGE_CD: "m=en-US&u=en",
-    _EDGE_S: "mkt=en-US&ui=en",
-  });
+  assert.equal(request.cookies, undefined);
+  assert.deepEqual(request.safari, { until: 'id="b_context"' });
   assert.equal(request.headers, undefined);
   assert.equal(request.form, undefined);
 });
@@ -562,10 +562,8 @@ test("bing pagination uses offsets learned from the previous page", () => {
 
 test("bing safeSearch mapping", () => {
   assert.equal(requestUrl({ safeSearch: 0 }).searchParams.get("adlt"), "off");
-  assert.equal(
-    requestUrl({ safeSearch: 1 }).searchParams.get("adlt"),
-    "moderate",
-  );
+  // Bing's own default; its pages never name it.
+  assert.equal(requestUrl({ safeSearch: 1 }).searchParams.has("adlt"), false);
   assert.equal(
     requestUrl({ safeSearch: 2 }).searchParams.get("adlt"),
     "strict",
@@ -595,9 +593,26 @@ test("bing timeRange mapping", () => {
   );
 });
 
-test("bing market cookies follow the query language", () => {
+test("bing web searches name only markets that work from everywhere", () => {
   const cookies = (language) =>
     bingEngine.buildRequest(query({ language }), context()).cookies;
+
+  assert.equal(cookies(undefined), undefined);
+  assert.deepEqual(cookies("de"), { _EDGE_S: "mkt=de-DE&ui=de" });
+  assert.deepEqual(cookies("de-CH"), { _EDGE_S: "mkt=de-CH&ui=de" });
+  assert.deepEqual(cookies("en"), { _EDGE_S: "mkt=en-GB&ui=en" });
+  assert.deepEqual(cookies("en-AU"), { _EDGE_S: "mkt=en-AU&ui=en" });
+  assert.deepEqual(cookies("zh-TW"), { _EDGE_S: "mkt=zh-TW&ui=zh-hant" });
+  // From another country, these get the page for automated clients.
+  for (const language of ["en-US", "zh", "zh-CN", "ru", "ru-RU"]) {
+    assert.equal(cookies(language), undefined, language);
+  }
+  assert.equal(bingWebCookies(query({ language: "de;x=1" })), undefined);
+});
+
+test("bing market cookies follow the query language", () => {
+  const cookies = (language) =>
+    bingImages.buildRequest(query({ language }), context()).cookies;
 
   // Auto: no market, Bing decides.
   assert.equal(cookies(undefined), undefined);
@@ -854,6 +869,28 @@ test("parseTotalResults", () => {
   assert.equal(parseTotalResults(undefined), undefined);
 });
 
+test("bing later pages carry the token of the page links", () => {
+  const now = Date.UTC(2026, 11, 13, 8);
+  const url = bingSearchUrl(
+    query({ page: 3, safeSearch: 2, timeRange: "week" }),
+    25,
+    now,
+    "0123ABCD",
+  );
+
+  // The order of Bing's own page links.
+  assert.equal(
+    url,
+    "https://www.bing.com/search?q=rust+programming+language&adlt=strict&filters=ex1%3A%22ez2%22&FPIG=0123ABCD&first=25&FORM=PERE1",
+  );
+});
+
+test("bing page links give away their token", () => {
+  // The fixtures have their tokens zeroed.
+  assert.equal(parse("web-rust-page1.html", query()).token, "0");
+  assert.equal(parse("web-empty-cold-session.html", query()).token, undefined);
+});
+
 // --- Through the aggregator ---------------------------------------------------
 
 function metasearch(responses) {
@@ -938,23 +975,28 @@ test("bing through MetaSearch: a confirmed empty page is an empty result", async
 test("bing through MetaSearch: a wrong page is confirmed once", async () => {
   const q = query({ page: 2, language: undefined });
   const { calls, search } = metasearch([
+    fixture("web-rust-page1.html"),
     fixture("web-page2-served-page1.html"),
     fixture("web-rust-page2.html"),
   ]);
   const result = await search.search(q);
 
-  assert.equal(result.requestCount, 2);
+  assert.equal(result.requestCount, 3);
   assert.equal(result.results.length, 6);
   assert.equal(
     result.results[0].url,
     "https://doc.rust-lang.org/stable/book/ch00-00-introduction.html",
   );
-  assert.equal(calls[1].request.url, calls[0].request.url);
+  // Page 1 first, for the token of its links.
+  assert.equal(new URL(calls[0].request.url).searchParams.has("first"), false);
+  assert.equal(new URL(calls[1].request.url).searchParams.get("FPIG"), "0");
+  assert.equal(calls[2].request.url, calls[1].request.url);
 });
 
 test("bing through MetaSearch: a page Bing does not have ends pagination", async () => {
   const q = query({ page: 2, language: undefined });
   const { calls, search } = metasearch([
+    fixture("web-rust-page1.html"),
     fixture("web-page2-served-page1.html"),
     fixture("web-page2-served-page1.html"),
   ]);
@@ -964,7 +1006,15 @@ test("bing through MetaSearch: a page Bing does not have ends pagination", async
   assert.equal(result.engines[0].status, "ok");
   assert.deepEqual(result.results, []);
   assert.equal(result.hasMore, false);
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 3);
+});
+
+test("bing through MetaSearch: a block on the way to a later page", async () => {
+  const { calls, search } = metasearch([response("", 429)]);
+  const result = await search.search(query({ page: 2 }));
+
+  assert.equal(result.engines[0].reason, "blocked (rate-limited)");
+  assert.equal(calls.length, 1);
 });
 
 test("bing through MetaSearch: blocks are reported, not worked around", async () => {

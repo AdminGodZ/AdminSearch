@@ -1,6 +1,7 @@
-// Upstream HTTP for engines. Every engine request goes through impit, which
-// reproduces a real Chrome TLS and HTTP/2 fingerprint. Plain Node fetch is
-// never used for engine traffic: it is trivially fingerprinted.
+// Upstream HTTP for engines. Engine requests go through impit, which
+// reproduces a real Chrome TLS and HTTP/2 fingerprint, or as Safari over
+// HTTP/3 where an engine asks for it (safari.ts). Plain Node fetch is never
+// used for engine traffic: it is trivially fingerprinted.
 //
 // One fixed browser profile for the whole process (no user-agent rotation),
 // one impit client per engine so each engine keeps its own cookie jar and
@@ -10,6 +11,7 @@ import type { Impit } from "impit";
 import { type Cookie, CookieJar } from "tough-cookie";
 
 import { discardBody, readLimitedBody } from "../response-body.ts";
+import { type SafariConfig, safariConfig, safariFetch } from "./safari.ts";
 import type {
   EngineHttpRequest,
   EngineHttpResponse,
@@ -149,12 +151,89 @@ function serializeCookies(cookies: Record<string, string> | undefined) {
     : "";
 }
 
+/** An answer whose body has not been read yet. */
+type OpenResponse = {
+  status: number;
+  headers: Headers;
+  text(): Promise<string>;
+  discard(): Promise<void>;
+};
+
+type HopRequest = {
+  url: string;
+  method: "GET" | "POST";
+  headers: Record<string, string>;
+  /** Cookies of this request, on top of the jar. */
+  cookies: string;
+  body?: string;
+  until?: string;
+  timeoutMs: number;
+  signal?: AbortSignal;
+};
+
+async function sendWithImpit(
+  { impit, jar }: EngineClient,
+  { url, method, headers, cookies, body, timeoutMs, signal }: HopRequest,
+): Promise<OpenResponse> {
+  const response = await impit.fetch(url, {
+    method,
+    headers: cookies
+      ? {
+          ...headers,
+          cookie: mergeCookieHeader(await jar.getCookieString(url), cookies),
+        }
+      : headers,
+    body,
+    signal,
+    timeout: timeoutMs,
+    redirect: "manual",
+  });
+
+  return {
+    status: response.status,
+    headers: response.headers,
+    text: async () =>
+      response.decodeBuffer(
+        await readLimitedBody(response.body, MAX_BODY_BYTES),
+      ),
+    discard: () => discardBody(response.body),
+  };
+}
+
+/** Uses the same cookie jar as impit, which fills and reads it by itself. */
+async function sendAsSafari(
+  config: SafariConfig,
+  { jar }: EngineClient,
+  { url, headers, cookies, until, timeoutMs, signal }: HopRequest,
+): Promise<OpenResponse> {
+  const response = await safariFetch(config, {
+    url,
+    headers,
+    cookies: mergeCookieHeader(await jar.getCookieString(url), cookies),
+    until,
+    timeoutMs,
+    maxBytes: MAX_BODY_BYTES,
+    signal,
+  });
+
+  for (const cookie of response.headers.getSetCookie()) {
+    await jar.setCookie(cookie, url, { ignoreError: true });
+  }
+
+  return {
+    status: response.status,
+    headers: response.headers,
+    text: async () => response.body.toString("utf8"),
+    discard: async () => undefined,
+  };
+}
+
 export async function engineFetch(
   engine: EngineId,
   request: EngineHttpRequest,
   options: EngineFetchOptions = {},
 ): Promise<EngineHttpResponse> {
-  const { impit, jar } = await getClient(engine);
+  const client = await getClient(engine);
   const baseHeaders: Record<string, string> = {
     "accept-language": options.acceptLanguage ?? DEFAULT_ACCEPT_LANGUAGE,
   };
@@ -182,6 +261,8 @@ export async function engineFetch(
           : "cross-site";
   }
 
+  const safari =
+    request.safari && request.method === "GET" ? safariConfig() : undefined;
   let url = request.url;
   let method = request.method;
   let body: string | undefined;
@@ -207,22 +288,20 @@ export async function engineFetch(
       delete headers["content-type"];
     }
 
-    if (requestCookies && new URL(url).host === originHost) {
-      headers.cookie = mergeCookieHeader(
-        await jar.getCookieString(url),
-        requestCookies,
-      );
-    }
-
-    const response = await impit.fetch(url, {
+    const hopRequest = {
+      url,
       method,
       headers,
+      cookies: new URL(url).host === originHost ? requestCookies : "",
       body,
+      until: request.safari?.until,
+      timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
       signal: options.signal,
-      timeout: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
-      redirect: "manual",
-    });
-    await trimCookies(jar);
+    };
+    const response = safari
+      ? await sendAsSafari(safari, client, hopRequest)
+      : await sendWithImpit(client, hopRequest);
+    await trimCookies(client.jar);
     const location = response.headers.get("location");
     const next =
       !request.keepRedirect &&
@@ -232,7 +311,7 @@ export async function engineFetch(
         : undefined;
 
     if (next) {
-      await discardBody(response.body);
+      await response.discard();
 
       if (hop >= MAX_REDIRECTS) {
         throw new Error(`too many redirects (last: ${url})`);
@@ -253,13 +332,11 @@ export async function engineFetch(
       continue;
     }
 
-    const bytes = await readLimitedBody(response.body, MAX_BODY_BYTES);
-
     return {
       status: response.status,
       url,
       headers: response.headers,
-      body: response.decodeBuffer(bytes),
+      body: await response.text(),
     };
   }
 }
