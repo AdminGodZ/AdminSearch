@@ -43,6 +43,12 @@ front, because `X-Forwarded-For` then only lists proxies. Set
 `RATE_LIMIT_CLIENT_IP_HEADER=x-real-ip` to use the address Railway found
 instead. Only name a header that visitors cannot set themselves.
 
+Turn on **Enable Outbound IPv6** in the service's network settings, or run
+`railway outbound-network ipv6 enable` and apply the staged change. It is off
+by default, and the app then reaches Bing and Brave from an IPv4 address that
+Bing may refuse, depending on which one a start happens to get. Startpage and
+DuckDuckGo have no IPv6 addresses, so nothing changes for them.
+
 Use `/api/health` for health checks. It lists the configured providers and
 tabs without querying them. Sleeping instances lose in-memory caches, so the
 first search after a restart can take longer.
@@ -77,6 +83,7 @@ for that, which needs outgoing UDP on port 443 (HTTP/3). Outside Docker, point
 `ENGINE_CURL_PATH` at its program; without it, Bing mostly returns pages that
 the app rejects. Bing also goes by the address: a home connection is reliable,
 while data center addresses can be refused for a while, whatever the app does.
+On Railway, [outbound IPv6](#railway) helped.
 If a home connection is refused too, update curl-impersonate in the
 `Dockerfile` and set `ENGINE_CURL_PROFILE` to a newer browser (the default is
 `safari270`).
