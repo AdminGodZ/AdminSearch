@@ -8,10 +8,7 @@ import {
   subscribeToPreferences,
   updateStoredSettings,
 } from "@/features/settings/lib/preferences-client";
-import {
-  applyColorTheme,
-  isAppearanceMode,
-} from "@/features/settings/lib/themes";
+import { isAppearanceMode } from "@/features/settings/lib/themes";
 
 /** Keeps the page's appearance and the settings cookie in step. */
 export function ThemePreferencesSync() {
@@ -27,17 +24,10 @@ export function ThemePreferencesSync() {
     }
   }, [theme]);
 
-  useEffect(() => {
-    // Another tab may have changed it while this page was loading.
-    applyColorTheme(readPersistedPreferencesFromBrowser().settings.colorTheme);
-  }, []);
-
   useEffect(
     () =>
       subscribeToPreferences(() => {
         const { settings } = readPersistedPreferencesFromBrowser();
-
-        applyColorTheme(settings.colorTheme);
 
         if (settings.theme !== theme) {
           setTheme(settings.theme);

@@ -3,8 +3,7 @@
 <p align="center">
   <a href="https://search.admingod.ch">Try it</a> &nbsp;·&nbsp;
   <a href="docs/hosting.md">Self-hosting</a> &nbsp;·&nbsp;
-  <a href="docs/search.md">API</a> &nbsp;·&nbsp;
-  <a href="THEMES.md">Themes</a>
+  <a href="docs/search.md">API</a>
 </p>
 
 AdminSearch is a self-hosted search engine that combines results from DuckDuckGo,

@@ -36,27 +36,21 @@ function encodeCookie(payload) {
   return encodeURIComponent(JSON.stringify(payload));
 }
 
-test("Vercel is the default palette without overriding saved themes or appearance", () => {
-  assert.equal(parsePreferencesCookie().settings.colorTheme, "vercel");
+test("a color theme saved by an older version is dropped and the appearance kept", () => {
   assert.equal(parsePreferencesCookie().settings.theme, "light");
 
   for (const version of [3, 4, 5, 6]) {
-    for (const colorTheme of [undefined, "unknown", "github", "linear"]) {
-      const preferences = parsePreferencesCookie(
-        encodeCookie({ version, settings: { colorTheme, theme: "dark" } }),
-      );
-      assert.equal(
-        preferences.settings.colorTheme,
-        colorTheme === "github" || colorTheme === "linear"
-          ? colorTheme
-          : "vercel",
-      );
-      assert.equal(preferences.settings.theme, "dark");
-      assert.deepEqual(
-        parsePreferencesCookie(serializePreferencesCookie(preferences)),
-        preferences,
-      );
-    }
+    const preferences = parsePreferencesCookie(
+      encodeCookie({
+        version,
+        settings: { colorTheme: "linear", theme: "dark" },
+      }),
+    );
+    assert.equal(preferences.settings.theme, "dark");
+
+    const rewritten = serializePreferencesCookie(preferences);
+    assert.doesNotMatch(decodeURIComponent(rewritten), /colorTheme/u);
+    assert.deepEqual(parsePreferencesCookie(rewritten), preferences);
   }
 });
 
@@ -154,7 +148,7 @@ test("every tab offers its providers with an independent selection", () => {
 test("stored provider choices migrate by category, including legacy defaults and opt-outs", () => {
   const old = encodeCookie({
     version: 4,
-    settings: { colorTheme: "linear", httpMethod: "post", imageProxy: true },
+    settings: { httpMethod: "post", imageProxy: true },
     engines: {
       general: [
         "duckduckgo",
@@ -173,7 +167,6 @@ test("stored provider choices migrate by category, including legacy defaults and
   for (const group of ["general", "videos"])
     assert.deepEqual(prefs.engines[group], defaultEngineState[group]);
   assert.deepEqual([...prefs.engines.news], ["brave"]);
-  assert.equal(prefs.settings.colorTheme, "linear");
   const fresh = serializePreferencesCookie(prefs);
   assert.equal(preferencesCookieNeedsMigration(fresh), false);
   assert.doesNotMatch(

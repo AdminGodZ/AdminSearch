@@ -44,7 +44,7 @@ import {
   storePreferences,
   subscribeToPreferences,
 } from "@/features/settings/lib/preferences-client";
-import { appearanceModes, colorThemes } from "@/features/settings/lib/themes";
+import { appearanceModes } from "@/features/settings/lib/themes";
 import { locales } from "@/i18n/config";
 import { cn } from "@/lib/utils";
 
@@ -502,12 +502,6 @@ function InterfaceSettingsSection(props: SettingsSectionProps) {
             value,
             label: common(`themes.${value}`),
           }))}
-        />
-        <SelectSettingRow
-          {...props}
-          messageKey="interface.theme"
-          setting="colorTheme"
-          options={colorThemes.map(({ label, value }) => ({ label, value }))}
         />
         <ToggleSettingRow
           {...props}
