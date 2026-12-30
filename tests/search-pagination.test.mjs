@@ -466,7 +466,6 @@ test("the cursor remembers which engines are a page behind and rejects anything 
     { bing: 101 },
     { bing: 1.5 },
     { bing: "2" },
-    { mojeek: 2 },
     { google: 2 },
   ]) {
     assert.equal(

@@ -11,9 +11,8 @@ import {
   regionFor,
 } from "./duckduckgo.ts";
 import { clampText, webUrl } from "./fields.ts";
-import { normalizeText, parseHtml, queryAll, queryOne } from "./html.ts";
+import { normalizeText } from "./html.ts";
 import { SCRIPT_REQUEST_HEADERS } from "./http.ts";
-import { type MojeekSession, mojeekEngine } from "./mojeek.ts";
 import { quoteBangs } from "./query.ts";
 import { type StartpageSession, startpageEngine } from "./startpage.ts";
 import { readPresenter } from "./startpage-presenter.ts";
@@ -120,38 +119,6 @@ export const braveImages: Engine<BraveSession> = {
       false,
       page.rows.length === 0 || filtered > 0,
     );
-  },
-};
-
-export const mojeekImages: Engine<MojeekSession> = {
-  ...mojeekEngine,
-  displayName: "Mojeek Images",
-  maxPage: 1,
-  buildRequest(query, ctx) {
-    const request = mojeekEngine.buildRequest(query, ctx);
-    const url = new URL(request.url);
-    url.searchParams.set("fmt", "images");
-    url.searchParams.delete("date");
-    url.searchParams.delete("since");
-    return { ...request, url: url.href };
-  },
-  parse(html) {
-    const dom = parseHtml(html);
-    const results: EngineResult[] = [];
-    const cards = queryAll(dom, "#results.images .image > a[href]");
-    for (const card of cards) {
-      const thumb = queryOne(card, "img[src]")?.attribs.src;
-      const origin = "https://www.mojeek.com";
-      addImage(results, {
-        source: card.attribs.href,
-        title: card.attribs["data-title"] || card.attribs["data-user"],
-        original: webUrl(card.attribs["data-largesrc"] || thumb, origin)?.href,
-        thumb: webUrl(thumb, origin)?.href,
-      });
-    }
-    const empty =
-      !cards.length && Boolean(queryOne(dom, "#results.images, .no-results"));
-    return finish("mojeek", results, false, empty);
   },
 };
 

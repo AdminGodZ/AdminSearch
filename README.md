@@ -8,7 +8,7 @@
 </p>
 
 AdminSearch is a self-hosted search engine that combines results from DuckDuckGo,
-Brave, Startpage, Mojeek and Bing. In **Settings → Engines**, choose a different
+Brave, Startpage and Bing. In **Settings → Engines**, choose a different
 mix for web, images, videos and news.
 
 <details>

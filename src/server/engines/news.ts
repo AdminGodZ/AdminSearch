@@ -27,12 +27,6 @@ import {
   queryOne,
 } from "./html.ts";
 import { SCRIPT_REQUEST_HEADERS } from "./http.ts";
-import {
-  type MojeekSession,
-  mojeekEngine,
-  normalizeResultUrl,
-  parseMojeekDate,
-} from "./mojeek.ts";
 import { quoteBangs } from "./query.ts";
 import {
   detectStartpageBlock,
@@ -65,6 +59,21 @@ const AGE_SECONDS: Record<string, number> = {
   day: 86400,
   week: 604800,
 };
+
+const MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ");
+
+/** A date such as "4 Jul 2024" or "4 July 2024", read as UTC. */
+function dayMonthDate(label: string) {
+  const match = /^(\d{1,2}) ([a-z]{3})[a-z]* (\d{4})$/iu.exec(label);
+  if (!match) return;
+  const [, day, name, year] = match;
+  const month = MONTHS.indexOf(name.toLowerCase());
+  const date = new Date(Date.UTC(Number(year), month, Number(day)));
+  // Rejects unknown months and rolled-over values such as 31 Feb.
+  return month >= 0 && date.getUTCDate() === Number(day)
+    ? date.toISOString()
+    : undefined;
+}
 
 /**
  * Publication date as ISO 8601 from an epoch number, an ISO or RFC 2822
@@ -113,11 +122,11 @@ export function publicationDate(value: unknown): string | undefined {
     );
   if (rfc) {
     const date = new Date(label);
-    return parseMojeekDate(rfc[1]) && Number.isFinite(date.getTime())
+    return dayMonthDate(rfc[1]) && Number.isFinite(date.getTime())
       ? date.toISOString()
       : undefined;
   }
-  return parseBraveDate(label) ?? parseMojeekDate(label);
+  return parseBraveDate(label) ?? dayMonthDate(label);
 }
 
 function finish(
@@ -385,66 +394,6 @@ export const startpageNews: Engine<StartpageSession> = {
       stories,
       hasMore,
       (hasNewsSection || empty) && count === 0,
-    );
-  },
-};
-
-export const mojeekNews: Engine<MojeekSession> = {
-  id: "mojeek",
-  displayName: "Mojeek News",
-  weight: 1,
-  createSession: mojeekEngine.createSession,
-  buildRequest(query, ctx) {
-    const request = mojeekEngine.buildRequest(query, ctx);
-    const url = new URL(request.url);
-    url.searchParams.set("fmt", "news");
-    return { ...request, url: url.href };
-  },
-  detectBlock: mojeekEngine.detectBlock,
-  // Mojeek serves its ALTCHA proof-of-work on the news feed too.
-  clearChallenge: mojeekEngine.clearChallenge,
-  parse(html, _query, ctx) {
-    const dom = (ctx.parseHtml ?? parseHtml)(html);
-    const cards = queryAll(
-      dom,
-      ":is(.news-results article, .news-search-result .single-article, .news article, .results-standard > article, .news-results > ul > li:has(h2)):not(.ad, .sponsored, [data-ad])",
-    );
-    const stories: EngineResult[] = [];
-    for (const card of cards) {
-      const link = queryOne(card, "h2 a[href], h3 a[href]");
-      const url = webHref(normalizeResultUrl(elementAttr(link, "href")));
-      const title = elementText(link);
-      if (!url || !title) continue;
-      const date = queryOne(card, ["time", ".mdate", ".date"]);
-      const img = queryOne(card, "img");
-      stories.push({
-        url,
-        title,
-        snippet: elementText(queryOne(card, "p.s")),
-        source: elementText(queryOne(card, [".source", ".src", "p.i"]))
-          ?.replace(/^Source:\s*/iu, "")
-          .split(" • ")[0],
-        thumbnailUrl: webHref(
-          elementAttr(img, "data-src") ?? elementAttr(img, "src"),
-          "https://www.mojeek.com",
-        ),
-        publishedAt: publicationDate(
-          elementAttr(date, "datetime") ?? elementText(date),
-        ),
-      });
-    }
-    const empty =
-      !cards.length &&
-      (matchesAny(dom, ctx.selectors.noResults) ||
-        matchesAny(dom, [
-          ".no-results",
-          '.result-col > p:contains("No news")',
-        ]));
-    return finish(
-      "mojeek",
-      stories,
-      matchesAny(dom, ctx.selectors.nextPage),
-      empty,
     );
   },
 };

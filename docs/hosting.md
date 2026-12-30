@@ -51,8 +51,7 @@ first search after a restart can take longer.
 
 Compose connects to Valkey on its private network. If you run multiple
 replicas, connect them all to the same Redis or Valkey instance.
-It holds rate limits, pagination state and temporary provider state, including
-cooldowns and Mojeek's verification cookie.
+It holds rate limits and pagination state.
 
 | Setting                         | Default                                       |
 | ------------------------------- | --------------------------------------------- |

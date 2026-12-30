@@ -329,7 +329,7 @@ const query = { query: "rust", page: 1, safeSearch: 1 };
 test("a selector failure is isolated and never leaves a probe stuck", async () => {
   let now = 0;
   const metasearch = new MetaSearch({
-    engines: [fakeEngine("brave"), fakeEngine("mojeek")],
+    engines: [fakeEngine("brave"), fakeEngine("bing")],
     now: () => now,
     selectors(id) {
       if (id === "brave") throw new Error("invalid config");
@@ -366,7 +366,7 @@ test("the last supported page never advertises another page", async () => {
 
 test("a transport ignoring cancellation cannot stall the other engines", async () => {
   const metasearch = new MetaSearch({
-    engines: [fakeEngine("brave"), fakeEngine("mojeek")],
+    engines: [fakeEngine("brave"), fakeEngine("bing")],
     selectors: () => ({}),
     engineTimeoutMs: 30,
     fetch: async (id) =>
@@ -753,7 +753,6 @@ test("a settled search answers with three engines and keeps late ones on their p
     "duckduckgo",
     "brave",
     "startpage",
-    "mojeek",
     "bing",
   ]);
   const search = observe(metasearch.search(query, { settle: true }));
@@ -768,14 +767,12 @@ test("a settled search answers with three engines and keeps late ones on their p
     startpage: "ok",
     duckduckgo: "ok",
     brave: "late",
-    mojeek: "late",
   });
   assert.deepEqual(first.nextPages, {
     bing: 2,
     startpage: 2,
     duckduckgo: 2,
     brave: 1,
-    mojeek: 1,
   });
 
   // The late answer changes nothing about the list that was served.
@@ -793,12 +790,11 @@ test("a settled search answers with three engines and keeps late ones on their p
   assert.ok(next.results.some((r) => r.url === "https://brave.test/1"));
   assert.ok(next.results.some((r) => r.url === "https://bing.test/2"));
   assert.equal(next.nextPages.brave, 2);
-  assert.equal(next.nextPages.mojeek, 1, "still running");
 });
 
 test("a settled search needs fewer engines the longer it waits", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
-  const two = createGatedEngines(["brave", "bing", "mojeek"]);
+  const two = createGatedEngines(["brave", "bing", "startpage"]);
   const pair = observe(two.metasearch.search(query, { settle: true }));
   await two.answer("bing");
   await two.answer("brave");
@@ -809,7 +805,7 @@ test("a settled search needs fewer engines the longer it waits", async (t) => {
   await flush();
   assert.equal(pair.settled, true);
 
-  const one = createGatedEngines(["brave", "bing", "mojeek"]);
+  const one = createGatedEngines(["brave", "bing", "startpage"]);
   const single = observe(one.metasearch.search(query, { settle: true }));
   await one.answer("bing");
   t.mock.timers.tick(1_199);
@@ -820,14 +816,14 @@ test("a settled search needs fewer engines the longer it waits", async (t) => {
   assert.equal(single.settled, true);
 
   // Without any result there is nothing to show: wait for whoever is left.
-  const none = createGatedEngines(["brave", "bing", "mojeek"]);
+  const none = createGatedEngines(["brave", "bing", "startpage"]);
   const empty = observe(none.metasearch.search(query, { settle: true }));
   await none.answer("bing", page([]));
   await none.answer("brave", { ...page([]), status: 429 });
   t.mock.timers.tick(4_000);
   await flush();
   assert.equal(empty.settled, false);
-  await none.answer("mojeek");
+  await none.answer("startpage");
   assert.equal(empty.settled, true);
   assert.equal((await empty.promise).results.length, 1);
 });
@@ -940,7 +936,7 @@ test("overlapping selections share each live provider and reuse only matching fr
 
 test("a burst shares the remaining capacity without lifting provider limits", async () => {
   let now = 1;
-  const ids = ["duckduckgo", "brave", "mojeek", "startpage", "bing"];
+  const ids = ["duckduckgo", "brave", "startpage", "bing"];
   const { metasearch, calls } = createMetaSearch(
     ids.map((id) =>
       fakeEngine(id, () =>
@@ -951,11 +947,13 @@ test("a burst shares the remaining capacity without lifting provider limits", as
   );
   const ask = (n) => metasearch.search({ ...query, query: `distinct ${n}` });
   const burst = await Promise.all(Array.from({ length: 10 }, (_, i) => ask(i)));
-  assert.ok(burst.slice(0, 4).every((p) => p.results.length === 5));
-  assert.ok(burst.slice(4, 9).every((p) => p.results.length >= 2));
-  assert.equal(burst[9].allFailed, true);
-  assert.ok(burst[9].engines.every((run) => run.status === "busy"));
-  assert.equal(calls.length, 30);
+  assert.ok(burst.slice(0, 4).every((p) => p.results.length === 4));
+  assert.ok(burst.slice(4, 8).every((p) => p.results.length >= 2));
+  for (const { allFailed, engines } of burst.slice(8)) {
+    assert.equal(allFailed, true);
+    assert.ok(engines.every((run) => run.status === "busy"));
+  }
+  assert.equal(calls.length, 24);
   for (const id of ids)
     assert.equal(calls.filter((call) => call.startsWith(id)).length, 6);
   assert.equal((await ask(1)).cache, "fresh");
@@ -974,4 +972,30 @@ test("provider page positions survive merging and distinguish cache entries", as
   for (const bing of [30, 31, 30])
     await metasearch.search({ ...query, page: 2, offsets: { bing } });
   assert.equal(calls.length, 3);
+});
+
+test("a ban log line never carries the detail of the block", async () => {
+  const lines = [];
+  const engine = {
+    ...fakeEngine("brave"),
+    // An adapter that puts the query into the detail.
+    detectBlock: (_response, { request }) => ({
+      kind: "captcha",
+      detail: `no results for ${request.url}`,
+    }),
+  };
+  await new MetaSearch({
+    engines: [engine],
+    label: "all",
+    selectors: () => ({}),
+    log: (level, line) => lines.push([level, line]),
+    fetch: async () => page([]),
+  }).search({ ...query, query: "private words" });
+
+  assert.equal(lines.length, 1);
+  assert.equal(lines[0][0], "warn");
+  assert.match(
+    lines[0][1],
+    /^\[engines\] brave suspended on this tab for \d+ min \(tab all, captcha: HTTP 200\)$/u,
+  );
 });

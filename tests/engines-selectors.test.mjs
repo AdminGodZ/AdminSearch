@@ -24,7 +24,7 @@ function writeOverride(engine, value) {
 }
 
 test("bundled selector configs are valid for every engine", () => {
-  for (const engine of ["duckduckgo", "brave", "startpage", "mojeek", "bing"]) {
+  for (const engine of ["duckduckgo", "brave", "startpage", "bing"]) {
     const selectors = getBundledEngineSelectors(engine);
     assert.equal(selectors.engine, engine);
     assert.notEqual(selectors.result.container, "TODO");
@@ -37,7 +37,6 @@ test("engine-specific CSS is validated separately from non-selector extras", () 
     brave: "goLinkTarget",
     duckduckgo: "nextPageFields",
     startpage: "scInput",
-    mojeek: "resultsCount",
   })) {
     const config = getBundledEngineSelectors(id);
     for (const bad of ["div[", "   "]) {
@@ -101,22 +100,22 @@ test("an override file replaces bundled selectors and invalid reloads keep the l
 });
 
 test("the override directory is watched and reloaded on change", async () => {
-  writeOverride("mojeek", {
-    ...getBundledEngineSelectors("mojeek"),
+  writeOverride("startpage", {
+    ...getBundledEngineSelectors("startpage"),
     result: {
-      ...getBundledEngineSelectors("mojeek").result,
+      ...getBundledEngineSelectors("startpage").result,
       container: "li.watched",
     },
   });
 
   const deadline = Date.now() + 3_000;
   while (
-    getEngineSelectors("mojeek").result.container !== "li.watched" &&
+    getEngineSelectors("startpage").result.container !== "li.watched" &&
     Date.now() < deadline
   ) {
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
 
-  assert.equal(getEngineSelectors("mojeek").result.container, "li.watched");
-  rmSync(path.join(overrideDir, "mojeek.json"));
+  assert.equal(getEngineSelectors("startpage").result.container, "li.watched");
+  rmSync(path.join(overrideDir, "startpage.json"));
 });

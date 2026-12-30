@@ -179,29 +179,6 @@ test("307 keeps the method and body", async () => {
   assert.equal(requests[1].body, "q=rust");
 });
 
-test("the admission check runs before every hop and can stop a redirect", async () => {
-  let checks = 0;
-  await assert.rejects(
-    engineFetch(
-      engine,
-      { method: "GET", url: `${origin}/login` },
-      {
-        checkAdmission: () => {
-          checks += 1;
-          if (checks > 1) throw new Error("suspended");
-        },
-      },
-    ),
-    /suspended/,
-  );
-  assert.equal(checks, 2);
-  assert.deepEqual(
-    requests.map(({ url }) => url),
-    ["/login"],
-    "the redirect target is never requested",
-  );
-});
-
 test("redirect loops stop with an error", async () => {
   await assert.rejects(
     engineFetch(engine, { method: "GET", url: `${origin}/loop` }),
@@ -241,15 +218,15 @@ test("resolveRedirect allows same-site https hops only", () => {
     "no https downgrade",
   );
   assert.equal(
-    resolveRedirect("https://www.mojeek.com/", "https://evil.example/"),
+    resolveRedirect("https://www.startpage.com/", "https://evil.example/"),
     undefined,
   );
   assert.equal(
-    resolveRedirect("https://www.mojeek.com/", "//evil.example/x"),
+    resolveRedirect("https://www.startpage.com/", "//evil.example/x"),
     undefined,
   );
   assert.equal(
-    resolveRedirect("https://www.mojeek.com/", "javascript:alert(1)"),
+    resolveRedirect("https://www.startpage.com/", "javascript:alert(1)"),
     undefined,
   );
 });
@@ -304,23 +281,9 @@ test("every copy of the module shares one cookie jar per engine", async () => {
   // The app can load the engine modules more than once (route bundles).
   const first = await import("../src/server/engines/http.ts?graph=first");
   const second = await import("../src/server/engines/http.ts?graph=second");
-  assert.notEqual(first.exportEngineCookies, second.exportEngineCookies);
+  assert.notEqual(first.engineFetch, second.engineFetch);
 
-  const cookie = {
-    key: "chllg",
-    value: "shared",
-    domain: "www.mojeek.com",
-    path: "/",
-    expires: new Date(Date.now() + 86_400_000).toISOString(),
-    hostOnly: true,
-  };
-  assert.equal(
-    await first.importEngineCookies("mojeek", [cookie], ["chllg"]),
-    1,
-  );
-  const seen = await second.exportEngineCookies("mojeek", ["chllg"]);
-  assert.deepEqual(
-    seen.map(({ value }) => value),
-    ["shared"],
-  );
+  await first.engineFetch(engine, { method: "GET", url: `${origin}/login` });
+  await second.engineFetch(engine, { method: "GET", url: `${origin}/echo` });
+  assert.equal(requests.at(-1).cookie, "session=abc");
 });

@@ -38,7 +38,7 @@ const { loadSearchContinuation } = await import(
 );
 const registry = {};
 globalThis[Symbol.for("adminsearch.registries")] = { images: registry };
-const ids = ["duckduckgo", "brave", "startpage", "mojeek", "bing"];
+const ids = ["duckduckgo", "brave", "startpage", "bing"];
 const options = { enabledEngines: ids, resultsPerPage: 20 };
 const request = { q: "large photo gallery", tab: "images", page: 1 };
 const batch = (n, start = 0) => ({
@@ -233,7 +233,6 @@ test("a late engine's results follow on the next page instead of moving shown on
   assert.deepEqual(first.providerFailures, [], "late is not a failure");
 
   answers.brave.resolve();
-  answers.mojeek.reject(new Error("offline"));
   await new Promise((resolve) => setImmediate(resolve));
   const second = await fetchNativeResults(
     { ...search, page: 2, cursor: first.nextPageCursor },
@@ -259,11 +258,11 @@ test("engines that were only late end the list quietly when they fail", async ()
     q.page === 1
       ? {
           ...batch(5),
-          nextEngines: ["mojeek"],
-          nextPages: { mojeek: 1 },
+          nextEngines: ["brave"],
+          nextPages: { brave: 1 },
           nextOffsets: undefined,
         }
-      : outcome([{ engine: "mojeek", status: "timeout" }]);
+      : outcome([{ engine: "brave", status: "timeout" }]);
   const late = { ...request, q: "only late engines left" };
   const first = await fetchNativeResults(late, options);
   assert.equal(first.hasMore, true);
@@ -274,6 +273,6 @@ test("engines that were only late end the list quietly when they fail", async ()
   assert.deepEqual(last.results, []);
   assert.equal(last.hasMore, false);
   assert.deepEqual(last.providerFailures, [
-    { engine: "mojeek", reason: "timeout" },
+    { engine: "brave", reason: "timeout" },
   ]);
 });

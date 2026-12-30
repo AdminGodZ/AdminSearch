@@ -92,16 +92,16 @@ function searchWith(tab, bodyFor) {
 
 test("oversized markup fails its own engine and leaves the others alone", async () => {
   const healthy = readFileSync(
-    new URL("mojeek/rust-page1.html", fixtures),
+    new URL("startpage/rust-page1.html", fixtures),
     "utf8",
   );
   const { engines, results } = await searchWith("all", (engine) =>
-    engine === "mojeek" ? healthy : tooDeep,
+    engine === "startpage" ? healthy : tooDeep,
   );
 
-  assert.equal(engines.length, 5);
+  assert.equal(engines.length, 4);
   for (const { engine, status, reason } of engines) {
-    if (engine === "mojeek") {
+    if (engine === "startpage") {
       assert.equal(status, "ok");
     } else {
       assert.equal(status, "error", engine);
@@ -114,7 +114,7 @@ test("oversized markup fails its own engine and leaves the others alone", async 
 for (const tab of ["images", "videos", "news"]) {
   test(`oversized markup is never an empty result (${tab})`, async () => {
     const { engines } = await searchWith(tab, () => tooDeep);
-    assert.equal(engines.length, tab === "videos" ? 4 : 5);
+    assert.equal(engines.length, 4);
     for (const { engine, status } of engines) {
       assert.match(status, /^(?:error|parse-error)$/u, engine);
     }

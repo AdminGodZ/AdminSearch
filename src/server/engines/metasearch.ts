@@ -1,13 +1,14 @@
 // Fans a query out to the selected engines in parallel, merges what comes
 // back, and shields upstreams with a result cache (stale-while-revalidate),
 // singleflight for identical in-flight queries, and per-engine health.
-// Engine-wide bans and opt-in cookies live in an EngineSharedState that the
-// app hands to every tab's MetaSearch.
 
 import { LRUCache } from "lru-cache";
 
-import { EngineSharedState } from "./engine-state.ts";
-import { EngineHealth, type FailureKind } from "./health.ts";
+import {
+  type AdmissionTicket,
+  EngineHealth,
+  type FailureKind,
+} from "./health.ts";
 import { createPageParser } from "./html.ts";
 import {
   acceptLanguageFor,
@@ -17,7 +18,6 @@ import {
 import { type MergedResult, mergeRankedLists } from "./merge.ts";
 import { type EngineSelectors, getEngineSelectors } from "./selectors.ts";
 import {
-  BLOCK_ENDPOINTS,
   type BlockKind,
   type BlockSignal,
   type Engine,
@@ -117,14 +117,12 @@ export type MetaSearchConfig = {
   engines: RegisteredEngine[];
   /** Tab name for log lines, for example "news". */
   label?: string;
-  /** Process-wide state shared by every tab; a private one by default. */
-  shared?: EngineSharedState;
   fetch?: FetchFn;
   selectors?: (engine: EngineId) => EngineSelectors;
   engineTimeoutMs?: number;
   cacheEntries?: number;
   now?: () => number;
-  /** Receives ban and recovery lines; console by default. */
+  /** Receives lines about bans and checks; console by default. */
   log?: (level: "warn" | "info", line: string) => void;
 };
 
@@ -156,40 +154,12 @@ function createCacheKey(query: EngineQuery, engines: EngineId[]) {
 }
 
 /**
- * What a ban log line says about a block: its kind, the HTTP status and a
- * fixed endpoint name, each checked against a closed set. A block's free-form
- * detail is never logged: adapters may put a path or the query into it.
+ * What a ban log line says about a block: its kind and HTTP status. The
+ * free-form detail is never logged: adapters may put a path or the query
+ * into it.
  */
-function describeBlock(kind: BlockKind, signal?: BlockSignal) {
-  const status = signal?.status;
-  const endpoint = signal?.endpoint;
-  const parts: string[] = [kind];
-
-  if (
-    typeof status === "number" &&
-    Number.isInteger(status) &&
-    status >= 100 &&
-    status <= 599
-  ) {
-    parts[0] = `${kind}: HTTP ${status}`;
-  }
-
-  if (endpoint && (BLOCK_ENDPOINTS as readonly string[]).includes(endpoint)) {
-    parts.push(`${endpoint} endpoint`);
-  }
-
-  return parts.join(", ");
-}
-
-/**
- * Ends a run whose engine was banned engine-wide after the run was
- * admitted: nothing more is sent and nothing more is recorded.
- */
-class EngineSuspendedError extends Error {
-  constructor(engine: EngineId) {
-    super(`${engine} suspended engine-wide during the run`);
-    this.name = "EngineSuspendedError";
-  }
+function describeBlock(kind: BlockKind, status?: number) {
+  return status ? `${kind}: HTTP ${status}` : kind;
 }
 
 const SUSPENDED_REASON = "suspended after being blocked";
@@ -310,7 +280,6 @@ export class MetaSearch {
   readonly #engineTimeoutMs: number;
   readonly #now: () => number;
   readonly #label: string;
-  readonly #shared: EngineSharedState;
   readonly #log: (level: "warn" | "info", line: string) => void;
   readonly health: EngineHealth;
 
@@ -336,8 +305,7 @@ export class MetaSearch {
     this.#now = config.now ?? Date.now;
     this.#label = config.label ?? "default";
     this.#log = config.log ?? defaultLog;
-    this.#shared = config.shared ?? new EngineSharedState({ now: this.#now });
-    this.health = new EngineHealth(this.#now, this.#shared.blocks);
+    this.health = new EngineHealth(this.#now);
     this.#fetch = config.fetch ?? engineFetch;
     this.#selectors = config.selectors ?? getEngineSelectors;
     this.#engineTimeoutMs = config.engineTimeoutMs ?? DEFAULT_ENGINE_TIMEOUT_MS;
@@ -599,11 +567,6 @@ export class MetaSearch {
       return { engine: id, status: "skipped", reason: "unknown engine" };
     }
 
-    // The first request of a process waits briefly for a stored ban or
-    // verification cookie.
-    const hydration = this.#shared.ready(id);
-    if (hydration) await hydration;
-
     const admission = this.health.admit(id);
 
     if (!admission.allowed) {
@@ -620,29 +583,13 @@ export class MetaSearch {
     const { ticket } = admission;
     const started = performance.now();
     const signal = AbortSignal.timeout(this.#engineTimeoutMs);
-    // An engine-wide ban that starts while this run is between requests
-    // stops it: every request sent during a ban extends the ban. The
-    // transport checks again right before each request it sends, redirect
-    // hops included.
-    let suspended = false;
-    const ensureAdmitted = () => {
-      if (
-        suspended ||
-        this.health.blocks.get(id).epoch !== ticket.sharedEpoch
-      ) {
-        suspended = true;
-        throw new EngineSuspendedError(id);
-      }
-    };
     const fetchOptions: EngineFetchOptions = {
       acceptLanguage: acceptLanguageFor(query.language),
       signal,
       timeoutMs: this.#engineTimeoutMs,
-      checkAdmission: ensureAdmitted,
     };
     const fetchPage = (request: EngineHttpRequest) => {
       signal.throwIfAborted();
-      ensureAdmitted();
       counter.requests += 1;
       return raceSignal(this.#fetch(id, request, fetchOptions), signal);
     };
@@ -651,31 +598,11 @@ export class MetaSearch {
     // deadline instead of the initiating query's; every caller still waits
     // no longer than its own budget.
     const sharedFetchPage = async (request: EngineHttpRequest) => {
-      ensureAdmitted();
       counter.requests += 1;
       return this.#fetch(id, request, {
         ...fetchOptions,
         signal: AbortSignal.timeout(SHARED_WORK_TIMEOUT_MS),
       });
-    };
-    // Shared work can outlive this run's deadline; cookies it earns are
-    // persisted when it settles, not only by a later run. A block it
-    // receives still reaches the engine-wide breaker after this run timed
-    // out: it is recorded once the run has recorded its own failure, and
-    // the breaker's epoch makes sure only the first report bans.
-    let ended = false;
-    const lateBlocks: BlockSignal[] = [];
-    const persistAfter = <T>(work: T) => {
-      if (work instanceof Promise) {
-        const persist = () => this.#shared.saveCookies(id);
-        work.then(persist, (error: unknown) => {
-          persist();
-          if (!(error instanceof EngineBlockedError)) return;
-          if (ended) this.#recordLateBlock(id, ticket, error.signal);
-          else lateBlocks.push(error.signal);
-        });
-      }
-      return work;
     };
     let blockedStatus: number | undefined;
 
@@ -689,14 +616,9 @@ export class MetaSearch {
         signal,
         // Its ticket keeps this from adding to a ban that started since.
         onLateBlock: (block: BlockSignal) =>
-          this.#recordFailure(
-            id,
-            ticket,
-            "blocked",
-            block.detail,
-            block.kind,
-            block,
-          ),
+          this.#recordFailure(id, ticket, "blocked", block.detail, {
+            kind: block.kind,
+          }),
         onCheck: (outcome: string) =>
           this.#log(
             "info",
@@ -704,9 +626,7 @@ export class MetaSearch {
           ),
       };
       await raceSignal(
-        Promise.resolve(
-          persistAfter(engine.prepare?.(query, ctx, sharedFetchPage)),
-        ),
+        Promise.resolve(engine.prepare?.(query, ctx, sharedFetchPage)),
         signal,
       );
       let request = engine.buildRequest(query, ctx);
@@ -723,9 +643,7 @@ export class MetaSearch {
         block?.kind === "captcha" &&
         engine.clearChallenge &&
         (await raceSignal(
-          persistAfter(
-            engine.clearChallenge(response, ctx, sharedFetchPage, request),
-          ),
+          engine.clearChallenge(response, ctx, sharedFetchPage, request),
           signal,
         ))
       ) {
@@ -753,18 +671,10 @@ export class MetaSearch {
             signal,
           )
         : engine.parse(response.body, query, ctx);
-      // An engine may swallow a refused follow-up request (Brave's link
-      // resolution does); the run still ends as suspended.
-      if (suspended) throw new EngineSuspendedError(id);
       engine.updateSession?.(response, query, ctx, page);
       const latencyMs = Math.round(performance.now() - started);
 
-      if (this.health.recordSuccess(id, latencyMs, ticket)) {
-        this.#log(
-          "info",
-          `[engines] ${id}: engine-wide ban lifted by a successful probe (tab ${this.#label})`,
-        );
-      }
+      this.health.recordSuccess(id, latencyMs, ticket);
 
       return {
         engine: id,
@@ -776,24 +686,11 @@ export class MetaSearch {
     } catch (error) {
       const latencyMs = Math.round(performance.now() - started);
 
-      if (suspended || error instanceof EngineSuspendedError) {
-        // The ban already covers this run: record nothing, hold no probe.
-        this.health.release(id, ticket);
-        return { engine: id, status: "skipped", reason: SUSPENDED_REASON };
-      }
-
       if (error instanceof EngineBlockedError) {
-        this.#recordFailure(
-          id,
-          ticket,
-          "blocked",
-          error.message,
-          error.signal.kind,
-          {
-            ...error.signal,
-            status: error.signal.status ?? blockedStatus,
-          },
-        );
+        this.#recordFailure(id, ticket, "blocked", error.message, {
+          kind: error.signal.kind,
+          status: blockedStatus,
+        });
         return {
           engine: id,
           status: "blocked",
@@ -824,71 +721,28 @@ export class MetaSearch {
         reason: errorMessage(error).slice(0, 200),
         latencyMs,
       };
-    } finally {
-      ended = true;
-      for (const late of lateBlocks) this.#recordLateBlock(id, ticket, late);
-      this.#shared.saveCookies(id);
     }
-  }
-
-  /**
-   * Records and logs a network block that shared work received, unless a
-   * ban since this run's admission (its own included) already covers it.
-   */
-  #recordLateBlock(
-    id: EngineId,
-    ticket: Parameters<EngineHealth["recordNetworkBlock"]>[1],
-    signal: BlockSignal,
-  ) {
-    if (!this.health.recordNetworkBlock(id, ticket, signal.kind)) return;
-    this.#logBan(
-      id,
-      true,
-      this.health.blocks.get(id).bannedUntil,
-      describeBlock(signal.kind, signal),
-    );
-  }
-
-  #logBan(id: EngineId, engineWide: boolean, until: number, reason: string) {
-    this.#log(
-      "warn",
-      `[engines] ${id} suspended ${engineWide ? "on every tab" : "on this tab"} for ${formatDuration(until - this.#now())} (tab ${this.#label}, ${reason})`,
-    );
   }
 
   /**
    * Records a failure and logs a ban it starts. Only the failure or block
-   * kind, the HTTP status and a fixed endpoint name are logged: error
-   * messages and block details can contain URLs or the user's query.
+   * kind and the HTTP status are logged: error messages and block details
+   * can contain URLs or the user's query.
    */
   #recordFailure(
     id: EngineId,
-    ticket: Parameters<EngineHealth["recordFailure"]>[1],
+    ticket: AdmissionTicket,
     kind: FailureKind,
     message: string,
-    blockKind?: BlockKind,
-    signal?: BlockSignal,
+    block?: { kind: BlockKind; status?: number },
   ) {
-    const blocks = this.health.blocks;
-    const epoch = blocks.get(id).epoch;
-    const applied = this.health.recordFailure(
-      id,
-      ticket,
-      kind,
-      message,
-      blockKind,
+    if (!this.health.recordFailure(id, ticket, kind, message, block?.kind))
+      return;
+    const until = Date.parse(this.health.snapshot(id).bannedUntil ?? "");
+    const reason = block ? describeBlock(block.kind, block.status) : kind;
+    this.#log(
+      "warn",
+      `[engines] ${id} suspended on this tab for ${formatDuration(until - this.#now())} (tab ${this.#label}, ${reason})`,
     );
-
-    if (applied) {
-      const engineWide = blocks.get(id).epoch !== epoch;
-      const until = engineWide
-        ? blocks.get(id).bannedUntil
-        : Date.parse(this.health.snapshot(id).bannedUntil ?? "");
-      const reason =
-        kind !== "blocked"
-          ? kind
-          : describeBlock(blockKind ?? "unexpected", signal);
-      this.#logBan(id, engineWide, until, reason);
-    }
   }
 }

@@ -13,7 +13,6 @@ import { ENGINE_IDS } from "../../lib/search-providers.ts";
 import bingDefaults from "./config/bing.json" with { type: "json" };
 import braveDefaults from "./config/brave.json" with { type: "json" };
 import duckduckgoDefaults from "./config/duckduckgo.json" with { type: "json" };
-import mojeekDefaults from "./config/mojeek.json" with { type: "json" };
 import startpageDefaults from "./config/startpage.json" with { type: "json" };
 import type { EngineId } from "./types.ts";
 
@@ -62,7 +61,6 @@ const bundledDefaults: Record<EngineId, unknown> = {
   bing: bingDefaults,
   brave: braveDefaults,
   duckduckgo: duckduckgoDefaults,
-  mojeek: mojeekDefaults,
   startpage: startpageDefaults,
 };
 
@@ -88,7 +86,6 @@ const extraSelectorKeys: Record<EngineId, string[]> = {
   bing: Object.keys(bingDefaults.extra),
   brave: ["goLinkTarget"],
   duckduckgo: ["nextPageFields", "challengeMarker"],
-  mojeek: ["resultsCount", "altchaMarker", "captchaMarker"],
   startpage: ["scInput", "anubisMarker", "captchaMarker"],
 };
 
