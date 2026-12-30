@@ -244,7 +244,7 @@ test("Brave's check is solved once, for every tab and link", async () => {
 
   const first = await search("rust");
   assert.equal(first.engines[0].status, "ok");
-  assert.equal(first.results.length, 5);
+  assert.equal(first.results.length, 18);
   assert.deepEqual(brave.calls.slice(0, 4), [
     "/search",
     "/api/tokens/keys",
@@ -303,7 +303,7 @@ test("a check on the link requests is solved too", async () => {
   });
   const result = await search.search(query, { engines: ["brave"] });
   assert.equal(result.engines[0].status, "ok");
-  assert.equal(result.results.length, 5);
+  assert.equal(result.results.length, 18);
   assert.equal(count(brave.calls, "/api/captcha/pow"), 1);
 });
 

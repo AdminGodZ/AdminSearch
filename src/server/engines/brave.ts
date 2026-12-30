@@ -8,17 +8,20 @@
 // (an anti-scraping measure, see https://brave.com/blog/google-goto-anti-scraping/).
 // The token is encrypted; only Brave can turn it back into the target URL,
 // either through its in-browser oblivious scheme or a plain server-side
-// interstitial. `parse` never returns those wrapper links: cloaked results
-// are left out, and a page whose results are all cloaked throws. The engine's
-// `resolve` hook (used by the aggregator) fetches the interstitial of the
-// first BRAVE_RESOLVE_LIMIT cloaked results in parallel to recover their real
-// URLs, at the cost of one extra upstream request per resolved result.
+// interstitial. For about half of the results no such request is needed: the
+// page also shows their address, and the length of the token tells whether it
+// is complete (see `shownAddress`). `parse` returns those and never the
+// wrapper links: the other results are left out, and a page without any known
+// address throws. The engine's `resolve` hook (used by the aggregator) fetches
+// the interstitial of the first BRAVE_RESOLVE_LIMIT results still cloaked, in
+// parallel, at the cost of one extra upstream request per resolved result.
 
 import { selectAll, selectOne } from "css-select";
 
 import type { AnyNode } from "domhandler";
 import { textContent } from "domutils";
 
+import { braveRecord, braveString, readBraveResults } from "./brave-data.ts";
 import {
   BRAVE_ORIGIN,
   type BravePasses,
@@ -68,6 +71,11 @@ const BRAVE_RESOLVE_LIMIT = 5;
  * take the whole page with it.
  */
 const RESOLVE_GRACE_MS = 2_500;
+/**
+ * What a link token holds besides the encrypted address, in bytes. The
+ * encryption keeps the length, so a token is this much longer than its URL.
+ */
+const TOKEN_OVERHEAD = 115;
 
 export type BraveSession = BravePasses;
 
@@ -272,7 +280,10 @@ export function splitDatePrefix(snippet: string | undefined): {
 // --- Parsing -----------------------------------------------------------------
 
 export type BraveEntry = EngineResult & {
-  /** Set when Brave cloaked the link: the `/go/v1/<token>` path to resolve. */
+  /**
+   * Set when Brave cloaked the link and its target is not known yet: the
+   * `/go/v1/<token>` path to resolve.
+   */
   goPath?: string;
 };
 
@@ -323,6 +334,57 @@ export function classifyBraveHref(
     : {};
 }
 
+/**
+ * The target of a cloaked link, put together from the address Brave shows
+ * above the result ("› wiki  › Purr"). It is only trusted when it is as long
+ * as the encrypted one: Brave leaves out the query, the fragment and a
+ * trailing slash. For many results it shows the menu path of the site
+ * instead, which starts with spaces ("  › home  › why cats purr").
+ */
+export function shownAddress(
+  goPath: string,
+  shown: Record<string, unknown>,
+): string | undefined {
+  const scheme = braveString(shown.scheme);
+  const host = braveString(shown.hostname);
+  const path = braveString(shown.path);
+
+  if (!scheme || !host || path === undefined || !/^(?:›|$)/u.test(path)) {
+    return undefined;
+  }
+
+  const token = goPath.slice(goPath.lastIndexOf("/") + 1);
+  // An http address is as long in the token as if it were https.
+  const length =
+    Buffer.from(token, "base64url").length -
+    TOKEN_OVERHEAD -
+    (scheme === "http" ? 1 : 0);
+  const segments = path.split("›").map((segment) => segment.trim());
+  const address = `${scheme}://${host}/${segments.filter(Boolean).join("/")}`;
+
+  return [address, `${address}/`]
+    .filter((candidate) => URL.canParse(candidate))
+    .map((candidate) => new URL(candidate).href)
+    .find((href) => href.length === length);
+}
+
+/** The addresses that `shownAddress` finds on a page, by link path. */
+function readShownAddresses(html: string, selectors: EngineSelectors) {
+  const addresses = new Map<string, string>();
+
+  for (const row of readBraveResults(html, "search")?.rows ?? []) {
+    const { goPath } = classifyBraveHref(braveString(row.url), selectors);
+    const address = goPath && shownAddress(goPath, braveRecord(row.meta_url));
+    const { url } = classifyBraveHref(address || undefined, selectors);
+
+    if (goPath && url) {
+      addresses.set(goPath, url);
+    }
+  }
+
+  return addresses;
+}
+
 function hasNextPage(document: Document, selectors: EngineSelectors) {
   if (matchesAny(document, selectors.nextPage)) {
     return true;
@@ -336,8 +398,9 @@ function hasNextPage(document: Document, selectors: EngineSelectors) {
 }
 
 /**
- * Parses a Brave results page into ordered entries, keeping cloaked results
- * (with `goPath`, `url` empty) so a caller can resolve them in place.
+ * Parses a Brave results page into ordered entries. Cloaked results whose
+ * address the page does not give away are kept (with `goPath`, `url` empty)
+ * so a caller can resolve them in place.
  */
 export function parseBraveSerp(
   html: string,
@@ -345,11 +408,13 @@ export function parseBraveSerp(
 ): BraveSerp {
   const document = parseHtml(html);
   const blocks = extractResultBlocks(document, selectors);
+  const shown = readShownAddresses(html, selectors);
   const entries: BraveEntry[] = [];
 
   for (const block of blocks) {
     const { title } = block;
-    const { url, goPath } = classifyBraveHref(block.url, selectors);
+    const { url: href, goPath } = classifyBraveHref(block.url, selectors);
+    const url = href ?? (goPath && shown.get(goPath));
 
     if (!title || (!url && !goPath)) {
       continue;
@@ -367,7 +432,7 @@ export function parseBraveSerp(
       entry.publishedAt = publishedAt;
     }
 
-    if (goPath) {
+    if (goPath && !url) {
       entry.goPath = goPath;
     }
 
