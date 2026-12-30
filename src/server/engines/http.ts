@@ -18,6 +18,9 @@ import type {
 
 // Pinned to a current Chrome: the bare "chrome" alias is an old release
 // (124) that Brave already treats as suspicious.
+// impit itself is pinned to 0.14.10 in package.json: with the same profile,
+// Brave's web search answers 0.14.11 and 0.14.12 with HTTP 429 (2026-12-30).
+// Try `npm run engines -- "rust" --engines brave` before updating it.
 const BROWSER_PROFILE = "chrome157";
 const DEFAULT_ACCEPT_LANGUAGE = "en-US,en;q=0.9";
 const DEFAULT_TIMEOUT_MS = 6_000;
