@@ -7,6 +7,7 @@
 // be absolute http(s), durations clock-shaped, view counts numeric, dates
 // parseable (see parseBingDate). Anything doubtful is left out.
 
+import { isUnrelatedPage } from "./bing-relevance.ts";
 import {
   BING_ORIGIN,
   type BingSession,
@@ -67,6 +68,20 @@ const DEFAULT_NEWS_CARD = ".newsitem[url], .news-card[data-url]";
 
 function documentOf(html: string, ctx: PageContext): Document {
   return (ctx.parseHtml ?? parseHtml)(html);
+}
+
+/** Rejects a filler page about something else. */
+function assertRelated(
+  query: EngineQuery,
+  page: ParsedEnginePage,
+  limit?: number,
+) {
+  if (isUnrelatedPage(query.query, page.results, limit)) {
+    throw new EngineParseError(
+      "bing",
+      `${page.results.length} results that have nothing to do with the query`,
+    );
+  }
 }
 
 function dedupe(results: EngineResult[], key: (r: EngineResult) => string) {
@@ -278,6 +293,7 @@ export const bingImages: Engine<BingSession> = {
 
   parse(html, query, ctx) {
     const { page, nextFirst } = parseBingImages(html, query, ctx);
+    assertRelated(query, page);
     return nextFirst ? { ...page, nextOffset: nextFirst } : page;
   },
 
@@ -504,6 +520,9 @@ export const bingVideos: Engine<BingSession> = {
 
   parse(html, query, ctx) {
     const { page, nextFirst } = parseBingVideos(html, query, ctx);
+    // Bing translates the query for videos, so real titles may use other
+    // words. Only a page without a single mention is certain to be filler.
+    assertRelated(query, page, 0);
     return nextFirst ? { ...page, nextOffset: nextFirst } : page;
   },
 
