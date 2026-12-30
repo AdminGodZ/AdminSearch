@@ -8,7 +8,7 @@ const read = (path) =>
   readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
 // Set by Node.js, the operating system or Next.js itself.
-const PLATFORM_VARIABLES = new Set(["DISPLAY", "NODE_ENV"]);
+const PLATFORM_VARIABLES = new Set(["DISPLAY", "NEXT_RUNTIME", "NODE_ENV"]);
 
 test("every setting the app reads is documented and reaches the container", () => {
   const names = new Set();
