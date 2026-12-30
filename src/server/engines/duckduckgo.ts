@@ -27,6 +27,7 @@ import type {
   BlockSignal,
   Engine,
   EngineHttpRequest,
+  EngineHttpResponse,
   EngineQuery,
   EngineResult,
   ParsedEnginePage,
@@ -360,6 +361,33 @@ function hasAnomalyChallenge(
   } catch {
     return false;
   }
+}
+
+/**
+ * The token that the image, video and news feeds ask for, read from the
+ * query's search page. DuckDuckGo can send that page with HTTP 202, the
+ * status of its challenge. Without the challenge in it, the token works.
+ */
+export async function fetchFeedToken(
+  request: EngineHttpRequest,
+  fetchPage: (request: EngineHttpRequest) => Promise<EngineHttpResponse>,
+  selectors: EngineSelectors,
+): Promise<string> {
+  const response = await fetchPage(request);
+  const token = /\bvqd=["']([\w-]{1,160})["']/u.exec(response.body)?.[1];
+  const { status, body } = response;
+
+  if (
+    token &&
+    (status === 200 || status === 202) &&
+    !hasAnomalyChallenge(body, selectors)
+  ) {
+    return token;
+  }
+
+  const block = duckduckgoEngine.detectBlock(response, { selectors, request });
+  if (block) throw new EngineBlockedError("duckduckgo", block);
+  throw new EngineParseError("duckduckgo", "Missing query token");
 }
 
 export const duckduckgoEngine: Engine<DuckDuckGoSession> = {

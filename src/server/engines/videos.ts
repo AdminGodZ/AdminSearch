@@ -16,10 +16,15 @@ import {
 } from "./brave.ts";
 import { braveRecord, braveString, readBraveResults } from "./brave-data.ts";
 import { browserLaneAvailable } from "./browser.ts";
-import { duckBrowserPage, parseResultDate, regionFor } from "./duckduckgo.ts";
+import {
+  duckBrowserPage,
+  fetchFeedToken,
+  parseResultDate,
+  regionFor,
+} from "./duckduckgo.ts";
 import { clampText, webUrl } from "./fields.ts";
 import { normalizeText } from "./html.ts";
-import { acceptLanguageFor } from "./http.ts";
+import { acceptLanguageFor, SCRIPT_REQUEST_HEADERS } from "./http.ts";
 import { publicationDate } from "./news.ts";
 import { quoteBangs } from "./query.ts";
 import { type StartpageSession, startpageEngine } from "./startpage.ts";
@@ -27,7 +32,7 @@ import { readPresenter } from "./startpage-presenter.ts";
 import {
   type BlockSignal,
   type Engine,
-  EngineBlockedError,
+  type EngineHttpRequest,
   type EngineHttpResponse,
   type EngineId,
   EngineParseError,
@@ -330,7 +335,7 @@ export const duckduckgoVideos: Engine<DuckVideoSession> = {
     tokens: new LRUCache({ max: 200, ttl: 5 * 60_000 }),
     offsets: new LRUCache({ max: 500, ttl: 5 * 60_000 }),
   }),
-  async prepare(query, { session }, fetchPage) {
+  async prepare(query, { session, selectors }, fetchPage) {
     // The browser lane loads the search page itself; no token to fetch.
     if (browserLaneAvailable()) return;
     const key = duckTokenKey(query);
@@ -340,17 +345,15 @@ export const duckduckgoVideos: Engine<DuckVideoSession> = {
       iax: "videos",
       ia: "videos",
     });
-    const response = await fetchPage({
+    const request: EngineHttpRequest = {
       method: "GET",
       url: `https://duckduckgo.com/?${params}`,
       headers: { "accept-language": acceptLanguageFor(query.language) },
-    });
-    const block = duckBlock(response);
-    if (block) throw new EngineBlockedError("duckduckgo", block);
-    const token = /\bvqd=["']([\w-]{1,160})["']/u.exec(response.body)?.[1];
-    if (!token)
-      throw new EngineParseError("duckduckgo", "Missing video query token");
-    session.tokens.set(key, token);
+    };
+    session.tokens.set(
+      key,
+      await fetchFeedToken(request, fetchPage, selectors),
+    );
   },
   buildRequest(query, { session }) {
     const n = page(query);
@@ -392,6 +395,7 @@ export const duckduckgoVideos: Engine<DuckVideoSession> = {
       url: `https://duckduckgo.com/v.js?${params}`,
       cookies: { p },
       headers: {
+        ...SCRIPT_REQUEST_HEADERS,
         "accept-language": acceptLanguageFor(query.language),
         referer: "https://duckduckgo.com/",
       },

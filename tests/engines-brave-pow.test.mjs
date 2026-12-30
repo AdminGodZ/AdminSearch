@@ -120,8 +120,8 @@ test("a puzzle without a solution ends", async () => {
 });
 
 /**
- * Brave's side: checks every solution, signs passes and accepts each pass
- * until it is spent.
+ * Brave's side: checks every solution, signs passes and takes each pass for
+ * one page. Links also open with a pass that was used before.
  */
 function fakeBrave({ accept = true, garble } = {}) {
   const key = 1234567890123456789n;
@@ -132,7 +132,7 @@ function fakeBrave({ accept = true, garble } = {}) {
 
   const validPass = (value) => {
     const [keyId, preimage, signature] = (value ?? "").split(",");
-    if (keyId !== today || !signature || spent.has(value)) return false;
+    if (keyId !== today || !signature) return false;
     const bytes = Buffer.from(preimage, "base64");
     const point = ristretto255_hasher.deriveToCurve(bytes).multiply(key);
     const secret = createHash("sha512")
@@ -156,6 +156,18 @@ function fakeBrave({ accept = true, garble } = {}) {
   const fetch = async (_engine, request) => {
     const { pathname } = new URL(request.url);
     calls.push(pathname.startsWith("/go/") ? "/go" : pathname);
+
+    if (pathname.startsWith("/api/")) {
+      // The firewall refuses a script's request with a page's headers.
+      const sent = request.headers;
+      assert.equal(sent["sec-fetch-dest"], "empty");
+      assert.equal(sent["sec-fetch-user"], "");
+      assert.equal(sent["upgrade-insecure-requests"], "");
+      assert.match(
+        sent.referer,
+        /^https:\/\/search\.brave\.com\/(?:go|search)/u,
+      );
+    }
 
     if (pathname === "/api/tokens/keys")
       return reply(request, 200, {
@@ -199,13 +211,18 @@ function fakeBrave({ accept = true, garble } = {}) {
       });
     }
 
-    if (!validPass(request.cookies?.[COOKIE]))
-      return reply(request, 429, captchaPage);
-    return pathname.startsWith("/go/")
-      ? reply(request, 302, "", { location: `https://example.org${pathname}` })
-      : reply(request, 200, fixture("rust-page1.html"));
+    const pass = request.cookies?.[COOKIE];
+    if (!validPass(pass)) return reply(request, 429, captchaPage);
+    if (pathname.startsWith("/go/"))
+      return reply(request, 302, "", {
+        location: `https://example.org${pathname}`,
+      });
+    const used = { "set-cookie": `${COOKIE}=; Max-Age=0; Path=/; Secure` };
+    if (spent.has(pass)) return reply(request, 429, captchaPage, used);
+    spent.add(pass);
+    return reply(request, 200, fixture("rust-page1.html"), used);
   };
-  return { calls, fetch, spend: (value) => spent.add(value) };
+  return { calls, fetch };
 }
 
 const count = (calls, path) => calls.filter((call) => call === path).length;
@@ -240,18 +257,35 @@ test("Brave's check is solved once, for every tab and link", async () => {
     /^info \[engines\] brave: automated check passed, solved in \d+ ms \(tab all\)$/u,
   );
 
-  // Another tab sends the same pass.
+  // Another tab sends the next pass, without being refused first.
   const videos = createTabSearch("videos", runtime, options);
   await videos.search(query, { engines: ["brave"] });
   assert.equal(count(brave.calls, "/videos"), 1);
-
-  // A spent pass is replaced by the next one, without a new puzzle.
-  const passes = runtime.sessions.brave;
-  const spent = passes.active;
-  brave.spend(spent);
-  assert.equal((await search("go")).engines[0].status, "ok");
-  assert.notEqual(passes.active, spent);
   assert.equal(count(brave.calls, "/api/captcha/pow"), 1);
+});
+
+test("every search gets a pass of its own", async () => {
+  const brave = fakeBrave();
+  const all = createTabSearch("all", createEngineRuntime(), {
+    fetch: brave.fetch,
+    log: () => {},
+  });
+  const search = (text) =>
+    all.search(
+      { ...query, query: text },
+      { engines: ["brave"], bypassCache: true },
+    );
+
+  for (const text of ["one", "two", "three"])
+    assert.equal((await search(text)).engines[0].status, "ok");
+  // Only the first search was refused, and one puzzle was enough.
+  assert.equal(count(brave.calls, "/search"), 4);
+  assert.equal(count(brave.calls, "/api/captcha/pow"), 1);
+
+  // The three passes are used up. The next puzzle is solved right away.
+  assert.equal((await search("four")).engines[0].status, "ok");
+  assert.equal(count(brave.calls, "/search"), 6);
+  assert.equal(count(brave.calls, "/api/captcha/pow"), 2);
 });
 
 test("a check on the link requests is solved too", async () => {

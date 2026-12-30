@@ -23,6 +23,21 @@ import type {
 // Try `npm run engines -- "rust" --engines brave` before updating it.
 const BROWSER_PROFILE = "chrome157";
 const DEFAULT_ACCEPT_LANGUAGE = "en-US,en;q=0.9";
+/**
+ * For requests that a page's own script would send. impit adds the headers
+ * of opening a page to every request. Two of them never go with a script's
+ * request, and Brave's firewall answers that mix with HTTP 403, DuckDuckGo
+ * with 202 or 403. impit leaves out a header that is set to "".
+ */
+export const SCRIPT_REQUEST_HEADERS = {
+  accept: "*/*",
+  "sec-fetch-dest": "empty",
+  "sec-fetch-mode": "cors",
+  "sec-fetch-site": "same-origin",
+  "sec-fetch-user": "",
+  "upgrade-insecure-requests": "",
+  priority: "u=1, i",
+};
 const DEFAULT_TIMEOUT_MS = 6_000;
 const MAX_BODY_BYTES = 4 * 1024 * 1024;
 // Browsers bound their jars too (RFC 6265: at least 50 cookies per domain,
@@ -93,7 +108,7 @@ export async function browserFetch(
 
   return (await anonymousClient).fetch(url.href, {
     method: "GET",
-    headers: { accept },
+    headers: { ...SCRIPT_REQUEST_HEADERS, accept },
     signal,
     timeout: DEFAULT_TIMEOUT_MS,
     redirect: "manual",
@@ -216,7 +231,20 @@ export async function engineFetch(
     .filter(Boolean)
     .join("; ");
   delete baseHeaders.cookie;
-  const originHost = new URL(request.url).host;
+  const target = new URL(request.url);
+  const originHost = target.host;
+
+  // impit calls every page one that was opened directly ("none"). No browser
+  // says that and names the page it came from at the same time.
+  if (baseHeaders.referer) {
+    const from = new URL(baseHeaders.referer);
+    baseHeaders["sec-fetch-site"] ??=
+      from.origin === target.origin
+        ? "same-origin"
+        : siteOf(from.hostname) === siteOf(target.hostname)
+          ? "same-site"
+          : "cross-site";
+  }
 
   let url = request.url;
   let method = request.method;
@@ -261,21 +289,21 @@ export async function engineFetch(
     });
     await trimCookies(jar);
     const location = response.headers.get("location");
-    const target =
+    const next =
       !request.keepRedirect &&
       REDIRECT_STATUSES.has(response.status) &&
       location
         ? resolveRedirect(url, location)
         : undefined;
 
-    if (target) {
+    if (next) {
       await discardBody(response.body);
 
       if (hop >= MAX_REDIRECTS) {
         throw new Error(`too many redirects (last: ${url})`);
       }
 
-      url = target;
+      url = next;
 
       if (
         response.status === 303 ||

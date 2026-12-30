@@ -9,7 +9,12 @@ import {
   parseBraveDate,
 } from "./brave.ts";
 import { browserLaneAvailable } from "./browser.ts";
-import { duckBrowserPage, duckduckgoEngine, regionFor } from "./duckduckgo.ts";
+import {
+  duckBrowserPage,
+  duckduckgoEngine,
+  fetchFeedToken,
+  regionFor,
+} from "./duckduckgo.ts";
 import { webUrl } from "./fields.ts";
 import {
   elementAttr,
@@ -21,6 +26,7 @@ import {
   queryAll,
   queryOne,
 } from "./html.ts";
+import { SCRIPT_REQUEST_HEADERS } from "./http.ts";
 import {
   type MojeekSession,
   mojeekEngine,
@@ -36,7 +42,6 @@ import {
 import { readPresenter } from "./startpage-presenter.ts";
 import {
   type Engine,
-  EngineBlockedError,
   type EngineId,
   EngineParseError,
   type EngineQuery,
@@ -168,14 +173,10 @@ export const duckduckgoNews: Engine<DuckNewsSession> = {
       url: `${DUCK_HOME}?${params}`,
       cookies: { p: duckSafety(query) },
     };
-    const response = await fetchPage(request);
-    const block = duckduckgoEngine.detectBlock(response, { ...ctx, request });
-    if (block) throw new EngineBlockedError("duckduckgo", block);
-    if (response.status !== 200) throw new Error(`HTTP ${response.status}`);
-    const token = /\bvqd="([\w-]{1,160})"/u.exec(response.body)?.[1];
-    if (!token)
-      throw new EngineParseError("duckduckgo", "Missing news query token");
-    ctx.session.tokens.set(key, token);
+    ctx.session.tokens.set(
+      key,
+      await fetchFeedToken(request, fetchPage, ctx.selectors),
+    );
   },
   buildRequest(query, { session }) {
     if (browserLaneAvailable()) {
@@ -204,7 +205,7 @@ export const duckduckgoNews: Engine<DuckNewsSession> = {
       method: "GET",
       url: `${DUCK_NEWS}?${params}`,
       cookies: { p },
-      headers: { referer: DUCK_HOME },
+      headers: { ...SCRIPT_REQUEST_HEADERS, referer: DUCK_HOME },
     };
   },
   detectBlock: duckduckgoEngine.detectBlock,

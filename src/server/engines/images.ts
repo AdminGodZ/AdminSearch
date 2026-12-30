@@ -4,16 +4,21 @@ import { LRUCache } from "lru-cache";
 import { type BraveSession, braveCookies, braveEngine } from "./brave.ts";
 import { braveRecord, readBraveResults } from "./brave-data.ts";
 import { browserLaneAvailable } from "./browser.ts";
-import { duckBrowserPage, duckduckgoEngine, regionFor } from "./duckduckgo.ts";
+import {
+  duckBrowserPage,
+  duckduckgoEngine,
+  fetchFeedToken,
+  regionFor,
+} from "./duckduckgo.ts";
 import { clampText, webUrl } from "./fields.ts";
 import { normalizeText, parseHtml, queryAll, queryOne } from "./html.ts";
+import { SCRIPT_REQUEST_HEADERS } from "./http.ts";
 import { type MojeekSession, mojeekEngine } from "./mojeek.ts";
 import { quoteBangs } from "./query.ts";
 import { type StartpageSession, startpageEngine } from "./startpage.ts";
 import { readPresenter } from "./startpage-presenter.ts";
 import {
   type Engine,
-  EngineBlockedError,
   type EngineHttpRequest,
   type EngineId,
   EngineParseError,
@@ -248,14 +253,10 @@ export const duckduckgoImages: Engine<DuckImageSession> = {
       method: "GET",
       url: `https://duckduckgo.com/?${params}`,
     };
-    const response = await fetchPage(request);
-    const block = duckduckgoEngine.detectBlock(response, { ...ctx, request });
-    if (block) throw new EngineBlockedError("duckduckgo", block);
-    if (response.status !== 200) throw new Error(`HTTP ${response.status}`);
-    const token = /\bvqd="([\w-]{1,160})"/u.exec(response.body)?.[1];
-    if (!token)
-      throw new EngineParseError("duckduckgo", "Missing image query token");
-    ctx.session.tokens.set(key, token);
+    ctx.session.tokens.set(
+      key,
+      await fetchFeedToken(request, fetchPage, ctx.selectors),
+    );
   },
   detectBlock: duckduckgoEngine.detectBlock,
   buildRequest(query, { session }) {
@@ -277,7 +278,10 @@ export const duckduckgoImages: Engine<DuckImageSession> = {
       method: "GET",
       url: `https://duckduckgo.com/i.js?${params}`,
       cookies: { p },
-      headers: { referer: "https://duckduckgo.com/" },
+      headers: {
+        ...SCRIPT_REQUEST_HEADERS,
+        referer: "https://duckduckgo.com/",
+      },
     };
   },
   parse(body) {
