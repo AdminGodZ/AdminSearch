@@ -611,7 +611,10 @@ test("a page is read while it arrives, up to the text that ends its results", as
 
 test("a page that announces data is read on for a moment", async () => {
   const until = 'id="footcnt"';
-  const further = { marker: 'id="card"', until: "data=" };
+  const further = [
+    { marker: 'id="other"', until: "nothing" },
+    { marker: 'id="card"', until: "data=" },
+  ];
   const results = `${realPage}<p id="card"></p><footer `;
   const load = async (pieces, script = {}) => {
     const { lane } = laneWith({
@@ -631,19 +634,20 @@ test("a page that announces data is read on for a moment", async () => {
   };
   const end = 'id="footcnt">';
 
-  // It arrives after the results, in pieces.
-  const found = await load([results + end, "hours;da", "ta=x"], {
+  // It arrives after the results, in pieces, and so does what belongs to it.
+  const found = await load([results + end, "hours;da", "ta=x", "y"], {
     endless: true,
     pieceMs: 5,
   });
-  assert.equal(found.body, `${results}${end}hours;`);
+  assert.equal(found.body, `${results}${end}hours;data=xy`);
+  assert.ok(found.ms < 400, `${found.ms} ms`);
 
-  // Without it the results are enough, whether the page ends or goes on.
+  // Without it what has arrived is enough, whether the page ends or goes on.
   const ended = await load([results + end, "x"], { pieceMs: 5 });
-  assert.equal(ended.body, results);
+  assert.equal(ended.body, `${results}${end}x`);
   assert.ok(ended.ms < 400, `${ended.ms} ms`);
   const endless = await load([results + end], { endless: true });
-  assert.equal(endless.body, results);
+  assert.equal(endless.body, results + end);
   assert.ok(endless.ms >= 450 && endless.ms < 1_500, `${endless.ms} ms`);
 
   // Other pages are not read on.

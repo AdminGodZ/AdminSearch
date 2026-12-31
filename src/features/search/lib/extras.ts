@@ -6,8 +6,13 @@ const CARD_KINDS: AnswerCard["kind"][] = [
   "clock",
   "exchange",
   "fact",
+  "fares",
+  "flight",
   "price",
+  "quakes",
+  "route",
   "sports",
+  "trains",
   "translation",
   "weather",
 ];
@@ -39,20 +44,52 @@ function isPicture({
   );
 }
 
+/** The addresses of all pictures of a card; undefined if a list is missing. */
+function picturesOf(card: AnswerCard): (string | undefined)[] | undefined {
+  switch (card.kind) {
+    case "sports":
+      return (
+        card.sections &&
+        card.pictures?.map((picture) => String(picture?.address))
+      );
+    case "fares":
+      return card.offers?.map((offer) => offer?.logo);
+    case "route":
+      return card.ways && [card.map?.data];
+    case "quakes":
+      return (
+        card.quakes && [
+          card.lead?.map?.data,
+          ...card.quakes.map((quake) => quake?.map?.data),
+        ]
+      );
+    case "flight":
+      return card.legs && [];
+    case "trains":
+      return card.trips && [];
+    default:
+      return [];
+  }
+}
+
 /** Whether stored data is a card. Cards have pictures, but no links. */
 export function isAnswerCard(value: unknown): value is AnswerCard {
-  const card = value as Partial<AnswerCard> | null | undefined;
-  return (
-    CARD_KINDS.some((known) => known === card?.kind) &&
-    (card?.kind !== "sports" ||
-      (Array.isArray(card.sections) &&
-        Array.isArray(card.pictures) &&
-        card.pictures.every(
-          (picture) =>
-            PICTURE.test(String(picture?.address)) ||
-            isBadgeAddress(String(picture?.address)),
-        )))
-  );
+  const card = value as AnswerCard | null | undefined;
+  if (!card || !CARD_KINDS.includes(card.kind)) return false;
+
+  try {
+    return (
+      picturesOf(card)?.every(
+        (address) =>
+          address === undefined ||
+          PICTURE.test(address) ||
+          (card.kind === "sports" && isBadgeAddress(address)),
+      ) ?? false
+    );
+  } catch {
+    // Something else is where a list should be.
+    return false;
+  }
 }
 
 /** Whether stored data still has the shape and the links of an info box. */

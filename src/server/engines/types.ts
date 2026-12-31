@@ -80,8 +80,11 @@ export type EngineHttpRequest = {
     document?: string;
     /** Text after which nothing on that page is needed any more. */
     until?: string;
-    /** A page that contains `marker` is needed up to this text instead. */
-    further?: { marker: string; until: string };
+    /**
+     * A page that contains `marker` is needed with all that has arrived once
+     * this other text is there too.
+     */
+    further?: { marker: string; until: string }[];
     /**
      * Read on after the page has been returned up to `until`, and hand that
      * over as `EngineHttpResponse.more`.

@@ -94,6 +94,11 @@ clocks are from Google. Their `kind` tells what is in them:
 | `translation` | hello in french | The text in both languages, how to say it, and `words` from a dictionary.                                          |
 | `fact`        | easter 2027     | A short `value` such as a date, the time of a sunset or the result of a calculation.                               |
 | `sports`      | premier league  | `sections` with matches, tables or races, and the `pictures` of the teams.                                         |
+| `flight`      | LX15            | The `legs` of a flight on one day, or the last flights between two places.                                         |
+| `fares`       | zurich to rome  | What flights cost: a `calendar` with a price for each day, and the `offers` of airlines.                           |
+| `trains`      | trains to milan | The `trips` of one day with times, changes and prices, and some `facts` about all of them.                         |
+| `route`       | zurich to bern  | The `ways` to get from one place to another, how long each takes, and a `map`.                                     |
+| `quakes`      | earthquakes     | The last earthquakes and, if there was a strong one, the `lead` with a map.                                        |
 
 The lines of a `chart` are points: where they are on the time axis, from 0 to 1,
 and the price there. `span` tells what the axis covers, in minutes after midnight
@@ -104,6 +109,13 @@ then the `lead`. A `badge` is a position in `pictures`. The `start` of a match i
 in UTC. Where Google does not say enough to work it out, `when` has its words and
 `zone` the time zone they are in. `asOf` is the time of the search and only there
 while a match is on. Tables have as many rows as Google shows without a click.
+
+A `leg` of a flight has `details` with two `stops`, where it starts and lands.
+Their times are the local ones; `oldTime` and `oldDate` are what was planned.
+`progress` is how much of the way is behind the plane, from 0 to 1, and `asOf`
+when that was. In a `calendar`, `from` and `to` are the days of a trip, and
+`selected` is the position of the one that the `offers` are for. A `route` only
+has the ways that Google knows the duration of right away.
 
 Names, times and conditions are in the language of the search, or in that of the
 interface if none is set.

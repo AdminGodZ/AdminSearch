@@ -4,8 +4,13 @@ import { useLocale } from "next-intl";
 
 import { ClockCardPanel } from "@/features/search/components/cards/clock-card";
 import { ExchangeCardPanel } from "@/features/search/components/cards/exchange-card";
+import { FaresCardPanel } from "@/features/search/components/cards/fares-card";
+import { FlightCardPanel } from "@/features/search/components/cards/flight-card";
 import { PriceCardPanel } from "@/features/search/components/cards/price-card";
+import { QuakesCardPanel } from "@/features/search/components/cards/quakes-card";
+import { RouteCardPanel } from "@/features/search/components/cards/route-card";
 import { SportsCardPanel } from "@/features/search/components/cards/sports-card";
+import { TrainsCardPanel } from "@/features/search/components/cards/trains-card";
 import { TranslationCardPanel } from "@/features/search/components/cards/translation-card";
 import { WeatherCardPanel } from "@/features/search/components/cards/weather-card";
 import { ShortAnswer } from "@/features/search/components/search-answers";
@@ -23,10 +28,20 @@ function Card({ card, units }: Options & { card: AnswerCard }) {
       return <ExchangeCardPanel card={card} />;
     case "fact":
       return <Fact card={card} />;
+    case "fares":
+      return <FaresCardPanel card={card} />;
+    case "flight":
+      return <FlightCardPanel card={card} />;
     case "price":
       return <PriceCardPanel card={card} />;
+    case "quakes":
+      return <QuakesCardPanel card={card} />;
+    case "route":
+      return <RouteCardPanel card={card} />;
     case "sports":
       return <SportsCardPanel card={card} />;
+    case "trains":
+      return <TrainsCardPanel card={card} />;
     case "translation":
       return <TranslationCardPanel card={card} />;
     case "weather":

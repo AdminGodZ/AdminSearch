@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { Tabs } from "radix-ui";
 import { useId, useRef, useState } from "react";
 
@@ -8,6 +8,7 @@ import { useSlidingMarker } from "@/components/ui/use-sliding-marker";
 import {
   CardFooter,
   CardShell,
+  useAsOf,
 } from "@/features/search/components/cards/card-shell";
 import { SportsBadge } from "@/features/search/components/cards/sports-badge";
 import {
@@ -15,7 +16,6 @@ import {
   SportsRaces,
 } from "@/features/search/components/cards/sports-matches";
 import { SportsTableView } from "@/features/search/components/cards/sports-table";
-import { useIsBrowser } from "@/features/search/lib/match-time";
 import type {
   SportsCard,
   SportsPicture,
@@ -25,8 +25,6 @@ import type {
 /** The matches, tables and races of a team, a player or a competition. */
 export function SportsCardPanel({ card }: { card: SportsCard }) {
   const t = useTranslations("Search");
-  const locale = useLocale();
-  const isBrowser = useIsBrowser();
   const id = useId();
   const { asOf, pictures, sections, subtitle, title, zone } = card;
   const [first] = sections;
@@ -80,20 +78,7 @@ export function SportsCardPanel({ card }: { card: SportsCard }) {
         </div>
       ) : null}
 
-      <CardFooter
-        notes={[
-          asOf && isBrowser
-            ? t("sportsAsOf", {
-                time: new Intl.DateTimeFormat(locale, {
-                  hour: "numeric",
-                  minute: "2-digit",
-                }).format(new Date(asOf)),
-              })
-            : undefined,
-          zone,
-          t("cardsBy"),
-        ]}
-      />
+      <CardFooter notes={[useAsOf(asOf), zone, t("cardsBy")]} />
     </CardShell>
   );
 }

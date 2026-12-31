@@ -58,6 +58,12 @@ const DEFAULT_PAGE_END = 'id="footcnt"';
 /** With the weather, the scripts have the hours. They come 0.1 s later. */
 const DEFAULT_DATA_MARKER = 'id="wob_wc"';
 const DEFAULT_DATA_END = "google.pmc=";
+/** The same for a flight with a leg that is closed, 0.05 s later. */
+const DEFAULT_LEG_MARKER = 'class="JGD2rd JCzEY tNxQIb cZmqkf"';
+const DEFAULT_LEG_END = "id:'_";
+/** And for the trains of a day, 0.1 s later. */
+const DEFAULT_TRIP_MARKER = 'class="OxsfJf"';
+const DEFAULT_TRIP_END = "</html>";
 const DEFAULT_PUZZLE_ATTRIBUTE = "data-chal";
 
 const TIME_RANGES: Record<NonNullable<EngineQuery["timeRange"]>, string> = {
@@ -178,10 +184,20 @@ export const googleEngine: Engine<null> = {
       browser: {
         document: selectors.extra.pageMarker ?? DEFAULT_PAGE_MARKER,
         until: selectors.extra.pageEnd ?? DEFAULT_PAGE_END,
-        further: {
-          marker: selectors.extra.dataMarker ?? DEFAULT_DATA_MARKER,
-          until: selectors.extra.dataEnd ?? DEFAULT_DATA_END,
-        },
+        further: [
+          {
+            marker: selectors.extra.dataMarker ?? DEFAULT_DATA_MARKER,
+            until: selectors.extra.dataEnd ?? DEFAULT_DATA_END,
+          },
+          {
+            marker: selectors.extra.legMarker ?? DEFAULT_LEG_MARKER,
+            until: selectors.extra.legEnd ?? DEFAULT_LEG_END,
+          },
+          {
+            marker: selectors.extra.tripMarker ?? DEFAULT_TRIP_MARKER,
+            until: selectors.extra.tripEnd ?? DEFAULT_TRIP_END,
+          },
+        ],
         ...(query.answer ? { more: expectAnswer(selectors.extra) } : {}),
       },
     };

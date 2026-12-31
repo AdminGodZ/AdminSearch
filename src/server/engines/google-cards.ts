@@ -10,7 +10,10 @@ import type {
   TranslationCard,
 } from "../../features/search/types.ts";
 import { clampText } from "./fields.ts";
+import { readGoogleFares, readGoogleFlight } from "./google-flights.ts";
 import { readGoogleExchange, readGooglePrice } from "./google-prices.ts";
+import { readGoogleQuakes } from "./google-quakes.ts";
+import { readGoogleRoute, readGoogleTrains } from "./google-routes.ts";
 import { readGoogleSports } from "./google-sports.ts";
 import { readGoogleWeather } from "./google-weather.ts";
 import {
@@ -229,5 +232,10 @@ export function readGoogleCards(
     readGoogleWeather(document, html, extra),
     readGooglePrice(document, extra) ?? readGoogleExchange(document, extra),
     readGoogleSports(document, html, extra),
+    readGoogleRoute(document, html, extra),
+    readGoogleTrains(document, html, extra),
+    readGoogleFares(document, html, extra),
+    readGoogleFlight(document, html, extra),
+    readGoogleQuakes(document, html, extra),
   ].filter((card) => card !== undefined);
 }

@@ -16,6 +16,43 @@ type Words = {
   zone: string;
 };
 
+/** Where servers and readers are, one zone for each name of a time. */
+const ZONES = [
+  "UTC",
+  "Europe/London",
+  "Europe/Berlin",
+  "Europe/Helsinki",
+  "America/New_York",
+  "America/Chicago",
+  "America/Denver",
+  "America/Los_Angeles",
+  "America/Sao_Paulo",
+  "Asia/Kolkata",
+  "Asia/Singapore",
+  "Asia/Tokyo",
+  "Australia/Sydney",
+];
+
+/** The zone in a text such as "All times are in Eastern Time". */
+export function findTimeZone(text: string, language: string) {
+  try {
+    return ZONES.find((timeZone) =>
+      (["longGeneric", "long"] as const).some((timeZoneName) => {
+        const name = new Intl.DateTimeFormat(language, {
+          timeZone,
+          timeZoneName,
+        })
+          .formatToParts()
+          .find(({ type }) => type === "timeZoneName")?.value;
+        return name !== undefined && text.includes(name);
+      }),
+    );
+  } catch {
+    // An unknown language.
+    return undefined;
+  }
+}
+
 /** The month whose name is in the text, from 0. */
 function readMonth(text: string, language: string) {
   for (const month of ["long", "short"] as const) {
@@ -56,6 +93,22 @@ function readDay(text: string, language: string, today: number) {
   return [year - 1, year, year + 1]
     .map((value) => Date.UTC(value, month, day))
     .toSorted((a, b) => Math.abs(a - today) - Math.abs(b - today))[0];
+}
+
+/** The same for something that has happened: "3:17 AM" is the last one. */
+export function readPastMoment(text: string, words: Words, now = new Date()) {
+  if (!/^\d{1,2}:\d\d(?:\s?[ap]m)?$/iu.test(text)) {
+    return readMoment(text, words, now);
+  }
+
+  const relative = new Intl.RelativeTimeFormat(words.language, {
+    numeric: "auto",
+  });
+  return [0, -1]
+    .map((day) =>
+      readMoment(`${relative.format(day, "day")} ${text}`, words, now),
+    )
+    .find((moment) => moment && Date.parse(moment) <= now.getTime());
 }
 
 /** The ISO time that a text means, or undefined if it says no time of day. */

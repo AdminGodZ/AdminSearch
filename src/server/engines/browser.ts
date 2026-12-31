@@ -104,6 +104,7 @@ const TAIL_MS = 15_000;
 const LATER_REQUEST_MS = 5_000;
 /** What a page can do without is not waited for any longer. */
 const FURTHER_MS = 500;
+const SETTLE_MS = 50;
 /** Feeds are a few hundred kilobytes; anything far larger is refused. */
 const MAX_ENCODED_BYTES = 2 * 1024 * 1024;
 const MAX_BODY_CHARS = 4 * 1024 * 1024;
@@ -1140,11 +1141,13 @@ function createPageStream(until?: string) {
     get reachedEnd() {
       return end >= 0;
     },
-    /** Moves the end on to the next `until`; false while that is missing. */
-    extend(next: string) {
-      const position = text.indexOf(next, end);
-      if (position >= 0) end = position;
-      return position >= 0;
+    /** Whether the response has come as far as `next`, behind its end. */
+    hasFurther(next: string) {
+      return text.includes(next, end);
+    },
+    /** Moves the end on to all that has arrived. */
+    takeAll() {
+      end = text.length;
     },
     /** The response up to `until`. */
     get text() {
@@ -1467,13 +1470,20 @@ async function loadAndCapture(
       });
       const wanted = page.wanted as Download;
       const { stream } = wanted;
-      const { further } = plan;
+      const start = stream?.reachedEnd ? stream.text : "";
+      const further = plan.further?.find(({ marker }) =>
+        start.includes(marker),
+      );
 
-      if (stream?.reachedEnd && further && stream.text.includes(further.marker))
+      if (stream && further) {
         await waitFor(
-          () => stream.extend(further.until) || isComplete(wanted),
+          () => stream.hasFurther(further.until) || isComplete(wanted),
           FURTHER_MS,
         );
+        // What belongs to it can be in the next few pieces.
+        await waitFor(() => isComplete(wanted), SETTLE_MS);
+        stream.takeAll();
+      }
 
       checkSize(wanted);
       let text = stream?.text;
