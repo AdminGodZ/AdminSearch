@@ -185,8 +185,8 @@ export function looksLikeCalculatorExpression(query: string) {
 }
 
 /**
- * Numbers people search for that also parse as arithmetic. Ranges and
- * fractions such as "10-5" and "9/11" stay calculations.
+ * Numbers people search for that also parse as arithmetic. Ranges such as
+ * "10-5" stay calculations.
  */
 const NUMBER_LOOKUPS = [
   // A single number with a sign or in parentheses: "+49", "-1,5", "(42)".
@@ -203,6 +203,12 @@ const NUMBER_LOOKUPS = [
   /^\d{1,2}\/\d{1,2}\/\d{4}$/u,
   /^\d{4}\/\d{1,2}\/\d{1,2}$/u,
 ];
+
+/**
+ * "9/11", "24/7" or "1/2" can be calculated, but are more often a date or an
+ * expression. The browser shows the result, the search engines the rest.
+ */
+export const SMALL_FRACTION = /^\d{1,2}\/\d{1,2}$/u;
 
 export function isNumberLookup(query: string) {
   return NUMBER_LOOKUPS.some((pattern) => pattern.test(query));

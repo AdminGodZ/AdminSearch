@@ -1,5 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { calculateAnswer } from "../src/features/search/lib/calculator.ts";
+import {
+  calculate,
+  closeBrackets,
+  describe,
+  dropLast,
+} from "../src/features/tools/lib/calculate.ts";
 import {
   COLOR_FORMATS,
   formatColor,
@@ -30,6 +37,11 @@ import {
   tap,
   tempoName,
 } from "../src/features/tools/lib/rhythm.ts";
+import {
+  convert,
+  QUANTITIES,
+  unitsOf,
+} from "../src/features/tools/lib/units.ts";
 
 test("a timer knows how long the search wants it to run", () => {
   for (const [query, seconds] of [
@@ -255,6 +267,185 @@ test("random numbers reach both limits and nothing beyond", () => {
   assert.equal(randomInteger(7, 7), 7);
   const large = randomInteger(-999_999_999, 999_999_999);
   assert.ok(Number.isSafeInteger(large) && Math.abs(large) <= 999_999_999);
+});
+
+test("calculations are found in signs and in words", () => {
+  for (const [query, result, locale] of [
+    ["1+1", 2],
+    ["12 * (3 + 4)", 84],
+    ["12 × (3 + 4) ÷ 2", 42],
+    ["what is 5 x 3", 15],
+    ["5 x 3 =", 15],
+    ["15% of 80", 12],
+    ["15 prozent von 80", 12],
+    ["20% off 50", 40],
+    ["square root of 16", 4],
+    ["wurzel aus 16", 4],
+    ["2 plus 3 mal 4", 14],
+    ["9 geteilt durch 3", 3],
+    ["2 to the power of 10", 1024],
+    ["5²", 25],
+    ["5!", 120],
+    ["10/4", 2.5],
+    ["1,000 * 2", 2000],
+    ["1.000 * 2", 2000, "de"],
+    ["1,5 * 2", 3, "de"],
+  ]) {
+    const tool = findTool(query, locale);
+    assert.equal(tool?.id, "calculator", query);
+    assert.equal(calculate(tool.calculation, { locale }), result, query);
+  }
+  assert.deepEqual(findTool("calculator"), { id: "calculator" });
+  assert.deepEqual(findTool("Taschenrechner"), { id: "calculator" });
+});
+
+test("numbers that are something else are not calculated", () => {
+  for (const query of [
+    "9/11",
+    "24/7",
+    "+49 89 1234567",
+    "2026-12-13",
+    "4-4-2",
+    "-40",
+    "20 x 30",
+    "e-5",
+    "c++",
+    "wd-40",
+    "covid-19",
+    "a+b",
+    "5+",
+    "tip calculator",
+    "oneplus 12",
+  ])
+    assert.equal(findTool(query), undefined, query);
+});
+
+test("the calculator agrees with the server", () => {
+  for (const text of [
+    "-2^2",
+    "2^3^2",
+    "2^-1",
+    "3! + 2",
+    "100 + 10%",
+    "100 - 10%",
+    "200 * 10%",
+    "-8 % 3",
+    "2(3 + 4)",
+    "(1 + 2)(3 + 4)",
+    "6/2(1 + 2)",
+    "1/2pi",
+    "7 - 3 - 2",
+    "round(2.345, 2)",
+    "round(-2.6)",
+    "gcd(48, 18) + lcm(4, 5)",
+    "log(100) + log(8, 2) + log2(8)",
+    "nthRoot(27, 3)",
+    "mod(7, 4)",
+    "sqrt(9) + sign(-3)",
+    "1e3 + .5",
+    "1 ++",
+    "2 3",
+    "(1 + 2",
+    "1/0",
+    "1.2.3 + 1",
+  ]) {
+    const server = calculateAnswer(text)?.split(" = ").at(-1);
+    const result = calculate(text);
+    if (server === undefined) assert.equal(result, undefined, text);
+    else assert.ok(Math.abs(result - Number(server)) < 1e-9, text);
+  }
+});
+
+test("the calculator knows angles, its last result and open brackets", () => {
+  assert.equal(calculate("sin(180)", { angles: "degrees" }), 0);
+  assert.equal(calculate("tan(90)", { angles: "degrees" }), undefined);
+  assert.equal(calculate("sin(π/2)"), 1);
+  assert.equal(calculate("Ans × 2", { answer: 21 }), 42);
+  assert.equal(calculate("Ans × 2"), undefined);
+  assert.equal(calculate(closeBrackets("√(16")), 4);
+  assert.equal(calculate("√16 + 9"), 13);
+  assert.equal(calculate(""), undefined);
+  assert.equal(calculate(`${"(".repeat(100)}1${")".repeat(100)}`), 1);
+  // There is no such function, not even from the language itself.
+  assert.equal(calculate("constructor(1)"), undefined);
+
+  assert.equal(describe("12*(3+4)-2^-1"), "12 × (3 + 4) − 2^−1");
+  assert.equal(describe("1.234,5*sqrt(2)", "de"), "1234,5 × √(2)");
+  assert.equal(describe("ans*2"), "Ans × 2");
+  assert.equal(describe("pow(2; 3)", "de"), "pow(2; 3)");
+  assert.equal(dropLast("12+sin("), "12+");
+  assert.equal(dropLast("12+Ans"), "12+");
+  assert.equal(dropLast("√("), "");
+  assert.equal(dropLast("123"), "12");
+});
+
+test("conversions are found in English and German", () => {
+  for (const [query, result, locale] of [
+    ["5 miles in km", 8.04672],
+    ["convert 5 kg to lbs", 11.0231131],
+    ["100 fahrenheit to celsius", 37.7777778],
+    ["-40 °C in °F", -40],
+    ["0 K in celsius", -273.15],
+    ["30 c to f", 86],
+    // An ounce is a weight here and a volume there.
+    ["12 oz to g", 340.194278],
+    ["12 oz to ml", 354.882355],
+    ["1 1/2 cups to ml", 354.882355],
+    ["1½ cups to ml", 354.882355],
+    ["5'11 in cm", 180.34],
+    ["5 ft 11 in to cm", 180.34],
+    ["50 km/h to mph", 31.0685596],
+    ["8 l/100km in mpg", 29.4018229],
+    ["100 mbps to MB/s", 12.5],
+    ["10 m² in ft²", 107.639104],
+    ["1 GiB in MB", 1073.741824],
+    ["how many feet in a mile", 5280],
+    ["how many ml are in 2 cups", 473.176473],
+    ["wie viel gramm sind 2 pfund", 907.18474],
+    ["wie viele ml hat ein liter", 1000],
+    ["1 jahr in tagen", 365.2425],
+    ["km to miles", 0.62137119],
+    ["1.234,5 m in km", 1.2345, "de"],
+  ]) {
+    const tool = findTool(query, locale);
+    assert.equal(tool?.id, "converter", query);
+    const converted = convert(tool.amount, tool);
+    assert.ok(Math.abs(converted - result) < 1e-6, `${query}: ${converted}`);
+  }
+
+  assert.deepEqual(findTool("unit converter"), { id: "converter" });
+  assert.deepEqual(findTool("Längenumrechner"), {
+    id: "converter",
+    quantity: "length",
+  });
+  assert.deepEqual(findTool("temperature converter"), {
+    id: "converter",
+    quantity: "temperature",
+  });
+  for (const query of [
+    "hotels in rome",
+    "time in tokyo",
+    "100 usd to chf",
+    "5 kg in cm",
+    "hello in french",
+    "currency converter",
+    "pdf to word",
+    "gold in g",
+  ])
+    assert.equal(findTool(query), undefined, query);
+});
+
+test("every unit can be changed into every other one and back", () => {
+  for (const quantity of QUANTITIES) {
+    const ids = unitsOf(quantity).map(({ id }) => id);
+    assert.equal(new Set(ids).size, ids.length, quantity);
+    for (const from of ids)
+      for (const to of ids) {
+        const there = convert(3, { quantity, from, to });
+        const back = convert(there, { quantity, from: to, to: from });
+        assert.ok(Math.abs(back - 3) < 1e-9, `${from} ${to}`);
+      }
+  }
 });
 
 /** A string: its overtones can be louder than the note itself. */

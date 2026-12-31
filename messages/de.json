@@ -84,6 +84,8 @@
   "Tools": {
     "more": "Mehr Werkzeuge",
     "names": {
+      "calculator": "Rechner",
+      "converter": "Umrechner",
       "timer": "Timer",
       "stopwatch": "Stoppuhr",
       "color": "Farbwähler",
@@ -173,6 +175,37 @@
       "bass": "Bass",
       "ukulele": "Ukulele",
       "violin": "Geige"
+    },
+    "calculation": "Rechnung",
+    "calculatorError": "Das lässt sich nicht berechnen",
+    "calculatorKeys": "Tasten",
+    "calculatorDegrees": "Winkel in Grad",
+    "calculatorRadians": "Winkel in Radiant",
+    "calculatorInverse": "Umkehrfunktionen",
+    "calculatorBack": "Letztes Zeichen löschen",
+    "calculatorClear": "Löschen",
+    "copyResult": "Ergebnis kopieren",
+    "converterKind": "Was umgerechnet wird",
+    "converterFrom": "Von",
+    "converterTo": "In",
+    "converterSwap": "Einheiten tauschen",
+    "converterAmount": "Menge in {unit}",
+    "quantities": {
+      "length": "Länge",
+      "mass": "Gewicht",
+      "temperature": "Temperatur",
+      "volume": "Volumen",
+      "area": "Fläche",
+      "speed": "Geschwindigkeit",
+      "time": "Zeit",
+      "data": "Daten",
+      "rate": "Datenrate",
+      "energy": "Energie",
+      "power": "Leistung",
+      "pressure": "Druck",
+      "angle": "Winkel",
+      "frequency": "Frequenz",
+      "fuel": "Verbrauch"
     }
   },
   "Filters": {

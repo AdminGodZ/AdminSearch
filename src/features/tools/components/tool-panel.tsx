@@ -1,6 +1,8 @@
 "use client";
 
 import {
+  ArrowLeftRight,
+  Calculator,
   ChevronDown,
   Coins,
   Dices,
@@ -40,12 +42,20 @@ const BreathingTool = dynamic(
   () => import("@/features/tools/components/breathing-tool"),
   { loading: Placeholder },
 );
+const CalculatorTool = dynamic(
+  () => import("@/features/tools/components/calculator-tool"),
+  { loading: Placeholder },
+);
 const CoinTool = dynamic(
   () => import("@/features/tools/components/coin-tool"),
   { loading: Placeholder },
 );
 const ColorTool = dynamic(
   () => import("@/features/tools/components/color-tool"),
+  { loading: Placeholder },
+);
+const ConverterTool = dynamic(
+  () => import("@/features/tools/components/converter-tool"),
   { loading: Placeholder },
 );
 const DiceTool = dynamic(
@@ -78,6 +88,8 @@ const WheelTool = dynamic(
 );
 
 const ICONS: Record<ToolId, LucideIcon> = {
+  calculator: Calculator,
+  converter: ArrowLeftRight,
   timer: Hourglass,
   stopwatch: Timer,
   color: Palette,
@@ -92,6 +104,10 @@ const ICONS: Record<ToolId, LucideIcon> = {
 
 function Content({ tool }: { tool: Tool }) {
   switch (tool.id) {
+    case "calculator":
+      return <CalculatorTool calculation={tool.calculation} />;
+    case "converter":
+      return <ConverterTool start={tool} />;
     case "timer":
       return <TimerTool seconds={tool.seconds} />;
     case "stopwatch":

@@ -21,6 +21,7 @@ test("calculator formats normalized expressions", () => {
     calculateAnswer("gcd(48, 18) + lcm(4, 5)"),
     "gcd(48, 18) + lcm(4, 5) = 26",
   );
+  assert.equal(calculateAnswer("log(100)"), "log(100) = 2");
   assert.equal(calculateAnswer("not a calculation"), undefined);
 });
 
@@ -124,7 +125,14 @@ const options = {
 };
 
 test("recognized local commands answer directly", async () => {
-  assert.equal(await instantAnswer("ip", options), options.clientIp);
+  for (const query of [
+    "ip",
+    "my ip",
+    "what is my ip address?",
+    "What’s my IP",
+    "wie ist meine ip-adresse",
+  ])
+    assert.equal(await instantAnswer(query, options), options.clientIp, query);
   assert.equal(await instantAnswer("user-agent", options), options.userAgent);
   assert.equal(await instantAnswer("avg 1 2 3", options), "avg = 2");
   assert.equal(await instantAnswer("range -10 5 20", options), "range = 30");
@@ -164,6 +172,8 @@ test("disabled helpers and ordinary terms fall through to normal search", async 
     "pi",
     "42",
     "random",
+    "what is ip",
+    "ip address",
     "weather",
     "1 ++",
     "avg 10",
@@ -256,6 +266,8 @@ test("phone numbers, dates and signed numbers are not calculated", async () => {
     "(030) 123456",
     "030/1234567",
     "08/15",
+    "9/11",
+    "24/7",
     "12/25/2026",
     "2026/12/25",
   ]) {
@@ -310,7 +322,7 @@ test("German numbers have decimal commas and dots only group digits", async () =
     "1.000 * 3": "1000 * 3 = 3000",
     "1.234.567,5 + 1": "1234567,5 + 1 = 1234568,5",
     "1.234-56": "1234 - 56 = 1178",
-    "10/4": "10 / 4 = 2,5",
+    "10 / 4": "10 / 4 = 2,5",
     "(2,5 + 1) * 2": "(2,5 + 1) * 2 = 7",
     "sqrt(2,25)": "sqrt(2,25) = 1,5",
     "pow(1,5; 2)": "pow(1,5; 2) = 2,25",
