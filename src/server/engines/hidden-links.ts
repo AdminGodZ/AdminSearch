@@ -45,9 +45,9 @@ function titleOverlap(title: string, other: string) {
 }
 
 /** "Baby Shark Dance - YouTube" without the "YouTube". */
-function withoutSite({ result, url }: KnownPage) {
+function withoutSite(title: string, url: URL) {
   const site: string[] = wordsOf(url.hostname);
-  return wordsOf(wholeWords(result.title))
+  return wordsOf(wholeWords(title))
     .filter((word) => !site.includes(word))
     .join(" ");
 }
@@ -93,12 +93,17 @@ function findAddress({ title, url, hidden }: EngineResult, known: KnownPage[]) {
   const matches = known
     .filter((other) => isSameSite(site, siteOf(other.url)))
     .map((other) => {
-      const overlap = titleOverlap(title, other.result.title);
+      // Every page of a site may have the name of the site in its title.
+      const overlap = titleOverlap(
+        withoutSite(title, other.url),
+        other.result.title,
+      );
       const exact = other.url.href.length === hidden.length;
       const accepted = exact
         ? overlap >= SAME_TITLE || hasShownPath(shown, other.url)
         : overlap >= VERY_SAME_TITLE &&
-          titleOverlap(withoutSite(other), title) >= VERY_SAME_TITLE &&
+          titleOverlap(withoutSite(other.result.title, other.url), title) >=
+            VERY_SAME_TITLE &&
           isOtherSpelling(other.url, hidden.length);
       return {
         url: other.url.href,

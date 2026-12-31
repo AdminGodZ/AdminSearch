@@ -34,6 +34,23 @@ test("a page on the same site with that length and title is the one", () => {
   assert.deepEqual(result, { title: "Beginner Sourdough Starter ...", url });
 });
 
+test("the name of the site in both titles says nothing", () => {
+  const link = hidden("Explore GitHub", "https://github.com/", 26);
+  const pricing = {
+    title: "Pricing · Plans for every developer · GitHub",
+    url: "https://github.com/pricing",
+  };
+  const explore = {
+    title: "Explore GitHub · GitHub",
+    url: "https://github.com/explore",
+  };
+  assert.ok(identify(link, pricing).hidden);
+  assert.equal(identify(link, pricing, explore).url, explore.url);
+  assert.ok(
+    identify(hidden("GitHub", "https://github.com/", 26), pricing).hidden,
+  );
+});
+
 test("the shown path vouches for a page whose title differs", () => {
   const url = "https://docs.example.org/en/book/ownership.html";
   const shown = "https://docs.example.org/book/ownership";
