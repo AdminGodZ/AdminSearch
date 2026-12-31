@@ -65,7 +65,7 @@ const DEFAULT_TRIP_END = "</html>";
 /**
  * What has parts that open on a click: episodes, cinemas, events, a cast,
  * where to watch something, when a shop is open. The scripts have them, 0.1 s
- * later as well, and where the places of a list are.
+ * later as well, and where the places of a list and the pictures are from.
  */
 const DEFAULT_PART_MARKERS = [
   'class="yHqfHc"',
@@ -79,6 +79,7 @@ const DEFAULT_PART_MARKERS = [
   'class="VkpGBb',
   'class="pLGvK',
   'data-md="1005"',
+  'id="iur"',
 ].join("|");
 const DEFAULT_PART_END = "</html>";
 /** Articles, posts and videos. Where their pictures are comes 0.05 s later. */

@@ -2,7 +2,7 @@
 // Google shows today; the script behind the page has the other days.
 
 import type { BusyTimes, OpeningDay } from "../../features/search/types.ts";
-import { withHiddenParts } from "./google-scripts.ts";
+import { readList, toList, withHiddenParts } from "./google-scripts.ts";
 import { createReader, shortText } from "./google-text.ts";
 import {
   type Document,
@@ -34,8 +34,6 @@ const DEFAULTS = {
 const DAYS = 7;
 const MAX_TIMES = 4;
 const MAX_STAY = 120;
-/** Of the seven days of one place; real ones have up to 9,000 characters. */
-const MAX_DATA = 40_000;
 /** Google draws a bar this high for the busiest hour. */
 const BAR_HEIGHT = 75;
 /** An hour: [13,[97,null,"12 PM","Usually as busy as it gets",null,"1 PM"]] */
@@ -101,39 +99,6 @@ export function readGoogleHours(
     .flatMap((part) => queryAll(part, selectors.infoHoursDay))
     .slice(0, DAYS)
     .flatMap((row) => readDay(row, selectors));
-}
-
-/** The list that starts at `start` in a script, or undefined. */
-function readList(html: string, start: number): unknown {
-  const text = html.slice(start, start + MAX_DATA);
-  let depth = 0;
-
-  for (let index = 0; index < text.length; index += 1) {
-    const character = text[index];
-    if (character === '"') {
-      index += 1;
-      while (index < text.length && text[index] !== '"') {
-        index += text[index] === "\\" ? 2 : 1;
-      }
-    } else if (character === "[") {
-      depth += 1;
-    } else if (character === "]") {
-      depth -= 1;
-      if (!depth) {
-        try {
-          return JSON.parse(text.slice(0, index + 1));
-        } catch {
-          return undefined;
-        }
-      }
-    }
-  }
-
-  return undefined;
-}
-
-function toList(value: unknown): unknown[] {
-  return Array.isArray(value) ? value : [];
 }
 
 function toLevel(value: unknown) {

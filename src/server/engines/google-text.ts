@@ -20,6 +20,13 @@ export function createReader(parent: Document | Element) {
     shortText(elementText(queryOne(parent, selector)), max);
 }
 
+/** Makes "Live" of "LIVE" and "50% off" of "50% OFF". */
+export function calmText(text: string | undefined) {
+  return text && /\p{L}{3}/u.test(text) && text === text.toUpperCase()
+    ? text.toLowerCase().replace(/^\p{L}/u, (letter) => letter.toUpperCase())
+    : text;
+}
+
 /** Makes "from 6h 35 Min." of "from 6h, 35 Min.". */
 export function tidyDuration(duration: string | undefined) {
   return duration?.replace(/,/gu, "");

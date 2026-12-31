@@ -14,8 +14,8 @@ shares and coins, currencies, the time in other places, translations, sports
 results, flights, trains, routes, earthquakes, episodes, cinema times, events,
 hotels and places nearby. What Google knows about a person, a place, a company or
 a film stands next to them, also when it is open or where to watch it. News,
-posts, videos and questions that others ask are between the results. A question
-gets its answer when you open it.
+posts, images, videos and questions that others ask are between the results. A
+question gets its answer when you open it.
 
 <details>
 <summary>Preview light and dark modes</summary>

@@ -238,7 +238,9 @@
       "videos": "Videos",
       "clips": "Kurzvideos"
     },
-    "mediaComment": "Beliebter Kommentar"
+    "mediaComment": "Beliebter Kommentar",
+    "imagesTitle": "Bilder",
+    "imagesMore": "Weitere Bilder"
   },
   "Open": {
     "waitingTitle": "Google hält diesen Link kurz zurück",

@@ -238,7 +238,9 @@
       "videos": "Videos",
       "clips": "Short videos"
     },
-    "mediaComment": "Popular comment"
+    "mediaComment": "Popular comment",
+    "imagesTitle": "Images",
+    "imagesMore": "More images"
   },
   "Open": {
     "waitingTitle": "Google is holding this link back for a moment",

@@ -751,6 +751,25 @@ export type MediaCard<Page = SitePage> = {
   items: MediaItem<Page>[];
 };
 
+/** A picture on another site. */
+export type ImageItem<Page = SitePage> = {
+  /** What the page is called. */
+  title: string;
+  page: Page;
+  /** A small version, from this app. */
+  picture: string;
+  /** The picture itself, on the site that has it. */
+  image?: string;
+  width: number;
+  height: number;
+};
+
+/** Pictures of the subject of the search. */
+export type ImagesCard<Page = SitePage> = {
+  kind: "images";
+  images: ImageItem<Page>[];
+};
+
 /** A finished answer that a search engine shows instead of links. */
 export type AnswerCard<Page = SitePage> = (
   | WeatherCard
@@ -773,6 +792,7 @@ export type AnswerCard<Page = SitePage> = (
   | PlacesCard<Page>
   | QuestionsCard
   | MediaCard<Page>
+  | ImagesCard<Page>
 ) & {
   /** So many results come before it. Without this it stands above them. */
   after?: number;

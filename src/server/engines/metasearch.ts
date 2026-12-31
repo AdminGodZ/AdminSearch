@@ -9,7 +9,11 @@ import {
   EngineHealth,
   type FailureKind,
 } from "./health.ts";
-import { identifyExtras, identifyHiddenResults } from "./hidden-links.ts";
+import {
+  identifyExtras,
+  identifyHiddenResults,
+  knownPages,
+} from "./hidden-links.ts";
 import { createPageParser } from "./html.ts";
 import {
   acceptLanguageFor,
@@ -479,8 +483,14 @@ export class MetaSearch {
       const search = createSearchKey(query);
       const known = [
         ...lists.flatMap(({ results }) => results),
+        ...outcomes.flatMap(({ page }) => knownPages(page?.extras)),
         ...[...this.#recentPages.entries()].flatMap(([key, { outcome }]) =>
-          key.startsWith(search) ? (outcome.page?.results ?? []) : [],
+          key.startsWith(search)
+            ? [
+                ...(outcome.page?.results ?? []),
+                ...knownPages(outcome.page?.extras),
+              ]
+            : [],
         ),
       ];
 
@@ -564,7 +574,7 @@ export class MetaSearch {
       // Also from engines that answer after the search has settled.
       for (const { outcome } of runs) {
         void Promise.resolve(outcome).then(({ page }) =>
-          answer.know(page?.results ?? []),
+          answer.know([...(page?.results ?? []), ...knownPages(page?.extras)]),
         );
       }
     }

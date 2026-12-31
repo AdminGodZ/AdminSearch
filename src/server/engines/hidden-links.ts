@@ -16,6 +16,8 @@ const VERY_SAME_TITLE = 0.8;
 /** Words of the title that tell unidentified results of a site apart. */
 const KEY_WORDS = 4;
 
+type KnownPage = { result: EngineResult; url: URL };
+
 function siteOf(url: URL) {
   return url.hostname.toLowerCase().replace(/^(?:www|m)\./u, "");
 }
@@ -40,6 +42,14 @@ function titleOverlap(title: string, other: string) {
   return words.length
     ? words.filter((word) => others.has(word)).length / words.length
     : 0;
+}
+
+/** "Baby Shark Dance - YouTube" without the "YouTube". */
+function withoutSite({ result, url }: KnownPage) {
+  const site: string[] = wordsOf(url.hostname);
+  return wordsOf(wholeWords(result.title))
+    .filter((word) => !site.includes(word))
+    .join(" ");
 }
 
 function decodedPath(url: URL) {
@@ -74,10 +84,7 @@ function isOtherSpelling(url: URL, length: number) {
   );
 }
 
-function findAddress(
-  { title, url, hidden }: EngineResult,
-  known: { result: EngineResult; url: URL }[],
-) {
+function findAddress({ title, url, hidden }: EngineResult, known: KnownPage[]) {
   const shown = URL.parse(url);
 
   if (!shown || !hidden) return undefined;
@@ -91,6 +98,7 @@ function findAddress(
       const accepted = exact
         ? overlap >= SAME_TITLE || hasShownPath(shown, other.url)
         : overlap >= VERY_SAME_TITLE &&
+          titleOverlap(withoutSite(other), title) >= VERY_SAME_TITLE &&
           isOtherSpelling(other.url, hidden.length);
       return {
         url: other.url.href,
@@ -151,6 +159,21 @@ export function identifyExtras(
       cards: extras.cards.map((card) => mapCardPages(card, identify)),
     }
   );
+}
+
+/**
+ * The pages whose address is known from what is shown besides the results.
+ * Google hides the address of a result, but not of a picture on that page.
+ */
+export function knownPages(extras: EngineExtras | undefined): EngineResult[] {
+  const known: EngineResult[] = [];
+  const collect = (page: EngineSitePage) => {
+    if (page.result && !page.result.hidden) known.push(page.result);
+    return page;
+  };
+
+  for (const card of extras?.cards ?? []) mapCardPages(card, collect);
+  return known;
 }
 
 /** How an unidentified result with this address and title would be keyed. */
