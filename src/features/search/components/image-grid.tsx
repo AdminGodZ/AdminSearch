@@ -11,6 +11,7 @@ import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import {
+  type CSSProperties,
   createContext,
   memo,
   type ReactNode,
@@ -28,12 +29,17 @@ import { ResultImage } from "@/features/search/components/result-image";
 import { getFaviconUrl } from "@/features/search/components/result-source";
 import { getImageRatio } from "@/features/search/lib/image-ratio";
 import { formatResultEngineNames } from "@/features/search/lib/result-engines";
+import { getSiteLabel } from "@/features/search/lib/site-label";
 import type { SearchResult } from "@/features/search/types";
 import { cn } from "@/lib/utils";
 
 type ImageGridProps = {
   compactDensity?: boolean;
   faviconResolver?: string;
+  /** Show just these, in full lines. The preview still has all results. */
+  lines?: SearchResult[][];
+  /** Smaller and without titles, for a card among other results. */
+  isPart?: boolean;
   results: SearchResult[];
   showFavicons?: boolean;
   showThumbnails?: boolean;
@@ -231,7 +237,9 @@ type SelectImage = (result: SearchResult, opener: HTMLButtonElement) => void;
 
 type ImageResultTileProps = {
   ariaLabel: string;
+  className?: string;
   faviconResolver: string;
+  isPart: boolean;
   noPreviewLabel: string;
   onSelect: SelectImage;
   previewHiddenLabel: string;
@@ -242,7 +250,9 @@ type ImageResultTileProps = {
 
 const ImageResultTile = memo(function ImageResultTile({
   ariaLabel,
+  className,
   faviconResolver,
+  isPart,
   noPreviewLabel,
   onSelect,
   previewHiddenLabel,
@@ -257,19 +267,21 @@ const ImageResultTile = memo(function ImageResultTile({
       type="button"
       aria-label={ariaLabel}
       data-image-id={result.id}
-      data-result=""
+      data-result={isPart ? undefined : ""}
       onClick={(event) => onSelect(result, event.currentTarget)}
       // Widths follow the shape of the images, so a row ends up with one
       // height and fills the full width without cropping anything.
-      style={{
-        flexBasis: `calc(var(--row-height) * ${ratio})`,
-        flexGrow: ratio,
-      }}
-      className="group min-w-0 cursor-pointer scroll-my-28 rounded-2xl text-left [--focus-fill:transparent]"
+      style={{ "--ratio": ratio } as CSSProperties}
+      className={cn(
+        "group min-w-0 grow-(--ratio) basis-[calc(var(--row-height)*var(--ratio))] cursor-pointer scroll-my-28 rounded-2xl text-left [--focus-fill:transparent]",
+        className,
+      )}
     >
       <span
-        style={{ aspectRatio: ratio }}
-        className="block w-full overflow-hidden rounded-2xl bg-muted transition-[filter] duration-150 group-hover:brightness-90 group-key-focus:brightness-75"
+        className={cn(
+          "block aspect-(--ratio) w-full overflow-hidden bg-muted transition-[filter] duration-150 group-hover:brightness-90 group-key-focus:brightness-75",
+          isPart ? "rounded-xl" : "rounded-2xl",
+        )}
       >
         {!showThumbnails ? (
           <NoPreview label={previewHiddenLabel} />
@@ -282,7 +294,12 @@ const ImageResultTile = memo(function ImageResultTile({
           />
         )}
       </span>
-      <span className="mt-2 flex items-center gap-1.5 text-xs leading-4 text-muted-foreground">
+      <span
+        className={cn(
+          "flex items-center gap-1.5 text-xs leading-4 text-muted-foreground",
+          isPart ? "mt-1.5" : "mt-2",
+        )}
+      >
         {showFavicons ? (
           <ImageFavicon
             key={`${faviconResolver}:${result.url}`}
@@ -290,11 +307,17 @@ const ImageResultTile = memo(function ImageResultTile({
             url={result.url}
           />
         ) : null}
-        <span className="truncate">{getSourceHost(result.url)}</span>
+        <span className="truncate">
+          {isPart
+            ? (result.imageSource ?? getSiteLabel(getSourceHost(result.url)))
+            : getSourceHost(result.url)}
+        </span>
       </span>
-      <span className="mt-0.5 block truncate text-[13px] leading-5 text-foreground group-key-focus:text-link group-key-focus:underline">
-        {result.title}
-      </span>
+      {isPart ? null : (
+        <span className="mt-0.5 block truncate text-[13px] leading-5 text-foreground group-key-focus:text-link group-key-focus:underline">
+          {result.title}
+        </span>
+      )}
     </button>
   );
 });
@@ -383,6 +406,8 @@ export function ImagePreviewRoot({
 export function ImageGrid({
   compactDensity = false,
   faviconResolver = "google",
+  isPart = false,
+  lines,
   results,
   showFavicons = true,
   showThumbnails = true,
@@ -398,28 +423,53 @@ export function ImageGrid({
     resultsRef.current = results;
   }, [results, resultsRef]);
 
+  const showTile = (result: SearchResult) => (
+    <ImageResultTile
+      key={result.id}
+      ariaLabel={t("openImagePreview", { title: result.title })}
+      className={lines && "max-sm:shrink-0 max-sm:grow-0 sm:basis-0"}
+      faviconResolver={faviconResolver}
+      isPart={isPart}
+      noPreviewLabel={noPreviewLabel}
+      onSelect={onSelect}
+      previewHiddenLabel={previewHiddenLabel}
+      result={result}
+      showFavicons={showFavicons}
+      showThumbnails={showThumbnails}
+    />
+  );
+  const gaps = cn(
+    isPart
+      ? "gap-x-2 gap-y-3 [--row-height:112px]"
+      : compactDensity
+        ? "gap-x-2 gap-y-3 [--row-height:96px] sm:[--row-height:140px]"
+        : "gap-x-3 gap-y-5 [--row-height:120px] sm:gap-x-4 sm:gap-y-6 sm:[--row-height:180px]",
+  );
+
+  if (lines) {
+    return (
+      // One long line on a phone, which scrolls.
+      <div
+        className={cn(
+          "flex max-sm:-mx-2 max-sm:overflow-x-auto max-sm:px-2 max-sm:[scrollbar-width:none] sm:flex-col",
+          gaps,
+        )}
+      >
+        {lines.map((line) => (
+          <div
+            key={line[0]?.id}
+            className={cn("max-sm:contents sm:flex", gaps)}
+          >
+            {line.map(showTile)}
+          </div>
+        ))}
+      </div>
+    );
+  }
+
   return (
-    <div
-      className={cn(
-        "flex flex-wrap",
-        compactDensity
-          ? "gap-x-2 gap-y-3 [--row-height:96px] sm:[--row-height:140px]"
-          : "gap-x-3 gap-y-5 [--row-height:120px] sm:gap-x-4 sm:gap-y-6 sm:[--row-height:180px]",
-      )}
-    >
-      {results.map((result) => (
-        <ImageResultTile
-          key={result.id}
-          ariaLabel={t("openImagePreview", { title: result.title })}
-          faviconResolver={faviconResolver}
-          noPreviewLabel={noPreviewLabel}
-          onSelect={onSelect}
-          previewHiddenLabel={previewHiddenLabel}
-          result={result}
-          showFavicons={showFavicons}
-          showThumbnails={showThumbnails}
-        />
-      ))}
+    <div className={cn("flex flex-wrap", gaps)}>
+      {results.map(showTile)}
       {/* Takes up the rest of the last row, which would be blown up. */}
       <span aria-hidden="true" className="grow-[999]" />
     </div>

@@ -92,11 +92,11 @@ solve it. Every search needs the browser, so a first search after a break takes
 about three seconds longer for Google; the other engines don't wait for it.
 
 Google hides the addresses of its results behind its own links. The app finds
-about half of them by comparing the results with those of other engines. The
-rest link to `/api/open` on your server, which looks up the address when
-somebody opens the result. Google limits how many links it opens at once, so
-the app then searches Brave for the page, and if that fails, the visitor waits
-a few seconds.
+about half of them by comparing the results with those of other engines and with
+the pages that Google's images are from. The rest link to `/api/open` on your
+server, which looks up the address when somebody opens the result. Google limits
+how many links it opens at once, so the app then searches Brave for the page, and
+if that fails, the visitor waits a few seconds.
 
 Above the results of many searches, Google shows an answer by its AI, Gemini.
 The app shows it too, as plain text with its sources. Google often starts to
@@ -121,9 +121,10 @@ the photo or map of a place, the server gets it from Google, and keeps it for a
 day. The hosts are `ssl.gstatic.com`, `encrypted-tbn0.gstatic.com`,
 `lh3.googleusercontent.com` and `www.google.com`.
 
-News, posts, videos and short videos come from that page as well. Their pictures
-reach the visitor through the server like the others, and nothing is loaded from
-YouTube, Instagram or the like until somebody opens one.
+News, posts, images, videos and short videos come from that page as well. Their
+small pictures reach the visitor through the server like the others. Nothing is
+loaded from YouTube, Instagram or any other site until somebody opens one: a
+video on its page, an image at its full size in a preview.
 
 Between the results are the questions that others ask about the subject. Google
 writes an answer to them only when somebody opens one, so that is another search on

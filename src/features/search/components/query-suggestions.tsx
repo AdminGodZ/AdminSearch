@@ -7,6 +7,7 @@ import type { ComponentProps } from "react";
 
 import type { useSearchNavigation } from "@/features/search/components/use-search-navigation";
 import { mergeSearchParams } from "@/features/search/lib/url-state";
+import type { SearchTab } from "@/features/search/types";
 
 export type SuggestionNavigation = Pick<
   ReturnType<typeof useSearchNavigation>,
@@ -15,17 +16,24 @@ export type SuggestionNavigation = Pick<
 
 type QueryLinkProps = SuggestionNavigation &
   Omit<ComponentProps<typeof Link>, "href" | "onNavigate" | "prefetch"> & {
-    query: string;
+    /** Without one, the search on screen. */
+    query?: string;
+    tab?: SearchTab;
   };
 
-/** Searches for `query` with the current tab and filters. */
+/** Searches for `query` with the current filters, in the current tab or another. */
 export function QueryLink({
   query,
+  tab,
   target,
   startSearch,
   ...props
 }: QueryLinkProps) {
-  const params = mergeSearchParams(target, { q: query, page: null });
+  const params = mergeSearchParams(target, {
+    ...(query ? { q: query } : {}),
+    ...(tab ? { tab } : {}),
+    page: null,
+  });
 
   return (
     <Link

@@ -16,6 +16,7 @@ export function cardsAfter(cards: AnswerCard[], count: number, total: number) {
 /** What goes with a search, but does not answer it. */
 const ASIDES: AnswerCard["kind"][] = [
   "clips",
+  "images",
   "news",
   "posts",
   "questions",

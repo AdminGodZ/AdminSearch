@@ -118,6 +118,7 @@ clocks are from Google. Their `kind` tells what is in them:
 | `posts`       | taylor swift      | What people write on Reddit, X or Instagram: `items` with an `author`, a `note` such as "190+ comments" and a `comment`.    |
 | `videos`      | fix a zipper      | Videos as `items`, with an `author` and a `duration`.                                                                       |
 | `clips`       | guitar chords g   | The same for videos that are taller than wide.                                                                              |
+| `images`      | dog breeds        | Up to 24 `images`, each with its `page`, a small `picture`, the address of the full `image` and its size.                   |
 
 The lines of a `chart` are points: where they are on the time axis, from 0 to 1,
 and the price there. `span` tells what the axis covers, in minutes after midnight

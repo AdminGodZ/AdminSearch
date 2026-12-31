@@ -95,6 +95,29 @@ test("spellings engines disagree on are the same page", () => {
   );
 });
 
+test("another spelling needs a title that says no more and no less", () => {
+  const list = "https://villains.example.org/wiki/List_of_Potter_people";
+  assert.ok(
+    identify(
+      hidden(
+        "Category: Potter people | Heroes and more",
+        "https://villains.example.org/wiki",
+        list.length + 1,
+      ),
+      { title: "List of all the Potter people | Heroes and more", url: list },
+    ).hidden,
+  );
+  // The name of the site at the end is not more.
+  const video = "https://www.youtube.com/watch?v=aaaaaaaaaaa";
+  assert.equal(
+    identify(
+      hidden("Baby shark", "https://www.youtube.com/", video.length - 3),
+      { title: "Baby shark - YouTube", url: video },
+    ).url,
+    video,
+  );
+});
+
 test("an unidentified result keeps a key of its own until it is identified", () => {
   const url = "https://example.org/a-long-address";
   const first = hidden(

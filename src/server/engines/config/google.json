@@ -60,7 +60,7 @@
     "legEnd": "id:'_",
     "tripMarker": "class=\"OxsfJf\"",
     "tripEnd": "</html>",
-    "partMarkers": "class=\"yHqfHc\"|data-md=\"222\"|:showtimes\"|class=\"BC12y\"|class=\"NCvvle|<wp-grid-tile|WatchAction\"|:media_actions_wholepage\"|class=\"VkpGBb|class=\"pLGvK|data-md=\"1005\"",
+    "partMarkers": "class=\"yHqfHc\"|data-md=\"222\"|:showtimes\"|class=\"BC12y\"|class=\"NCvvle|<wp-grid-tile|WatchAction\"|:media_actions_wholepage\"|class=\"VkpGBb|class=\"pLGvK|data-md=\"1005\"|id=\"iur\"",
     "partEnd": "</html>",
     "pictureMarkers": "data-news-doc-id=|class=\"KYaZsb|class=\"MYHjcd",
     "pictureEnd": "google.pmc=",
@@ -435,6 +435,8 @@
     "cardClip": ".MYHjcd",
     "cardClipTitle": ".Yt787",
     "cardClipSource": ".E51IV",
-    "cardMediaCluster": "[data-attrid^=\"lab/cluster/title/\"]"
+    "cardMediaCluster": "[data-attrid^=\"lab/cluster/title/\"]",
+    "cardImages": "[data-iu]:has(#iur)",
+    "cardImagesAside": "[data-rpos] [data-iu]"
   }
 }

@@ -77,6 +77,8 @@ export function mapCardPages<From, To>(
     case "videos":
     case "clips":
       return { ...card, items: mapLinks(card.items, map) };
+    case "images":
+      return { ...card, images: mapLinks(card.images, map) };
     default:
       return card;
   }

@@ -50,6 +50,13 @@ function wordsOf({ logo, page, picture, ...item }) {
 }
 
 describe("google: news, posts and videos", () => {
+  test("a badge does not shout", () => {
+    const [news] = read("news", (html) =>
+      html.replace(/(<div class="[^"]*rbYSKb[^>]*>)/u, "$1<span>LIVE</span>"),
+    );
+    assert.equal(news.items[0].note, "Live");
+  });
+
   test("the news stand above the results, as on Google", () => {
     const [news, clips] = read("news");
     assert.equal(news.kind, "news");

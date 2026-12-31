@@ -15,6 +15,8 @@ const ESCAPES: Record<string, string> = {
 
 /** Real ones have up to 4,000 characters. */
 const MAX_STRING = 20_000;
+/** The busy times of a week have about 20,000. */
+const MAX_LIST = 40_000;
 
 /** Reads the string that a script starts at `start`, up to its quote. */
 export function readScriptString(text: string, start: number, quote = "'") {
@@ -80,4 +82,38 @@ export function readStringsFrom(html: string, mark: string, max: number) {
   }
 
   return strings;
+}
+
+/** The list that starts at `start` in a script, or undefined. */
+export function readList(html: string, start: number): unknown {
+  const text = html.slice(start, start + MAX_LIST);
+  let depth = 0;
+
+  for (let index = 0; index < text.length; index += 1) {
+    const character = text[index];
+    if (character === '"') {
+      index += 1;
+      while (index < text.length && text[index] !== '"') {
+        index += text[index] === "\\" ? 2 : 1;
+      }
+    } else if (character === "[") {
+      depth += 1;
+    } else if (character === "]") {
+      depth -= 1;
+      if (!depth) {
+        try {
+          return JSON.parse(text.slice(0, index + 1));
+        } catch {
+          return undefined;
+        }
+      }
+    }
+  }
+
+  return undefined;
+}
+
+/** The same value if it is a list, else an empty one. */
+export function toList(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : [];
 }

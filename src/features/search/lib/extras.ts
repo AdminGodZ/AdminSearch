@@ -1,6 +1,7 @@
 import type {
   AnswerCard,
   BusyTimes,
+  ImageItem,
   InfoBox,
   InfoBoxFact,
   SiteOffer,
@@ -20,6 +21,7 @@ const CARD_KINDS: AnswerCard["kind"][] = [
   "fares",
   "flight",
   "gallery",
+  "images",
   "news",
   "places",
   "posts",
@@ -65,6 +67,16 @@ function isPicture({
     width > 0 &&
     height > 0 &&
     (url === undefined || Boolean(normalizeWebUrl(url)))
+  );
+}
+
+function areImageFacts({ height, image, picture, title, width }: ImageItem) {
+  return (
+    isPictureSource(picture) &&
+    typeof title === "string" &&
+    width > 0 &&
+    height > 0 &&
+    (image === undefined || Boolean(normalizeWebUrl(image)))
   );
 }
 
@@ -116,6 +128,10 @@ function picturesOf(card: AnswerCard): (string | undefined)[] | undefined {
     case "videos":
     case "clips":
       return card.items?.flatMap((item) => [item?.picture, item?.logo]);
+    case "images":
+      return card.images?.every(areImageFacts)
+        ? card.images.map(({ picture }) => picture)
+        : undefined;
     case "watch":
       return card.services?.map((service) => service?.logo);
     case "episodes":

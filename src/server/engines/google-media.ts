@@ -4,7 +4,7 @@
 import type { MediaCard, MediaItem } from "../../features/search/types.ts";
 import { readSitePage } from "./google-links.ts";
 import { placeCard } from "./google-place.ts";
-import { createReader, shortText } from "./google-text.ts";
+import { calmText, createReader, shortText } from "./google-text.ts";
 import {
   type Document,
   type Element,
@@ -128,7 +128,7 @@ function readStory(item: Element, html: string, selectors: Selectors) {
         seconds > 0 && seconds < MAX_SECONDS
           ? new Date(seconds * 1_000).toISOString()
           : undefined,
-      note: read(selectors.cardStoryNote),
+      note: calmText(read(selectors.cardStoryNote)),
       comment: read(selectors.cardStoryComment, MAX_TITLE),
     }
   );

@@ -83,6 +83,7 @@ describe("google: cards", () => {
       (name) =>
         name.endsWith(".html") &&
         !name.startsWith("card-") &&
+        !name.startsWith("images-") &&
         !name.startsWith("media-") &&
         !name.startsWith("places-") &&
         !name.startsWith("questions") &&
