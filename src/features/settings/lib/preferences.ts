@@ -393,42 +393,6 @@ export function samePreferences(
   );
 }
 
-/**
- * Applies the edits made since `base` to the preferences stored by now, so a
- * page that has been open for a while only writes what was changed on it.
- */
-export function rebasePreferences(
-  base: PersistedPreferences,
-  edited: PersistedPreferences,
-  stored: PersistedPreferences,
-): PersistedPreferences {
-  const engines = cloneEngineState(stored.engines);
-
-  for (const group of engineGroupKeys) {
-    for (const engine of engineCatalog[group]) {
-      const enabled = edited.engines[group].has(engine);
-
-      if (enabled === base.engines[group].has(engine)) {
-        continue;
-      }
-
-      if (enabled) {
-        engines[group].add(engine);
-      } else {
-        engines[group].delete(engine);
-      }
-    }
-  }
-
-  const editedSettings = Object.fromEntries(
-    settingKeys
-      .filter((key) => edited.settings[key] !== base.settings[key])
-      .map((key) => [key, edited.settings[key]]),
-  );
-
-  return { settings: { ...stored.settings, ...editedSettings }, engines };
-}
-
 export function serializePreferencesCookie(
   value: PersistedPreferences,
 ): string {

@@ -1,6 +1,12 @@
 "use client";
 
-import { ExternalLink, Globe, X } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
+  Globe,
+  X,
+} from "lucide-react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { Dialog as DialogPrimitive } from "radix-ui";
@@ -8,14 +14,19 @@ import {
   createContext,
   memo,
   type ReactNode,
+  type RefObject,
   useCallback,
   useContext,
+  useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
 
+import { Button } from "@/components/ui/button";
 import { ResultImage } from "@/features/search/components/result-image";
 import { getFaviconUrl } from "@/features/search/components/result-source";
+import { getImageRatio } from "@/features/search/lib/image-ratio";
 import { formatResultEngineNames } from "@/features/search/lib/result-engines";
 import type { SearchResult } from "@/features/search/types";
 import { cn } from "@/lib/utils";
@@ -46,100 +57,121 @@ function getSourceHost(url: string) {
 
 function ImagePreviewDialog({
   onCloseAutoFocus,
+  onStep,
   openInNewTab,
   result,
 }: {
   onCloseAutoFocus: () => void;
+  onStep: (step: 1 | -1) => void;
   openInNewTab: boolean;
   result: SearchResult;
 }) {
   const t = useTranslations("Search");
-  const sourceHost = getSourceHost(result.url);
-  const engineNames = formatResultEngineNames(result);
   const metadataRows = [
     { label: t("imageSource"), value: result.imageSource },
     { label: t("imageResolution"), value: result.resolution },
-    { label: t("imageEngine"), value: engineNames },
+    { label: t("imageEngine"), value: formatResultEngineNames(result) },
   ].filter((item): item is { label: string; value: string } =>
     Boolean(item.value?.trim()),
   );
 
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0" />
+      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/60 duration-150 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0" />
       <DialogPrimitive.Content
-        className="fixed top-1/2 left-1/2 z-50 flex h-[min(92dvh,900px)] w-[calc(100vw-1.5rem)] max-w-6xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-3xl bg-popover text-popover-foreground shadow-2xl ring-1 ring-white/10 outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 sm:w-[calc(100vw-3rem)]"
+        className="fixed inset-x-0 bottom-0 z-50 flex h-[92dvh] flex-col overflow-hidden rounded-t-3xl bg-popover text-popover-foreground shadow-pop outline-none duration-200 ease-out data-open:animate-in data-open:fade-in-0 data-open:slide-in-from-bottom-4 data-closed:animate-out data-closed:fade-out-0 md:inset-6 md:m-auto md:h-auto md:max-h-[820px] md:max-w-[1200px] md:flex-row md:rounded-3xl dark:border"
+        onKeyDown={(event) => {
+          if (event.key === "ArrowLeft") onStep(-1);
+          else if (event.key === "ArrowRight") onStep(1);
+          else return;
+          event.preventDefault();
+        }}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           onCloseAutoFocus();
         }}
       >
-        <DialogPrimitive.Close
-          className="absolute top-3 right-3 z-10 flex size-10 cursor-pointer items-center justify-center rounded-full bg-black/60 text-white transition-colors hover:bg-black/80 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
-          aria-label={t("closeImagePreview")}
-        >
-          <X className="size-5" />
-        </DialogPrimitive.Close>
-
-        <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-black p-3 sm:p-6">
+        <div className="relative flex min-h-0 min-w-0 flex-1 items-center justify-center bg-muted p-4 md:p-6">
           <ResultImage
             key={result.id}
             alt={result.title}
-            className="h-full max-h-full w-full max-w-full bg-transparent object-contain"
+            className="appear h-full w-full object-contain"
             fallback={<NoPreview label={t("noPreview")} />}
             sources={[result.imageUrl, result.thumbnailUrl]}
           />
         </div>
 
-        <div className="max-h-[42dvh] shrink-0 overflow-y-auto border-t border-[var(--surface-panel-border)] bg-popover">
-          <div className="space-y-4 p-4 sm:p-6">
-            <div className="space-y-1.5 pr-10">
-              <DialogPrimitive.Title className="text-base leading-6 font-semibold text-[var(--text-strong)] sm:text-lg">
-                {result.title}
-              </DialogPrimitive.Title>
-              <DialogPrimitive.Description
-                className={cn(
-                  "text-sm leading-6 text-[var(--text-body)]",
-                  !result.snippet && "sr-only",
-                )}
+        <div className="flex max-h-[42dvh] shrink-0 flex-col p-4 pt-3 md:max-h-none md:w-[340px] md:p-5">
+          <div className="flex items-center justify-between">
+            <div className="-ml-2 flex">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => onStep(-1)}
+                aria-label={t("previousImage")}
               >
-                {result.snippet ?? t("imagePreviewDescription")}
-              </DialogPrimitive.Description>
-            </div>
-
-            <div className="flex max-w-3xl flex-col items-start gap-3">
-              <a
-                href={result.url}
-                target={openInNewTab ? "_blank" : undefined}
-                rel={openInNewTab ? "noreferrer noopener" : undefined}
-                className="group/source inline-flex max-w-full min-w-0 items-center gap-2.5 rounded-xl border border-[var(--surface-panel-border)] bg-[var(--surface-panel)] px-3 py-2 transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                <ChevronLeft className="size-5" strokeWidth={1.75} />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => onStep(1)}
+                aria-label={t("nextImage")}
               >
-                <Globe className="size-4 shrink-0 text-[var(--text-soft)]" />
-                <span className="min-w-0 truncate text-sm font-medium text-[var(--text-strong)]">
-                  {t("openImageSource")}
-                </span>
-                <span className="hidden min-w-0 max-w-56 truncate text-xs text-[var(--text-soft)] sm:inline">
-                  {sourceHost}
-                </span>
-                <ExternalLink className="size-3.5 shrink-0 text-[var(--text-soft)] transition-colors group-hover/source:text-[var(--text-strong)]" />
-              </a>
-
-              {metadataRows.length > 0 ? (
-                <dl className="grid w-full grid-cols-2 gap-x-5 gap-y-2.5 rounded-2xl bg-[var(--surface-panel)] px-3.5 py-3 sm:grid-cols-3">
-                  {metadataRows.map((item) => (
-                    <div key={item.label} className="min-w-0 space-y-0.5">
-                      <dt className="text-[10px] leading-4 font-medium text-[var(--text-soft)]">
-                        {item.label}
-                      </dt>
-                      <dd className="break-words text-sm leading-5 text-[var(--text-strong)]">
-                        {item.value}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              ) : null}
+                <ChevronRight className="size-5" strokeWidth={1.75} />
+              </Button>
             </div>
+            <DialogPrimitive.Close asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="-mr-2"
+                aria-label={t("closeImagePreview")}
+              >
+                <X className="size-5" strokeWidth={1.75} />
+              </Button>
+            </DialogPrimitive.Close>
           </div>
+
+          <div className="mt-2 min-h-0 flex-1 overflow-y-auto md:mt-4">
+            <DialogPrimitive.Title className="text-lg leading-6 font-medium tracking-[-0.011em] wrap-anywhere">
+              {result.title}
+            </DialogPrimitive.Title>
+            <DialogPrimitive.Description
+              className={cn(
+                "mt-2 text-sm leading-[1.6] text-body",
+                !result.snippet && "sr-only",
+              )}
+            >
+              {result.snippet ?? t("imagePreviewDescription")}
+            </DialogPrimitive.Description>
+
+            <dl className="mt-4 space-y-2 text-[13px] leading-5">
+              {metadataRows.map((item) => (
+                <div key={item.label} className="flex gap-3">
+                  <dt className="w-24 shrink-0 text-muted-foreground">
+                    {item.label}
+                  </dt>
+                  <dd className="min-w-0 wrap-anywhere">{item.value}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+
+          <a
+            href={result.url}
+            target={openInNewTab ? "_blank" : undefined}
+            rel={openInNewTab ? "noreferrer noopener" : undefined}
+            className="mt-4 flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-foreground px-5 text-sm font-medium text-background transition-[background-color,scale] duration-150 ease-out hover:bg-foreground/85 active:scale-[0.98]"
+          >
+            <span className="truncate">
+              {t("openImageSource", { host: getSourceHost(result.url) })}
+            </span>
+            <ExternalLink className="size-4 shrink-0" />
+          </a>
         </div>
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
@@ -154,57 +186,41 @@ function ImageFavicon({
   url: string;
 }) {
   const [failed, setFailed] = useState(false);
-
-  let authority: string;
   let faviconUrl: string | undefined;
 
   try {
-    const parsed = new URL(url);
-    authority = parsed.hostname.replace(/^www\./, "");
-    faviconUrl = getFaviconUrl(parsed.hostname, faviconResolver);
+    faviconUrl = getFaviconUrl(new URL(url).hostname, faviconResolver);
   } catch {
-    authority = url;
-    faviconUrl = undefined;
+    // An address without a host has no icon.
   }
 
   if (!faviconUrl || failed) {
-    return (
-      <>
-        <Globe className="size-3 shrink-0 text-[var(--text-soft)]" />
-        <span className="truncate text-[11px] leading-none text-[var(--text-soft)]">
-          {authority}
-        </span>
-      </>
-    );
+    return <Globe className="size-3.5 shrink-0 text-muted-foreground" />;
   }
 
   return (
-    <>
-      <Image
-        src={faviconUrl}
-        alt=""
-        width={12}
-        height={12}
-        unoptimized
-        loading="lazy"
-        decoding="async"
-        referrerPolicy="no-referrer"
-        className="size-3 shrink-0 rounded-[2px] object-contain"
-        onError={() => setFailed(true)}
-      />
-      <span className="truncate text-[11px] leading-none text-[var(--text-soft)]">
-        {authority}
-      </span>
-    </>
+    <Image
+      src={faviconUrl}
+      alt=""
+      width={14}
+      height={14}
+      unoptimized
+      loading="lazy"
+      decoding="async"
+      referrerPolicy="no-referrer"
+      className="size-3.5 shrink-0 rounded-[3px] object-contain"
+      onError={() => setFailed(true)}
+    />
   );
 }
 
+type SelectImage = (result: SearchResult, opener: HTMLButtonElement) => void;
+
 type ImageResultTileProps = {
   ariaLabel: string;
-  compactDensity: boolean;
   faviconResolver: string;
   noPreviewLabel: string;
-  onSelect: (result: SearchResult, opener: HTMLButtonElement) => void;
+  onSelect: SelectImage;
   previewHiddenLabel: string;
   result: SearchResult;
   showFavicons: boolean;
@@ -213,7 +229,6 @@ type ImageResultTileProps = {
 
 const ImageResultTile = memo(function ImageResultTile({
   ariaLabel,
-  compactDensity,
   faviconResolver,
   noPreviewLabel,
   onSelect,
@@ -222,52 +237,65 @@ const ImageResultTile = memo(function ImageResultTile({
   showFavicons,
   showThumbnails,
 }: ImageResultTileProps) {
+  const ratio = getImageRatio(result.resolution);
+
   return (
     <button
       type="button"
       aria-label={ariaLabel}
       data-image-id={result.id}
+      data-result=""
       onClick={(event) => onSelect(result, event.currentTarget)}
-      className="group flex min-w-0 cursor-pointer self-start flex-col overflow-hidden rounded-xl bg-[var(--surface-panel)] text-left transition-colors [contain-intrinsic-size:auto_240px] [content-visibility:auto] hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      // Widths follow the shape of the images, so a row ends up with one
+      // height and fills the full width without cropping anything.
+      style={{
+        flexBasis: `calc(var(--row-height) * ${ratio})`,
+        flexGrow: ratio,
+      }}
+      className="group min-w-0 cursor-pointer scroll-my-28 rounded-xl text-left"
     >
-      <span className="aspect-[16/10] w-full overflow-hidden bg-muted">
+      <span
+        style={{ aspectRatio: ratio }}
+        className="block w-full overflow-hidden rounded-xl bg-muted ring-1 ring-foreground/6 transition-[filter] duration-150 ring-inset group-hover:brightness-90"
+      >
         {!showThumbnails ? (
           <NoPreview label={previewHiddenLabel} />
         ) : (
           <ResultImage
             alt={result.title}
-            className="h-full w-full bg-white object-contain"
+            className="h-full w-full object-cover"
             fallback={<NoPreview label={noPreviewLabel} />}
             sources={[result.thumbnailUrl, result.imageUrl]}
           />
         )}
       </span>
-      <span
-        className={cn(
-          "flex min-h-[68px] min-w-0 flex-1 flex-col justify-start space-y-0.5 px-2.5",
-          compactDensity ? "py-1.5" : "py-2.5",
-        )}
-      >
+      <span className="mt-2 flex items-center gap-1.5 text-xs leading-4 text-muted-foreground">
         {showFavicons ? (
-          <span className="flex min-w-0 items-center gap-1.5">
-            <ImageFavicon
-              key={`${faviconResolver}:${result.url}`}
-              faviconResolver={faviconResolver}
-              url={result.url}
-            />
-          </span>
+          <ImageFavicon
+            key={`${faviconResolver}:${result.url}`}
+            faviconResolver={faviconResolver}
+            url={result.url}
+          />
         ) : null}
-        <span className="line-clamp-2 text-xs leading-4 font-medium text-[var(--text-strong)] transition-colors group-hover:text-primary">
-          {result.title}
-        </span>
+        <span className="truncate">{getSourceHost(result.url)}</span>
+      </span>
+      <span className="mt-0.5 block truncate text-[13px] leading-5 text-foreground">
+        {result.title}
       </span>
     </button>
   );
 });
 
-const SelectImageContext = createContext<
-  ImageResultTileProps["onSelect"] | null
->(null);
+const ImagePreviewContext = createContext<{
+  onSelect: SelectImage;
+  resultsRef: RefObject<SearchResult[]>;
+} | null>(null);
+
+function findTile(id: string) {
+  return document.querySelector<HTMLButtonElement>(
+    `[data-image-id="${CSS.escape(id)}"]`,
+  );
+}
 
 /** Owns the preview dialog, so it stays open while the grid below changes. */
 export function ImagePreviewRoot({
@@ -282,20 +310,41 @@ export function ImagePreviewRoot({
     null,
   );
   const openerRef = useRef<HTMLButtonElement | null>(null);
-  const handleSelect = useCallback(
-    (result: SearchResult, opener: HTMLButtonElement) => {
-      openerRef.current = opener;
-      setSelectedResult(result);
-      setDialogOpen(true);
-    },
+  const resultsRef = useRef<SearchResult[]>([]);
+  const context = useMemo(
+    () => ({
+      onSelect: (result: SearchResult, opener: HTMLButtonElement) => {
+        openerRef.current = opener;
+        setSelectedResult(result);
+        setDialogOpen(true);
+      },
+      resultsRef,
+    }),
     [],
+  );
+  const step = useCallback(
+    (offset: 1 | -1) => {
+      const results = resultsRef.current;
+      const index = results.findIndex(({ id }) => id === selectedResult?.id);
+      const next = results[index + offset];
+
+      if (index < 0 || !next) {
+        return;
+      }
+
+      // The page follows along, so closing the preview ends at this image.
+      openerRef.current = findTile(next.id);
+      openerRef.current?.scrollIntoView({ block: "nearest" });
+      setSelectedResult(next);
+    },
+    [selectedResult?.id],
   );
 
   return (
     <DialogPrimitive.Root open={dialogOpen} onOpenChange={setDialogOpen}>
-      <SelectImageContext.Provider value={handleSelect}>
+      <ImagePreviewContext.Provider value={context}>
         {children}
-      </SelectImageContext.Provider>
+      </ImagePreviewContext.Provider>
       {selectedResult ? (
         <ImagePreviewDialog
           onCloseAutoFocus={() => {
@@ -303,14 +352,13 @@ export function ImagePreviewRoot({
             if (opener?.isConnected) opener.focus();
             else
               (
-                document.querySelector<HTMLButtonElement>(
-                  `[data-image-id="${CSS.escape(selectedResult.id)}"]`,
-                ) ??
+                findTile(selectedResult.id) ??
                 document.querySelector<HTMLButtonElement>("[data-image-id]")
               )?.focus();
             openerRef.current = null;
             setSelectedResult(null);
           }}
+          onStep={step}
           openInNewTab={openInNewTab}
           result={selectedResult}
         />
@@ -329,29 +377,38 @@ export function ImageGrid({
   const t = useTranslations("Search");
   const noPreviewLabel = t("noPreview");
   const previewHiddenLabel = t("previewHidden");
-  const handleSelect = useContext(SelectImageContext);
-  if (!handleSelect) throw new Error("ImageGrid requires ImagePreviewRoot");
+  const preview = useContext(ImagePreviewContext);
+  if (!preview) throw new Error("ImageGrid requires ImagePreviewRoot");
+  const { onSelect, resultsRef } = preview;
+
+  useEffect(() => {
+    resultsRef.current = results;
+  }, [results, resultsRef]);
+
   return (
     <div
       className={cn(
-        "grid min-w-0 grid-cols-2 items-start sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-6",
-        compactDensity ? "gap-1.5" : "gap-2",
+        "flex flex-wrap",
+        compactDensity
+          ? "gap-x-2 gap-y-3 [--row-height:96px] sm:[--row-height:140px]"
+          : "gap-x-3 gap-y-5 [--row-height:120px] sm:gap-x-4 sm:gap-y-6 sm:[--row-height:180px]",
       )}
     >
       {results.map((result) => (
         <ImageResultTile
           key={result.id}
           ariaLabel={t("openImagePreview", { title: result.title })}
-          compactDensity={compactDensity}
           faviconResolver={faviconResolver}
           noPreviewLabel={noPreviewLabel}
-          onSelect={handleSelect}
+          onSelect={onSelect}
           previewHiddenLabel={previewHiddenLabel}
           result={result}
           showFavicons={showFavicons}
           showThumbnails={showThumbnails}
         />
       ))}
+      {/* Takes up the rest of the last row, which would be blown up. */}
+      <span aria-hidden="true" className="grow-[999]" />
     </div>
   );
 }

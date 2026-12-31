@@ -4,34 +4,6 @@
 
 @custom-variant dark (&:is(.dark *));
 
-@keyframes theme-fade-out {
-  from {
-    opacity: 1;
-  }
-
-  to {
-    opacity: 0;
-  }
-}
-
-@keyframes theme-fade-in {
-  from {
-    opacity: 0;
-  }
-
-  to {
-    opacity: 1;
-  }
-}
-
-::view-transition-old(root) {
-  animation: theme-fade-out 180ms ease-in both;
-}
-
-::view-transition-new(root) {
-  animation: theme-fade-in 220ms ease-out both;
-}
-
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -49,69 +21,77 @@
   --color-primary: var(--primary);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
-  --color-card: var(--card);
-  --radius-lg: var(--radius);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
-}
-
-:root {
-  --radius: 0.625rem;
+  --color-body: var(--body);
+  --color-hover: var(--hover);
+  --color-link: var(--link);
+  --color-visited: var(--visited);
+  --shadow-field: var(--field-shadow);
+  --shadow-field-hover: var(--field-shadow-hover);
+  --shadow-pop: var(--pop-shadow);
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 :root {
   color-scheme: light;
   --background: #ffffff;
   --foreground: #171717;
-  --card: #ffffff;
-  --card-foreground: #171717;
   --popover: #ffffff;
   --popover-foreground: #171717;
   --primary: #006aff;
   --primary-foreground: #ffffff;
-  --muted: #fafafa;
+  --muted: #f5f5f5;
   --muted-foreground: #666666;
-  --accent: #f2f2f2;
+  --accent: #ebebeb;
   --accent-foreground: #171717;
-  --destructive: #eb001d;
+  --destructive: #d8001b;
   --border: #eaeaea;
-  --input: #d4d4d4;
+  --input: #dcdcdc;
   --ring: #006aff;
-  --control-bg: #fafafa;
-  --control-hover: #f2f2f2;
-  --control-active: #ebebeb;
-  --suggestion-hover: #fafafa;
-  --header-control-bg: #fafafa;
-  --header-control-hover: #f2f2f2;
-  --header-control-active: #ebebeb;
-  --footer-bg: #fafafa;
-  --surface-panel: #fafafa;
-  --surface-panel-border: #eaeaea;
-  --surface-chip-border: #d4d4d4;
-  --surface-separator: #eaeaea;
-  --surface-shadow:
-    0 1px 2px rgb(23 23 23 / 0.04), 0 18px 40px rgb(23 23 23 / 0.06);
-  --text-strong: #171717;
-  --text-body: #444444;
-  --text-soft: #666666;
-  --text-soft-alt: #525252;
-  --text-engine: #006aff;
-  --brand-button: #006aff;
-  --brand-button-hover: #0059d1;
-  --selection-bg: #006aff33;
-  --scrollbar-track: #fafafa;
+  --body: #444444;
+  --hover: rgb(0 0 0 / 0.05);
+  --link: #0062d1;
+  --visited: #7820bc;
+  --field-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
+  --field-shadow-hover: 0 2px 10px rgb(0 0 0 / 0.08);
+  --pop-shadow:
+    0 1px 1px rgb(0 0 0 / 0.02), 0 8px 16px -4px rgb(0 0 0 / 0.06),
+    0 24px 32px -8px rgb(0 0 0 / 0.08);
+  --selection: #006aff33;
   --scrollbar-thumb: #d4d4d4;
   --scrollbar-thumb-hover: #a1a1a1;
 }
 
+:root.dark {
+  color-scheme: dark;
+  --background: #000000;
+  --foreground: #ededed;
+  --popover: #0a0a0a;
+  --popover-foreground: #ededed;
+  --primary: #006efe;
+  --primary-foreground: #ffffff;
+  --muted: #141414;
+  --muted-foreground: #a1a1a1;
+  --accent: #242424;
+  --accent-foreground: #ededed;
+  --destructive: #ff6166;
+  --border: #242424;
+  --input: #333333;
+  --ring: #52a8ff;
+  --body: #c4c4c4;
+  --hover: rgb(255 255 255 / 0.09);
+  --link: #52a8ff;
+  --visited: #bf7af0;
+  --field-shadow: 0 0 0 0 transparent;
+  --field-shadow-hover: 0 0 0 0 transparent;
+  --pop-shadow: 0 8px 16px -4px rgb(0 0 0 / 0.6), 0 24px 32px -8px rgb(0 0 0);
+  --selection: #006efe66;
+  --scrollbar-thumb: #333333;
+  --scrollbar-thumb-hover: #4d4d4d;
+}
+
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
   }
 
   html {
@@ -119,14 +99,17 @@
     background-color: var(--background);
     overflow-y: auto;
     scrollbar-gutter: stable;
-    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+    scrollbar-color: var(--scrollbar-thumb) transparent;
     scrollbar-width: thin;
   }
 
   body {
     @apply bg-background text-foreground;
-    background-color: var(--background);
-    background-image: none;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
   }
 
   /* biome-ignore-start lint/complexity/noImportantStyles: Radix Select injects important body scroll-lock styles that shift page geometry. */
@@ -144,93 +127,88 @@
   /* biome-ignore-end lint/complexity/noImportantStyles: end Radix scroll-lock override */
 
   [data-slot="dropdown-menu-content"],
-  [data-slot="dropdown-menu-sub-content"],
   [data-slot="select-content"] {
-    -ms-overflow-style: none;
     scrollbar-width: none;
   }
 
-  [data-slot="dropdown-menu-content"]::-webkit-scrollbar,
-  [data-slot="dropdown-menu-sub-content"]::-webkit-scrollbar,
-  [data-slot="select-content"]::-webkit-scrollbar {
-    display: none;
-  }
-
   ::selection {
-    background: var(--selection-bg);
+    background: var(--selection);
     color: inherit;
   }
+}
 
-  ::-webkit-scrollbar {
-    width: 12px;
-    height: 12px;
-  }
+/* The line under the search bar appears once results scroll beneath it. */
+@utility scroll-edge {
+  border-bottom: 1px solid transparent;
+  animation: scroll-edge linear both;
+  animation-timeline: scroll();
+  animation-range: 40px 80px;
 
-  ::-webkit-scrollbar-track {
-    background: var(--scrollbar-track);
-  }
-
-  ::-webkit-scrollbar-thumb {
-    min-height: 3rem;
-    border: 2px solid var(--scrollbar-track);
-    border-radius: 9999px;
-    background: var(--scrollbar-thumb);
-  }
-
-  ::-webkit-scrollbar-thumb:hover {
-    background: var(--scrollbar-thumb-hover);
-  }
-
-  ::-webkit-scrollbar-corner {
-    background: var(--scrollbar-track);
+  @supports not (animation-timeline: scroll()) {
+    animation: none;
   }
 }
 
-html.dark,
-html.dark body {
-  background-color: var(--background);
+@keyframes scroll-edge {
+  to {
+    border-color: var(--border);
+  }
 }
 
-:root.dark {
-  color-scheme: dark;
-  --background: #000000;
-  --foreground: #ededed;
-  --card: #0a0a0a;
-  --card-foreground: #ededed;
-  --popover: #0a0a0a;
-  --popover-foreground: #ededed;
-  --primary: #006efe;
-  --primary-foreground: #ffffff;
-  --muted: #111111;
-  --muted-foreground: #a1a1a1;
-  --accent: #1a1a1a;
-  --accent-foreground: #ededed;
-  --destructive: #f13342;
-  --border: #333333;
-  --input: #333333;
-  --ring: #006efe;
-  --control-bg: #111111;
-  --control-hover: #1a1a1a;
-  --control-active: #242424;
-  --suggestion-hover: #111111;
-  --header-control-bg: #111111;
-  --header-control-hover: #1a1a1a;
-  --header-control-active: #242424;
-  --footer-bg: #000000;
-  --surface-panel: #0a0a0a;
-  --surface-panel-border: #2e2e2e;
-  --surface-chip-border: #3f3f3f;
-  --surface-separator: #2e2e2e;
-  --surface-shadow: 0 1px 2px rgb(0 0 0 / 0.5), 0 18px 40px rgb(0 0 0 / 0.55);
-  --text-strong: #ededed;
-  --text-body: #c7c7c7;
-  --text-soft: #a1a1a1;
-  --text-soft-alt: #b8b8b8;
-  --text-engine: #52a8ff;
-  --brand-button: #006efe;
-  --brand-button-hover: #0059d1;
-  --selection-bg: #006efe66;
-  --scrollbar-track: #000000;
-  --scrollbar-thumb: #333333;
-  --scrollbar-thumb-hover: #4d4d4d;
+/* Placeholders only show up when an answer takes longer than a blink. */
+@utility appear-late {
+  animation: appear 200ms ease-out 150ms both;
+}
+
+@utility appear {
+  animation: appear 160ms ease-out both;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Switching between light and dark. */
+@keyframes theme-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+::view-transition-old(root) {
+  animation: theme-fade-out 180ms ease-in both;
+}
+
+::view-transition-new(root) {
+  animation: appear 220ms ease-out both;
+}
+
+/* The logo and the search field travel between the home page and the results. */
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-group(.travel) {
+  animation-duration: 380ms;
+  animation-timing-function: cubic-bezier(0.3, 0.9, 0.25, 1);
+}
+
+::view-transition-old(.travel),
+::view-transition-new(.travel) {
+  animation-duration: 180ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0s;
+    animation-delay: 0s;
+  }
 }

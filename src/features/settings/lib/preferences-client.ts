@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 
 import {
+  type EngineGroupKey,
   type PersistedPreferences,
   parsePreferencesCookie,
   preferencesCookieNeedsMigration,
@@ -83,6 +84,26 @@ export function updateStoredSettings(changes: Partial<SettingsState>) {
   const { engines, settings } = readPersistedPreferencesFromBrowser();
 
   return storePreferences({ engines, settings: { ...settings, ...changes } });
+}
+
+export function updateStoredEngine(
+  group: EngineGroupKey,
+  engine: string,
+  enabled: boolean,
+) {
+  const { engines, settings } = readPersistedPreferencesFromBrowser();
+  const selected = new Set(engines[group]);
+
+  if (enabled) {
+    selected.add(engine);
+  } else {
+    selected.delete(engine);
+  }
+
+  return storePreferences({
+    engines: { ...engines, [group]: selected },
+    settings,
+  });
 }
 
 /** Calls the listener whenever the stored preferences may have changed. */

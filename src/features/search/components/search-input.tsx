@@ -2,10 +2,16 @@
 
 import { Search, X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  ViewTransition,
+} from "react";
 
 import { DashRing } from "@/components/loading-ui/dash-ring";
-import { Input } from "@/components/ui/input";
 import { SearchSuggestions } from "@/features/search/components/search-suggestions";
 import { useAutocomplete } from "@/features/search/components/use-autocomplete";
 import { normalizeAutocompleteQuery } from "@/features/search/lib/autocomplete-client";
@@ -17,25 +23,69 @@ type SearchInputProps = {
   defaultValue: string;
   placeholder: string;
   size?: "hero" | "compact";
+  /** Ready to type at once, unless that would open an on-screen keyboard. */
+  focusOnLoad?: boolean;
   pending?: boolean;
 };
 
-const inputSizeClasses = {
-  hero: "h-[55px] text-[18px] sm:text-[19px]",
-  compact: "h-[52px] text-[16px]",
+const sizeClasses = {
+  hero: {
+    box: "rounded-[28px]",
+    height: "h-14",
+    input: "pr-26 pl-6 text-[17px]",
+    actions: "right-2",
+    button: "size-10",
+  },
+  // The text starts on the same line as the tabs and results below it.
+  compact: {
+    box: "rounded-3xl",
+    height: "h-12 md:h-11",
+    input: "pr-22 pl-[19px] text-base",
+    actions: "right-1.5 md:right-1",
+    button: "size-9",
+  },
 } as const;
+
+const actionClassName =
+  "inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full transition-[background-color,color,scale] duration-150 ease-out active:scale-[0.92]";
+
+/** "/" jumps to the search field from anywhere outside of a text field. */
+function useSlashShortcut(focusInput: () => void) {
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (
+        event.key !== "/" ||
+        event.defaultPrevented ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        (event.target instanceof Element &&
+          event.target.closest("input, textarea, [role=dialog], [role=menu]"))
+      ) {
+        return;
+      }
+
+      event.preventDefault();
+      focusInput();
+    }
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [focusInput]);
+}
 
 export function SearchInput({
   autocompleteScope,
   defaultValue,
   placeholder,
   size = "compact",
+  focusOnLoad = false,
   pending = false,
 }: SearchInputProps) {
   const t = useTranslations("SearchInput");
   const inputId = useId();
   const suggestionsId = `${inputId}-suggestions`;
-  const formRef = useRef<HTMLDivElement>(null);
+  const fieldRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState(defaultValue);
   const [shownDefault, setShownDefault] = useState(defaultValue);
@@ -53,6 +103,7 @@ export function SearchInput({
     highlightedIndex,
     highlightSuggestion,
     isOpen,
+    isPreviewing,
     moveHighlight,
     suggestions,
   } = useAutocomplete({
@@ -78,10 +129,20 @@ export function SearchInput({
     setValue(input.value);
     setIsFocused(document.activeElement === input);
 
-    const handleSubmit = () => setEditedWith(undefined);
+    const handleSubmit = () => {
+      // The text can be a suggestion that was only shown until now.
+      setValue(input.value);
+      setEditedWith(undefined);
+    };
     input.form?.addEventListener("submit", handleSubmit);
     return () => input.form?.removeEventListener("submit", handleSubmit);
   }, []);
+
+  useEffect(() => {
+    if (focusOnLoad && window.matchMedia("(pointer: fine)").matches) {
+      inputRef.current?.focus({ preventScroll: true });
+    }
+  }, [focusOnLoad]);
 
   useEffect(() => {
     // Once the results are here, keys should scroll them and an on-screen
@@ -95,7 +156,7 @@ export function SearchInput({
 
   useEffect(() => {
     function handlePointerDown(event: MouseEvent) {
-      if (!formRef.current?.contains(event.target as Node)) {
+      if (!fieldRef.current?.contains(event.target as Node)) {
         closeSuggestions();
       }
     }
@@ -103,6 +164,24 @@ export function SearchInput({
     document.addEventListener("mousedown", handlePointerDown);
     return () => document.removeEventListener("mousedown", handlePointerDown);
   }, [closeSuggestions]);
+
+  const focusAtEnd = useCallback(() => {
+    const input = inputRef.current;
+
+    if (!input) {
+      return;
+    }
+
+    input.focus({ preventScroll: true });
+    const moveCaretToEnd = () => {
+      const end = input.value.length;
+      input.setSelectionRange(end, end);
+    };
+
+    moveCaretToEnd();
+    window.requestAnimationFrame(moveCaretToEnd);
+  }, []);
+  useSlashShortcut(focusAtEnd);
 
   const applySuggestion = useCallback(
     (suggestion: string) => {
@@ -121,6 +200,17 @@ export function SearchInput({
     [clearSuggestions],
   );
 
+  /** Puts a suggestion into the field to be typed on. */
+  const refineSuggestion = useCallback(
+    (suggestion: string) => {
+      setValue(`${suggestion} `);
+      setEditedWith(autocompleteScope);
+      clearSuggestions();
+      focusAtEnd();
+    },
+    [autocompleteScope, clearSuggestions, focusAtEnd],
+  );
+
   /** Somebody who enters the field during a search is about to type. */
   function keepFocusAfterSearch() {
     if (pending) {
@@ -128,163 +218,215 @@ export function SearchInput({
     }
   }
 
-  const showValueActions = value.length > 0;
   const hasSuggestions = canSuggest && suggestions.length > 0;
   const isSuggestionsOpen = isOpen && hasSuggestions;
+  const shownValue =
+    isSuggestionsOpen && isPreviewing ? suggestions[highlightedIndex] : value;
+  // The button turns solid once pressing it would search for something new.
+  const isReady =
+    shownValue.trim() !== "" && shownValue.trim() !== defaultValue.trim();
+  const classes = sizeClasses[size];
 
   return (
-    <div ref={formRef} className="relative w-full">
-      <label htmlFor={inputId} className="sr-only">
-        {t("label")}
-      </label>
-      {pending ? (
-        <DashRing className="pointer-events-none absolute top-1/2 left-4 z-10 size-5 -translate-y-1/2 text-muted-foreground dark:text-white" />
-      ) : (
-        <Search className="pointer-events-none absolute top-1/2 left-4 z-10 size-5 -translate-y-1/2 text-muted-foreground dark:text-white" />
-      )}
-      <Input
-        ref={inputRef}
-        id={inputId}
-        name="q"
-        type="text"
-        value={value}
-        onChange={(event) => {
-          const nextValue = event.target.value;
-          setValue(nextValue);
-          setEditedWith(autocompleteScope);
+    <ViewTransition name="search-field" share="travel" default="none">
+      <div ref={fieldRef} className="group/field relative w-full">
+        <label htmlFor={inputId} className="sr-only">
+          {t("label")}
+        </label>
 
-          // Extra spaces do not change the query, so nothing would load the
-          // suggestions for it again.
-          if (
-            !canSuggest ||
-            normalizeAutocompleteQuery(nextValue) !==
-              normalizeAutocompleteQuery(value)
-          ) {
-            clearSuggestions();
-          }
-        }}
-        onFocus={() => {
-          keepFocusAfterSearch();
-          setIsFocused(true);
-        }}
-        onPointerDown={(event) => {
-          keepFocusAfterSearch();
-          const input = event.currentTarget;
+        {/* The field and its suggestions are one surface that grows. */}
+        <div
+          className={cn(
+            "absolute inset-x-0 top-0 min-h-full border border-input bg-popover transition-[border-color,box-shadow] duration-150",
+            classes.box,
+            isSuggestionsOpen
+              ? "z-10 shadow-pop"
+              : "shadow-field group-focus-within/field:border-foreground/45 group-focus-within/field:ring-4 group-focus-within/field:ring-foreground/6 group-hover/field:shadow-field-hover",
+          )}
+        >
+          {isSuggestionsOpen ? (
+            <>
+              <div className={classes.height} />
+              <SearchSuggestions
+                highlightedIndex={highlightedIndex}
+                id={suggestionsId}
+                inputRef={inputRef}
+                onHighlight={highlightSuggestion}
+                onRefine={refineSuggestion}
+                onSelect={applySuggestion}
+                query={value}
+                suggestions={suggestions}
+              />
+            </>
+          ) : null}
+        </div>
 
-          if (event.button !== 0 || value.length === 0) {
-            return;
-          }
+        {/* biome-ignore lint/a11y/useAriaPropsSupportedByRole: The combobox attributes are only set together with the role. */}
+        <input
+          ref={inputRef}
+          id={inputId}
+          name="q"
+          type="text"
+          value={shownValue}
+          onChange={(event) => {
+            const nextValue = event.target.value;
+            setValue(nextValue);
+            setEditedWith(autocompleteScope);
 
-          const paddingLeft = Number.parseFloat(
-            window.getComputedStyle(input).paddingLeft,
-          );
-          const textStartX = input.getBoundingClientRect().left + paddingLeft;
-
-          if (event.clientX > textStartX) {
-            return;
-          }
-
-          event.preventDefault();
-          input.focus({ preventScroll: true });
-
-          const moveCaretToEnd = () => {
-            const end = input.value.length;
-            input.setSelectionRange(end, end);
-          };
-
-          moveCaretToEnd();
-          window.requestAnimationFrame(moveCaretToEnd);
-        }}
-        onBlur={() => {
-          setIsFocused(false);
-          clearSuggestions();
-        }}
-        onKeyDown={(event) => {
-          if (event.nativeEvent.isComposing) {
-            return;
-          }
-
-          if (event.key === "Escape") {
-            if (hasSuggestions) {
-              closeSuggestions();
-            } else {
-              // Suggestions still on their way must not open afterwards.
-              setEditedWith(undefined);
-            }
-            return;
-          }
-
-          if (!hasSuggestions) {
-            return;
-          }
-
-          if (event.key === "ArrowDown") {
-            event.preventDefault();
-            moveHighlight("next");
-            return;
-          }
-
-          if (event.key === "ArrowUp") {
-            event.preventDefault();
-            moveHighlight("previous");
-            return;
-          }
-
-          if (event.key === "Enter" && highlightedIndex >= 0) {
-            event.preventDefault();
-            applySuggestion(suggestions[highlightedIndex]);
-          }
-        }}
-        placeholder={placeholder}
-        maxLength={SEARCH_QUERY_MAX_LENGTH}
-        className={cn(
-          "rounded-full border-transparent bg-[var(--control-bg)] pr-12 pl-12 text-foreground shadow-none [transition-property:border-color,box-shadow,color,background-color] focus-visible:border-transparent focus-visible:ring-0 dark:text-white dark:placeholder:text-white/60",
-          inputSizeClasses[size],
-          isSuggestionsOpen
-            ? "rounded-b-none rounded-t-[1.75rem] border-b border-b-[var(--surface-separator)] [background-image:linear-gradient(var(--control-active),var(--control-active))]"
-            : "active:bg-[var(--control-hover)] focus:bg-[var(--control-active)] focus-visible:bg-[var(--control-active)]",
-        )}
-        autoComplete="off"
-        spellCheck={false}
-        role={autocompleteScope ? "combobox" : undefined}
-        aria-autocomplete={autocompleteScope ? "list" : "none"}
-        aria-expanded={autocompleteScope ? isSuggestionsOpen : undefined}
-        aria-controls={isSuggestionsOpen ? suggestionsId : undefined}
-        aria-activedescendant={
-          isSuggestionsOpen && highlightedIndex >= 0
-            ? `${suggestionsId}-item-${highlightedIndex}`
-            : undefined
-        }
-      />
-      {showValueActions ? (
-        <>
-          <span className="pointer-events-none absolute top-1/2 right-[55px] z-10 h-8 w-px -translate-y-1/2 bg-black/8 dark:bg-white/10" />
-          <button
-            type="button"
-            onClick={() => {
-              setValue("");
-              setEditedWith(autocompleteScope);
+            // Extra spaces do not change the query, so nothing would load the
+            // suggestions for it again.
+            if (
+              !canSuggest ||
+              normalizeAutocompleteQuery(nextValue) !==
+                normalizeAutocompleteQuery(value)
+            ) {
               clearSuggestions();
-              inputRef.current?.focus();
-            }}
-            className="absolute top-1/2 right-3 z-10 inline-flex size-9 cursor-pointer items-center justify-center -translate-y-1/2 rounded-full text-muted-foreground transition-colors hover:bg-black/6 hover:text-foreground dark:text-white dark:hover:bg-white/8"
-            aria-label={t("clear")}
-          >
-            <X className="size-5" />
-          </button>
-        </>
-      ) : null}
+            }
+          }}
+          onFocus={() => {
+            keepFocusAfterSearch();
+            setIsFocused(true);
+          }}
+          onPointerDown={(event) => {
+            keepFocusAfterSearch();
+            const input = event.currentTarget;
 
-      {isSuggestionsOpen ? (
-        <SearchSuggestions
-          highlightedIndex={highlightedIndex}
-          id={suggestionsId}
-          inputRef={inputRef}
-          onHighlight={highlightSuggestion}
-          onSelect={applySuggestion}
-          suggestions={suggestions}
+            if (event.button !== 0 || shownValue.length === 0) {
+              return;
+            }
+
+            const paddingLeft = Number.parseFloat(
+              window.getComputedStyle(input).paddingLeft,
+            );
+            const textStartX = input.getBoundingClientRect().left + paddingLeft;
+
+            if (event.clientX > textStartX) {
+              return;
+            }
+
+            event.preventDefault();
+            focusAtEnd();
+          }}
+          onBlur={() => {
+            setValue(shownValue);
+            setIsFocused(false);
+            clearSuggestions();
+          }}
+          onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing) {
+              return;
+            }
+
+            if (event.key === "Escape") {
+              if (hasSuggestions && isOpen) {
+                closeSuggestions();
+              } else {
+                // Suggestions still on their way must not open afterwards.
+                setEditedWith(undefined);
+                event.currentTarget.blur();
+              }
+              return;
+            }
+
+            if (!hasSuggestions) {
+              return;
+            }
+
+            if (event.key === "ArrowDown") {
+              event.preventDefault();
+              moveHighlight("next");
+              return;
+            }
+
+            if (event.key === "ArrowUp") {
+              event.preventDefault();
+              moveHighlight("previous");
+              return;
+            }
+
+            if (event.key === "Enter" && highlightedIndex >= 0) {
+              event.preventDefault();
+              applySuggestion(suggestions[highlightedIndex]);
+            }
+          }}
+          placeholder={placeholder}
+          maxLength={SEARCH_QUERY_MAX_LENGTH}
+          className={cn(
+            "relative z-10 block w-full bg-transparent text-foreground outline-none placeholder:text-muted-foreground",
+            classes.height,
+            classes.input,
+          )}
+          autoCapitalize="off"
+          autoComplete="off"
+          autoCorrect="off"
+          enterKeyHint="search"
+          spellCheck={false}
+          role={autocompleteScope ? "combobox" : undefined}
+          aria-autocomplete={autocompleteScope ? "list" : "none"}
+          aria-expanded={autocompleteScope ? isSuggestionsOpen : undefined}
+          aria-controls={isSuggestionsOpen ? suggestionsId : undefined}
+          aria-activedescendant={
+            isSuggestionsOpen && highlightedIndex >= 0
+              ? `${suggestionsId}-item-${highlightedIndex}`
+              : undefined
+          }
+          aria-keyshortcuts="/"
         />
-      ) : null}
-    </div>
+
+        <div
+          className={cn(
+            "absolute top-0 z-10 flex items-center gap-1",
+            classes.height,
+            classes.actions,
+          )}
+        >
+          {/* At rest, a mouse user sees the shortcut instead of the button. */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none mr-1.5 hidden size-5.5 items-center justify-center rounded-md border font-sans text-xs text-muted-foreground pointer-fine:flex group-focus-within/field:hidden group-hover/field:hidden"
+          >
+            /
+          </span>
+          {shownValue ? (
+            <button
+              type="button"
+              onClick={() => {
+                setValue("");
+                setEditedWith(autocompleteScope);
+                clearSuggestions();
+                inputRef.current?.focus();
+              }}
+              className={cn(
+                actionClassName,
+                classes.button,
+                "text-muted-foreground group-focus-within/field:inline-flex group-hover/field:inline-flex hover:bg-hover hover:text-foreground pointer-fine:hidden",
+              )}
+              aria-label={t("clear")}
+            >
+              <X className="size-5" strokeWidth={1.75} />
+            </button>
+          ) : null}
+          <button
+            type="submit"
+            // Leaving the field would close the suggestions before the click.
+            onMouseDown={(event) => event.preventDefault()}
+            className={cn(
+              actionClassName,
+              classes.button,
+              isReady && !pending
+                ? "bg-foreground text-background hover:bg-foreground/85"
+                : "text-muted-foreground hover:bg-hover hover:text-foreground",
+            )}
+            aria-label={t("submit")}
+          >
+            {pending ? (
+              <DashRing className="size-5" />
+            ) : (
+              <Search className="size-[18px]" strokeWidth={2} />
+            )}
+          </button>
+        </div>
+      </div>
+    </ViewTransition>
   );
 }

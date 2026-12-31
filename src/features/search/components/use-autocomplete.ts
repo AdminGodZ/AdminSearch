@@ -24,6 +24,8 @@ function makeAutocompleteClient() {
 
 type AutocompleteState = {
   highlightedIndex: number;
+  /** The highlight was moved by keyboard, so the field shows its text. */
+  isPreviewing: boolean;
   isOpen: boolean;
   suggestions: string[];
 };
@@ -37,6 +39,7 @@ type AutocompleteAction =
 
 const initialAutocompleteState: AutocompleteState = {
   highlightedIndex: -1,
+  isPreviewing: false,
   isOpen: false,
   suggestions: [],
 };
@@ -52,35 +55,35 @@ function autocompleteReducer(
       return {
         ...state,
         highlightedIndex: -1,
+        isPreviewing: false,
         isOpen: false,
       };
     case "highlight":
       return action.index === state.highlightedIndex
         ? state
-        : { ...state, highlightedIndex: action.index };
+        : { ...state, highlightedIndex: action.index, isPreviewing: false };
     case "move": {
       if (state.suggestions.length === 0) {
         return state;
       }
 
+      // One step past either end returns to the text as it was typed.
+      const stops = state.suggestions.length + 1;
+      const step = action.direction === "next" ? 1 : -1;
       const highlightedIndex =
-        action.direction === "next"
-          ? state.highlightedIndex < state.suggestions.length - 1
-            ? state.highlightedIndex + 1
-            : 0
-          : state.highlightedIndex > 0
-            ? state.highlightedIndex - 1
-            : state.suggestions.length - 1;
+        ((state.highlightedIndex + 1 + step + stops) % stops) - 1;
 
       return {
         ...state,
         highlightedIndex,
+        isPreviewing: highlightedIndex >= 0,
         isOpen: true,
       };
     }
     case "received":
       return {
         highlightedIndex: -1,
+        isPreviewing: false,
         isOpen: action.suggestions.length > 0,
         suggestions: action.suggestions,
       };

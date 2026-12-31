@@ -13,6 +13,7 @@ type SearchFormProps = {
   timeRange?: string;
   safeSearch?: 0 | 1 | 2;
   size?: "hero" | "compact";
+  focusOnLoad?: boolean;
   placeholder: string;
   onSearch: (params: URLSearchParams) => void;
 };
@@ -25,6 +26,7 @@ export function SearchForm({
   timeRange,
   safeSearch,
   size = "compact",
+  focusOnLoad,
   placeholder,
   onSearch,
 }: SearchFormProps) {
@@ -38,6 +40,12 @@ export function SearchForm({
       if (typeof value === "string") {
         params.append(name, value);
       }
+    }
+
+    // There is nothing to search for yet.
+    if (!params.get("q")?.trim()) {
+      event.currentTarget.querySelector<HTMLInputElement>("[name=q]")?.focus();
+      return;
     }
 
     startTransition(() => onSearch(params));
@@ -67,6 +75,7 @@ export function SearchForm({
         defaultValue={defaultQuery}
         placeholder={placeholder}
         size={size}
+        focusOnLoad={focusOnLoad}
         pending={isPending}
       />
     </form>

@@ -3,6 +3,7 @@ import { ResultCard } from "@/features/search/components/result-card";
 import { VideoResultCard } from "@/features/search/components/video-result-card";
 import type { SearchResult, SearchTab } from "@/features/search/types";
 import type { UrlFormattingMode } from "@/features/settings/lib/preferences";
+import { cn } from "@/lib/utils";
 
 type ResultListProps = {
   compactDensity?: boolean;
@@ -39,7 +40,9 @@ export function ResultList({
 
   if (tab === "videos") {
     return (
-      <div className={compactDensity ? "space-y-5" : "space-y-8"}>
+      <div
+        className={cn("flex flex-col", compactDensity ? "gap-5" : "gap-7.5")}
+      >
         {results.map((result) => (
           <VideoResultCard
             key={result.id}
@@ -57,7 +60,7 @@ export function ResultList({
   }
 
   return (
-    <div className={compactDensity ? "space-y-5" : "space-y-8"}>
+    <div className={cn("flex flex-col", compactDensity ? "gap-5" : "gap-7.5")}>
       {results.map((result) => (
         <ResultCard
           key={result.id}
@@ -67,6 +70,7 @@ export function ResultList({
           openInNewTab={openInNewTab}
           result={result}
           showFavicons={showFavicons}
+          showThumbnails={showThumbnails}
           urlFormatting={urlFormatting}
         />
       ))}

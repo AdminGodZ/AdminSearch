@@ -40,5 +40,9 @@ test("successful result pages do not render a partial-provider warning", async (
   assert.doesNotMatch(componentSource, /partialResults/u);
   assert.doesNotMatch(englishMessages, /"partialResults/u);
   assert.doesNotMatch(germanMessages, /"partialResults/u);
-  assert.match(componentSource, /providersUnavailableDescription/u);
+  // An empty page still says that the engines failed and what to do.
+  assert.match(componentSource, /\? "providersUnavailable"/u);
+  assert.match(componentSource, /t\(`\$\{reason\}Description`\)/u);
+  assert.match(englishMessages, /"providersUnavailableDescription"/u);
+  assert.match(germanMessages, /"providersUnavailableDescription"/u);
 });

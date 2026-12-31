@@ -1,36 +1,28 @@
 "use client";
 
-import {
-  AlertTriangle,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-} from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
-import { Suspense, use, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, Suspense, use, useEffect, useMemo } from "react";
 
 import { DashRing } from "@/components/loading-ui/dash-ring";
-import { BrandLink } from "@/components/site/brand";
-import { Header } from "@/components/site/header";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Filters } from "@/features/search/components/filters";
 import { ImagePreviewRoot } from "@/features/search/components/image-grid";
-import { ResultImage } from "@/features/search/components/result-image";
+import {
+  ImageSuggestionStrip,
+  type SuggestionNavigation,
+} from "@/features/search/components/image-suggestion-strip";
+import { LoadingResults } from "@/features/search/components/loading-results";
 import { ResultList } from "@/features/search/components/result-list";
-import { SearchForm } from "@/features/search/components/search-form";
-import { SearchTabs } from "@/features/search/components/search-tabs";
+import { SearchAnswers } from "@/features/search/components/search-answers";
+import { SearchPageHeader } from "@/features/search/components/search-page-header";
+import { useResultKeys } from "@/features/search/components/use-result-keys";
 import { useSearchNavigation } from "@/features/search/components/use-search-navigation";
 import { useSearchResults } from "@/features/search/components/use-search-results";
 import { formatEngineName } from "@/features/search/lib/result-engines";
 import {
   buildHref,
   getSearchPageState,
-  mergeSearchParams,
   type SearchPageState,
 } from "@/features/search/lib/url-state";
 import type { InitialSearchResult, SearchTab } from "@/features/search/types";
@@ -44,324 +36,27 @@ import {
 import { useSyncedPreferences } from "@/features/settings/lib/preferences-client";
 import { cn } from "@/lib/utils";
 
-const imageSkeletonKeys = Array.from(
-  { length: 14 },
-  (_, i) => `image-skeleton-${i + 1}`,
-);
+/** Images use the full width. Everything else starts below the query. */
+function getColumnClassName(tab: SearchTab) {
+  return tab === "images"
+    ? "px-4 md:px-6"
+    : "px-4 md:pr-6 md:pl-[204px] [&>*]:max-w-[652px]";
+}
 
-const resultSkeletonKeys = Array.from(
-  { length: 5 },
-  (_, i) => `result-skeleton-${i + 1}`,
-);
-
-const panelCardClassName = "rounded-[28px]";
-const emptyResultsCardClassName =
-  "rounded-[28px] border border-[var(--surface-panel-border)] bg-[var(--surface-panel)] ring-0 shadow-none";
-const searchHeaderColumns =
-  "lg:grid-cols-[162px_minmax(0,725px)_minmax(max-content,1fr)]";
-const searchContentColumns = "lg:grid-cols-[182px_minmax(0,1fr)]";
-
-function LoadingResults({
-  className,
-  tab,
+/** A message in place of results: what happened and what to do about it. */
+function Notice({
+  children,
+  role,
+  title,
 }: {
-  className?: string;
-  tab: SearchTab;
+  children: ReactNode;
+  role?: "alert";
+  title: string;
 }) {
-  if (tab === "images") {
-    return (
-      <div className="grid items-start grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-6">
-        {imageSkeletonKeys.map((key) => (
-          <div key={key} className="self-start overflow-hidden rounded-xl">
-            <Skeleton className="aspect-[16/10] w-full rounded-none" />
-            <div className="min-h-[68px] space-y-1.5 px-2.5 py-2.5">
-              <Skeleton className="h-2.5 w-1/3 rounded-full" />
-              <Skeleton className="h-3 w-4/5 rounded-full" />
-              <Skeleton className="h-3 w-3/5 rounded-full" />
-            </div>
-          </div>
-        ))}
-      </div>
-    );
-  }
-
   return (
-    <div className={cn("space-y-8", className)}>
-      {resultSkeletonKeys.map((key) => (
-        <div key={key} className="flex items-start gap-4 py-1">
-          <Skeleton className="mt-1 size-9 shrink-0 rounded-full" />
-          <div className="min-w-0 flex-1 space-y-3">
-            <div className="space-y-1.5">
-              <Skeleton className="h-3 w-24 rounded-full" />
-              <Skeleton className="h-3 w-40 rounded-full" />
-            </div>
-            <Skeleton className="h-6 w-4/5 rounded-full" />
-            <div className="space-y-2">
-              <Skeleton className="h-4 w-full rounded-full" />
-              <Skeleton className="h-4 w-2/3 rounded-full" />
-            </div>
-            <Skeleton className="h-3 w-20 rounded-full" />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-type SuggestionNavigation = Pick<
-  ReturnType<typeof useSearchNavigation>,
-  "target" | "startSearch"
->;
-
-function ImageSuggestionStrip({
-  suggestions,
-  thumbnails,
-  target,
-  startSearch,
-}: {
-  suggestions: string[];
-  thumbnails: Array<string | undefined>;
-} & SuggestionNavigation) {
-  const t = useTranslations("Search");
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const [showScrollLeftButton, setShowScrollLeftButton] = useState(false);
-  const [showScrollButton, setShowScrollButton] = useState(false);
-
-  useEffect(() => {
-    const el = scrollRef.current;
-
-    if (!el) {
-      return;
-    }
-
-    function check() {
-      const container = scrollRef.current;
-
-      if (!container) {
-        return;
-      }
-
-      setShowScrollButton(
-        container.scrollLeft + container.clientWidth <
-          container.scrollWidth - 4,
-      );
-      setShowScrollLeftButton(container.scrollLeft > 4);
-    }
-
-    check();
-    el.addEventListener("scroll", check, { passive: true });
-    const observer = new ResizeObserver(check);
-    observer.observe(el);
-
-    return () => {
-      el.removeEventListener("scroll", check);
-      observer.disconnect();
-    };
-  }, []);
-
-  if (!suggestions.length) {
-    return null;
-  }
-
-  return (
-    <div className="relative">
-      <div
-        ref={scrollRef}
-        className="overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      >
-        <div className="flex min-w-max gap-2.5 pr-12">
-          {suggestions.slice(0, 16).map((suggestion, index) => {
-            const params = mergeSearchParams(target, {
-              q: suggestion,
-              page: null,
-            });
-
-            return (
-              <Link
-                key={suggestion}
-                href={`/search?${params}`}
-                prefetch={false}
-                onNavigate={(event) => {
-                  event.preventDefault();
-                  startSearch(params);
-                }}
-                className="group flex h-9 min-w-0 max-w-[220px] items-center gap-2 rounded-full border border-[var(--surface-chip-border)] bg-[var(--surface-panel)] pr-3.5 pl-1 text-left transition-colors hover:bg-accent"
-              >
-                <div className="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[var(--control-bg)]">
-                  <ResultImage
-                    alt=""
-                    className="h-full w-full object-cover"
-                    fallback={null}
-                    sources={[thumbnails[index]]}
-                  />
-                </div>
-                <span className="truncate text-[13px] font-medium text-[var(--text-strong)] transition-colors group-hover:text-foreground">
-                  {suggestion}
-                </span>
-              </Link>
-            );
-          })}
-        </div>
-      </div>
-
-      {showScrollLeftButton ? (
-        <div className="pointer-events-none absolute inset-y-0 left-0 flex w-20 items-center justify-start bg-gradient-to-r from-background from-40% to-transparent">
-          <button
-            type="button"
-            className="pointer-events-auto flex size-9 cursor-pointer items-center justify-center rounded-full border border-[var(--surface-chip-border)] bg-background shadow-sm transition-colors hover:bg-accent"
-            onClick={() =>
-              scrollRef.current?.scrollBy({ left: -300, behavior: "smooth" })
-            }
-            aria-label={t("scrollSuggestionsLeft")}
-          >
-            <ChevronLeft className="size-4" />
-          </button>
-        </div>
-      ) : null}
-
-      {showScrollButton ? (
-        <div className="pointer-events-none absolute inset-y-0 right-0 flex w-20 items-center justify-end bg-gradient-to-l from-background from-40% to-transparent">
-          <button
-            type="button"
-            className="pointer-events-auto flex size-9 cursor-pointer items-center justify-center rounded-full border border-[var(--surface-chip-border)] bg-background shadow-sm transition-colors hover:bg-accent"
-            onClick={() =>
-              scrollRef.current?.scrollBy({ left: 300, behavior: "smooth" })
-            }
-            aria-label={t("scrollSuggestionsRight")}
-          >
-            <ChevronRight className="size-4" />
-          </button>
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-function SearchAnswers({ answers }: { answers: string[] }) {
-  if (!answers.length) {
-    return null;
-  }
-
-  return (
-    <Card className="gap-0 rounded-2xl border-transparent bg-[var(--surface-panel)] py-0 ring-0 shadow-none">
-      <CardContent className="space-y-1.5 px-5 py-3">
-        {answers.map((answer) => (
-          <p
-            key={answer}
-            className="text-base leading-6 wrap-anywhere text-[var(--text-body)]"
-          >
-            {answer}
-          </p>
-        ))}
-      </CardContent>
-    </Card>
-  );
-}
-
-function SearchPageHeader({
-  autocompleteScope,
-  currentQuery,
-  currentTab,
-  currentLanguage,
-  currentTimeRange,
-  currentSafeSearch,
-  startSearch,
-  changeSearch,
-}: SearchPageState & {
-  autocompleteScope: string | null;
-} & Pick<
-    ReturnType<typeof useSearchNavigation>,
-    "startSearch" | "changeSearch"
-  >) {
-  const t = useTranslations("Search");
-
-  return (
-    <section className="-mx-5 border-b border-border/70 px-5 sm:-mx-8 sm:px-8 lg:-mx-10 lg:px-10">
-      <div className="w-full">
-        <div
-          className={cn(
-            "flex flex-wrap items-center justify-between gap-x-1 gap-y-4 lg:grid lg:gap-x-5 lg:gap-y-0",
-            searchHeaderColumns,
-          )}
-        >
-          <BrandLink className="lg:-ml-2.5" />
-          <Header className="w-auto lg:order-last lg:justify-self-end" />
-          <div className="min-w-0 w-full">
-            <SearchForm
-              autocompleteScope={autocompleteScope}
-              defaultQuery={currentQuery}
-              tab={currentTab}
-              language={currentLanguage}
-              timeRange={currentTimeRange}
-              safeSearch={currentSafeSearch}
-              size="compact"
-              placeholder={t("searchPlaceholder")}
-              onSearch={startSearch}
-            />
-          </div>
-        </div>
-
-        <div className="mt-5 w-full">
-          <div
-            className={cn(
-              "grid grid-cols-1 gap-3 lg:gap-x-5 lg:gap-y-0",
-              searchContentColumns,
-            )}
-          >
-            <div className="hidden lg:block" />
-            <SearchTabs
-              tab={currentTab}
-              onTabChange={(tab) => changeSearch({ tab })}
-              trailingContent={
-                <Filters
-                  language={currentLanguage}
-                  timeRange={currentTimeRange}
-                  safeSearch={currentSafeSearch}
-                  onFilterChange={(group, value) =>
-                    changeSearch({ [group]: value })
-                  }
-                />
-              }
-            />
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function SearchResultsLoadingFallback({
-  currentTab,
-}: {
-  currentTab: SearchTab;
-}) {
-  const resultsSectionClass = currentTab === "images" ? "" : "max-w-[655px]";
-
-  return (
-    <div className="w-full" aria-busy="true" data-search-results-loading="">
-      <div
-        className={cn(
-          "grid gap-7 lg:gap-x-5 lg:gap-y-7",
-          currentTab !== "images" && searchContentColumns,
-        )}
-      >
-        {currentTab !== "images" ? <div className="hidden lg:block" /> : null}
-        <div
-          className={cn(
-            "space-y-7 min-w-0",
-            currentTab === "images" && "overflow-x-hidden",
-          )}
-        >
-          <div className="grid items-start gap-7">
-            <div className="space-y-7 min-w-0">
-              <LoadingResults
-                className={resultsSectionClass}
-                tab={currentTab}
-              />
-            </div>
-          </div>
-        </div>
-      </div>
+    <div role={role} className="space-y-2 py-2 text-[15px] leading-6 text-body">
+      <h2 className="text-xl tracking-[-0.011em] text-foreground">{title}</h2>
+      {children}
     </div>
   );
 }
@@ -391,291 +86,155 @@ function SearchResultsSection({
     isLoadingMore,
     state,
   } = searchResults;
-  const hasResults = Boolean(activeData?.results.length);
-  const noEngines = activeData?.noEngines === true;
-  const providerFailures = activeData?.providerFailures ?? [];
-  const providerNames = useMemo(() => {
-    const names: string[] = [];
-    const seen = new Set<string>();
 
-    for (const failure of activeData?.providerFailures ?? []) {
-      const key = failure.engine.toLowerCase();
-
-      if (seen.has(key)) {
-        continue;
-      }
-
-      seen.add(key);
-      names.push(formatEngineName(failure.engine));
-    }
-
-    return names;
-  }, [activeData?.providerFailures]);
-  const providerNameList = providerNames.join(", ");
-  const visibleAnswers = activeData?.answers ?? [];
-  const hasProviderFailures = providerFailures.length > 0;
-  const showLoadingFallback =
-    currentQuery &&
-    !activeData &&
-    (state.status === "loading" || state.status === "success");
-  const resultsSectionClass = currentTab === "images" ? "" : "max-w-[655px]";
-  const resultsLabel = t(`resultTypes.${currentTab}`);
-
-  function getResultsStatus() {
-    if (!activeData) {
-      return null;
-    }
-
-    const duration = activeData.requestDurationMs
-      ? format.number(activeData.requestDurationMs / 1000, {
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2,
-        })
-      : undefined;
-
-    if (hasProviderFailures && !hasResults) {
-      return duration
-        ? t("providersUnavailableStatusWithDuration", { duration })
-        : t("providersUnavailableStatus");
-    }
-
-    const values = { count: activeData.results.length, type: resultsLabel };
-
-    return duration
-      ? t("showingWithDuration", { ...values, duration })
-      : t("showing", values);
+  if (!currentQuery) {
+    return (
+      <Notice title={t("readyTitle")}>
+        <p>{t("readyDescription")}</p>
+      </Notice>
+    );
   }
-  const visibleImageSuggestions = activeData?.suggestions ?? [];
+
+  if (!activeData) {
+    return state.status === "error" ? (
+      <Notice role="alert" title={t("errorTitle")}>
+        <p>{state.message}</p>
+      </Notice>
+    ) : (
+      <LoadingResults tab={currentTab} />
+    );
+  }
+
+  const { answers, noEngines, providerFailures, results, suggestions } =
+    activeData;
+  const hasResults = results.length > 0;
+  const seconds = (activeData.requestDurationMs ?? 0) / 1000;
+  const count = {
+    count: results.length,
+    type: t(`resultTypes.${currentTab}`),
+  };
+  const failedEngines = [
+    ...new Set(providerFailures.map(({ engine }) => formatEngineName(engine))),
+  ];
+  const reason = noEngines
+    ? "noEngines"
+    : failedEngines.length
+      ? "providersUnavailable"
+      : "noResults";
 
   return (
-    <div className="w-full">
-      <div
-        className={cn(
-          "grid gap-7 lg:gap-x-5 lg:gap-y-7",
-          currentTab !== "images" && searchContentColumns,
-        )}
-      >
-        {currentTab !== "images" ? <div className="hidden lg:block" /> : null}
-        <div
-          className={cn(
-            "space-y-5 min-w-0",
-            currentTab === "images" && "overflow-x-hidden",
-          )}
+    <div className="appear space-y-5">
+      {hasResults ? (
+        <p
+          role="status"
+          className="text-[13px] leading-5 text-muted-foreground"
         >
-          {activeData && (hasResults || !visibleAnswers.length) ? (
-            <p
-              role="status"
-              className={cn(
-                "text-sm text-[var(--text-soft-alt)]",
-                resultsSectionClass,
-              )}
-            >
-              {getResultsStatus()}
+          {/* Results from the cache take no time worth mentioning. */}
+          {seconds >= 0.005
+            ? t("showingWithDuration", {
+                ...count,
+                duration: format.number(seconds, {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                }),
+              })
+            : t("showing", count)}
+        </p>
+      ) : null}
+
+      {state.status === "error" ? (
+        <p role="alert" className="text-sm leading-6 text-destructive">
+          {state.message}
+        </p>
+      ) : null}
+
+      <SearchAnswers answers={answers} />
+
+      {currentTab === "images" && suggestions.length ? (
+        <ImageSuggestionStrip
+          suggestions={suggestions}
+          thumbnails={
+            interfacePreferences.showThumbnails
+              ? results.slice(0, 16).map((result) => result.thumbnailUrl)
+              : []
+          }
+          {...suggestionNavigation}
+        />
+      ) : null}
+
+      {hasResults ? (
+        <ResultList
+          compactDensity={interfacePreferences.compactDensity}
+          faviconResolver={interfacePreferences.faviconResolver}
+          openInNewTab={interfacePreferences.openInNewTab}
+          showFavicons={interfacePreferences.showFavicons}
+          showThumbnails={interfacePreferences.showThumbnails}
+          tab={currentTab}
+          results={results}
+          urlFormatting={interfacePreferences.urlFormatting}
+        />
+      ) : null}
+
+      {!hasResults && !answers.length ? (
+        <Notice title={t(reason, { query: currentQuery })}>
+          <p role="status">{t(`${reason}Description`)}</p>
+          {reason === "providersUnavailable" ? (
+            <p className="text-[13px] text-muted-foreground">
+              {t("unavailableProviders", {
+                providers: failedEngines.join(", "),
+              })}
             </p>
           ) : null}
-
-          {currentTab === "images" && visibleImageSuggestions.length ? (
-            <div className={cn("space-y-4", resultsSectionClass)}>
-              <ImageSuggestionStrip
-                suggestions={visibleImageSuggestions}
-                thumbnails={
-                  interfacePreferences.showThumbnails
-                    ? (activeData?.results ?? [])
-                        .slice(0, 16)
-                        .map((result) => result.thumbnailUrl)
-                    : []
-                }
-                {...suggestionNavigation}
-              />
-            </div>
-          ) : null}
-
-          <div className="space-y-7 min-w-0">
-            {visibleAnswers.length ? (
-              <div className={resultsSectionClass}>
-                <SearchAnswers answers={visibleAnswers} />
-              </div>
-            ) : null}
-
-            {state.status === "error" ? (
-              <Card
-                role="alert"
-                className={cn(
-                  "rounded-[28px] border-destructive/20 bg-destructive/5 shadow-[0_1px_2px_rgba(28,31,38,0.04)]",
-                  resultsSectionClass,
-                )}
+          {reason === "noResults" ? null : (
+            <Button asChild className="mt-2">
+              <Link
+                href={`/settings?engines=${getEngineGroupForTab(currentTab)}`}
               >
-                <CardContent className="flex items-start gap-3 p-6">
-                  <AlertTriangle className="mt-0.5 size-4 text-destructive" />
-                  <div className="space-y-1">
-                    <p className="font-medium text-destructive">
-                      {t("errorTitle")}
-                    </p>
-                    <p className="text-sm leading-6 text-muted-foreground">
-                      {state.message}
-                    </p>
-                  </div>
-                </CardContent>
-              </Card>
-            ) : null}
+                {t("chooseEngines")}
+              </Link>
+            </Button>
+          )}
+        </Notice>
+      ) : null}
 
-            {!currentQuery ? (
-              <Card
-                variant="panel"
-                className={cn("max-w-[882px]", panelCardClassName)}
-              >
-                <CardContent className="flex flex-col items-start gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="space-y-2">
-                    <p className="text-xs text-[var(--text-soft)]">
-                      {t("readyTitle")}
-                    </p>
-                    <p className="max-w-xl text-sm leading-7 text-[var(--text-body)]">
-                      {t("readyDescription")}
-                    </p>
-                  </div>
-                  <Button asChild variant="brand" className="rounded-full">
-                    <Link
-                      href="/search?q=site%3Agithub.com+AdminSearch&tab=all"
-                      prefetch={false}
-                    >
-                      {t("tryExample")}
-                    </Link>
-                  </Button>
-                </CardContent>
-              </Card>
-            ) : showLoadingFallback ? (
-              <LoadingResults
-                className={resultsSectionClass}
-                tab={currentTab}
-              />
-            ) : null}
-
-            {activeData && hasResults ? (
-              <div className={resultsSectionClass}>
-                <ResultList
-                  compactDensity={interfacePreferences.compactDensity}
-                  faviconResolver={interfacePreferences.faviconResolver}
-                  openInNewTab={interfacePreferences.openInNewTab}
-                  showFavicons={interfacePreferences.showFavicons}
-                  showThumbnails={interfacePreferences.showThumbnails}
-                  tab={currentTab}
-                  results={activeData.results}
-                  urlFormatting={interfacePreferences.urlFormatting}
-                />
-              </div>
-            ) : null}
-
-            {currentQuery &&
-            activeData &&
-            !hasResults &&
-            !visibleAnswers.length ? (
-              <Card
-                className={cn(
-                  hasProviderFailures
-                    ? "rounded-[28px] border-amber-500/20 bg-amber-500/5 shadow-none"
-                    : emptyResultsCardClassName,
-                  resultsSectionClass,
-                )}
-              >
-                <CardContent className="flex items-start gap-3 p-6">
-                  {hasProviderFailures ? (
-                    <AlertTriangle className="mt-1 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
-                  ) : null}
-                  <div className="space-y-3">
-                    <p className="font-medium">
-                      {noEngines
-                        ? t("noEngines")
-                        : hasProviderFailures
-                          ? t("providersUnavailable")
-                          : t("noResults")}
-                    </p>
-                    <p className="text-sm leading-7 text-[var(--text-body)]">
-                      {noEngines
-                        ? t("noEnginesDescription")
-                        : hasProviderFailures
-                          ? t("providersUnavailableDescription")
-                          : t("noResultsDescription")}
-                    </p>
-                    {hasProviderFailures ? (
-                      <p className="text-xs leading-6 text-[var(--text-soft-alt)]">
-                        {t("unavailableProviders", {
-                          providers: providerNameList,
-                        })}
-                      </p>
-                    ) : null}
-                    {hasProviderFailures || noEngines ? (
-                      <Link
-                        href={`/settings?engines=${getEngineGroupForTab(currentTab)}`}
-                        className="inline-flex text-sm text-primary hover:underline"
-                      >
-                        {t("chooseEngines")}
-                      </Link>
-                    ) : null}
-                  </div>
-                </CardContent>
-              </Card>
-            ) : null}
-
-            {state.status === "load-more-error" ? (
-              <div
-                role="alert"
-                className={cn(
-                  "flex items-center justify-between gap-4 text-sm text-destructive",
-                  resultsSectionClass,
-                )}
-              >
-                {state.message}
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={
-                    state.expired
-                      ? () =>
-                          window.location.assign(
-                            buildHref(pathname, searchParams, {
-                              page: null,
-                              cursor: null,
-                            }),
-                          )
-                      : handleLoadMore
-                  }
-                  aria-disabled={isLoadingMore}
-                  className="aria-disabled:opacity-50"
-                >
-                  {t(state.expired ? "refreshResults" : "retry")}
-                </Button>
-              </div>
-            ) : canLoadMore ? (
-              <div
-                ref={infiniteScrollSentinelRef}
-                className={cn(
-                  "relative flex items-center",
-                  resultsSectionClass,
-                )}
-              >
-                <Separator className="flex-1 bg-[var(--surface-separator)]" />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="mx-4 size-10 shrink-0 cursor-pointer rounded-full border-transparent bg-[var(--control-bg)] shadow-none hover:bg-[var(--control-hover)] dark:hover:bg-[var(--control-hover)] focus-visible:border-transparent focus-visible:bg-[var(--control-active)] dark:focus-visible:bg-[var(--control-active)] focus-visible:ring-0 aria-disabled:opacity-50"
-                  onClick={handleLoadMore}
-                  // A disabled button would drop the keyboard focus.
-                  aria-disabled={isLoadingMore}
-                  aria-label={t("loadMore")}
-                >
-                  {isLoadingMore ? (
-                    <DashRing className="size-5 text-foreground" />
-                  ) : (
-                    <ChevronDown className="size-5" />
-                  )}
-                </Button>
-                <Separator className="flex-1 bg-[var(--surface-separator)]" />
-              </div>
-            ) : null}
-          </div>
+      {state.status === "load-more-error" ? (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-4 pt-3 text-sm text-destructive"
+        >
+          {state.message}
+          <Button
+            type="button"
+            onClick={
+              state.expired
+                ? () =>
+                    window.location.assign(
+                      buildHref(pathname, searchParams, {
+                        page: null,
+                        cursor: null,
+                      }),
+                    )
+                : handleLoadMore
+            }
+            aria-disabled={isLoadingMore}
+          >
+            {t(state.expired ? "refreshResults" : "retry")}
+          </Button>
         </div>
-      </div>
+      ) : canLoadMore ? (
+        <div ref={infiniteScrollSentinelRef} className="pt-3">
+          <Button
+            type="button"
+            className="h-12 w-full"
+            onClick={handleLoadMore}
+            // A disabled button would drop the keyboard focus.
+            aria-disabled={isLoadingMore}
+          >
+            {isLoadingMore ? <DashRing className="size-5" /> : null}
+            {t("loadMore")}
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -740,6 +299,7 @@ export function SearchPageClient({
   );
   const { currentQuery, currentTab, requestKey } = route;
   const { target, startSearch, changeSearch } = useSearchNavigation();
+  useResultKeys();
   const targetRoute = useMemo(
     () => getSearchPageState(target, preferences),
     [target, preferences],
@@ -761,7 +321,11 @@ export function SearchPageClient({
   const results = (
     <Suspense
       key={requestKey}
-      fallback={<SearchResultsLoadingFallback currentTab={currentTab} />}
+      fallback={
+        <div aria-busy="true">
+          <LoadingResults tab={currentTab} />
+        </div>
+      }
     >
       <SearchPageResults
         route={route}
@@ -771,15 +335,23 @@ export function SearchPageClient({
       />
     </Suspense>
   );
+
   return (
-    <main className="w-full flex-1 bg-background px-5 py-8 sm:px-8 lg:px-10">
-      <div className="space-y-8">
-        <SearchPageHeader
-          {...targetRoute}
-          autocompleteScope={getAutocompleteScope(preferences.settings)}
-          startSearch={startSearch}
-          changeSearch={changeSearch}
-        />
+    <>
+      <SearchPageHeader
+        {...targetRoute}
+        autocompleteScope={getAutocompleteScope(preferences.settings)}
+        startSearch={startSearch}
+        changeSearch={changeSearch}
+      />
+      <main
+        className={cn(
+          "flex-1 pt-4 pb-14 transition-opacity duration-150",
+          getColumnClassName(currentTab),
+          // The results on screen are not the ones that were just asked for.
+          target !== searchParams.toString() && "opacity-40",
+        )}
+      >
         {currentTab === "images" ? (
           <ImagePreviewRoot
             key={requestKey}
@@ -790,7 +362,7 @@ export function SearchPageClient({
         ) : (
           results
         )}
-      </div>
-    </main>
+      </main>
+    </>
   );
 }

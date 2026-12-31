@@ -6,7 +6,6 @@
     "privacyTitle": "Datenschutz"
   },
   "Common": {
-    "notifications": "Benachrichtigungen",
     "languages": {
       "auto": "Automatisch",
       "en": "Englisch",
@@ -24,7 +23,7 @@
       "news": "Nachrichten"
     },
     "timeRanges": {
-      "any": "Beliebiger Zeitraum",
+      "any": "Beliebige Zeit",
       "day": "Letzter Tag",
       "month": "Letzter Monat",
       "year": "Letztes Jahr"
@@ -46,28 +45,31 @@
     }
   },
   "LanguageSelect": {
-    "label": "Oberflächensprache"
+    "label": "Oberflächensprache",
+    "names": {
+      "en": "English",
+      "de": "Deutsch"
+    }
   },
   "ThemeToggle": {
-    "light": "Hell",
-    "dark": "Dunkel"
+    "label": "Zwischen hellem und dunklem Modus wechseln"
   },
   "Header": {
     "settings": "Einstellungen"
   },
   "Footer": {
-    "copyright": "© 2026 AdminSearch",
-    "tagline": "Selbst gehostete Metasuche mit fünf Suchmaschinen.",
     "sourceCode": "Quellcode",
     "sourceCodeAria": "Quellcode (öffnet einen neuen Tab)",
     "privacy": "Datenschutz"
   },
   "Home": {
-    "searchPlaceholder": "AdminSearch durchsuchen"
+    "searchPlaceholder": "Im Web suchen"
   },
   "SearchInput": {
     "label": "Suchanfrage",
-    "clear": "Suche löschen"
+    "clear": "Suche löschen",
+    "submit": "Suchen",
+    "suggestions": "Vorschläge"
   },
   "SearchTabs": {
     "all": "Alle",
@@ -76,155 +78,135 @@
     "news": "Nachrichten"
   },
   "Filters": {
-    "more": "Mehr",
-    "moreAria": "Weitere Filter",
-    "language": "Sprache",
+    "label": "Filter",
+    "clear": "Filter zurücksetzen",
     "time": "Zeitraum",
+    "language": "Sprache",
+    "anyLanguage": "Alle Sprachen",
     "safeSearch": "SafeSearch"
   },
   "Search": {
     "requestFailed": "Die Suchanfrage ist fehlgeschlagen.",
-    "scrollSuggestionsLeft": "Vorschläge nach links scrollen",
-    "scrollSuggestionsRight": "Vorschläge nach rechts scrollen",
-    "searchPlaceholder": "AdminSearch durchsuchen",
+    "searchPlaceholder": "Im Web suchen",
     "resultTypes": {
       "all": "Ergebnisse",
       "images": "Bildergebnisse",
       "videos": "Videoergebnisse",
       "news": "Nachrichtenergebnisse"
     },
-    "showing": "{count, plural, one {# Ergebnis wird angezeigt} other {# {type} werden angezeigt}}",
-    "showingWithDuration": "{count, plural, one {# Ergebnis wird angezeigt} other {# {type} werden angezeigt}} ({duration}s)",
-    "providersUnavailableStatus": "Suche konnte nicht abgeschlossen werden",
-    "providersUnavailableStatusWithDuration": "Suche konnte nicht abgeschlossen werden ({duration}s)",
-    "errorTitle": "Suchfehler",
-    "readyTitle": "Bereit für deine Suche",
-    "readyDescription": "Starte mit einer Suchanfrage und wechsle dann zwischen Web, Bildern, Videos und Nachrichten, ohne diese Seite zu verlassen.",
-    "tryExample": "Beispiel ausprobieren",
-    "noResults": "Keine Ergebnisse gefunden.",
-    "noResultsDescription": "Versuche eine allgemeinere Suchanfrage, wechsle den Tab oder reduziere deine Filter.",
-    "providersUnavailable": "Suchmaschinen vorübergehend nicht verfügbar",
-    "providersUnavailableDescription": "Keine Suchmaschine hat verwendbare Ergebnisse geliefert. Möglicherweise wurde die Anfrage blockiert oder das Zeitlimit überschritten. Versuche es später erneut oder wähle andere Suchmaschinen für diesen Bereich.",
-    "unavailableProviders": "Nicht verfügbare Anbieter: {providers}",
-    "loadMore": "Weitere Ergebnisse laden",
+    "showing": "{count, plural, one {# Ergebnis} other {# {type}}}",
+    "showingWithDuration": "{count, plural, one {# Ergebnis} other {# {type}}} in {duration} s",
+    "errorTitle": "Die Suche hat nicht geklappt",
+    "readyTitle": "Wonach suchst du?",
+    "readyDescription": "Gib oben eine Suche ein und drücke die Eingabetaste.",
+    "noResults": "Keine Ergebnisse für „{query}“",
+    "noResultsDescription": "Prüfe die Schreibweise, verwende weniger oder allgemeinere Wörter oder setze die Filter zurück.",
+    "providersUnavailable": "Die Suchmaschinen haben nicht geantwortet",
+    "providersUnavailableDescription": "Vielleicht wurde die Anfrage blockiert oder es hat zu lange gedauert. Versuche es gleich noch einmal oder wähle andere Suchmaschinen für diesen Bereich.",
+    "unavailableProviders": "Keine Antwort von {providers}",
+    "loadMore": "Weitere Ergebnisse",
     "previewHidden": "Vorschau ausgeblendet",
     "noPreview": "Keine Vorschau",
     "noThumbnail": "Kein Vorschaubild",
     "openImagePreview": "Größere Vorschau von {title} öffnen",
     "imagePreviewDescription": "Große Bildvorschau und Details zur Quelle.",
     "closeImagePreview": "Bildvorschau schließen",
-    "openImageSource": "Quelle öffnen",
-    "imageSource": "Bildquelle",
+    "openImageSource": "{host} besuchen",
+    "imageSource": "Quelle",
     "imageResolution": "Auflösung",
-    "imageEngine": "Suchmaschine",
+    "imageEngine": "Gefunden von",
     "retry": "Erneut versuchen",
     "chooseEngines": "Suchmaschinen auswählen",
-    "noEngines": "Keine Suchmaschinen aktiviert",
-    "noEnginesDescription": "Wähle in den Einstellungen mindestens eine Suchmaschine für diesen Bereich aus.",
-    "refreshResults": "Ergebnisse aktualisieren"
+    "noEngines": "Für diesen Bereich ist keine Suchmaschine aktiv",
+    "noEnginesDescription": "Aktiviere in den Einstellungen mindestens eine Suchmaschine, um hier zu suchen.",
+    "refreshResults": "Ergebnisse aktualisieren",
+    "previousImage": "Vorheriges Bild",
+    "nextImage": "Nächstes Bild",
+    "copyAnswer": "Antwort kopieren",
+    "copied": "Kopiert"
   },
   "Settings": {
     "title": "Einstellungen",
-    "subtitle": "Passe an, wie AdminSearch sucht, Ergebnisse darstellt und verarbeitet.",
-    "sections": "Bereiche",
+    "subtitle": "Änderungen werden sofort gespeichert.",
     "sectionsAria": "Einstellungsbereiche",
-    "unsavedChanges": "Du hast ungespeicherte Änderungen",
-    "discard": "Verwerfen",
-    "saveChanges": "Änderungen speichern",
     "saveFailed": "Speichern fehlgeschlagen. Erlaube Cookies für diese Website und versuche es erneut.",
     "nav": {
-      "general": {
-        "label": "Allgemein",
-        "description": "Region, Standard-Tab und Ergebnisvorgaben."
-      },
-      "interface": {
-        "label": "Oberfläche",
-        "description": "Darstellung, Dichte und Verhalten von Ergebnislinks."
-      },
-      "privacy": {
-        "label": "Datenschutz",
-        "description": "Tracking-Parameter und lokaler Speicher."
-      },
-      "engines": {
-        "label": "Suchmaschinen"
-      },
-      "special": {
-        "label": "Spezialanfragen"
-      }
+      "general": "Allgemein",
+      "interface": "Oberfläche",
+      "privacy": "Datenschutz",
+      "engines": "Suchmaschinen",
+      "special": "Sofortantworten"
     },
     "engineGroups": {
-      "general": "Allgemein",
+      "general": "Web",
       "images": "Bilder",
       "videos": "Videos",
       "news": "Nachrichten"
     },
-    "noEngines": "Keine Suchmaschine entspricht deinem Filter.",
     "general": {
-      "searchLocaleLabel": "Suchregion",
-      "searchLocaleDescription": "Bevorzugte Sprache und Region, sofern unterstützt.",
-      "defaultTabLabel": "Standard-Tab",
-      "defaultTabDescription": "Der anfänglich ausgewählte Tab für eine neue Suche.",
+      "searchLocaleLabel": "Suchsprache",
+      "searchLocaleDescription": "Ergebnisse in dieser Sprache und Region bevorzugen.",
+      "defaultTabLabel": "Start-Tab",
+      "defaultTabDescription": "Der Tab, in dem eine neue Suche beginnt.",
       "safeSearchLabel": "SafeSearch",
-      "safeSearchDescription": "Standardstufe für die Inhaltsfilterung bei Suchanfragen.",
-      "timeRangeLabel": "Standardzeitraum",
-      "timeRangeDescription": "Wird automatisch angewendet, bis du ihn auf der Suchseite überschreibst.",
-      "autocompleteLabel": "Suchvorschläge",
-      "autocompleteDescription": "Während der Eingabe fragt AdminSearch bei diesem Anbieter nach Suchvorschlägen.",
-      "faviconResolverLabel": "Favicon-Anbieter",
-      "faviconResolverDescription": "Der externe Dienst, der Favicons für Ergebniszeilen lädt.",
-      "loadMoreLabel": "Größe beim Nachladen",
-      "loadMoreDescription": "Anzahl der zusätzlich geladenen Ergebnisse.",
+      "safeSearchDescription": "Anstößige Ergebnisse filtern.",
+      "timeRangeLabel": "Zeitraum",
+      "timeRangeDescription": "Gilt für neue Suchen, bis du auf der Ergebnisseite einen anderen wählst.",
+      "autocompleteLabel": "Vorschläge",
+      "autocompleteDescription": "Deine Eingabe geht zum Vervollständigen an diesen Anbieter.",
+      "faviconResolverLabel": "Website-Symbole",
+      "faviconResolverDescription": "Woher die Symbole neben den Ergebnissen geladen werden.",
+      "loadMoreLabel": "Ergebnisse pro Ladevorgang",
+      "loadMoreDescription": "So viele Ergebnisse kommen beim Nachladen dazu.",
       "resultCount": "{count, plural, one {# Ergebnis} other {# Ergebnisse}}",
-      "resultReuseLabel": "Ergebnisse wiederverwenden",
-      "resultReuseDescription": "Lege fest, ob eine bereits besuchte Suche erneut abgerufen oder bis zu 30 Minuten aus dem Cache wiederhergestellt wird.",
-      "fetchFresh": "Neue Ergebnisse abrufen",
-      "cacheVisited": "Besuchte Ergebnisse zwischenspeichern",
+      "resultReuseLabel": "Zurück zu einer Suche",
+      "resultReuseDescription": "Neu suchen oder 30 Minuten lang dieselben Ergebnisse zeigen.",
+      "fetchFresh": "Neu suchen",
+      "cacheVisited": "Behalten",
       "autocompleteOff": "Aus"
     },
     "interface": {
-      "uiLanguageLabel": "Oberflächensprache",
-      "uiLanguageDescription": "Sprache der AdminSearch-Oberfläche, unabhängig von der Suchregion.",
+      "uiLanguageLabel": "Sprache",
+      "uiLanguageDescription": "Die Sprache von AdminSearch selbst, nicht der Ergebnisse.",
       "appearanceLabel": "Darstellung",
-      "appearanceDescription": "Verwende den hellen oder dunklen Modus oder folge der Systemeinstellung.",
+      "appearanceDescription": "System folgt der Einstellung deines Geräts.",
       "openNewTabLabel": "Ergebnisse in neuem Tab öffnen",
-      "openNewTabDescription": "Links aus den Ergebnissen werden in einem neuen Browser-Tab geöffnet.",
-      "urlFormattingLabel": "URL-Darstellung",
-      "urlFormattingDescription": "Lege fest, wie Ergebnis-URLs unter dem Titel dargestellt werden.",
+      "openNewTabDescription": "Die Ergebnisse bleiben offen, während du liest.",
+      "urlFormattingLabel": "Adressen",
+      "urlFormattingDescription": "Wie viel von der Adresse über einem Ergebnis steht.",
       "infiniteScrollLabel": "Endloses Scrollen",
-      "infiniteScrollDescription": "Weitere Ergebnisse automatisch laden, wenn du das Listenende erreichst.",
-      "showFaviconsLabel": "Favicons anzeigen",
-      "showFaviconsDescription": "Nützlich für Web- und Nachrichtenergebnisse, weniger wichtig für bildlastige Ansichten.",
-      "showThumbnailsLabel": "Vorschaubilder anzeigen",
-      "showThumbnailsDescription": "Medienvorschauen auf Ergebniskarten.",
-      "compactDensityLabel": "Kompakte Dichte",
-      "compactDensityDescription": "Dichtere Ergebnisdarstellung mit kleineren Abständen.",
-      "queryTitleLabel": "Suchanfrage im Tab-Titel",
-      "queryTitleDescription": "Die aktuelle Suchanfrage im Titel des Browser-Tabs anzeigen."
+      "infiniteScrollDescription": "Lädt weitere Ergebnisse, sobald du am Ende ankommst.",
+      "showFaviconsLabel": "Website-Symbole",
+      "showFaviconsDescription": "Kleine Symbole, an denen du Websites schneller erkennst.",
+      "showThumbnailsLabel": "Vorschaubilder",
+      "showThumbnailsDescription": "Bilder bei Bildern, Videos und Nachrichten.",
+      "compactDensityLabel": "Kompakte Liste",
+      "compactDensityDescription": "Weniger Abstand zwischen Ergebnissen und kürzere Texte.",
+      "queryTitleLabel": "Suche im Browser-Tab",
+      "queryTitleDescription": "Zeigt deine Suche im Titel des Tabs."
     },
     "privacy": {
-      "trackerCleanerLabel": "Tracking-Parameter entfernen",
-      "trackerCleanerDescription": "Bekannte Tracking-Parameter aus ausgehenden Ergebnis-URLs entfernen.",
-      "storeDefaultsLabel": "Standardwerte lokal speichern",
-      "storeDefaultsDescription": "Einstellungen über Browser-Neustarts hinweg speichern. Deaktiviere dies, um sie nur für die aktuelle Sitzung zu behalten."
+      "trackerCleanerLabel": "Links bereinigen",
+      "trackerCleanerDescription": "Entfernt bekannte Tracking-Parameter aus Ergebnislinks.",
+      "storeDefaultsLabel": "Einstellungen merken",
+      "storeDefaultsDescription": "Aus: Deine Einstellungen sind weg, sobald du den Browser schließt."
     },
     "engines": {
-      "title": "Suchmaschinen",
-      "description": "Wähle für jeden Bereich separat aus, welche Suchmaschinen AdminSearch direkt abfragt.",
-      "filterPlaceholder": "Suchmaschinen filtern…",
-      "categoriesAria": "Suchmaschinenkategorien"
+      "description": "Wähle, welche Suchmaschinen für welche Art von Suche gefragt werden.",
+      "engine": "Suchmaschine",
+      "none": "Ohne Suchmaschine gibt es keine Ergebnisse: {tabs}."
     },
     "special": {
-      "title": "Spezialanfragen",
-      "description": "Unterstützte Befehle beantwortet AdminSearch direkt, ohne eine Websuche zu starten.",
-      "alwaysAvailable": "Immer verfügbar",
+      "description": "Gib so etwas ins Suchfeld ein, und dieser Server antwortet selbst, ohne eine Suchmaschine zu fragen.",
+      "alwaysAvailable": "Immer aktiv",
       "statisticsLabel": "Statistikfunktionen",
       "statisticsDescription": "Berechne Minimum, Maximum, Durchschnitt, Summe, Produkt oder Spannweite. Beispiel: avg 123 548 2.04 24.2.",
       "randomLabel": "Zufallswertgenerator",
       "randomDescription": "Erzeuge zufällige Zeichenfolgen, Zahlen, Hashes, UUIDs oder Farben. Beispiel: random uuid.",
       "calculatorLabel": "Rechner",
-      "calculatorDescription": "Schnelle Rechenergebnisse direkt in der Suche.",
+      "calculatorDescription": "Zum Beispiel: 12 * (3 + 4)",
       "unitConverterLabel": "Einheitenumrechner",
-      "unitConverterDescription": "Einheiten direkt über Suchanfragen umrechnen.",
+      "unitConverterDescription": "Zum Beispiel: 100 cm to m",
       "hashLookupLabel": "Hash-Suche",
       "hashLookupDescription": "Gib z. B. „sha256 Beispiel“ ein. Unterstützt werden MD5, SHA-1, SHA-224, SHA-256, SHA-384 und SHA-512.",
       "torCheckLabel": "Tor-Prüfung",

@@ -54,8 +54,8 @@ test("the load more button keeps the keyboard focus while it loads", async () =>
 test("the tab list contains only tabs", async () => {
   const tabs = await component("search-tabs.tsx");
   const list = tabs.slice(
-    tabs.indexOf("<TabsList"),
-    tabs.indexOf("</TabsList"),
+    tabs.indexOf("<Tabs.List"),
+    tabs.indexOf("</Tabs.List"),
   );
 
   assert.doesNotMatch(list, /trailingContent/u);

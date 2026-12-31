@@ -13,11 +13,11 @@ test("the homepage and home links use one theme-aware inline mark", async () => 
   assert.doesNotMatch(brand, /next\/image|next-themes|<img\b/u);
   assert.match(brand, /href="\/"/u);
   assert.match(brand, /<Kestrel\b/u);
-  assert.match(await read("src/app/page.tsx"), /<Kestrel\b/u);
+  assert.match(await read("src/app/page.tsx"), /<Brand\b/u);
 
   for (const page of [
     "src/components/site/page-header.tsx",
-    "src/features/search/components/search-page-client.tsx",
+    "src/features/search/components/search-page-header.tsx",
   ]) {
     assert.match(await read(page), /<BrandLink\b/u, page);
   }

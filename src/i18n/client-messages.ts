@@ -1,7 +1,6 @@
 import type { AbstractIntlMessages } from "next-intl";
 
 export const GLOBAL_CLIENT_MESSAGE_NAMESPACES = [
-  "Common",
   "Footer",
   "Header",
   "LanguageSelect",
@@ -10,8 +9,15 @@ export const GLOBAL_CLIENT_MESSAGE_NAMESPACES = [
 
 export const ROUTE_CLIENT_MESSAGE_NAMESPACES = {
   home: ["Home", "SearchInput"],
-  search: ["Filters", "Metadata", "Search", "SearchInput", "SearchTabs"],
-  settings: ["Settings"],
+  search: [
+    "Common",
+    "Filters",
+    "Metadata",
+    "Search",
+    "SearchInput",
+    "SearchTabs",
+  ],
+  settings: ["Common", "Settings"],
 } as const;
 
 type GlobalClientMessageNamespace =

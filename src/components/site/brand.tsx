@@ -1,8 +1,9 @@
 import Link from "next/link";
+import { ViewTransition } from "react";
 
 import { cn } from "@/lib/utils";
 
-export function Kestrel({ className }: { className: string }) {
+function Kestrel({ className }: { className: string }) {
   return (
     <svg
       aria-hidden="true"
@@ -18,17 +19,33 @@ export function Kestrel({ className }: { className: string }) {
   );
 }
 
+/**
+ * The bird and the name, sized by the font size. Every page shows it once, so
+ * it can travel from its place on one page to its place on the next.
+ */
+export function Brand({ className }: { className?: string }) {
+  return (
+    <ViewTransition name="brand" share="travel" default="none">
+      <span
+        className={cn(
+          "inline-flex items-center gap-[0.32em] leading-none font-semibold tracking-[-0.045em] whitespace-nowrap select-none",
+          className,
+        )}
+      >
+        <Kestrel className="size-[1.4em]" />
+        AdminSearch
+      </span>
+    </ViewTransition>
+  );
+}
+
 export function BrandLink({ className }: { className?: string }) {
   return (
     <Link
       href="/"
-      className={cn(
-        "inline-flex h-12 shrink-0 items-center gap-1.5 text-lg leading-none font-semibold tracking-tight text-foreground select-none min-[375px]:text-xl sm:h-14 sm:text-[21px] dark:text-white",
-        className,
-      )}
+      className={cn("inline-flex h-10 items-center rounded-full", className)}
     >
-      <Kestrel className="size-10 min-[360px]:size-[1.5em]" />
-      <span className="max-[360px]:sr-only">AdminSearch</span>
+      <Brand className="text-[19px]" />
     </Link>
   );
 }
