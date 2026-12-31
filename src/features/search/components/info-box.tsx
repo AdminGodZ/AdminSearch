@@ -2,11 +2,22 @@
 
 import { ChevronDown, Star } from "lucide-react";
 import Image from "next/image";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useId, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { OfferList } from "@/features/search/components/cards/site-offers";
+import { BusyTimesChart } from "@/features/search/components/busy-times";
+import {
+  OfferList,
+  type SiteOptions,
+} from "@/features/search/components/cards/site-offers";
+import {
+  PlaceLinks,
+  PlacePosts,
+  PlacePrices,
+  PlaceWords,
+} from "@/features/search/components/info-box-place";
+import { OpeningHours } from "@/features/search/components/opening-hours";
 import {
   QueryLink,
   type SuggestionNavigation,
@@ -16,7 +27,14 @@ import {
   hostOf,
 } from "@/features/search/components/result-source";
 import { SiteFavicon } from "@/features/search/components/site-favicon";
-import type { InfoBox, InfoBoxText, SitePage } from "@/features/search/types";
+import { getMapSearchUrl } from "@/features/search/lib/map-link";
+import { localizeTimes } from "@/features/search/lib/time-zone";
+import type {
+  InfoBox,
+  InfoBoxFact,
+  InfoBoxText,
+  SitePage,
+} from "@/features/search/types";
 import { cn } from "@/lib/utils";
 
 /** Facts that a narrow screen shows before the box is opened. */
@@ -33,14 +51,12 @@ const WIDE_PICTURE = 300;
 const linkClassName =
   "text-link decoration-1 underline-offset-3 hover:underline";
 
-type InfoBoxPanelProps = SuggestionNavigation & {
-  box: InfoBox;
-  className?: string;
-  faviconResolver: string;
-  openInNewTab: boolean;
-  showFavicons: boolean;
-  showPicture: boolean;
-};
+type InfoBoxPanelProps = SuggestionNavigation &
+  SiteOptions & {
+    box: InfoBox;
+    className?: string;
+    showPicture: boolean;
+  };
 
 /** What Google knows about the subject of the search. */
 export function InfoBoxPanel({
@@ -56,8 +72,13 @@ export function InfoBoxPanel({
   const id = useId();
   const [isOpen, setIsOpen] = useState(false);
   const {
+    busy,
     description,
     facts,
+    links,
+    notice,
+    posts,
+    prices,
     profiles,
     rating,
     scores,
@@ -65,14 +86,19 @@ export function InfoBoxPanel({
     source,
     subtitle,
     title,
+    words,
   } = box;
+  const siteOptions = { faviconResolver, openInNewTab, showFavicons };
   const picture = showPicture ? box.picture : undefined;
   const isWide = Boolean(picture && picture.width >= WIDE_PICTURE);
   const hasMore =
     facts.length > FIRST_FACTS ||
-    profiles.length > 0 ||
-    services.length > 0 ||
+    [posts, prices, profiles, services].some(({ length }) => length > 0) ||
+    busy !== undefined ||
+    words !== undefined ||
     (description?.length ?? 0) > FIRST_TEXT;
+  /** What a narrow screen shows once the box is open. */
+  const more = isOpen ? undefined : "max-xl:hidden";
   const external = openInNewTab
     ? { target: "_blank", rel: "noreferrer noopener" }
     : {};
@@ -112,6 +138,9 @@ export function InfoBoxPanel({
               {t("infoBoxReviews", { count: rating.count })}
             </p>
           ) : null}
+          {notice ? (
+            <p className="text-sm leading-5 font-medium text-fall">{notice}</p>
+          ) : null}
         </header>
 
         {picture ? (
@@ -128,14 +157,19 @@ export function InfoBoxPanel({
         id={`${id}-more`}
         className="space-y-4 px-5 pt-4 pb-4 text-sm leading-[1.55] text-body xl:pb-5"
       >
-        {scores.length ? (
-          <ul className="flex flex-wrap gap-1.5 text-[13px] leading-8">
-            {scores.map(({ page, value }) => (
-              <li key={page.site}>
-                <Score page={page} value={value} external={external} />
-              </li>
-            ))}
-          </ul>
+        {links.length || scores.length ? (
+          <div className="flex flex-wrap gap-1.5">
+            <PlaceLinks links={links} title={title} {...siteOptions} />
+            {scores.length ? (
+              <ul className="contents text-[13px] leading-8">
+                {scores.map(({ page, value }) => (
+                  <li key={page.site}>
+                    <Score page={page} value={value} external={external} />
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
         ) : null}
 
         {description ? (
@@ -157,50 +191,58 @@ export function InfoBoxPanel({
 
         {facts.length ? (
           <dl className="space-y-2">
-            {facts.map(({ label, value }, index) => (
-              <div
-                key={label}
+            {facts.map((fact, index) => (
+              <Fact
+                key={fact.label}
+                fact={fact}
+                external={external}
+                navigation={navigation}
                 className={cn(
-                  "grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)] gap-x-4",
                   !isOpen && index >= FIRST_FACTS && "max-xl:hidden",
                 )}
-              >
-                <dt className="text-muted-foreground wrap-break-word hyphens-auto">
-                  {label}
-                </dt>
-                <dd className="text-foreground wrap-break-word">
-                  {value.map((part, position) => (
-                    // biome-ignore lint/suspicious/noArrayIndexKey: The parts of a fact never change.
-                    <Part key={position} part={part} navigation={navigation} />
-                  ))}
-                </dd>
-              </div>
+              />
             ))}
           </dl>
         ) : null}
 
+        {prices.map((list) => (
+          <PlacePrices
+            key={list.title}
+            prices={list}
+            {...siteOptions}
+            className={more}
+          />
+        ))}
+
+        {busy ? <BusyTimesChart busy={busy} className={more} /> : null}
+
         {services.length ? (
-          <div className={cn(!isOpen && "max-xl:hidden")}>
+          <div className={more}>
             <h3 className="text-muted-foreground">{t("watch")}</h3>
             <OfferList
               label={t("watch")}
               offers={services}
               first={FIRST_SERVICES}
-              faviconResolver={faviconResolver}
-              openInNewTab={openInNewTab}
-              showFavicons={showFavicons}
+              {...siteOptions}
               className="-mx-2.5 mt-1"
             />
           </div>
         ) : null}
 
+        {words ? <PlaceWords words={words} className={more} /> : null}
+
+        {posts.length ? (
+          <PlacePosts
+            posts={posts}
+            openInNewTab={openInNewTab}
+            className={more}
+          />
+        ) : null}
+
         {profiles.length ? (
           <ul
             aria-label={t("infoBoxProfiles")}
-            className={cn(
-              "-mx-1.5 flex flex-wrap gap-x-1",
-              !isOpen && "max-xl:hidden",
-            )}
+            className={cn("-mx-1.5 flex flex-wrap gap-x-1", more)}
           >
             {profiles.map((page) =>
               page.url ? (
@@ -275,7 +317,10 @@ function Picture({
       unoptimized
       loading="eager"
       // Logos are drawn for a white page.
-      className="size-full rounded-2xl bg-white object-contain"
+      className={cn(
+        "size-full rounded-2xl bg-white",
+        data.startsWith("/") ? "object-cover" : "object-contain",
+      )}
     />
   );
   const className = cn(
@@ -360,13 +405,84 @@ function Source({ external, page }: { external: External; page: SitePage }) {
   );
 }
 
-function Part({
+/** A line of the box; opening hours open the whole week. */
+function Fact({
+  className,
+  external,
+  fact: { days, label, value },
   navigation,
-  part: { phone, query, text },
 }: {
+  className?: string;
+  external: External;
+  fact: InfoBoxFact;
+  navigation: SuggestionNavigation;
+}) {
+  const id = useId();
+  const [isOpen, setIsOpen] = useState(false);
+  const parts = value.map((part, index) => (
+    <Part
+      // biome-ignore lint/suspicious/noArrayIndexKey: The parts of a fact never change.
+      key={index}
+      external={external}
+      part={part}
+      navigation={navigation}
+    />
+  ));
+
+  return (
+    <div
+      className={cn(
+        "grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)] gap-x-4",
+        className,
+      )}
+    >
+      <dt className="text-muted-foreground wrap-break-word hyphens-auto">
+        {label}
+      </dt>
+      <dd className="text-foreground wrap-break-word">
+        {days ? (
+          <button
+            type="button"
+            aria-expanded={isOpen}
+            aria-controls={id}
+            onClick={() => setIsOpen(!isOpen)}
+            className="-mx-2 -my-1 flex w-[calc(100%+1rem)] cursor-pointer items-start justify-between gap-2 rounded-lg px-2 py-1 text-left transition-colors hover:bg-hover"
+          >
+            <span className="min-w-0">{parts}</span>
+            <ChevronDown
+              aria-hidden="true"
+              className={cn(
+                "mt-[3px] size-4 shrink-0 text-muted-foreground transition-transform duration-200",
+                isOpen && "rotate-180",
+              )}
+              strokeWidth={1.75}
+            />
+          </button>
+        ) : (
+          parts
+        )}
+      </dd>
+      {days ? (
+        <dd id={id} hidden={!isOpen} className="col-span-2 -mx-2 mt-2 mb-1">
+          <OpeningHours days={days} label={label} />
+        </dd>
+      ) : null}
+    </div>
+  );
+}
+
+function Part({
+  external,
+  navigation,
+  part: { isOpen, phone, place, query, text },
+}: {
+  external: External;
   navigation: SuggestionNavigation;
   part: InfoBoxText;
 }) {
+  const t = useTranslations("Search");
+  const locale = useLocale();
+
   if (query) {
     return (
       <QueryLink {...navigation} query={query} className={linkClassName}>
@@ -375,11 +491,32 @@ function Part({
     );
   }
 
+  if (place) {
+    return (
+      <a
+        href={getMapSearchUrl(place)}
+        {...external}
+        aria-label={`${text}, ${t("placesOnMap")}`}
+        className={linkClassName}
+      >
+        {text}
+      </a>
+    );
+  }
+
+  if (isOpen !== undefined) {
+    return (
+      <span className={isOpen ? "text-rise" : "text-fall"}>
+        {localizeTimes(text, locale)}
+      </span>
+    );
+  }
+
   return phone ? (
     <a href={`tel:${phone}`} className={linkClassName}>
       {text}
     </a>
   ) : (
-    text
+    localizeTimes(text, locale)
   );
 }

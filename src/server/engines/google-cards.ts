@@ -13,6 +13,7 @@ import { readGoogleShowtimes } from "./google-cinemas.ts";
 import { readGoogleEvents } from "./google-events.ts";
 import { readGoogleFares, readGoogleFlight } from "./google-flights.ts";
 import { readGoogleGallery } from "./google-gallery.ts";
+import { readGooglePlaces } from "./google-places.ts";
 import { readGoogleExchange, readGooglePrice } from "./google-prices.ts";
 import { readGoogleQuakes } from "./google-quakes.ts";
 import { readGoogleRoute, readGoogleTrains } from "./google-routes.ts";
@@ -42,6 +43,14 @@ const DEFAULTS = {
   /** The date of a holiday. */
   cardDate: '[data-attrid^="kc:/whenis/"]',
   cardDateTitle: '[data-attrid="CoreAnswerModuleHeader"] [role="heading"]',
+  /** When one place is open today. */
+  cardOpening: ".kno-result:has(.G3375c)",
+  cardOpeningTime: ".TLou0b",
+  cardOpeningTitle: ".G3375c",
+  /** "New Year's Eve might affect these hours" */
+  cardOpeningDoubt: ".Ph7k9c",
+  /** The hours of the delivery and the like. */
+  cardOpeningOther: ".MGQXVc",
   cardCalculation: ".vUGUtc",
   cardCalculationResult: "#cwos",
   cardUnits: ".CR33Se",
@@ -61,6 +70,7 @@ const DEFAULTS = {
 };
 
 const MAX_TEXT = 200;
+const MAX_NOTES = 4;
 const MAX_TRANSLATION = 2_000;
 const MAX_WORD_TYPES = 4;
 const MAX_WORDS = 5;
@@ -119,6 +129,35 @@ function readDate(
   const value = read(selectors.cardDate);
   const title = read(selectors.cardDateTitle)?.replace(/\s*›\s*/u, " · ");
   return value && title ? { kind: "fact", title, value, notes: [] } : undefined;
+}
+
+function readOpening(
+  document: Document,
+  selectors: Selectors,
+): FactCard | undefined {
+  const card = queryOne(document, selectors.cardOpening);
+  if (!card) return undefined;
+
+  const read = reader(card);
+  const value = read(selectors.cardOpeningTime);
+  const title = read(selectors.cardOpeningTitle);
+  const others = queryAll(card, selectors.cardOpeningOther).map((line) =>
+    line.children
+      .filter(isElement)
+      .map((part) => elementText(part))
+      .filter(Boolean)
+      .join(": "),
+  );
+  return value && title
+    ? {
+        kind: "fact",
+        title,
+        value,
+        notes: [read(selectors.cardOpeningDoubt), ...others]
+          .flatMap((note) => note || [])
+          .slice(0, MAX_NOTES),
+      }
+    : undefined;
 }
 
 function readCalculation(
@@ -232,6 +271,7 @@ export function readGoogleCards(
     readClock(document, selectors),
     readSun(document, selectors),
     readDate(document, selectors),
+    readOpening(document, selectors),
     readTranslation(document, selectors),
     readGoogleWeather(document, html, extra),
     readGooglePrice(document, extra) ?? readGoogleExchange(document, extra),
@@ -246,5 +286,6 @@ export function readGoogleCards(
     readGoogleEpisodes(document, html, extra),
     readGoogleEvents(document, html, extra),
     readGoogleGallery(document, html, extra),
+    readGooglePlaces(document, html, extra),
   ].filter((card) => card !== undefined);
 }

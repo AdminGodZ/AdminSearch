@@ -214,10 +214,21 @@
     "showtimesDays": "Days",
     "tickets": "Tickets",
     "ticketsLabel": "Tickets for {title}",
+    "placesMap": "Map with these places",
+    "placesOnMap": "Show on the map",
     "showMore": "Show more",
     "showLess": "Show less",
     "didYouMean": "Did you mean <link>{query}</link>?",
-    "relatedSearches": "Related searches"
+    "relatedSearches": "Related searches",
+    "infoBoxPosts": "Posts",
+    "busyTimes": "Popular times",
+    "busyDay": "Day",
+    "busyNow": "Right now",
+    "busyNobody": "Closed or hardly anybody",
+    "busiest": "Busiest around {time}",
+    "busyUnknown": "Nothing is known about this day",
+    "placesMapOpen": "Show the whole map",
+    "placesMapClose": "Make the map smaller"
   },
   "Open": {
     "waitingTitle": "Google is holding this link back for a moment",

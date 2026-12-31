@@ -1,5 +1,5 @@
 /**
- * Google writes "5:00 AM" in every language unless the search is for another
+ * Google writes "5:00 AM" or "5 AM" in every language unless the search is for another
  * country. Where nobody does that, it becomes "05:00".
  */
 export function localizeTimes(text: string, locale: string) {
@@ -9,8 +9,8 @@ export function localizeTimes(text: string, locale: string) {
   if (hourCycle !== "h23") return text;
 
   return text.replace(
-    /\b(\d{1,2}):(\d{2})\s?([AP])M\b/gu,
-    (_, hour: string, minute: string, half: string) =>
+    /\b(\d{1,2})(?::(\d{2}))?\s?([AP])M\b/gu,
+    (_, hour: string, minute = "00", half: string) =>
       `${String((Number(hour) % 12) + (half === "P" ? 12 : 0)).padStart(2, "0")}:${minute}`,
   );
 }

@@ -1,0 +1,1329 @@
+exports[`google: places > a list: chargers 1`] = `
+{
+  "kind": "places",
+  "title": "Places",
+  "notes": [],
+  "places": [
+    {
+      "name": "Electra Charging Station",
+      "address": "Mühlebachstrasse 23",
+      "notes": [
+        "Electric vehicle charging station"
+      ],
+      "phone": {
+        "text": "+41 43 508 35 55",
+        "number": "+41435083555"
+      },
+      "status": {
+        "text": "Open 24 hours",
+        "isOpen": true
+      },
+      "about": "CCS · 300 kW · 4/4",
+      "position": {
+        "lat": 47.3648582,
+        "lng": 8.550469
+      },
+      "query": "Electra, Mühlebachstrasse 23, 8008 Zürich, Switzerland",
+      "links": [
+        {
+          "page": "Website: unknown (24 characters)"
+        }
+      ]
+    },
+    {
+      "name": "Electra Charging Station",
+      "address": "Schiffbaustrasse 11",
+      "notes": [
+        "Electric vehicle charging station"
+      ],
+      "phone": {
+        "text": "+41 43 508 35 55",
+        "number": "+41435083555"
+      },
+      "status": {
+        "text": "Open 24 hours",
+        "isOpen": true
+      },
+      "about": "CCS · 300 kW · 4/4",
+      "position": {
+        "lat": 47.388935,
+        "lng": 8.517276
+      },
+      "query": "Electra Charging Station, Schiffbaustrasse 11, 8005 Zürich, Switzerland",
+      "links": [
+        {
+          "page": "Website: unknown (45 characters)"
+        }
+      ]
+    }
+  ],
+  "map": {
+    "data": "/api/picture?map=…",
+    "width": 550,
+    "height": 616
+  }
+}
+`;
+
+exports[`google: places > a list: hotels 1`] = `
+{
+  "kind": "places",
+  "title": "Hotels · Rome, Metropolitan City of Rome Capital, Italy",
+  "notes": [
+    "Sun, Jan 31 – Mon, Feb 1"
+  ],
+  "places": [
+    {
+      "name": "Crowne Plaza Rome - St. Peter's by IHG",
+      "rating": {
+        "value": "4.4",
+        "count": "4.7K"
+      },
+      "notes": [
+        "4-star hotel"
+      ],
+      "price": "€88",
+      "deal": "Great deal · 30% less than usual",
+      "about": "Polished hotel with dining & a spa",
+      "picture": "data",
+      "position": {
+        "lat": 41.8887074,
+        "lng": 12.4261033
+      },
+      "query": "Crowne Plaza Rome - St. Peter's by IHG",
+      "links": []
+    },
+    {
+      "name": "Palazzo Cardinal Cesi",
+      "rating": {
+        "value": "4.5",
+        "count": "534"
+      },
+      "notes": [
+        "4-star hotel"
+      ],
+      "price": "€120",
+      "deal": "Great deal · 30% less than usual",
+      "about": "Elegant hotel in a 15th-century palace",
+      "picture": "data",
+      "position": {
+        "lat": 41.9020776,
+        "lng": 12.459895399999999
+      },
+      "query": "Palazzo Cardinal Cesi Rome",
+      "links": []
+    }
+  ]
+}
+`;
+
+exports[`google: places > a list: list 1`] = `
+{
+  "kind": "places",
+  "title": "Businesses",
+  "notes": [],
+  "places": [
+    {
+      "name": "Aladdin Plumbing Corp.",
+      "rating": {
+        "value": "4.9",
+        "count": "851"
+      },
+      "notes": [
+        "Plumber",
+        "15+ years in business"
+      ],
+      "phone": {
+        "text": "(718) 783-4621",
+        "number": "7187834621"
+      },
+      "status": {
+        "text": "Open 24 hours",
+        "isOpen": true
+      },
+      "quote": "Munch did an excellent job repairing a leaking pipe.",
+      "query": "Aladdin Plumbing Corp.",
+      "links": [
+        {
+          "page": "Schedule: unknown (288 characters)"
+        },
+        {
+          "page": "Website: unknown (33 characters)"
+        }
+      ]
+    },
+    {
+      "name": "NYC Plumbing Services /Mentor Mechanical",
+      "rating": {
+        "value": "4.9",
+        "count": "275"
+      },
+      "address": "New York, NY",
+      "notes": [
+        "Plumber",
+        "25+ years in business"
+      ],
+      "phone": {
+        "text": "(718) 804-5781",
+        "number": "7188045781"
+      },
+      "status": {
+        "text": "Open 24 hours",
+        "isOpen": true
+      },
+      "quote": "They fixed our plumbing issues quickly with a fair price.",
+      "position": {
+        "lat": 40.7704893,
+        "lng": -73.9557543
+      },
+      "query": "NYC Plumbing Services /Mentor Mechanical, 319 E 75th St, New York, NY 10021",
+      "links": [
+        {
+          "page": "Website: unknown (30 characters)"
+        }
+      ]
+    },
+    {
+      "name": "RR Plumbing Roto-Rooter",
+      "rating": {
+        "value": "4.8",
+        "count": "1.8K"
+      },
+      "address": "New York, NY",
+      "notes": [
+        "Plumber",
+        "90+ years in business"
+      ],
+      "phone": {
+        "text": "(212) 687-1215",
+        "number": "2126871215"
+      },
+      "status": {
+        "text": "Open 24 hours",
+        "isOpen": true
+      },
+      "quote": "Damon was fantastic, he fixed my bathroom sink clog fast and efficiently.",
+      "position": {
+        "lat": 40.7513609,
+        "lng": -73.9905976
+      },
+      "query": "RR Plumbing Roto-Rooter, 450 7th Ave Ste B, New York, NY 10123",
+      "links": [
+        {
+          "page": "Schedule: unknown (181 characters)"
+        },
+        {
+          "page": "Website: unknown (108 characters)"
+        }
+      ]
+    }
+  ],
+  "map": {
+    "data": "/api/picture?map=…",
+    "width": 550,
+    "height": 616
+  }
+}
+`;
+
+exports[`google: places > a list: list-de 1`] = `
+{
+  "kind": "places",
+  "title": "Orte",
+  "notes": [],
+  "places": [
+    {
+      "name": "Trattoria Sempre Zürich",
+      "rating": {
+        "value": "4.6",
+        "count": "2870"
+      },
+      "address": "Niederdorfstrasse 7",
+      "notes": [
+        "Fr. 30–70",
+        "Italienisch"
+      ],
+      "status": {
+        "text": "Geschlossen · Öffnet um 11:30",
+        "isOpen": false
+      },
+      "quote": "Die Gnudi und die Pizzetta Fritta sind besonders hervorzuheben.",
+      "picture": "data",
+      "position": {
+        "lat": 47.3729903,
+        "lng": 8.5436294
+      },
+      "query": "Trattoria Sempre Zürich Niederdorfstrasse 7",
+      "links": []
+    },
+    {
+      "name": "Rooftop",
+      "rating": {
+        "value": "4.1",
+        "count": "2388"
+      },
+      "address": "Bahnhofstrasse 74",
+      "notes": [
+        "Fr. 20–70",
+        "Asiatische Fusionsküche"
+      ],
+      "status": {
+        "text": "Geschlossen · Öffnet um 11:00",
+        "isOpen": false
+      },
+      "quote": "Gute Location, leckere Cheesecakes und freundliches Personal.",
+      "picture": "data",
+      "position": {
+        "lat": 47.3748683,
+        "lng": 8.5391671
+      },
+      "query": "Rooftop Bahnhofstrasse 74",
+      "links": []
+    },
+    {
+      "name": "Zum Königstuhl",
+      "rating": {
+        "value": "4.8",
+        "count": "7803"
+      },
+      "address": "Stüssihofstatt 3",
+      "notes": [
+        "Fr. 30–80",
+        "Schweizerisch"
+      ],
+      "status": {
+        "text": "Geschlossen · Öffnet um 11:30",
+        "isOpen": false
+      },
+      "quote": "Essen war sehr gut und für Zürich in einer vernünftigen Preisklasse.",
+      "picture": "data",
+      "position": {
+        "lat": 47.3725933,
+        "lng": 8.5432721
+      },
+      "query": "Zum Königstuhl Stüssihofstatt 3",
+      "links": []
+    }
+  ],
+  "map": {
+    "data": "/api/picture?map=…",
+    "width": 550,
+    "height": 616
+  }
+}
+`;
+
+exports[`google: places > a list: list-new 1`] = `
+{
+  "kind": "places",
+  "title": "Orte",
+  "notes": [],
+  "places": [
+    {
+      "name": "Ufer7 Basel",
+      "rating": {
+        "value": "4.5",
+        "count": "879"
+      },
+      "address": "u. Rheingasse 11",
+      "notes": [
+        "Fr. 40–90",
+        "Moderne europäische Küche"
+      ],
+      "status": {
+        "text": "Geschlossen",
+        "isOpen": false
+      },
+      "quote": "Sehr gutes Essen und sehr freundliches Team, allerdings leicht gestresst.",
+      "picture": "data",
+      "position": {
+        "lat": 47.5611127,
+        "lng": 7.5908172
+      },
+      "query": "Ufer7 Basel u. Rheingasse 11",
+      "links": []
+    },
+    {
+      "name": "Du Pont Basel",
+      "rating": {
+        "value": "4.4",
+        "count": "268"
+      },
+      "address": "Greifengasse 2",
+      "notes": [
+        "Europäisch"
+      ],
+      "status": {
+        "text": "Geöffnet",
+        "isOpen": true
+      },
+      "quote": "schönes Ambiente, Menuaus2ahl bescheiden und extrem teuer",
+      "picture": "data",
+      "position": {
+        "lat": 47.5605896,
+        "lng": 7.5910157
+      },
+      "query": "Du Pont Basel Greifengasse 2",
+      "links": []
+    }
+  ],
+  "map": {
+    "data": "/api/picture?map=…",
+    "width": 550,
+    "height": 616
+  }
+}
+`;
+
+exports[`google: places > a list: sights 1`] = `
+{
+  "kind": "places",
+  "title": "Top sights in Rome",
+  "notes": [],
+  "places": [
+    {
+      "name": "Colosseum",
+      "rating": {
+        "value": "4.8",
+        "count": "518K"
+      },
+      "notes": [
+        "Historical landmark"
+      ],
+      "status": {
+        "text": "Closed",
+        "isOpen": false
+      },
+      "price": "$19.07",
+      "picture": "data",
+      "position": {
+        "lat": 41.8902102,
+        "lng": 12.4922309
+      },
+      "query": "Colosseum",
+      "links": []
+    },
+    {
+      "name": "Trevi Fountain",
+      "rating": {
+        "value": "4.7",
+        "count": "537K"
+      },
+      "notes": [
+        "Fountain"
+      ],
+      "status": {
+        "text": "Closed",
+        "isOpen": false
+      },
+      "price": "$2.12",
+      "picture": "data",
+      "position": {
+        "lat": 41.9009325,
+        "lng": 12.483313
+      },
+      "query": "Trevi Fountain",
+      "links": []
+    }
+  ],
+  "map": {
+    "data": "data",
+    "width": 652,
+    "height": 200
+  }
+}
+`;
+
+exports[`google: places > the box of one: closed 1`] = `
+{
+  "title": "Jumeirah Burj Al Arab",
+  "subtitle": "5-star hotel",
+  "rating": {
+    "value": "4.7",
+    "count": "30,699"
+  },
+  "scores": [],
+  "description": "Opulent hotel featuring ornate suites, plus 9 restaurants, 4 pools, a private beach & a luxe spa.",
+  "picture": {
+    "data": "/api/picture?photo=…",
+    "width": 640,
+    "height": 426
+  },
+  "facts": [
+    {
+      "label": "Address",
+      "value": [
+        {
+          "text": "Umm Suqeim Third - Umm Suqeim 3 - Dubai - United Arab Emirates",
+          "place": "Umm Suqeim Third - Umm Suqeim 3 - Dubai - United Arab Emirates"
+        }
+      ]
+    },
+    {
+      "label": "Hotel details",
+      "value": [
+        {
+          "text": "Free Wi-Fi · Paid breakfast · Parking · Accessible · Outdoor pool · Air-conditioned"
+        }
+      ]
+    }
+  ],
+  "notice": "Temporarily closed",
+  "links": [
+    {
+      "label": "Website",
+      "page": "jumeirah.com: https://www.jumeirah.com/ (121 characters)"
+    }
+  ],
+  "prices": [],
+  "posts": [],
+  "services": [],
+  "profiles": [
+    {
+      "site": "YouTube",
+      "result": {
+        "title": "Jumeirah Burj Al Arab",
+        "url": "https://www.youtube.com/",
+        "hidden": {
+          "link": "https://www.google.com/goto?url=CAESXAcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcH",
+          "length": 30
+        }
+      }
+    },
+    {
+      "site": "Facebook",
+      "result": {
+        "title": "Jumeirah Burj Al Arab",
+        "url": "https://www.facebook.com/",
+        "hidden": {
+          "link": "https://www.google.com/goto?url=CAESXAcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcH",
+          "length": 30
+        }
+      }
+    },
+    {
+      "site": "TikTok",
+      "result": {
+        "title": "Jumeirah Burj Al Arab",
+        "url": "https://www.tiktok.com/",
+        "hidden": {
+          "link": "https://www.google.com/goto?url=CAESYwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw",
+          "length": 37
+        }
+      }
+    },
+    {
+      "site": "X (Twitter)",
+      "result": {
+        "title": "Jumeirah Burj Al Arab",
+        "url": "https://x.com/",
+        "hidden": {
+          "link": "https://www.google.com/goto?url=CAESVwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw",
+          "length": 25
+        }
+      }
+    }
+  ]
+}
+`;
+
+exports[`google: places > the box of one: hotel 1`] = `
+{
+  "title": "The Ritz London",
+  "subtitle": "5-star hotel",
+  "rating": {
+    "value": "4.6",
+    "count": "8,021"
+  },
+  "scores": [],
+  "description": "Ornate quarters, some with grand pianos, in a luxurious hotel offering acclaimed dining & a spa.",
+  "picture": {
+    "data": "/api/picture?photo=…",
+    "width": 640,
+    "height": 426
+  },
+  "facts": [
+    {
+      "label": "Address",
+      "value": [
+        {
+          "text": "150 Piccadilly, London W1J 9BR",
+          "place": "150 Piccadilly, London W1J 9BR"
+        }
+      ]
+    },
+    {
+      "label": "Phone",
+      "value": [
+        {
+          "text": "020 7493 8181",
+          "phone": "02074938181"
+        }
+      ]
+    },
+    {
+      "label": "Hotel details",
+      "value": [
+        {
+          "text": "Free Wi-Fi · Paid breakfast · Accessible · Air-conditioned · Laundry service · Room service"
+        }
+      ]
+    }
+  ],
+  "links": [
+    {
+      "label": "theritzlondon.com",
+      "page": "theritzlondon.com: https://www.theritzlondon.com/ (27 characters)"
+    }
+  ],
+  "prices": [
+    {
+      "title": "Compare prices",
+      "notes": [
+        "Tue 23 Feb",
+        "Wed 24 Feb"
+      ],
+      "offers": [
+        {
+          "page": "Expedia.nl: https://expedia.nl/ (0 characters)",
+          "price": "€1,039",
+          "terms": "Free cancellation until Feb 21"
+        },
+        {
+          "page": "trivago DEALS: unknown (0 characters)",
+          "price": "€1,115"
+        }
+      ]
+    },
+    {
+      "title": "Admission",
+      "notes": [],
+      "offers": [
+        {
+          "page": "The Ritz London: unknown (54 characters)",
+          "price": "£95.00",
+          "terms": "Official site · Additional fees might apply"
+        },
+        {
+          "page": "Airbnb Experiences: unknown (39 characters)",
+          "price": "£64.59",
+          "terms": "Free cancellation · Mobile ticket",
+          "logo": "data"
+        }
+      ]
+    }
+  ],
+  "posts": [
+    {
+      "text": "From everyone at The Ritz London, we wish you a very Happy Christmas. Christmas…",
+      "notes": [
+        "6 days ago"
+      ],
+      "link": {
+        "label": "Learn more",
+        "page": "The Ritz London: unknown (49 characters)"
+      }
+    },
+    {
+      "text": "Celebrate the first day of 2027 with New Year’s Day Lunch or Dinner at The Ritz. On New…",
+      "notes": [
+        "22 Dec 2026"
+      ],
+      "link": {
+        "label": "Book",
+        "page": "The Ritz London: unknown (76 characters)"
+      }
+    },
+    {
+      "text": "Christmas at The Ritz is made for gathering around the table with those you love. From…",
+      "notes": [
+        "10 Dec 2026"
+      ],
+      "link": {
+        "label": "Learn more",
+        "page": "The Ritz London: unknown (49 characters)"
+      }
+    }
+  ],
+  "services": [],
+  "profiles": [
+    {
+      "site": "Facebook",
+      "result": {
+        "title": "The Ritz London",
+        "url": "https://www.facebook.com/",
+        "hidden": {
+          "link": "https://www.google.com/goto?url=CAESYQcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc",
+          "length": 35
+        }
+      }
+    },
+    {
+      "site": "YouTube",
+      "result": {
+        "title": "The Ritz London",
+        "url": "https://www.youtube.com/",
+        "hidden": {
+          "link": "https://www.google.com/goto?url=CAESZQcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcH",
+          "length": 39
+        }
+      }
+    },
+    {
+      "site": "Instagram",
+      "result": {
+        "title": "The Ritz London",
+        "url": "https://www.instagram.com/",
+        "hidden": {
+          "link": "https://www.google.com/goto?url=CAESYwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw",
+          "length": 37
+        }
+      }
+    },
+    {
+      "site": "TikTok",
+      "result": {
+        "title": "The Ritz London",
+        "url": "https://www.tiktok.com/",
+        "hidden": {
+          "link": "https://www.google.com/goto?url=CAESYAcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw",
+          "length": 34
+        }
+      }
+    }
+  ]
+}
+`;
+
+exports[`google: places > the box of one: museum 1`] = `
+{
+  "title": "Louvre Museum",
+  "subtitle": "Museum in Paris, France",
+  "rating": {
+    "value": "4.7",
+    "count": "386,260"
+  },
+  "scores": [
+    {
+      "value": "5/5",
+      "page": "Facebook: https://www.facebook.com/ (36 characters)"
+    }
+  ],
+  "description": "Former historic palace housing huge art collection, from Roman sculptures to da Vinci's \\"Mona Lisa.\\"",
+  "picture": {
+    "data": "/api/picture?photo=…",
+    "width": 640,
+    "height": 426
+  },
+  "facts": [
+    {
+      "label": "Address",
+      "value": [
+        {
+          "text": "75001 Paris, France",
+          "place": "Louvre Museum, 75001 Paris, France"
+        }
+      ]
+    },
+    {
+      "label": "Phone",
+      "value": [
+        {
+          "text": "+33 1 40 20 53 17",
+          "phone": "+33140205317"
+        }
+      ]
+    },
+    {
+      "label": "Hours",
+      "value": [
+        {
+          "text": "Closed",
+          "isOpen": false
+        },
+        {
+          "text": " · Opens 9 AM"
+        }
+      ],
+      "days": [
+        "Thursday | 9 AM–6 PM | New Year's Eve | Hours might differ",
+        "Friday | 9 AM–9 PM | New Year's Day | Hours might differ",
+        "Saturday | 9 AM–6 PM",
+        "Sunday | 9 AM–6 PM",
+        "Monday | 9 AM–6 PM",
+        "Tuesday | Closed",
+        "Wednesday | 9 AM–9 PM"
+      ]
+    },
+    {
+      "label": "Highlights",
+      "value": [
+        {
+          "text": "Getting tickets in advance recommended · Admission fee · Restroom"
+        }
+      ]
+    },
+    {
+      "label": "Departments",
+      "value": [
+        {
+          "text": "Librairie-Boutique du Musée du Louvre",
+          "query": "Librairie-Boutique du Musée du Louvre"
+        }
+      ]
+    },
+    {
+      "label": "Founded",
+      "value": [
+        {
+          "text": "August 10, 1793"
+        }
+      ]
+    },
+    {
+      "label": "President",
+      "value": [
+        {
+          "text": "Christophe Leribault",
+          "query": "Christophe Leribault"
+        }
+      ]
+    },
+    {
+      "label": "Artworks",
+      "value": [
+        {
+          "text": "Mona Lisa",
+          "query": "Mona Lisa"
+        },
+        {
+          "text": " (Leonardo da Vinci), "
+        },
+        {
+          "text": "Venus de Milo",
+          "query": "Venus de Milo"
+        },
+        {
+          "text": " (Alexandros of Antioch), "
+        },
+        {
+          "text": "Winged Victory of Samothrace",
+          "query": "Winged Victory of Samothrace"
+        },
+        {
+          "text": ", "
+        },
+        {
+          "text": "Psyche Revived by Cupid's Kiss",
+          "query": "Psyche Revived by Cupid's Kiss"
+        },
+        {
+          "text": " (Antonio Canova)"
+        }
+      ]
+    }
+  ],
+  "links": [
+    {
+      "label": "Website",
+      "page": "Website: unknown (19 characters)"
+    }
+  ],
+  "prices": [
+    {
+      "title": "Admission",
+      "notes": [],
+      "offers": [
+        {
+          "page": "Louvre Museum: unknown (27 characters)",
+          "price": "$33.90",
+          "terms": "Official Site · Additional fees might apply"
+        },
+        {
+          "page": "OrbisTickets: unknown (69 characters)",
+          "price": "$37.08",
+          "terms": "Instant confirmation · Mobile ticket",
+          "logo": "data"
+        },
+        {
+          "page": "Booking.com: https://booking.com/ (218 characters)",
+          "price": "$47.67",
+          "terms": "Instant confirmation · Mobile ticket",
+          "logo": "data"
+        }
+      ]
+    }
+  ],
+  "busy": {
+    "days": [
+      "Monday (Mon): 6 0, 7 0, 8 0, 9 33, 10 51, 11 68, 12 82, 13 91, 14 95, 15 93, 16 82, 17 65, 18 0, 19 0, 20 0, 21 0, 22 0, 23 0",
+      "Tuesday (Tue): ",
+      "Wednesday (Wed): 6 0, 7 0, 8 0, 9 40, 10 60, 11 77, 12 90, 13 97, 14 100, 15 98, 16 96, 17 92, 18 83, 19 68, 20 50, 21 0, 22 0, 23 0",
+      "Thursday (Thu): 6 0, 7 0, 8 0, 9 38, 10 58, 11 76, 12 87, 13 92, 14 92, 15 89, 16 81, 17 66, 18 0, 19 0, 20 0, 21 0, 22 0, 23 0",
+      "Friday (Fri): 6 0, 7 0, 8 0, 9 36, 10 55, 11 74, 12 86, 13 93, 14 96, 15 97, 16 98, 17 98, 18 93, 19 81, 20 61, 21 0, 22 0, 23 0",
+      "Saturday (Sat): 6 0, 7 0, 8 0, 9 32, 10 51, 11 70, 12 83, 13 91, 14 95, 15 96, 16 90, 17 74, 18 0, 19 0, 20 0, 21 0, 22 0, 23 0",
+      "Sunday (Sun): 6 0, 7 0, 8 0, 9 33, 10 52, 11 68, 12 80, 13 88, 14 93, 15 95, 16 88, 17 72, 18 0, 19 0, 20 0, 21 0, 22 0, 23 0"
+    ],
+    "today": 3,
+    "stay": "People typically spend 1-4 hours here"
+  },
+  "posts": [],
+  "services": [],
+  "profiles": [
+    {
+      "site": "YouTube",
+      "result": {
+        "title": "Louvre Museum",
+        "url": "https://www.youtube.com/",
+        "hidden": {
+          "link": "https://www.google.com/goto?url=CAESXgcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc",
+          "length": 32
+        }
+      }
+    },
+    {
+      "site": "Instagram",
+      "result": {
+        "title": "Louvre Museum",
+        "url": "https://www.instagram.com/",
+        "hidden": {
+          "link": "https://www.google.com/goto?url=CAESYQcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc",
+          "length": 35
+        }
+      }
+    },
+    {
+      "site": "X (Twitter)",
+      "result": {
+        "title": "Louvre Museum",
+        "url": "https://x.com/",
+        "hidden": {
+          "link": "https://www.google.com/goto?url=CAESWgcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw",
+          "length": 28
+        }
+      }
+    },
+    {
+      "site": "Facebook",
+      "result": {
+        "title": "Louvre Museum",
+        "url": "https://www.facebook.com/",
+        "hidden": {
+          "link": "https://www.google.com/goto?url=CAESYQcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc",
+          "length": 35
+        }
+      }
+    }
+  ]
+}
+`;
+
+exports[`google: places > the box of one: night 1`] = `
+{
+  "title": "McDonald's",
+  "subtitle": "Fast food restaurant",
+  "rating": {
+    "value": "3.7",
+    "count": "1,810"
+  },
+  "scores": [],
+  "description": "Classic, long-running fast-food chain known for its burgers & fries.",
+  "picture": {
+    "data": "data",
+    "width": 213,
+    "height": 160
+  },
+  "facts": [
+    {
+      "label": "Address",
+      "value": [
+        {
+          "text": "1528 Broadway Times Square, New York, NY 10036",
+          "place": "1528 Broadway Times Square, New York, NY 10036"
+        }
+      ]
+    },
+    {
+      "label": "Phone",
+      "value": [
+        {
+          "text": "(917) 409-5946",
+          "phone": "9174095946"
+        }
+      ]
+    },
+    {
+      "label": "Hours",
+      "value": [
+        {
+          "text": "Open 24 hours",
+          "isOpen": true
+        }
+      ],
+      "days": [
+        "Thursday | Open 24 hours | New Year's Eve | Hours might differ",
+        "Friday | Open 24 hours | New Year's Day | Hours might differ",
+        "Saturday | Open 24 hours",
+        "Sunday | Open 24 hours",
+        "Monday | Open 24 hours",
+        "Tuesday | Open 24 hours",
+        "Wednesday | Open 24 hours"
+      ]
+    },
+    {
+      "label": "Delivery",
+      "value": [
+        {
+          "text": "Now · Ends 4 AM · Restarts 4:30 AM"
+        }
+      ]
+    },
+    {
+      "label": "Price per person",
+      "value": [
+        {
+          "text": "$10–20"
+        }
+      ]
+    }
+  ],
+  "links": [
+    {
+      "label": "Website",
+      "page": "Website: unknown (100 characters)"
+    },
+    {
+      "label": "Menu",
+      "page": "mcdonalds.smart.link: https://mcdonalds.smart.link/ (35 characters)"
+    }
+  ],
+  "prices": [],
+  "busy": {
+    "days": [
+      "Monday (Mon): 4 27, 5 32, 6 35, 7 32, 8 37, 9 37, 10 45, 11 52, 12 70, 13 65, 14 60, 15 62, 16 67, 17 65, 18 72, 19 72, 20 67, 21 60, 22 57, 23 62, 0 62, 1 50, 2 35, 3 35",
+      "Tuesday (Tue): 4 12, 5 15, 6 32, 7 47, 8 47, 9 42, 10 32, 11 42, 12 57, 13 70, 14 62, 15 55, 16 45, 17 55, 18 67, 19 77, 20 72, 21 70, 22 57, 23 40, 0 27, 1 20, 2 20, 3 12",
+      "Wednesday (Wed): 4 15, 5 22, 6 27, 7 40, 8 52, 9 52, 10 42, 11 40, 12 60, 13 70, 14 77, 15 87, 16 85, 17 100, 18 87, 19 80, 20 80, 21 77, 22 95, 23 75, 0 62, 1 30, 2 17, 3 15",
+      "Thursday (Thu): 4 22, 5 25, 6 25, 7 27, 8 35, 9 42, 10 52, 11 62, 12 70, 13 65, 14 57, 15 45, 16 42, 17 52, 18 62, 19 75, 20 75, 21 67, 22 65, 23 57, 0 52, 1 45, 2 32, 3 25",
+      "Friday (Fri): 4 22, 5 22, 6 22, 7 35, 8 32, 9 35, 10 32, 11 42, 12 67, 13 62, 14 55, 15 45, 16 45, 17 55, 18 60, 19 65, 20 62, 21 60, 22 65, 23 65, 0 62, 1 47, 2 32, 3 27",
+      "Saturday (Sat): 4 52, 5 50, 6 57, 7 42, 8 37, 9 42, 10 42, 11 57, 12 70, 13 60, 14 47, 15 30, 16 35, 17 50, 18 57, 19 57, 20 52, 21 60, 22 70, 23 80, 0 65, 1 57, 2 50, 3 50",
+      "Sunday (Sun): 4 30, 5 25, 6 32, 7 37, 8 47, 9 50, 10 50, 11 42, 12 40, 13 35, 14 32, 15 32, 16 42, 17 55, 18 65, 19 65, 20 62, 21 67, 22 62, 23 57, 0 50, 1 40, 2 37, 3 25"
+    ],
+    "today": 3,
+    "stay": "People typically spend 30 min to 4 hr here"
+  },
+  "words": {
+    "title": "From McDonald's",
+    "text": "McDonald’s USA, LLC, serves a variety of menu options made with quality ingredients to millions of customers every day. Ninety-five percent of McDonald’s approximately 13,500 U.S. restaurants are owned and operated by independent business owners. For more information, visit www.mcdonalds.com, and follow us on social: X, Instagram, TikTok and Facebook."
+  },
+  "posts": [],
+  "services": [],
+  "profiles": [
+    {
+      "site": "Instagram",
+      "result": {
+        "title": "McDonald's",
+        "url": "https://www.instagram.com/",
+        "hidden": {
+          "link": "https://www.google.com/goto?url=CAESXgcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc",
+          "length": 32
+        }
+      }
+    },
+    {
+      "site": "YouTube",
+      "result": {
+        "title": "McDonald's",
+        "url": "https://www.youtube.com/",
+        "hidden": {
+          "link": "https://www.google.com/goto?url=CAESYwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw",
+          "length": 37
+        }
+      }
+    },
+    {
+      "site": "X (Twitter)",
+      "result": {
+        "title": "McDonald's",
+        "url": "https://x.com/",
+        "hidden": {
+          "link": "https://www.google.com/goto?url=CAESWAcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc",
+          "length": 26
+        }
+      }
+    },
+    {
+      "site": "Facebook",
+      "result": {
+        "title": "McDonald's",
+        "url": "https://www.facebook.com/",
+        "hidden": {
+          "link": "https://www.google.com/goto?url=CAESYwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw",
+          "length": 37
+        }
+      }
+    }
+  ]
+}
+`;
+
+exports[`google: places > the box of one: restaurant 1`] = `
+{
+  "title": "Restaurant Kronenhalle",
+  "subtitle": "Feinkost Restaurant",
+  "rating": {
+    "value": "4.6",
+    "count": "2'521"
+  },
+  "scores": [
+    {
+      "value": "4.6/5",
+      "page": "Facebook: https://www.facebook.com/ (57 characters)"
+    }
+  ],
+  "description": "Regionale Gourmetküche in altehrwürdigem Restaurant mit Kunstwerken an den holzvertäfelten Wänden.",
+  "picture": {
+    "data": "/api/picture?photo=…",
+    "width": 640,
+    "height": 426
+  },
+  "facts": [
+    {
+      "label": "Adresse",
+      "value": [
+        {
+          "text": "Rämistrasse 4, 8001 Zürich",
+          "place": "Rämistrasse 4, 8001 Zürich"
+        }
+      ]
+    },
+    {
+      "label": "Telefonnummer",
+      "value": [
+        {
+          "text": "044 262 99 00",
+          "phone": "0442629900"
+        }
+      ]
+    },
+    {
+      "label": "Öffnungszeiten",
+      "value": [
+        {
+          "text": "Geschlossen",
+          "isOpen": false
+        },
+        {
+          "text": " · Öffnet um 12:00"
+        }
+      ],
+      "days": [
+        "Donnerstag | 12:00–00:00",
+        "Freitag | 12:00–00:00 | Neujahr | Die Öffnungszeiten können abweichen.",
+        "Samstag | 12:00–00:00 | Berchtoldstag | Die Öffnungszeiten können abweichen.",
+        "Sonntag | 12:00–00:00",
+        "Montag | 12:00–00:00",
+        "Dienstag | 12:00–00:00",
+        "Mittwoch | 12:00–00:00"
+      ]
+    },
+    {
+      "label": "Serviceoptionen",
+      "value": [
+        {
+          "text": "Reservierung erforderlich · Privater Speiseraum · Gute Cocktails"
+        }
+      ]
+    },
+    {
+      "label": "Preis pro Person",
+      "value": [
+        {
+          "text": "Mehr als Fr. 100"
+        }
+      ]
+    },
+    {
+      "label": "Highlights der Speisekarte",
+      "value": [
+        {
+          "text": "Veal Sausage Rösti",
+          "query": "Veal Sausage Rösti"
+        },
+        {
+          "text": ", "
+        },
+        {
+          "text": "Mousse Au Chocolat Avec Créme Double",
+          "query": "Mousse Au Chocolat Avec Créme Double"
+        },
+        {
+          "text": ", "
+        },
+        {
+          "text": "Die Goldene Ära Des Cocktails",
+          "query": "Die Goldene Ära Des Cocktails"
+        },
+        {
+          "text": ", "
+        },
+        {
+          "text": "Bar",
+          "query": "Bar"
+        }
+      ]
+    }
+  ],
+  "links": [
+    {
+      "label": "Website",
+      "page": "Website: unknown (24 characters)"
+    },
+    {
+      "label": "Menü",
+      "page": "kronenhalle.com: https://kronenhalle.com/ (32 characters)"
+    },
+    {
+      "label": "Reservierungen",
+      "page": "kronenhalle.com: https://kronenhalle.com/ (261 characters)"
+    }
+  ],
+  "prices": [],
+  "busy": {
+    "days": [
+      "Montag (Mo): 6 0, 7 0, 8 0, 9 0, 10 0, 11 0, 12 34, 13 46, 14 50, 15 46, 16 49, 17 55, 18 73, 19 81, 20 91, 21 79, 22 53, 23 30",
+      "Dienstag (Di): 6 0, 7 0, 8 0, 9 0, 10 0, 11 0, 12 46, 13 54, 14 56, 15 60, 16 62, 17 65, 18 57, 19 55, 20 54, 21 52, 22 41, 23 30",
+      "Mittwoch (Mi): 6 0, 7 0, 8 0, 9 0, 10 0, 11 0, 12 32, 13 42, 14 46, 15 47, 16 52, 17 54, 18 67, 19 70, 20 76, 21 66, 22 52, 23 31",
+      "Donnerstag (Do): 6 0, 7 0, 8 0, 9 0, 10 0, 11 0, 12 34, 13 43, 14 44, 15 46, 16 48, 17 63, 18 71, 19 70, 20 62, 21 50, 22 44, 23 29",
+      "Freitag (Fr): 6 0, 7 0, 8 0, 9 0, 10 0, 11 0, 12 33, 13 42, 14 49, 15 50, 16 54, 17 62, 18 78, 19 91, 20 98, 21 100, 22 85, 23 60",
+      "Samstag (Sa): 6 0, 7 0, 8 0, 9 0, 10 0, 11 0, 12 30, 13 34, 14 45, 15 43, 16 44, 17 53, 18 64, 19 77, 20 77, 21 77, 22 62, 23 48",
+      "Sonntag (So): 6 0, 7 0, 8 0, 9 0, 10 0, 11 0, 12 39, 13 47, 14 45, 15 44, 16 48, 17 49, 18 49, 19 55, 20 62, 21 66, 22 56, 23 38"
+    ],
+    "today": 3,
+    "stay": "In der Regel verbringen Menschen hier 1.5 bis 3.5 Stunden"
+  },
+  "words": {
+    "title": "Von Restaurant Kronenhalle",
+    "text": "Die Kronenhalle ist ein weltbekanntes Restaurant und führt eine der besten Bars der Welt. Hier begegnen sich seit 1924 Freunde, Familien und Geschäftsleute, und die Nähe von Opernhaus, Schauspiel und Kunsthaus macht die Kronenhalle auch zum beliebten Treffpunkt für Liebhaberinnen und Liebhaber von Literatur, Kunst und Musik. Gäste aus aller Welt haben sich schon von der Küche und vom Ambiente inspirieren lassen. Herzlich willkommen!"
+  },
+  "posts": [],
+  "services": [],
+  "profiles": [
+    {
+      "site": "Instagram",
+      "result": {
+        "title": "Restaurant Kronenhalle",
+        "url": "https://www.instagram.com/",
+        "hidden": {
+          "link": "https://www.google.com/goto?url=CAESZAcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc",
+          "length": 38
+        }
+      }
+    },
+    {
+      "site": "Facebook",
+      "result": {
+        "title": "Restaurant Kronenhalle",
+        "url": "https://www.facebook.com/",
+        "hidden": {
+          "link": "https://www.google.com/goto?url=CAESaQcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw",
+          "length": 43
+        }
+      }
+    }
+  ]
+}
+`;
+
+exports[`google: places > the box of one: shop 1`] = `
+{
+  "title": "Coop Supermarkt Zürich ShopVille HB",
+  "subtitle": "Supermarkt",
+  "rating": {
+    "value": "3.9",
+    "count": "1'323"
+  },
+  "scores": [],
+  "picture": {
+    "data": "data",
+    "width": 213,
+    "height": 160
+  },
+  "facts": [
+    {
+      "label": "Adresse",
+      "value": [
+        {
+          "text": "Halle, Löwenstrasse, 8001 Zürich",
+          "place": "Halle, Löwenstrasse, 8001 Zürich"
+        }
+      ]
+    },
+    {
+      "label": "Telefonnummer",
+      "value": [
+        {
+          "text": "044 273 93 80",
+          "phone": "0442739380"
+        }
+      ]
+    },
+    {
+      "label": "Öffnungszeiten",
+      "value": [
+        {
+          "text": "Geöffnet",
+          "isOpen": true
+        },
+        {
+          "text": " · Schließt um 21:00"
+        }
+      ],
+      "days": [
+        "Donnerstag | 06:00–21:00",
+        "Freitag | 08:00–22:30 | Neujahr",
+        "Samstag | 06:00–22:30 | Berchtoldstag | Die Öffnungszeiten können abweichen.",
+        "Sonntag | 07:00–22:30",
+        "Montag | 06:00–22:30",
+        "Dienstag | 06:00–22:30",
+        "Mittwoch | 06:00–22:30"
+      ]
+    },
+    {
+      "label": "Befindet sich in",
+      "value": [
+        {
+          "text": "Zürich HB",
+          "query": "Zürich HB"
+        }
+      ]
+    }
+  ],
+  "links": [
+    {
+      "label": "Website",
+      "page": "Website: unknown (75 characters)"
+    }
+  ],
+  "prices": [],
+  "busy": {
+    "days": [
+      "Montag (Mo): 5 0, 6 41, 7 52, 8 54, 9 60, 10 58, 11 78, 12 76, 13 97, 14 91, 15 91, 16 86, 17 76, 18 65, 19 56, 20 50, 21 54, 22 52",
+      "Dienstag (Di): 5 0, 6 58, 7 67, 8 78, 9 73, 10 78, 11 56, 12 58, 13 50, 14 56, 15 58, 16 65, 17 86, 18 100, 19 100, 20 69, 21 58, 22 50",
+      "Mittwoch (Mi): 5 0, 6 30, 7 45, 8 47, 9 50, 10 63, 11 78, 12 82, 13 69, 14 54, 15 52, 16 71, 17 86, 18 78, 19 78, 20 76, 21 76, 22 78",
+      "Donnerstag (Do): 5 0, 6 32, 7 47, 8 60, 9 69, 10 60, 11 56, 12 50, 13 54, 14 65, 15 60, 16 76, 17 80, 18 91, 19 82, 20 82, 21 0, 22 0",
+      "Freitag (Fr): 6 0, 7 0, 8 45, 9 54, 10 52, 11 47, 12 43, 13 54, 14 63, 15 71, 16 71, 17 84, 18 89, 19 86, 20 86, 21 63, 22 65, 23 0",
+      "Samstag (Sa): 5 0, 6 32, 7 39, 8 34, 9 45, 10 50, 11 58, 12 60, 13 80, 14 86, 15 82, 16 84, 17 69, 18 71, 19 82, 20 63, 21 52, 22 47",
+      "Sonntag (So): 6 0, 7 45, 8 50, 9 60, 10 56, 11 60, 12 63, 13 73, 14 82, 15 80, 16 84, 17 73, 18 60, 19 56, 20 56, 21 52, 22 50, 23 0"
+    ],
+    "today": 3,
+    "live": {
+      "hour": 7,
+      "level": 47,
+      "text": "Mäßig besucht"
+    }
+  },
+  "posts": [],
+  "services": [],
+  "profiles": []
+}
+`;

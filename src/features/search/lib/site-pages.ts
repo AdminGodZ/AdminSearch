@@ -10,6 +10,13 @@ function mapOffers<From, To>(
   return offers.map((offer) => ({ ...offer, page: map(offer.page) }));
 }
 
+function mapLinks<From, To, Link extends { page: From }>(
+  links: Link[],
+  map: PageMap<From, To>,
+) {
+  return links.map((link) => ({ ...link, page: map(link.page) }));
+}
+
 /** An info box with all its pages changed. */
 export function mapInfoBoxPages<From, To>(
   box: InfoBox<From>,
@@ -18,8 +25,17 @@ export function mapInfoBoxPages<From, To>(
   return {
     ...box,
     source: box.source && map(box.source),
-    scores: box.scores.map((score) => ({ ...score, page: map(score.page) })),
+    scores: mapLinks(box.scores, map),
+    links: mapLinks(box.links, map),
+    prices: box.prices.map((list) => ({
+      ...list,
+      offers: mapOffers(list.offers, map),
+    })),
     services: mapOffers(box.services, map),
+    posts: box.posts.map((post) => ({
+      ...post,
+      link: post.link && { ...post.link, page: map(post.link.page) },
+    })),
     profiles: box.profiles.map(map),
   };
 }
@@ -46,6 +62,14 @@ export function mapCardPages<From, To>(
         events: card.events.map((event) => ({
           ...event,
           tickets: mapOffers(event.tickets, map),
+        })),
+      };
+    case "places":
+      return {
+        ...card,
+        places: card.places.map((place) => ({
+          ...place,
+          links: mapOffers(place.links, map),
         })),
       };
     default:

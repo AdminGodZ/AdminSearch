@@ -80,7 +80,12 @@ describe("google: cards", () => {
 
   test("other pages have none", () => {
     const others = readdirSync(fixtures).filter(
-      (name) => name.endsWith(".html") && !name.startsWith("card-"),
+      (name) =>
+        name.endsWith(".html") &&
+        !name.startsWith("card-") &&
+        !name.startsWith("places-") &&
+        // Somebody asked for their opening hours, which are a card.
+        !["place-night.html", "place-shop.html"].includes(name),
     );
     assert.ok(others.length >= 8);
     for (const name of others) {

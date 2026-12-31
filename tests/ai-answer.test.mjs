@@ -227,6 +227,9 @@ describe("an info box and cards that missed the search", () => {
     title: "Rex",
     facts: [{ label: "Height", value: [{ text: "4 m" }] }],
     scores: [],
+    links: [],
+    prices: [],
+    posts: [],
     services: [],
     profiles: [],
     source: {
@@ -294,7 +297,16 @@ describe("an info box and cards that missed the search", () => {
     const extras = {
       cards: [card],
       infoboxes: [
-        { title: "Rex", facts: [], scores: [], services: [], profiles: [] },
+        {
+          title: "Rex",
+          links: [],
+          facts: [],
+          prices: [],
+          scores: [],
+          services: [],
+          posts: [],
+          profiles: [],
+        },
       ],
     };
     const asked = [];

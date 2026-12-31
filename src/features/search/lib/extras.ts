@@ -1,4 +1,11 @@
-import type { AnswerCard, InfoBox, SitePage } from "@/features/search/types";
+import type {
+  AnswerCard,
+  BusyTimes,
+  InfoBox,
+  InfoBoxFact,
+  SiteOffer,
+  SitePage,
+} from "@/features/search/types";
 import { isPictureAddress } from "./picture-address.ts";
 import { normalizeWebUrl } from "./safe-url.ts";
 import { mapCardPages, mapInfoBoxPages } from "./site-pages.ts";
@@ -12,6 +19,7 @@ const CARD_KINDS: AnswerCard["kind"][] = [
   "fares",
   "flight",
   "gallery",
+  "places",
   "price",
   "quakes",
   "route",
@@ -36,6 +44,11 @@ function isPage(page: SitePage) {
   );
 }
 
+/** The picture itself, or its address on this app. */
+function isPictureSource(address: unknown) {
+  return PICTURE.test(String(address)) || isPictureAddress(String(address));
+}
+
 function isPicture({
   data,
   height,
@@ -43,7 +56,7 @@ function isPicture({
   width,
 }: NonNullable<InfoBox["picture"]>) {
   return (
-    PICTURE.test(String(data)) &&
+    isPictureSource(data) &&
     width > 0 &&
     height > 0 &&
     (url === undefined || Boolean(normalizeWebUrl(url)))
@@ -84,6 +97,11 @@ function picturesOf(card: AnswerCard): (string | undefined)[] | undefined {
         event?.picture,
         ...event.tickets.map((ticket) => ticket?.logo),
       ]);
+    case "places":
+      return (
+        card.notes &&
+        card.places?.map((place) => place?.picture).concat(card.map?.data)
+      );
     case "watch":
       return card.services?.map((service) => service?.logo);
     case "episodes":
@@ -117,10 +135,7 @@ export function isAnswerCard(value: unknown): value is AnswerCard {
   try {
     return (
       (picturesOf(card)?.every(
-        (address) =>
-          address === undefined ||
-          PICTURE.test(address) ||
-          isPictureAddress(address),
+        (address) => address === undefined || isPictureSource(address),
       ) ??
         false) &&
       areAllPages((check) => mapCardPages(card, check))
@@ -131,41 +146,72 @@ export function isAnswerCard(value: unknown): value is AnswerCard {
   }
 }
 
+function isOffer(offer: SiteOffer | undefined) {
+  return (
+    Boolean(offer) &&
+    isOptionalText(offer?.terms) &&
+    isOptionalText(offer?.price) &&
+    (offer?.logo === undefined || isPictureSource(offer.logo))
+  );
+}
+
+function isFact({ days, label, value }: InfoBoxFact) {
+  return (
+    typeof label === "string" &&
+    value.every(
+      (part) =>
+        typeof part.text === "string" &&
+        isOptionalText(part.query) &&
+        isOptionalText(part.phone) &&
+        isOptionalText(part.place),
+    ) &&
+    (days === undefined ||
+      days.every(
+        ({ name, notes, times }) =>
+          typeof name === "string" &&
+          Array.isArray(notes) &&
+          Array.isArray(times),
+      ))
+  );
+}
+
+function isBusyTimes({ days, today }: BusyTimes) {
+  return (
+    days[today] !== undefined &&
+    days.every(({ hours }) =>
+      hours.every(({ hour, level }) => Number.isInteger(hour) && level >= 0),
+    )
+  );
+}
+
 /** Whether stored data still has the shape and the links of an info box. */
 export function isInfoBox(value: unknown): value is InfoBox {
   const box = value as InfoBox | null | undefined;
-  return (
-    typeof box?.title === "string" &&
-    isOptionalText(box.subtitle) &&
-    isOptionalText(box.description) &&
-    (box.rating === undefined ||
-      (typeof box.rating?.value === "string" &&
-        typeof box.rating.count === "string")) &&
-    (box.picture === undefined || (!!box.picture && isPicture(box.picture))) &&
-    Array.isArray(box.facts) &&
-    box.facts.every(
-      (fact) =>
-        typeof fact?.label === "string" &&
-        Array.isArray(fact.value) &&
-        fact.value.every(
-          (part) =>
-            typeof part?.text === "string" &&
-            isOptionalText(part.query) &&
-            isOptionalText(part.phone),
-        ),
-    ) &&
-    Array.isArray(box.scores) &&
-    box.scores.every((score) => typeof score?.value === "string") &&
-    Array.isArray(box.services) &&
-    box.services.every(
-      (service) =>
-        Boolean(service) &&
-        isOptionalText(service.terms) &&
-        (service.logo === undefined ||
-          PICTURE.test(service.logo) ||
-          isPictureAddress(service.logo)),
-    ) &&
-    Array.isArray(box.profiles) &&
-    areAllPages((check) => mapInfoBoxPages(box, check))
-  );
+  if (typeof box?.title !== "string") return false;
+
+  try {
+    return (
+      isOptionalText(box.subtitle) &&
+      isOptionalText(box.description) &&
+      isOptionalText(box.notice) &&
+      (box.rating === undefined ||
+        (typeof box.rating.value === "string" &&
+          typeof box.rating.count === "string")) &&
+      (box.picture === undefined || isPicture(box.picture)) &&
+      box.facts.every(isFact) &&
+      box.links.every((link) => typeof link.label === "string") &&
+      box.scores.every((score) => typeof score.value === "string") &&
+      (box.busy === undefined || isBusyTimes(box.busy)) &&
+      box.prices.every(
+        (list) => typeof list.title === "string" && list.offers.every(isOffer),
+      ) &&
+      box.services.every(isOffer) &&
+      (box.words === undefined || typeof box.words.text === "string") &&
+      box.posts.every((post) => typeof post.text === "string") &&
+      areAllPages((check) => mapInfoBoxPages(box, check))
+    );
+  } catch {
+    // Something else is where a list should be.
+    return false;
+  }
 }

@@ -1,7 +1,6 @@
 // Reads concerts and other events: the dates of a tour with their tickets, or
 // what is on in a city.
 
-import { toPictureAddress } from "../../features/search/lib/picture-address.ts";
 import type { EventItem, SiteOffer } from "../../features/search/types.ts";
 import { webUrl } from "./fields.ts";
 import { readSitePage } from "./google-links.ts";
@@ -15,7 +14,7 @@ import {
   queryAll,
   queryOne,
 } from "./html.ts";
-import { readPagePicture, readPictureAddress } from "./page-picture.ts";
+import { readPicture, readPictureAddress } from "./page-picture.ts";
 import type { EngineCard, EngineSitePage } from "./types.ts";
 
 /** Can be overridden in config/google.json. */
@@ -159,9 +158,7 @@ function readTile(
       title,
       ...leaf,
       notes: [note, ...notes.slice(1)],
-      picture:
-        readPagePicture(html, image?.attribs.id)?.data ??
-        toPictureAddress(readPictureAddress(html, image)),
+      picture: readPicture(html, image),
       query: [title, ...notes.slice(1)].join(" "),
       tickets: [],
     },

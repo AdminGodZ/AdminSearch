@@ -24,6 +24,8 @@ const MAX_SOLVE_MS = 200;
 /** The part of a token that is not the address, up to 127 bytes and above. */
 const TOKEN_OVERHEAD = 62;
 const LONG_TOKEN_OVERHEAD = 63;
+/** Leads to the page of a hotel on a booking site, at once. */
+const BOOKING_PATH = "/travel/lodging/clk";
 const OPEN_TIMEOUT_MS = 6_000;
 /** What Google asks for when it does not say how long to wait. */
 const DEFAULT_WAIT_MS = 30_000;
@@ -193,6 +195,8 @@ export function readGoogleLink(href: string): GoogleLink | undefined {
     return target ? { url: target.href } : undefined;
   }
 
+  // It says nothing about the address, not even its length.
+  if (url.pathname === BOOKING_PATH) return { link: url.href, length: 0 };
   if (url.pathname !== "/goto") return undefined;
 
   const token = url.searchParams.get("url");
@@ -254,8 +258,12 @@ export async function openGoogleLink(
 ): Promise<OpenedLink | undefined> {
   const url = webUrl(link);
 
-  if (url?.origin !== GOOGLE_ORIGIN || url.pathname !== "/goto")
+  if (
+    url?.origin !== GOOGLE_ORIGIN ||
+    !["/goto", BOOKING_PATH].includes(url.pathname)
+  ) {
     return undefined;
+  }
 
   const timeout = AbortSignal.timeout(OPEN_TIMEOUT_MS);
   const response = await fetchPage(
