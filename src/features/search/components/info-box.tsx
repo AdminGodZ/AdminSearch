@@ -131,7 +131,7 @@ export function InfoBoxPanel({
               </span>
               <Star
                 aria-hidden="true"
-                className="size-3.5 fill-brand text-brand"
+                className="size-3.5 fill-foreground text-foreground"
               />
               {t("infoBoxReviews", { count: rating.count })}
             </p>

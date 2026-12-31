@@ -78,7 +78,7 @@ function Rating({ count, value }: NonNullable<PlaceItem["rating"]>) {
       ) : (
         <Star
           aria-hidden="true"
-          className="mr-1 ml-0.5 inline size-3 fill-brand align-[-0.05em] text-brand"
+          className="mr-1 ml-0.5 inline size-3 fill-foreground align-[-0.05em] text-foreground"
         />
       )}
       {count ? (

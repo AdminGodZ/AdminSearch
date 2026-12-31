@@ -129,7 +129,7 @@ export function PlaceQuotes({
               <span aria-hidden="true">{stars}</span>
               <Star
                 aria-hidden="true"
-                className="size-3 fill-brand text-brand"
+                className="size-3 fill-foreground text-foreground"
               />
             </span>
             <q className="min-w-0 text-pretty wrap-break-word">{text}</q>

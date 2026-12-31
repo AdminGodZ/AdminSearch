@@ -172,7 +172,7 @@ export default function MetronomeTool({ bpm: start }: { bpm?: number }) {
                 index === current
                   ? index
                     ? "bg-primary"
-                    : "bg-brand"
+                    : "bg-vivid"
                   : "bg-muted transition-colors duration-300",
               )}
             />

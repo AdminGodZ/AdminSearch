@@ -22,7 +22,7 @@ export function Rating({ about, count, value }: ResultRating) {
       <span className="font-medium text-foreground tabular-nums">{value}</span>
       <Star
         aria-hidden="true"
-        className="mr-1 ml-0.5 inline size-3 fill-brand align-[-0.05em] text-brand"
+        className="mr-1 ml-0.5 inline size-3 fill-foreground align-[-0.05em] text-foreground"
       />
       {[about, count && `(${count})`].filter(Boolean).join(" ")}
     </span>

@@ -23,8 +23,8 @@ import {
 } from "@/features/tools/lib/color";
 import { cn } from "@/lib/utils";
 
-/** The orange of the bird in the logo. */
-const DEFAULT_COLOR: Hsv = [19.1, 0.904, 0.776];
+/** The clear blue of the app. */
+const DEFAULT_COLOR: Hsv = [203.1, 0.867, 0.706];
 
 declare global {
   interface Window {

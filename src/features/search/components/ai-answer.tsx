@@ -1,8 +1,10 @@
 "use client";
 
+import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useState } from "react";
 
+import geminiLogo from "@/features/search/assets/gemini.svg";
 import {
   AnswerNote,
   AnswerText,
@@ -58,10 +60,16 @@ export function AiAnswerPanel({
       )}
     >
       <div className="min-h-0 overflow-hidden rounded-3xl bg-muted">
-        <header className="flex h-12 items-center justify-between gap-3 pr-2 pl-5 text-[13px]">
-          <h2 id={`${id}-title`} className="min-w-0 truncate">
-            <span className="font-medium">{t("aiAnswer")}</span>{" "}
-            <span className="text-muted-foreground">{t("aiAnswerBy")}</span>
+        <header className="flex h-15 items-center justify-between gap-3 pr-2.5 pl-5">
+          <h2 id={`${id}-title`}>
+            <span className="sr-only">{t("aiAnswer")}</span>
+            <span
+              aria-hidden="true"
+              className="flex items-center gap-2 text-[17px] leading-none font-medium tracking-[-0.015em]"
+            >
+              <Image src={geminiLogo} alt="" unoptimized className="size-6" />
+              Gemini
+            </span>
           </h2>
           {blocks.length && !isWriting ? (
             <CopyButton

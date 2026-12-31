@@ -61,7 +61,7 @@ function Way({
                   className={cn(
                     "transition-colors duration-75",
                     isStressed && "font-semibold",
-                    index === spoken && "text-brand",
+                    index === spoken && "text-vivid",
                   )}
                 >
                   {text}

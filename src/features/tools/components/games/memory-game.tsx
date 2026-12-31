@@ -47,7 +47,7 @@ const LOOK_MS = 900;
 const END_MS = 700;
 
 const PICTURES = {
-  bird: { Icon: Bird, color: "text-brand" },
+  bird: { Icon: Bird, color: "text-vivid" },
   tree: { Icon: TreePine, color: "text-rise" },
   fish: { Icon: Fish, color: "text-rain" },
   sun: { Icon: Sun, color: "text-sun" },
@@ -56,12 +56,12 @@ const PICTURES = {
   cherry: { Icon: Cherry, color: "text-fall" },
   turtle: { Icon: Turtle, color: "text-rise" },
   feather: { Icon: Feather, color: "text-rain" },
-  egg: { Icon: Egg, color: "text-warmth" },
+  egg: { Icon: Egg, color: "text-sun" },
   rabbit: { Icon: Rabbit, color: "text-primary" },
   flower: { Icon: Flower2, color: "text-visited" },
   bug: { Icon: Bug, color: "text-fall" },
-  snail: { Icon: Snail, color: "text-warmth" },
-  squirrel: { Icon: Squirrel, color: "text-brand" },
+  snail: { Icon: Snail, color: "text-visited" },
+  squirrel: { Icon: Squirrel, color: "text-fall" },
   moon: { Icon: Moon, color: "text-primary" },
 } satisfies Record<string, { Icon: LucideIcon; color: string }>;
 type Picture = keyof typeof PICTURES;

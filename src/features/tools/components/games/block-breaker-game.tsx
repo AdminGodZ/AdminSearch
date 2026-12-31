@@ -44,7 +44,7 @@ const KEY_SPEED = 95;
 const GAP = 0.45;
 
 const ROW_COLORS = [
-  "fill-brand",
+  "fill-fall",
   "fill-sun",
   "fill-rise",
   "fill-rain",
@@ -261,7 +261,7 @@ export default function BlockBreakerGame() {
           onChange={(next) => start(next, "ready")}
         />
         <GameFact
-          icon={<Heart className="fill-current text-brand" />}
+          icon={<Heart className="fill-current text-fall" />}
           label={t("blockBreaker.lives")}
         >
           {shown.lives}

@@ -13,6 +13,8 @@ test("the homepage and home links use one theme-aware inline mark", async () => 
   assert.doesNotMatch(brand, /next\/image|next-themes|<img\b/u);
   assert.match(brand, /href="\/"/u);
   assert.match(brand, /<Kestrel\b/u);
+  // Black or white like the published logo, never a color of its own.
+  assert.doesNotMatch(brand, /\btext-(?!\[\d)/u);
 
   assert.match(await read("src/app/page.tsx"), /<h1>\s*<Brand\b/u);
 

@@ -31,7 +31,7 @@ function Top({ isSpinning, turns }: { isSpinning: boolean; turns: number }) {
           "origin-bottom animate-[dreidel-sway_2400ms_ease-in-out] motion-reduce:animate-none",
       )}
     >
-      <span className="absolute top-0 left-1/2 h-6 w-2.5 -translate-x-1/2 rounded-t-full bg-brand" />
+      <span className="absolute top-0 left-1/2 h-6 w-2.5 -translate-x-1/2 rounded-t-full bg-primary" />
       <span
         className="absolute top-5 left-0 block size-16 transition-transform ease-out transform-3d motion-reduce:transition-none"
         style={{
@@ -51,7 +51,7 @@ function Top({ isSpinning, turns }: { isSpinning: boolean; turns: number }) {
             >
               <span
                 className={cn(
-                  "absolute inset-0 grid place-items-center bg-brand text-[2.5rem] leading-none font-bold text-brand-foreground backface-hidden",
+                  "absolute inset-0 grid place-items-center bg-primary text-[2.5rem] leading-none font-bold text-primary-foreground backface-hidden",
                   shade,
                 )}
               >
@@ -60,14 +60,14 @@ function Top({ isSpinning, turns }: { isSpinning: boolean; turns: number }) {
               {/* One of the four sides of the point. */}
               <span
                 className={cn(
-                  "absolute top-full left-0 h-[2.5rem] w-full origin-top transform-[rotateX(-53deg)] bg-brand backface-hidden [clip-path:polygon(0_0,100%_0,50%_100%)]",
+                  "absolute top-full left-0 h-[2.5rem] w-full origin-top transform-[rotateX(-53deg)] bg-primary backface-hidden [clip-path:polygon(0_0,100%_0,50%_100%)]",
                   shade,
                 )}
               />
             </span>
           );
         })}
-        <span className="absolute inset-0 transform-[rotateX(90deg)_translateZ(2rem)] bg-brand brightness-110" />
+        <span className="absolute inset-0 transform-[rotateX(90deg)_translateZ(2rem)] bg-primary brightness-110" />
       </span>
     </span>
   );

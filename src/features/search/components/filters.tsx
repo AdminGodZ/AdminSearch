@@ -1,13 +1,13 @@
 "use client";
 
-import { ChevronDown, SlidersHorizontal, X } from "lucide-react";
+import { SlidersHorizontal } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { Fragment } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
@@ -76,99 +76,68 @@ export function Filters({
       ],
     },
   ];
-  const isFiltered = groups.some((group) => group.isActive);
-
-  function renderOptions(group: FilterGroup) {
-    return (
-      <DropdownMenuRadioGroup aria-label={group.label} value={group.value}>
-        {group.options.map((option) => (
-          <DropdownMenuRadioItem
-            key={option.value}
-            value={option.value}
-            // "auto" and "any" are written explicitly so they override
-            // saved defaults.
-            onSelect={() => onChange({ [group.key]: option.value })}
-          >
-            {option.label}
-          </DropdownMenuRadioItem>
-        ))}
-      </DropdownMenuRadioGroup>
+  const activeLabels = groups
+    .filter((group) => group.isActive)
+    .map(
+      ({ options, value }) =>
+        options.find((option) => option.value === value)?.label ?? value,
     );
-  }
+  const isFiltered = activeLabels.length > 0;
 
   return (
-    <>
-      {/* biome-ignore lint/a11y/useSemanticElements: A fieldset is for forms. */}
-      <div
-        role="group"
-        aria-label={t("label")}
-        className="-mr-2.5 hidden items-center @min-[800px]/tools:flex"
-      >
-        {isFiltered ? (
-          <button
-            type="button"
-            onClick={() => onChange({ timeRange: "any", language: "auto" })}
-            aria-label={t("clear")}
-            title={t("clear")}
-            className="mr-0.5 flex size-8 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
-          >
-            <X className="size-4" />
-          </button>
-        ) : null}
-        {groups.map((group) => {
-          const selected =
-            group.options.find((option) => option.value === group.value)
-              ?.label ?? group.value;
-
-          return (
-            <DropdownMenu key={group.key}>
-              <DropdownMenuTrigger
-                aria-label={`${group.label}: ${selected}`}
-                className={cn(
-                  "group/filter flex h-8 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[13px] whitespace-nowrap transition-colors hover:bg-hover hover:text-foreground data-[state=open]:bg-hover data-[state=open]:text-foreground",
-                  group.isActive
-                    ? "bg-selected font-medium text-selected-foreground hover:text-selected-foreground"
-                    : "text-muted-foreground",
-                )}
-              >
-                {group.key === "safeSearch"
-                  ? `${group.label}: ${selected}`
-                  : selected}
-                <ChevronDown className="size-3.5 transition-transform duration-150 group-data-[state=open]/filter:rotate-180" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                {renderOptions(group)}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          );
-        })}
-      </div>
-
-      {/* Phones and small windows have room for one button that opens all of
-          them. The longest labels need the width given here. */}
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={t("label")}
-            className="relative -mr-2.5 @min-[800px]/tools:hidden"
-          >
-            <SlidersHorizontal className="size-4.5" strokeWidth={1.75} />
-            {isFiltered ? (
-              <span className="absolute top-2 right-2 size-2 rounded-full bg-primary" />
-            ) : null}
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-60">
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={
+            isFiltered
+              ? `${t("label")}: ${activeLabels.join(", ")}`
+              : t("label")
+          }
+          title={t("label")}
+          // Below the button that starts a search, on one axis with it.
+          className={cn(
+            "mr-1 md:-mr-3.5 md:size-9",
+            isFiltered &&
+              "bg-selected text-selected-foreground hover:bg-selected hover:text-selected-foreground",
+          )}
+        >
+          <SlidersHorizontal className="size-4.5" strokeWidth={1.75} />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-60">
+        <div className="sm:grid sm:grid-cols-[repeat(3,minmax(152px,auto))] sm:gap-x-1">
           {groups.map((group) => (
-            <Fragment key={group.key}>
+            <DropdownMenuRadioGroup
+              key={group.key}
+              aria-label={group.label}
+              value={group.value}
+            >
               <DropdownMenuLabel>{group.label}</DropdownMenuLabel>
-              {renderOptions(group)}
-            </Fragment>
+              {group.options.map((option) => (
+                <DropdownMenuRadioItem
+                  key={option.value}
+                  value={option.value}
+                  // "auto" and "any" are written explicitly so they override
+                  // saved defaults.
+                  onSelect={() => onChange({ [group.key]: option.value })}
+                >
+                  {option.label}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
           ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </>
+        </div>
+        {isFiltered ? (
+          <DropdownMenuItem
+            className="mt-1 justify-center font-medium"
+            onSelect={() => onChange({ timeRange: "any", language: "auto" })}
+          >
+            {t("clear")}
+          </DropdownMenuItem>
+        ) : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

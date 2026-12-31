@@ -39,7 +39,7 @@ const NUMBER_COLORS = [
   "text-rise",
   "text-fall",
   "text-visited",
-  "text-warmth",
+  "text-primary",
   "text-rain",
   "text-foreground",
   "text-muted-foreground",
@@ -189,7 +189,7 @@ export default function MinesweeperGame() {
                   <X className="size-[70%] text-fall" strokeWidth={2.5} />
                 ) : cell.state === "flagged" ? (
                   <Flag
-                    className="size-[62%] fill-brand text-brand"
+                    className="size-[62%] fill-fall text-fall"
                     strokeWidth={2.5}
                   />
                 ) : isShown ? (

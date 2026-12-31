@@ -25,8 +25,6 @@ type SearchInputProps = {
   size?: "hero" | "compact";
   /** Ready to type at once, unless that would open an on-screen keyboard. */
   focusOnLoad?: boolean;
-  /** Shown in the field: a search is running. */
-  isBusy?: boolean;
   pending?: boolean;
 };
 
@@ -81,7 +79,6 @@ export function SearchInput({
   placeholder,
   size = "compact",
   focusOnLoad = false,
-  isBusy = false,
   pending = false,
 }: SearchInputProps) {
   const t = useTranslations("SearchInput");
@@ -262,9 +259,7 @@ export function SearchInput({
                 suggestions={suggestions}
               />
             </>
-          ) : (
-            <span className="sweep" data-busy={isBusy ? "" : undefined} />
-          )}
+          ) : null}
         </div>
 
         {/* biome-ignore lint/a11y/useAriaPropsSupportedByRole: The combobox attributes are only set together with the role. */}
@@ -423,7 +418,7 @@ export function SearchInput({
               actionClassName,
               classes.button,
               isReady
-                ? "bg-brand text-brand-foreground [--focus-fill:var(--primary)] hover:bg-brand/88"
+                ? "bg-primary text-primary-foreground [--focus-fill:var(--vivid)] hover:bg-primary/88"
                 : "text-muted-foreground hover:bg-hover hover:text-foreground",
             )}
             aria-label={t("submit")}

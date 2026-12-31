@@ -37,7 +37,7 @@ function MarkShape({ mark, className }: { mark: Mark; className?: string }) {
       strokeWidth="3.5"
       strokeLinecap="round"
       className={cn(
-        mark === "x" ? "stroke-primary" : "stroke-brand",
+        mark === "x" ? "stroke-primary" : "stroke-vivid",
         className,
       )}
     >
