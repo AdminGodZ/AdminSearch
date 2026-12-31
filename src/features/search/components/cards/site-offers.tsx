@@ -12,10 +12,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ShowAllButton } from "@/features/search/components/cards/card-shell";
-import {
-  getFaviconUrl,
-  hostOf,
-} from "@/features/search/components/result-source";
+import { hostOf } from "@/features/search/components/result-source";
+import { getFaviconUrl } from "@/features/search/lib/favicon-url";
 import type { SiteOffer, SitePage } from "@/features/search/types";
 import { cn } from "@/lib/utils";
 

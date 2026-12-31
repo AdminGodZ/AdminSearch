@@ -5,8 +5,8 @@ import imageModule from "next/image.js";
 
 const { getImageProps } = imageModule;
 
-test("unoptimized favicon images preserve query-bearing API URLs", () => {
-  const src = "/api/favicon?authority=example.com&resolver=google";
+test("unoptimized favicon images keep the address that a CDN knows them by", () => {
+  const src = "/api/favicon/google/example.com.ico";
   const { props } = getImageProps({
     src,
     alt: "example.com favicon",

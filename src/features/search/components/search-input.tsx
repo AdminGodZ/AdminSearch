@@ -13,7 +13,6 @@ import {
 
 import { SearchSuggestions } from "@/features/search/components/search-suggestions";
 import { useAutocomplete } from "@/features/search/components/use-autocomplete";
-import { normalizeAutocompleteQuery } from "@/features/search/lib/autocomplete-client";
 import { SEARCH_QUERY_MAX_LENGTH } from "@/features/search/lib/limits";
 import { isPageShortcut } from "@/features/search/lib/shortcuts";
 import { cn } from "@/lib/utils";
@@ -104,10 +103,12 @@ export function SearchInput({
     isOpen,
     isPreviewing,
     moveHighlight,
+    releaseHighlight,
     suggestions,
   } = useAutocomplete({
     scope: autocompleteScope,
     enabled: isFocused && !pending && canSuggest,
+    isFocused,
     query: value,
   });
 
@@ -270,19 +271,10 @@ export function SearchInput({
           type="text"
           value={shownValue}
           onChange={(event) => {
-            const nextValue = event.target.value;
-            setValue(nextValue);
+            setValue(event.target.value);
             setEditedWith(autocompleteScope);
-
-            // Extra spaces do not change the query, so nothing would load the
-            // suggestions for it again.
-            if (
-              !canSuggest ||
-              normalizeAutocompleteQuery(nextValue) !==
-                normalizeAutocompleteQuery(value)
-            ) {
-              clearSuggestions();
-            }
+            // The field shows the typed text again, not a chosen suggestion.
+            releaseHighlight();
           }}
           onFocus={() => {
             keepFocusAfterSearch();

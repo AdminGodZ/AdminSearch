@@ -1,13 +1,15 @@
 import { discardBody, readLimitedBody } from "../../../server/response-body.ts";
+import { faviconResolvers } from "../../settings/lib/provider-options.ts";
 
-export type FaviconResolver = "duckduckgo" | "google" | "kagi" | "yandex";
+export type FaviconResolver = (typeof faviconResolvers)[number];
 
 export type FaviconPayload = {
   body: Uint8Array<ArrayBuffer>;
   contentType: string;
 };
 
-type FaviconCacheValue = FaviconPayload | null;
+/** Null for a site without an icon. Undefined if the service failed. */
+type FaviconCacheValue = FaviconPayload | null | undefined;
 
 type FaviconCacheEntry = {
   expiresAt: number;
@@ -42,12 +44,8 @@ export function normalizeFaviconAuthority(value: string | null) {
   }
 }
 
-export function normalizeFaviconResolver(
-  value: string | null | undefined,
-): FaviconResolver {
-  return value === "duckduckgo" || value === "kagi" || value === "yandex"
-    ? value
-    : "google";
+export function isFaviconResolver(value: string): value is FaviconResolver {
+  return faviconResolvers.some((resolver) => resolver === value);
 }
 
 export function isUsableFaviconPayload(
@@ -60,17 +58,6 @@ export function isUsableFaviconPayload(
 
   // Yandex uses a 70-byte placeholder for domains without a favicon.
   return resolver !== "yandex" || byteLength !== 70;
-}
-
-export async function resolveFaviconResolver(
-  explicitResolver: string | null,
-  loadPreferredResolver: () => Promise<string | null | undefined>,
-) {
-  if (explicitResolver !== null) {
-    return normalizeFaviconResolver(explicitResolver);
-  }
-
-  return normalizeFaviconResolver(await loadPreferredResolver());
 }
 
 const MAX_FAVICON_BYTES = 256 * 1024;
@@ -129,7 +116,7 @@ function getResolverUrl(authority: string, resolver: FaviconResolver) {
     case "yandex":
       return `https://favicon.yandex.net/favicon/${encodedAuthority}`;
     default:
-      return `https://t1.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=${encodeURIComponent(`https://${authority}`)}&size=32`;
+      return `https://t1.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=${encodeURIComponent(`https://${authority}`)}&size=64`;
   }
 }
 
@@ -157,27 +144,28 @@ function resolveRedirect(
 export async function fetchFavicon(
   authority: string,
   resolver: FaviconResolver,
-  fetcher: (url: URL, init: RequestInit) => Promise<Response>,
-): Promise<FaviconPayload | null> {
+  fetcher: (url: URL, headers: { accept: string }) => Promise<Response>,
+): Promise<FaviconCacheValue> {
   let url: URL | undefined = new URL(getResolverUrl(authority, resolver));
 
   try {
     for (let hop = 0; url && hop <= MAX_REDIRECTS; hop += 1) {
-      const response = await fetcher(url, {
-        method: "GET",
-        headers: { accept: "image/*" },
-        redirect: "manual",
-      });
+      const response = await fetcher(url, { accept: "image/*" });
 
-      if (response.status < 300 || response.status >= 400) {
+      if (response.ok || response.status === 404) {
         return await readFaviconPayload(response, resolver);
       }
 
       await discardBody(response.body);
+
+      if (response.status >= 400) {
+        return undefined;
+      }
+
       url = resolveRedirect(response.headers.get("location"), url, resolver);
     }
   } catch {
-    // An unreachable service is a cacheable miss too.
+    return undefined;
   }
 
   return null;
@@ -190,6 +178,29 @@ export function createFaviconHeaders(contentType: string) {
     "content-disposition": "attachment",
     "content-type": contentType,
   };
+}
+
+const FAVICON_CACHE_CONTROL = {
+  found: "public, max-age=604800, stale-while-revalidate=2592000",
+  missing: "public, max-age=86400",
+  failed: "public, max-age=60",
+};
+
+export function createFaviconResponse(favicon: FaviconCacheValue) {
+  if (!favicon) {
+    const { failed, missing } = FAVICON_CACHE_CONTROL;
+    return new Response(null, {
+      status: 404,
+      headers: { "cache-control": favicon === null ? missing : failed },
+    });
+  }
+
+  return new Response(favicon.body, {
+    headers: {
+      ...createFaviconHeaders(favicon.contentType),
+      "cache-control": FAVICON_CACHE_CONTROL.found,
+    },
+  });
 }
 
 export function createFaviconCache({
@@ -234,6 +245,10 @@ export function createFaviconCache({
   }
 
   function write(key: string, value: FaviconCacheValue, currentTime: number) {
+    if (value === undefined) {
+      return;
+    }
+
     const size = value?.body.byteLength ?? 0;
 
     if (size > maxBytes) {

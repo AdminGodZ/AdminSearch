@@ -23,8 +23,9 @@ export function SiteFavicon({ src }: SiteFaviconProps) {
           width={18}
           height={18}
           unoptimized
-          loading="lazy"
-          decoding="async"
+          // A few hundred bytes each: they come with the text, not after it.
+          loading="eager"
+          decoding="sync"
           referrerPolicy="no-referrer"
           className="size-4.5 object-contain"
           onError={() => setFailed(true)}

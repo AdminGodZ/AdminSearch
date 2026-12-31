@@ -1,9 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useReducer } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
+  useRef,
+} from "react";
 
 import {
-  AUTOCOMPLETE_DEBOUNCE_MS,
+  type AutocompleteClient,
+  bridgeSuggestions,
   createAutocompleteClient,
   normalizeAutocompleteQuery,
 } from "@/features/search/lib/autocomplete-client";
@@ -14,12 +22,22 @@ import {
 } from "@/features/search/lib/limits";
 import { isPrivateQuery } from "@/features/search/lib/private-queries";
 
-function makeAutocompleteClient() {
-  return createAutocompleteClient({
-    maxQueryLength: AUTOCOMPLETE_MAX_QUERY_LENGTH,
-    maxSuggestions: AUTOCOMPLETE_MAX_SUGGESTIONS,
-    minQueryLength: AUTOCOMPLETE_MIN_QUERY_LENGTH,
-  });
+let shared: { client: AutocompleteClient; scope: string } | undefined;
+
+/** The home page and the results share what one of them already knows. */
+function getAutocompleteClient(scope: string) {
+  if (shared?.scope !== scope) {
+    shared = {
+      client: createAutocompleteClient({
+        maxQueryLength: AUTOCOMPLETE_MAX_QUERY_LENGTH,
+        maxSuggestions: AUTOCOMPLETE_MAX_SUGGESTIONS,
+        minQueryLength: AUTOCOMPLETE_MIN_QUERY_LENGTH,
+      }),
+      scope,
+    };
+  }
+
+  return shared.client;
 }
 
 type AutocompleteState = {
@@ -27,6 +45,8 @@ type AutocompleteState = {
   /** The highlight was moved by keyboard, so the field shows its text. */
   isPreviewing: boolean;
   isOpen: boolean;
+  /** The text that the suggestions are for. */
+  query: string;
   suggestions: string[];
 };
 
@@ -34,15 +54,29 @@ type AutocompleteAction =
   | { type: "clear" }
   | { type: "close" }
   | { type: "highlight"; index: number }
+  | { type: "edit" }
+  | { type: "expect"; query: string; expected: string[] }
   | { type: "move"; direction: "next" | "previous" }
-  | { type: "received"; suggestions: string[] };
+  | { type: "receive"; query: string; suggestions: string[] };
 
 const initialAutocompleteState: AutocompleteState = {
   highlightedIndex: -1,
   isPreviewing: false,
   isOpen: false,
+  query: "",
   suggestions: [],
 };
+
+/** Rows never move while one of them is being chosen. */
+function showSuggestions(
+  state: AutocompleteState,
+  query: string,
+  suggestions: string[],
+): AutocompleteState {
+  return state.highlightedIndex >= 0
+    ? state
+    : { ...state, isOpen: suggestions.length > 0, query, suggestions };
+}
 
 function autocompleteReducer(
   state: AutocompleteState,
@@ -51,6 +85,14 @@ function autocompleteReducer(
   switch (action.type) {
     case "clear":
       return initialAutocompleteState;
+    case "edit":
+      return { ...state, highlightedIndex: -1, isPreviewing: false };
+    case "expect":
+      return showSuggestions(
+        state,
+        action.query,
+        bridgeSuggestions(action.query, action.expected, state),
+      );
     case "close":
       return {
         ...state,
@@ -80,25 +122,22 @@ function autocompleteReducer(
         isOpen: true,
       };
     }
-    case "received":
-      return {
-        highlightedIndex: -1,
-        isPreviewing: false,
-        isOpen: action.suggestions.length > 0,
-        suggestions: action.suggestions,
-      };
+    case "receive":
+      return showSuggestions(state, action.query, action.suggestions);
   }
 }
 
 type UseAutocompleteOptions = {
   scope: string | null;
   enabled: boolean;
+  isFocused: boolean;
   query: string;
 };
 
 export function useAutocomplete({
   scope,
   enabled,
+  isFocused,
   query,
 }: UseAutocompleteOptions) {
   const [state, dispatch] = useReducer(
@@ -107,62 +146,96 @@ export function useAutocomplete({
   );
   const normalizedQuery = normalizeAutocompleteQuery(query);
   // The parent already syncs preferences across tabs. In off mode there is
-  // no client, no debounce timer and no request to the application itself.
-  const autocompleteClient = useMemo(
-    () => (scope ? makeAutocompleteClient() : null),
+  // no client and no request to the application itself.
+  const client = useMemo(
+    () => (scope ? getAutocompleteClient(scope) : null),
     [scope],
   );
-  useEffect(() => {
-    dispatch({ type: "clear" });
-    return () => autocompleteClient?.clear();
-  }, [autocompleteClient]);
+  // The text that the list still waits for. Answers arrive in any order, and
+  // none may change the list once it is right, or open it again.
+  const awaitedRef = useRef<
+    { client: AutocompleteClient; query: string } | undefined
+  >(undefined);
 
   useEffect(() => {
+    if (isFocused) {
+      client?.warmUp();
+    }
+  }, [client, isFocused]);
+
+  const clearSuggestions = useCallback(() => {
+    awaitedRef.current = undefined;
+    dispatch({ type: "clear" });
+  }, []);
+  const closeSuggestions = useCallback(() => {
+    awaitedRef.current = undefined;
+    dispatch({ type: "close" });
+  }, []);
+
+  // Before the browser paints, so that no list is seen next to a text that it
+  // does not belong to.
+  useLayoutEffect(() => {
     if (
       !enabled ||
-      !autocompleteClient ||
+      !client ||
       isPrivateQuery(normalizedQuery) ||
       normalizedQuery.length < AUTOCOMPLETE_MIN_QUERY_LENGTH ||
       normalizedQuery.length > AUTOCOMPLETE_MAX_QUERY_LENGTH
     ) {
+      clearSuggestions();
       return;
     }
 
-    const cachedSuggestions =
-      autocompleteClient.getCachedSuggestions(normalizedQuery);
+    function receive(suggestions: string[]) {
+      awaitedRef.current = undefined;
+      dispatch({ type: "receive", query: normalizedQuery, suggestions });
+    }
 
-    if (cachedSuggestions) {
-      dispatch({ type: "received", suggestions: cachedSuggestions });
+    const cached = client.getCachedSuggestions(normalizedQuery);
+
+    if (cached) {
+      receive(cached);
       return;
     }
 
-    const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => {
-      void autocompleteClient
-        .requestSuggestions(normalizedQuery, controller.signal)
-        .then((suggestions) => {
-          if (!controller.signal.aborted) {
-            dispatch({ type: "received", suggestions });
-          }
-        })
-        .catch(() => {
-          if (!controller.signal.aborted) {
-            dispatch({ type: "received", suggestions: [] });
-          }
-        });
-    }, AUTOCOMPLETE_DEBOUNCE_MS);
+    function expect() {
+      if (awaitedRef.current) {
+        const { client, query } = awaitedRef.current;
+        const expected = client.getExpectedSuggestions(query);
+        dispatch({ type: "expect", query, expected });
+      }
+    }
 
-    return () => {
-      controller.abort();
-      window.clearTimeout(timeoutId);
-    };
-  }, [enabled, normalizedQuery, autocompleteClient]);
+    const awaited = { client, query: normalizedQuery };
+    awaitedRef.current = awaited;
+    expect();
 
-  const clearSuggestions = useCallback(() => {
-    dispatch({ type: "clear" });
-  }, []);
-  const closeSuggestions = useCallback(() => {
-    dispatch({ type: "close" });
+    async function request() {
+      const suggestions = await awaited.client
+        .requestSuggestions(awaited.query)
+        .catch(() => []);
+
+      if (awaitedRef.current === awaited) {
+        receive(suggestions);
+      } else if (suggestions.length > 0) {
+        // Too late for this text, but it may fit what was typed since.
+        expect();
+      }
+    }
+
+    const delay = client.getRequestDelay();
+
+    if (delay === 0) {
+      void request();
+      return;
+    }
+
+    const timeoutId = window.setTimeout(request, delay);
+    return () => window.clearTimeout(timeoutId);
+  }, [clearSuggestions, client, enabled, normalizedQuery]);
+
+  const releaseHighlight = useCallback(() => {
+    dispatch({ type: "edit" });
   }, []);
   const highlightSuggestion = useCallback((index: number) => {
     dispatch({ type: "highlight", index });
@@ -172,10 +245,11 @@ export function useAutocomplete({
   }, []);
 
   return {
-    ...(autocompleteClient ? state : initialAutocompleteState),
+    ...(client ? state : initialAutocompleteState),
     clearSuggestions,
     closeSuggestions,
     highlightSuggestion,
     moveHighlight,
+    releaseHighlight,
   };
 }

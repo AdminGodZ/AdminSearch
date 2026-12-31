@@ -26,7 +26,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { ResultImage } from "@/features/search/components/result-image";
-import { getFaviconUrl } from "@/features/search/components/result-source";
+import { getFaviconUrl } from "@/features/search/lib/favicon-url";
 import { getImageRatio } from "@/features/search/lib/image-ratio";
 import { formatResultEngineNames } from "@/features/search/lib/result-engines";
 import { getSiteLabel } from "@/features/search/lib/site-label";

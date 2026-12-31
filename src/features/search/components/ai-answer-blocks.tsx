@@ -8,8 +8,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { CopyButton } from "@/features/search/components/copy-button";
 import { ListenButton } from "@/features/search/components/listen-button";
-import { getFaviconUrl } from "@/features/search/components/result-source";
 import { SiteFavicon } from "@/features/search/components/site-favicon";
+import { getFaviconUrl } from "@/features/search/lib/favicon-url";
 import { getSiteLabel } from "@/features/search/lib/site-label";
 import type {
   AnswerBlock,
