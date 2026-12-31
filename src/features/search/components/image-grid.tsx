@@ -79,7 +79,7 @@ function ImagePreviewDialog({
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/60 duration-150 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0" />
       <DialogPrimitive.Content
-        className="fixed inset-x-0 bottom-0 z-50 flex h-[92dvh] flex-col overflow-hidden rounded-t-3xl bg-popover text-popover-foreground shadow-pop outline-none duration-200 ease-out data-open:animate-in data-open:fade-in-0 data-open:slide-in-from-bottom-4 data-closed:animate-out data-closed:fade-out-0 md:inset-6 md:m-auto md:h-auto md:max-h-[820px] md:max-w-[1200px] md:flex-row md:rounded-3xl dark:border"
+        className="fixed inset-x-0 bottom-0 z-50 flex h-[92dvh] flex-col overflow-hidden rounded-t-3xl bg-popover text-popover-foreground shadow-pop outline-none duration-200 ease-out data-open:animate-in data-open:fade-in-0 data-open:slide-in-from-bottom-4 data-closed:animate-out data-closed:fade-out-0 md:inset-6 md:m-auto md:h-auto md:max-h-[820px] md:max-w-[1200px] md:flex-row md:rounded-3xl"
         onKeyDown={(event) => {
           if (event.key === "ArrowLeft") onStep(-1);
           else if (event.key === "ArrowRight") onStep(1);
@@ -165,7 +165,7 @@ function ImagePreviewDialog({
             href={result.url}
             target={openInNewTab ? "_blank" : undefined}
             rel={openInNewTab ? "noreferrer noopener" : undefined}
-            className="mt-4 flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-foreground px-5 text-sm font-medium text-background transition-[background-color,scale] duration-150 ease-out hover:bg-foreground/85 active:scale-[0.98]"
+            className="mt-4 flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-foreground px-5 text-sm font-medium text-background [--focus-fill:var(--primary)] transition-[background-color,scale] duration-150 ease-out hover:bg-foreground/85 active:scale-[0.98]"
           >
             <span className="truncate">
               {t("openImageSource", { host: getSourceHost(result.url) })}
@@ -252,11 +252,11 @@ const ImageResultTile = memo(function ImageResultTile({
         flexBasis: `calc(var(--row-height) * ${ratio})`,
         flexGrow: ratio,
       }}
-      className="group min-w-0 cursor-pointer scroll-my-28 rounded-xl text-left"
+      className="group min-w-0 cursor-pointer scroll-my-28 rounded-xl text-left [--focus-fill:transparent]"
     >
       <span
         style={{ aspectRatio: ratio }}
-        className="block w-full overflow-hidden rounded-xl bg-muted ring-1 ring-foreground/6 transition-[filter] duration-150 ring-inset group-hover:brightness-90"
+        className="block w-full overflow-hidden rounded-xl bg-muted transition-[filter] duration-150 group-hover:brightness-90 group-key-focus:brightness-75"
       >
         {!showThumbnails ? (
           <NoPreview label={previewHiddenLabel} />
@@ -279,7 +279,7 @@ const ImageResultTile = memo(function ImageResultTile({
         ) : null}
         <span className="truncate">{getSourceHost(result.url)}</span>
       </span>
-      <span className="mt-0.5 block truncate text-[13px] leading-5 text-foreground">
+      <span className="mt-0.5 block truncate text-[13px] leading-5 text-foreground group-key-focus:text-link group-key-focus:underline">
         {result.title}
       </span>
     </button>

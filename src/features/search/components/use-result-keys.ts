@@ -2,21 +2,15 @@
 
 import { useEffect } from "react";
 
+import { isPageShortcut } from "@/features/search/lib/shortcuts";
+
 /** "j" and "k" move through the results, and Enter opens the current one. */
 export function useResultKeys() {
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
       const step = event.key === "j" ? 1 : event.key === "k" ? -1 : 0;
 
-      if (
-        !step ||
-        event.defaultPrevented ||
-        event.metaKey ||
-        event.ctrlKey ||
-        event.altKey ||
-        (event.target instanceof Element &&
-          event.target.closest("input, textarea, [role=dialog], [role=menu]"))
-      ) {
+      if (!step || !isPageShortcut(event)) {
         return;
       }
 

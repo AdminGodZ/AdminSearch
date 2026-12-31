@@ -9,7 +9,7 @@ export function Switch(
   return (
     <SwitchPrimitive.Root
       data-slot="switch"
-      className="group/switch relative inline-flex h-6.5 w-11 shrink-0 cursor-pointer items-center rounded-full bg-input p-0.5 transition-colors duration-200 data-[state=checked]:bg-foreground"
+      className="group/switch relative inline-flex h-6.5 w-11 shrink-0 cursor-pointer items-center rounded-full bg-input p-0.5 transition-colors duration-200 [--focus-fill:color-mix(in_srgb,var(--primary)_45%,var(--input))] data-[state=checked]:bg-foreground data-[state=checked]:[--focus-fill:var(--primary)]"
       {...props}
     >
       {/* The thumb stretches towards the other side while it is pressed. */}

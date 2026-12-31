@@ -16,6 +16,7 @@ import { SearchSuggestions } from "@/features/search/components/search-suggestio
 import { useAutocomplete } from "@/features/search/components/use-autocomplete";
 import { normalizeAutocompleteQuery } from "@/features/search/lib/autocomplete-client";
 import { SEARCH_QUERY_MAX_LENGTH } from "@/features/search/lib/limits";
+import { isPageShortcut } from "@/features/search/lib/shortcuts";
 import { cn } from "@/lib/utils";
 
 type SearchInputProps = {
@@ -40,7 +41,7 @@ const sizeClasses = {
   compact: {
     box: "rounded-3xl",
     height: "h-12 md:h-11",
-    input: "pr-22 pl-[19px] text-base",
+    input: "pr-22 pl-5 text-base",
     actions: "right-1.5 md:right-1",
     button: "size-9",
   },
@@ -53,15 +54,7 @@ const actionClassName =
 function useSlashShortcut(focusInput: () => void) {
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if (
-        event.key !== "/" ||
-        event.defaultPrevented ||
-        event.metaKey ||
-        event.ctrlKey ||
-        event.altKey ||
-        (event.target instanceof Element &&
-          event.target.closest("input, textarea, [role=dialog], [role=menu]"))
-      ) {
+      if (event.key !== "/" || !isPageShortcut(event)) {
         return;
       }
 
@@ -237,11 +230,11 @@ export function SearchInput({
         {/* The field and its suggestions are one surface that grows. */}
         <div
           className={cn(
-            "absolute inset-x-0 top-0 min-h-full border border-input bg-popover transition-[border-color,box-shadow] duration-150",
+            "absolute inset-x-0 top-0 min-h-full bg-field transition-[background-color,box-shadow] duration-150",
             classes.box,
             isSuggestionsOpen
               ? "z-10 shadow-pop"
-              : "shadow-field group-focus-within/field:border-foreground/45 group-focus-within/field:ring-4 group-focus-within/field:ring-foreground/6 group-hover/field:shadow-field-hover",
+              : "group-hover/field:bg-field-hover",
           )}
         >
           {isSuggestionsOpen ? (
@@ -307,8 +300,10 @@ export function SearchInput({
             event.preventDefault();
             focusAtEnd();
           }}
-          onBlur={() => {
-            setValue(shownValue);
+          onBlur={(event) => {
+            // Not the rendered value: choosing a suggestion writes it into the
+            // field right before leaving it.
+            setValue(event.currentTarget.value);
             setIsFocused(false);
             clearSuggestions();
           }}
@@ -383,7 +378,7 @@ export function SearchInput({
           {/* At rest, a mouse user sees the shortcut instead of the button. */}
           <span
             aria-hidden="true"
-            className="pointer-events-none mr-1.5 hidden size-5.5 items-center justify-center rounded-md border font-sans text-xs text-muted-foreground pointer-fine:flex group-focus-within/field:hidden group-hover/field:hidden"
+            className="pointer-events-none mr-1.5 hidden size-5.5 items-center justify-center rounded-md bg-background font-sans text-xs text-muted-foreground pointer-fine:flex group-focus-within/field:hidden group-hover/field:hidden"
           >
             /
           </span>
@@ -414,7 +409,7 @@ export function SearchInput({
               actionClassName,
               classes.button,
               isReady && !pending
-                ? "bg-foreground text-background hover:bg-foreground/85"
+                ? "bg-foreground text-background [--focus-fill:var(--primary)] hover:bg-foreground/85"
                 : "text-muted-foreground hover:bg-hover hover:text-foreground",
             )}
             aria-label={t("submit")}

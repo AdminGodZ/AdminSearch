@@ -43,7 +43,10 @@ export function BrandLink({ className }: { className?: string }) {
   return (
     <Link
       href="/"
-      className={cn("inline-flex h-10 items-center rounded-full", className)}
+      className={cn(
+        "inline-flex h-8 items-center rounded-full [--focus-pad:8px]",
+        className,
+      )}
     >
       <Brand className="text-[19px]" />
     </Link>

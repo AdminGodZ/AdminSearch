@@ -35,12 +35,14 @@ export function SearchTabs({
           <Tabs.Trigger
             key={item}
             value={item}
-            className="relative h-11 cursor-pointer text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:rounded-md focus-visible:-outline-offset-2 data-[state=active]:text-foreground"
+            className="group relative h-11 cursor-pointer text-sm font-medium text-muted-foreground transition-colors [--focus-fill:transparent] hover:text-foreground data-[state=active]:text-foreground"
             // The results are not a Radix tab panel, so its generated id
             // would point to nothing.
             aria-controls={undefined}
           >
-            {t(item)}
+            <span className="-mx-2.5 rounded-full px-2.5 py-1.5 transition-colors group-key-focus:bg-focus">
+              {t(item)}
+            </span>
             {tab === item ? (
               <span
                 data-marker=""

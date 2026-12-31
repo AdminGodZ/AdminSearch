@@ -156,7 +156,7 @@ export function Filters({
           >
             <SlidersHorizontal className="size-4.5" strokeWidth={1.75} />
             {isFiltered ? (
-              <span className="absolute top-2 right-2 size-2 rounded-full bg-primary ring-2 ring-background" />
+              <span className="absolute top-2 right-2 size-2 rounded-full bg-primary" />
             ) : null}
           </Button>
         </DropdownMenuTrigger>

@@ -51,7 +51,7 @@ export const VideoResultCard = memo(function VideoResultCard({
   return (
     <article
       className={cn(
-        "-m-2 flex flex-col gap-3 p-2 [contain-intrinsic-size:auto_160px] [content-visibility:auto] sm:flex-row sm:gap-5",
+        "-m-3 flex flex-col gap-3 rounded-2xl p-3 transition-colors has-key-focus:bg-field [contain-intrinsic-size:auto_160px] [content-visibility:auto] sm:flex-row sm:gap-5",
         compactDensity && "sm:gap-4",
       )}
     >
@@ -87,7 +87,7 @@ export const VideoResultCard = memo(function VideoResultCard({
           href={result.url}
           target={openInNewTab ? "_blank" : undefined}
           rel={openInNewTab ? "noreferrer noopener" : undefined}
-          className="group/link block w-fit max-w-full scroll-my-28 rounded-lg text-link outline-offset-4 visited:text-visited"
+          className="group/link block w-fit max-w-full scroll-my-28 text-link [--focus-fill:transparent] visited:text-visited"
         >
           <ResultSource
             label={getSiteLabel(meta.host)}

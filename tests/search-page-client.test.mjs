@@ -44,6 +44,16 @@ test("a new default query does not remount the input being typed in", async () =
   assert.match(input, /if \(defaultValue !== shownDefault\)/u);
 });
 
+test("a clicked suggestion is still in the field when the search is sent", async () => {
+  const input = await component("search-input.tsx");
+
+  // The rendered value is still the typed text while the field is left.
+  assert.match(
+    input,
+    /onBlur=\{\(event\) => \{[^}]*setValue\(event\.currentTarget\.value\);/u,
+  );
+});
+
 test("the load more button keeps the keyboard focus while it loads", async () => {
   const page = await component("search-page-client.tsx");
 

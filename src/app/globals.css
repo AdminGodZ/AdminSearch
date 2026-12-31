@@ -3,13 +3,18 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+/* Focused, and the keyboard was used to get there. */
+@custom-variant key-focus (:root:not([data-pointer]) &:focus-visible);
+@custom-variant has-key-focus (:root:not([data-pointer]) &:has(:focus-visible));
+@custom-variant group-key-focus (
+  :root:not([data-pointer]) .group:focus-visible &
+);
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist);
   --font-mono: var(--font-geist);
-  --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
@@ -22,11 +27,13 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-body: var(--body);
+  --color-field: var(--field);
+  --color-field-hover: var(--field-hover);
+  --color-focus: var(--focus);
   --color-hover: var(--hover);
   --color-link: var(--link);
   --color-visited: var(--visited);
-  --shadow-field: var(--field-shadow);
-  --shadow-field-hover: var(--field-shadow-hover);
+  --shadow-raised: var(--raised-shadow);
   --shadow-pop: var(--pop-shadow);
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
@@ -46,16 +53,16 @@
   --destructive: #d8001b;
   --border: #eaeaea;
   --input: #dcdcdc;
-  --ring: #006aff;
+  --field: #f2f2f2;
+  --field-hover: #ededed;
+  --focus: #dbe9ff;
   --body: #444444;
   --hover: rgb(0 0 0 / 0.05);
   --link: #0062d1;
   --visited: #7820bc;
-  --field-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
-  --field-shadow-hover: 0 2px 10px rgb(0 0 0 / 0.08);
+  --raised-shadow: 0 1px 3px rgb(0 0 0 / 0.1);
   --pop-shadow:
-    0 1px 1px rgb(0 0 0 / 0.02), 0 8px 16px -4px rgb(0 0 0 / 0.06),
-    0 24px 32px -8px rgb(0 0 0 / 0.08);
+    0 6px 16px rgb(0 0 0 / 0.07), 0 20px 48px -8px rgb(0 0 0 / 0.14);
   --selection: #006aff33;
   --scrollbar-thumb: #d4d4d4;
   --scrollbar-thumb-hover: #a1a1a1;
@@ -65,7 +72,7 @@
   color-scheme: dark;
   --background: #000000;
   --foreground: #ededed;
-  --popover: #0a0a0a;
+  --popover: #1c1c1c;
   --popover-foreground: #ededed;
   --primary: #006efe;
   --primary-foreground: #ffffff;
@@ -76,13 +83,14 @@
   --destructive: #ff6166;
   --border: #242424;
   --input: #333333;
-  --ring: #52a8ff;
+  --field: #181818;
+  --field-hover: #1f1f1f;
+  --focus: #10305a;
   --body: #c4c4c4;
   --hover: rgb(255 255 255 / 0.09);
   --link: #52a8ff;
   --visited: #bf7af0;
-  --field-shadow: 0 0 0 0 transparent;
-  --field-shadow-hover: 0 0 0 0 transparent;
+  --raised-shadow: 0 0 0 0 transparent;
   --pop-shadow: 0 8px 16px -4px rgb(0 0 0 / 0.6), 0 24px 32px -8px rgb(0 0 0);
   --selection: #006efe66;
   --scrollbar-thumb: #333333;
@@ -92,6 +100,8 @@
 @layer base {
   * {
     @apply border-border;
+    /* Color transitions include the outline, which would flash on focus. */
+    outline-color: transparent;
   }
 
   html {
@@ -107,8 +117,9 @@
     @apply bg-background text-foreground;
   }
 
+  /* Nothing gets a ring. High contrast modes still draw this outline. */
   :focus-visible {
-    outline: 2px solid var(--ring);
+    outline: 2px solid transparent;
     outline-offset: 2px;
   }
 
@@ -135,6 +146,18 @@
     background: var(--selection);
     color: inherit;
   }
+}
+
+/*
+ * Focus from the keyboard is a fill. It sits outside of the layers to win over
+ * the background a control has at rest. Controls that are already solid, or
+ * show the focus elsewhere, set --focus-fill.
+ */
+:root:not([data-pointer]) :is(a, button):focus-visible {
+  --fill: var(--focus-fill, var(--focus));
+
+  background-color: var(--fill);
+  box-shadow: 0 0 0 var(--focus-pad, 0px) var(--fill);
 }
 
 /* The line under the search bar appears once results scroll beneath it. */

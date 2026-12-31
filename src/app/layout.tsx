@@ -3,6 +3,7 @@ import { Geist } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages, getTranslations } from "next-intl/server";
 
+import { InputModality } from "@/components/providers/input-modality";
 import { ThemePreferencesSync } from "@/components/providers/theme-preferences-sync";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { getAppearanceScript } from "@/features/settings/lib/appearance-script";
@@ -81,6 +82,7 @@ export default async function RootLayout({
             defaultTheme={preferences.settings.theme}
             enableSystem
           >
+            <InputModality />
             <ThemePreferencesSync />
             {children}
           </ThemeProvider>
