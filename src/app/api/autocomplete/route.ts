@@ -3,7 +3,7 @@ import { getTranslations } from "next-intl/server";
 
 import {
   AUTOCOMPLETE_MAX_QUERY_LENGTH,
-  AUTOCOMPLETE_MIN_QUERY_LENGTH,
+  AUTOCOMPLETE_MAX_SUGGESTIONS,
 } from "@/features/search/lib/limits";
 import { isPrivateQuery } from "@/features/search/lib/private-queries";
 import {
@@ -11,29 +11,28 @@ import {
   resolveAutocompleteLocale,
 } from "@/features/search/server/autocomplete-providers";
 import { getAutocompleteService } from "@/features/search/server/autocomplete-service";
+import { createBrowserSuggestions } from "@/features/search/server/browser-suggestions";
 import { getPersistedPreferences } from "@/features/settings/server/preferences";
 import { getClientIp } from "@/server/client-ip";
 import { warmUpBrowserLane } from "@/server/engines/browser";
 import { readIntegerEnv } from "@/server/env";
 import { checkRateLimit, createRateLimitHeaders } from "@/server/rate-limit";
-import { createClientClosedResponse } from "@/server/upstream-fetch";
+import { resolveVisitor } from "@/server/visitor";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-function suggestionsResponse(suggestions: string[], headers: Headers) {
-  return NextResponse.json({ suggestions }, { headers });
-}
-
 export async function GET(request: Request) {
-  const query = new URL(request.url).searchParams.get("q")?.trim() ?? "";
-  const rateLimit = await checkRateLimit(
-    `autocomplete:${getClientIp(request)}`,
-    {
+  const { searchParams } = new URL(request.url);
+  const input = searchParams.get("q") ?? "";
+  const query = input.trim();
+  const [rateLimit, { engines, settings }] = await Promise.all([
+    checkRateLimit(`autocomplete:${getClientIp(request)}`, {
       windowMs: readIntegerEnv("AUTOCOMPLETE_RATE_LIMIT_WINDOW_MS", 60_000),
       maxRequests: readIntegerEnv("AUTOCOMPLETE_RATE_LIMIT_MAX", 600),
-    },
-  );
+    }),
+    getPersistedPreferences(),
+  ]);
   const headers = new Headers(createRateLimitHeaders(rateLimit));
   // Suggestions depend on the visitor's provider preference cookie.
   headers.set("cache-control", "private, no-store");
@@ -47,40 +46,51 @@ export async function GET(request: Request) {
     );
   }
 
-  if (request.signal.aborted) {
-    return createClientClosedResponse(headers);
+  function suggestionsResponse(suggestions: string[]) {
+    // The address bar of a browser, see /opensearch.xml.
+    if (searchParams.get("format") === "opensearch") {
+      headers.set("content-type", "application/x-suggestions+json");
+      return NextResponse.json(createBrowserSuggestions(input, suggestions), {
+        headers,
+      });
+    }
+
+    return NextResponse.json(
+      { suggestions: suggestions.slice(0, AUTOCOMPLETE_MAX_SUGGESTIONS) },
+      { headers },
+    );
   }
 
-  if (
-    isPrivateQuery(query) ||
-    query.length < AUTOCOMPLETE_MIN_QUERY_LENGTH ||
-    query.length > AUTOCOMPLETE_MAX_QUERY_LENGTH
-  ) {
-    return suggestionsResponse([], headers);
+  const provider = settings.autocomplete;
+  const locale = resolveAutocompleteLocale(settings.locale);
+
+  // The search field asks without a text when somebody is about to type.
+  if (!query) {
+    if (isAutocompleteProvider(provider)) {
+      void getAutocompleteService().warmUp(provider, locale);
+    }
+    return suggestionsResponse([]);
   }
 
-  const { engines, settings } = await getPersistedPreferences();
+  if (isPrivateQuery(query) || query.length > AUTOCOMPLETE_MAX_QUERY_LENGTH) {
+    return suggestionsResponse([]);
+  }
 
   // A search is probably on its way, and Google's browser takes a moment.
   if (engines.general.has("google")) warmUpBrowserLane();
 
   // Only the provider the visitor selected is ever queried; an unknown value
   // yields no suggestions instead of a fallback provider.
-  if (!isAutocompleteProvider(settings.autocomplete)) {
-    return suggestionsResponse([], headers);
+  if (!isAutocompleteProvider(provider)) {
+    return suggestionsResponse([]);
   }
 
-  try {
-    const suggestions = await getAutocompleteService().getSuggestions({
-      locale: resolveAutocompleteLocale(settings.locale),
-      provider: settings.autocomplete,
+  return suggestionsResponse(
+    await getAutocompleteService().getSuggestions({
+      locale,
+      provider,
       query,
-      signal: request.signal,
-    });
-
-    return suggestionsResponse(suggestions, headers);
-  } catch {
-    // The service only rejects when the client went away.
-    return createClientClosedResponse(headers);
-  }
+      visitor: resolveVisitor(settings.locale, request.headers),
+    }),
+  );
 }

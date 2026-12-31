@@ -1,33 +1,42 @@
 // Server-side autocomplete: one request to the selected provider per unique
-// query, shared by concurrent callers, cached briefly per provider.
+// query, shared by concurrent callers, cached per provider for an hour. After
+// ten minutes, the next caller still gets the cached answer at once, and a new
+// one is fetched for whoever comes later.
 //
 // Upstream refusals (403, 429, 503) put that provider on a cooldown that
 // honours Retry-After; nothing retries, solves challenges or switches to a
 // different provider. Failures resolve to no suggestions.
 
 import { browserFetch } from "../../../server/engines/http.ts";
+import { keepAliveFetch } from "../../../server/keep-alive-fetch.ts";
 import { discardBody, readLimitedBody } from "../../../server/response-body.ts";
 import {
+  AUTOCOMPLETE_MAX_BROWSER_SUGGESTIONS,
   AUTOCOMPLETE_MAX_QUERY_LENGTH,
-  AUTOCOMPLETE_MAX_SUGGESTIONS,
   AUTOCOMPLETE_MIN_QUERY_LENGTH,
 } from "../lib/limits.ts";
 import {
   type AutocompleteLocale,
   type AutocompleteProviderId,
+  type AutocompleteVisitor,
   autocompleteAdapters,
   buildAutocompleteUrl,
   parseAutocompleteSuggestions,
 } from "./autocomplete-providers.ts";
 
 export const AUTOCOMPLETE_UPSTREAM_TIMEOUT_MS = 2_500;
-export const AUTOCOMPLETE_SERVER_CACHE_TTL_MS = 60_000;
-export const AUTOCOMPLETE_SERVER_CACHE_MAX_ENTRIES = 256;
+export const AUTOCOMPLETE_SERVER_FRESH_MS = 10 * 60_000;
+/** Nothing can also mean that something is wrong at the provider. */
+export const AUTOCOMPLETE_SERVER_EMPTY_FRESH_MS = 60_000;
+export const AUTOCOMPLETE_SERVER_CACHE_TTL_MS = 60 * 60_000;
+export const AUTOCOMPLETE_SERVER_CACHE_MAX_ENTRIES = 2_000;
 export const AUTOCOMPLETE_MAX_BODY_BYTES = 64 * 1024;
 export const AUTOCOMPLETE_COOLDOWN_MS = 60_000;
 export const AUTOCOMPLETE_MAX_COOLDOWN_MS = 15 * 60_000;
 export const AUTOCOMPLETE_USER_AGENT = "AdminSearch-Autocomplete/1.0";
 
+/** An unused connection stays open a little longer than this. */
+const WARM_UP_AFTER_MS = 150_000;
 const BLOCK_STATUSES = new Set([403, 429, 503]);
 const ACCEPTED_CONTENT_TYPE =
   /^(application\/(json|javascript|x-javascript|x-suggestions\+json)|text\/(javascript|plain|json))\b/i;
@@ -40,7 +49,11 @@ type UpstreamResponse = Pick<Response, "headers" | "status"> & {
 
 export type AutocompleteFetcher = (
   input: URL,
-  init: RequestInit,
+  init: {
+    headers: Record<string, string>;
+    method: "GET" | "HEAD";
+    signal: AbortSignal;
+  },
 ) => Promise<UpstreamResponse>;
 
 export type AutocompleteServiceOptions = {
@@ -52,7 +65,9 @@ export type AutocompleteServiceOptions = {
   cacheMaxEntriesPerProvider?: number;
   cacheTtlMs?: number;
   cooldownMs?: number;
+  emptyFreshMs?: number;
   fetcher?: AutocompleteFetcher;
+  freshMs?: number;
   maxBodyBytes?: number;
   maxCooldownMs?: number;
   maxSuggestions?: number;
@@ -64,33 +79,21 @@ export type AutocompleteRequest = {
   locale?: AutocompleteLocale;
   provider: AutocompleteProviderId;
   query: string;
-  signal?: AbortSignal;
+  visitor?: AutocompleteVisitor;
 };
 
 type CachedSuggestions = {
-  expiresAt: number;
+  storedAt: number;
   suggestions: string[];
-};
-
-type Flight = {
-  controller: AbortController;
-  promise: Promise<string[]>;
-  settled: boolean;
-  subscribers: number;
 };
 
 type ProviderState = {
   blockedUntil: number;
   cache: Map<string, CachedSuggestions>;
-  flights: Map<string, Flight>;
+  /** When the connection to the provider was last in use. */
+  connectedAt: number;
+  flights: Map<string, Promise<string[]>>;
 };
-
-function abortReason(signal: AbortSignal) {
-  return (
-    signal.reason ??
-    new DOMException("Autocomplete request aborted", "AbortError")
-  );
-}
 
 function normalizeQuery(query: string) {
   return query.trim().replace(/\s+/g, " ");
@@ -126,10 +129,12 @@ export function createAutocompleteService({
   cacheMaxEntriesPerProvider = AUTOCOMPLETE_SERVER_CACHE_MAX_ENTRIES,
   cacheTtlMs = AUTOCOMPLETE_SERVER_CACHE_TTL_MS,
   cooldownMs = AUTOCOMPLETE_COOLDOWN_MS,
-  fetcher = (input, init) => fetch(input, init),
+  emptyFreshMs = AUTOCOMPLETE_SERVER_EMPTY_FRESH_MS,
+  fetcher = keepAliveFetch,
+  freshMs = AUTOCOMPLETE_SERVER_FRESH_MS,
   maxBodyBytes = AUTOCOMPLETE_MAX_BODY_BYTES,
   maxCooldownMs = AUTOCOMPLETE_MAX_COOLDOWN_MS,
-  maxSuggestions = AUTOCOMPLETE_MAX_SUGGESTIONS,
+  maxSuggestions = AUTOCOMPLETE_MAX_BROWSER_SUGGESTIONS,
   now = Date.now,
   timeoutMs = AUTOCOMPLETE_UPSTREAM_TIMEOUT_MS,
 }: AutocompleteServiceOptions = {}) {
@@ -139,7 +144,12 @@ export function createAutocompleteService({
     let state = providers.get(provider);
 
     if (!state) {
-      state = { blockedUntil: 0, cache: new Map(), flights: new Map() };
+      state = {
+        blockedUntil: 0,
+        cache: new Map(),
+        connectedAt: Number.NEGATIVE_INFINITY,
+        flights: new Map(),
+      };
       providers.set(provider, state);
     }
 
@@ -155,13 +165,13 @@ export function createAutocompleteService({
 
     state.cache.delete(key);
 
-    if (cached.expiresAt <= now()) {
+    if (cached.storedAt + cacheTtlMs <= now()) {
       return undefined;
     }
 
     // Re-insert to keep least-recently-used order.
     state.cache.set(key, cached);
-    return [...cached.suggestions];
+    return cached;
   }
 
   function writeCache(
@@ -173,19 +183,20 @@ export function createAutocompleteService({
       return;
     }
 
+    if (suggestions.length === 0 && readCache(state, key)?.suggestions.length) {
+      return;
+    }
+
     const currentTime = now();
 
     for (const [cachedKey, cached] of state.cache) {
-      if (cached.expiresAt <= currentTime) {
+      if (cached.storedAt + cacheTtlMs <= currentTime) {
         state.cache.delete(cachedKey);
       }
     }
 
     state.cache.delete(key);
-    state.cache.set(key, {
-      expiresAt: currentTime + cacheTtlMs,
-      suggestions: [...suggestions],
-    });
+    state.cache.set(key, { storedAt: currentTime, suggestions });
 
     while (state.cache.size > cacheMaxEntriesPerProvider) {
       const oldest = state.cache.keys().next().value;
@@ -213,21 +224,12 @@ export function createAutocompleteService({
   }
 
   async function fetchFromProvider(
-    request: Required<Pick<AutocompleteRequest, "provider" | "query">> &
-      Pick<AutocompleteRequest, "locale">,
+    request: Pick<AutocompleteRequest, "provider" | "query"> & { url: URL },
     state: ProviderState,
     key: string,
-    controller: AbortController,
   ) {
-    const url = buildAutocompleteUrl(
-      request.provider,
-      request.query,
-      request.locale,
-    );
-    const signal = AbortSignal.any([
-      controller.signal,
-      AbortSignal.timeout(timeoutMs),
-    ]);
+    const { url } = request;
+    const signal = AbortSignal.timeout(timeoutMs);
     const accept = "application/json, text/javascript;q=0.9, */*;q=0.1";
     let response: UpstreamResponse;
 
@@ -237,10 +239,6 @@ export function createAutocompleteService({
         : await fetcher(url, {
             method: "GET",
             headers: { accept, "user-agent": AUTOCOMPLETE_USER_AGENT },
-            cache: "no-store",
-            credentials: "omit",
-            redirect: "manual",
-            referrerPolicy: "no-referrer",
             signal,
           });
     } catch {
@@ -273,10 +271,7 @@ export function createAutocompleteService({
         maxSuggestions,
       );
 
-      if (!controller.signal.aborted) {
-        writeCache(state, key, suggestions);
-      }
-
+      writeCache(state, key, suggestions);
       return suggestions;
     } catch {
       return [];
@@ -286,124 +281,105 @@ export function createAutocompleteService({
     }
   }
 
+  /**
+   * Not canceled when the caller leaves: somebody who types on asks for the
+   * next text, and often comes back to this one.
+   */
   function startFlight(
     request: Parameters<typeof fetchFromProvider>[0],
     state: ProviderState,
     key: string,
   ) {
-    const controller = new AbortController();
-    const flight: Flight = {
-      controller,
-      promise: Promise.resolve([]),
-      settled: false,
-      subscribers: 0,
-    };
-
-    flight.promise = fetchFromProvider(request, state, key, controller).finally(
-      () => {
-        flight.settled = true;
-
-        if (state.flights.get(key) === flight) {
-          state.flights.delete(key);
-        }
-      },
-    );
+    state.connectedAt = now();
+    const flight = fetchFromProvider(request, state, key).finally(() => {
+      state.flights.delete(key);
+    });
     state.flights.set(key, flight);
     return flight;
   }
 
-  function subscribe(
-    flight: Flight,
-    state: ProviderState,
-    key: string,
-    signal: AbortSignal | undefined,
-  ) {
-    flight.subscribers += 1;
-
-    return new Promise<string[]>((resolve, reject) => {
-      let finished = false;
-
-      const finish = () => {
-        finished = true;
-        flight.subscribers -= 1;
-        signal?.removeEventListener("abort", handleAbort);
-      };
-
-      function handleAbort() {
-        if (finished || !signal) {
-          return;
-        }
-
-        finish();
-        const reason = abortReason(signal);
-
-        // The last caller leaving cancels the upstream request.
-        if (flight.subscribers === 0 && !flight.settled) {
-          flight.controller.abort(reason);
-
-          if (state.flights.get(key) === flight) {
-            state.flights.delete(key);
-          }
-        }
-
-        reject(reason);
-      }
-
-      signal?.addEventListener("abort", handleAbort, { once: true });
-
-      void flight.promise.then((suggestions) => {
-        if (!finished) {
-          finish();
-          resolve([...suggestions]);
-        }
-      });
-    });
-  }
-
   /**
    * Suggestions from `provider` only. Resolves to `[]` on invalid input,
-   * cooldown or upstream failure; rejects only when `signal` aborts.
+   * cooldown or upstream failure, and never rejects.
    */
-  function getSuggestions({
+  async function getSuggestions({
     locale,
     provider,
     query,
-    signal,
+    visitor,
   }: AutocompleteRequest): Promise<string[]> {
-    if (signal?.aborted) {
-      return Promise.reject(abortReason(signal));
-    }
-
     const normalizedQuery = normalizeQuery(query);
 
     if (
       normalizedQuery.length < AUTOCOMPLETE_MIN_QUERY_LENGTH ||
       normalizedQuery.length > AUTOCOMPLETE_MAX_QUERY_LENGTH
     ) {
-      return Promise.resolve([]);
+      return [];
     }
 
     const state = getState(provider);
-    const key = `${locale ? `${locale.language}-${locale.region}` : "*"}\u0000${normalizedQuery.toLowerCase()}`;
+    const url = buildAutocompleteUrl(
+      provider,
+      normalizedQuery,
+      locale,
+      visitor,
+    );
+    // The address has everything that the suggestions depend on.
+    const key = url.href.toLowerCase();
     const cached = readCache(state, key);
 
-    if (cached) {
-      return Promise.resolve(cached);
+    const known = cached?.suggestions ?? [];
+    const knownFor = known.length > 0 ? freshMs : emptyFreshMs;
+
+    if (cached && cached.storedAt + knownFor > now()) {
+      return known;
     }
 
     if (state.blockedUntil > now()) {
-      return Promise.resolve([]);
+      return known;
     }
 
     const flight =
       state.flights.get(key) ??
-      startFlight({ locale, provider, query: normalizedQuery }, state, key);
+      startFlight({ provider, query: normalizedQuery, url }, state, key);
 
-    return subscribe(flight, state, key, signal);
+    return known.length > 0 ? known : flight;
+  }
+
+  /** Connects to the provider before the first letter, without any text. */
+  async function warmUp(
+    provider: AutocompleteProviderId,
+    locale?: AutocompleteLocale,
+  ) {
+    const state = getState(provider);
+    const currentTime = now();
+
+    if (
+      autocompleteAdapters[provider].browserOnly ||
+      state.blockedUntil > currentTime ||
+      state.connectedAt + WARM_UP_AFTER_MS > currentTime
+    ) {
+      return;
+    }
+
+    state.connectedAt = currentTime;
+    const { origin } = buildAutocompleteUrl(provider, "a", locale);
+
+    try {
+      const response = await fetcher(new URL(origin), {
+        method: "HEAD",
+        headers: { "user-agent": AUTOCOMPLETE_USER_AGENT },
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      await discardBody(response.body);
+    } catch {
+      // The first suggestions connect by themselves.
+    }
   }
 
   return {
     getSuggestions,
+    warmUp,
     /** Remaining cooldown for a provider in milliseconds, 0 when usable. */
     getCooldownMs(provider: AutocompleteProviderId) {
       return Math.max(0, (providers.get(provider)?.blockedUntil ?? 0) - now());

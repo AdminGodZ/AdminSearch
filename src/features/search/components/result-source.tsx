@@ -1,15 +1,7 @@
 import { SiteFavicon } from "@/features/search/components/site-favicon";
+import { getFaviconUrl } from "@/features/search/lib/favicon-url";
 import type { SearchResult } from "@/features/search/types";
 import type { UrlFormattingMode } from "@/features/settings/lib/preferences";
-
-export function getFaviconUrl(hostname: string, faviconResolver: string) {
-  const params = new URLSearchParams({
-    authority: hostname,
-    resolver: faviconResolver,
-  });
-
-  return `/api/favicon?${params.toString()}`;
-}
 
 /** The site of an address, as people write it. */
 export function hostOf(url: string) {

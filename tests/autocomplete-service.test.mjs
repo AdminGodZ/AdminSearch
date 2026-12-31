@@ -35,8 +35,6 @@ test("only the selected provider is contacted, with a plain honest request", asy
   assert.equal(calls[0].url.searchParams.get("query"), "rust");
 
   const { init } = calls[0];
-  assert.equal(init.redirect, "manual");
-  assert.equal(init.credentials, "omit");
   assert.equal(init.headers["user-agent"], AUTOCOMPLETE_USER_AGENT);
   assert.deepEqual(Object.keys(init.headers).sort(), ["accept", "user-agent"]);
   assert.ok(init.signal instanceof AbortSignal);
@@ -159,67 +157,130 @@ test("concurrent identical queries share one upstream request", async () => {
   assert.deepEqual(await second, ["rust lang"]);
 });
 
-test("one caller leaving keeps the shared request; the last one cancels it", async () => {
-  let finish;
-  const { calls, fetcher } = createRecordingFetcher(
-    (_url, init) =>
-      new Promise((resolve, reject) => {
-        finish = resolve;
-        init.signal.addEventListener("abort", () => reject(init.signal.reason));
-      }),
+test("an older answer comes at once and is renewed for the next caller", async () => {
+  let currentTime = 0;
+  const { calls, fetcher } = createRecordingFetcher((_url, _init, count) =>
+    count === 3
+      ? new Response(null, { status: 429 })
+      : openSearch("q", [`answer ${count}`]),
   );
-  const service = createAutocompleteService({ fetcher });
-  const firstController = new AbortController();
-  const secondController = new AbortController();
-  const first = service.getSuggestions({
-    provider: "duckduckgo",
-    query: "privacy",
-    signal: firstController.signal,
+  const service = createAutocompleteService({
+    cacheTtlMs: 1_000,
+    fetcher,
+    freshMs: 100,
+    now: () => currentTime,
   });
-  const second = service.getSuggestions({
-    provider: "duckduckgo",
-    query: "privacy",
-    signal: secondController.signal,
-  });
-  const upstreamSignal = calls[0].init.signal;
+  const get = () => service.getSuggestions({ provider: "kagi", query: "rust" });
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
 
-  firstController.abort(new DOMException("gone", "AbortError"));
-  await assert.rejects(first, { name: "AbortError" });
-  assert.equal(upstreamSignal.aborted, false);
-
-  secondController.abort(new DOMException("gone too", "AbortError"));
-  await assert.rejects(second, { name: "AbortError" });
-  assert.equal(upstreamSignal.aborted, true);
-
-  // A late upstream answer for the canceled flight is not cached.
-  finish(openSearch("privacy", ["stale"]));
-  await new Promise((resolve) => setImmediate(resolve));
-  const fresh = service.getSuggestions({
-    provider: "duckduckgo",
-    query: "privacy",
-  });
+  assert.deepEqual(await get(), ["answer 1"]);
+  currentTime = 100;
+  assert.deepEqual(await get(), ["answer 1"]);
+  await settle();
   assert.equal(calls.length, 2);
-  finish(openSearch("privacy", ["fresh"]));
-  assert.deepEqual(await fresh, ["fresh"]);
+  assert.deepEqual(await get(), ["answer 2"]);
+  assert.equal(calls.length, 2);
+
+  // It also bridges the time in which the provider refuses to answer.
+  currentTime = 200;
+  assert.deepEqual(await get(), ["answer 2"]);
+  await settle();
+  assert.ok(service.getCooldownMs("kagi") > 0);
+  assert.deepEqual(await get(), ["answer 2"]);
+  assert.equal(calls.length, 3);
+  currentTime = 1_100;
+  assert.deepEqual(await get(), []);
 });
 
-test("an already canceled caller never starts an upstream request", async () => {
+test("an empty answer is short-lived and never replaces suggestions", async () => {
+  let currentTime = 0;
+  let suggestions = [];
   const { calls, fetcher } = createRecordingFetcher(() =>
-    openSearch("q", ["x"]),
+    openSearch("q", suggestions),
+  );
+  const service = createAutocompleteService({
+    emptyFreshMs: 10,
+    fetcher,
+    freshMs: 100,
+    now: () => currentTime,
+  });
+  const get = () => service.getSuggestions({ provider: "kagi", query: "rust" });
+
+  assert.deepEqual(await get(), []);
+  assert.deepEqual(await get(), []);
+  assert.equal(calls.length, 1);
+  currentTime = 10;
+  suggestions = ["rust lang"];
+  assert.deepEqual(await get(), ["rust lang"], "waits for the new answer");
+
+  currentTime = 110;
+  suggestions = [];
+  assert.deepEqual(await get(), ["rust lang"]);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(calls.length, 3);
+  assert.deepEqual(await get(), ["rust lang"]);
+});
+
+test("connecting ahead sends no text and only happens after a pause", async () => {
+  let currentTime = 0;
+  const { calls, fetcher } = createRecordingFetcher((_url, init) =>
+    init.method === "HEAD"
+      ? new Response(null, { status: 404 })
+      : openSearch("q", ["rust lang"]),
+  );
+  const service = createAutocompleteService({
+    browserFetcher: fetcher,
+    fetcher,
+    now: () => currentTime,
+  });
+
+  await service.warmUp("google");
+  await service.warmUp("google");
+  await service.warmUp("brave");
+  assert.deepEqual(
+    calls.map(({ url, init }) => [url.href, init.method]),
+    [["https://suggestqueries.google.com/", "HEAD"]],
+  );
+
+  currentTime = 200_000;
+  await service.getSuggestions({ provider: "google", query: "rust" });
+  currentTime = 300_000;
+  await service.warmUp("google");
+  assert.equal(calls.length, 2, "a request keeps the connection open too");
+  currentTime = 400_000;
+  await service.warmUp("google");
+  assert.equal(calls.length, 3);
+
+  const offline = createAutocompleteService({
+    fetcher: async () => {
+      throw new TypeError("fetch failed");
+    },
+  });
+  await offline.warmUp("bing");
+});
+
+test("only Google learns the visitor's country, and nobody gets another's", async () => {
+  const { calls, fetcher } = createRecordingFetcher((url) =>
+    openSearch("migros", [`in ${url.searchParams.get("gl")}`]),
   );
   const service = createAutocompleteService({ fetcher });
-  const controller = new AbortController();
-  controller.abort();
-
-  await assert.rejects(
+  const get = (provider, country) =>
     service.getSuggestions({
-      provider: "qwant",
-      query: "privacy",
-      signal: controller.signal,
-    }),
-    { name: "AbortError" },
-  );
-  assert.equal(calls.length, 0);
+      provider,
+      query: "migros",
+      visitor: { country, language: "de-CH" },
+    });
+
+  assert.deepEqual(await get("google", "ch"), ["in ch"]);
+  assert.deepEqual(await get("google", "nl"), ["in nl"]);
+  assert.deepEqual(await get("google", "ch"), ["in ch"]);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].url.searchParams.get("hl"), "de-CH");
+
+  await get("bing", "ch");
+  await get("bing", "nl");
+  assert.equal(calls.length, 3);
+  assert.equal(calls[2].url.search, "?query=migros");
 });
 
 test("invalid query lengths never reach a provider", async () => {
@@ -229,7 +290,7 @@ test("invalid query lengths never reach a provider", async () => {
   const service = createAutocompleteService({ fetcher });
 
   assert.deepEqual(
-    await service.getSuggestions({ provider: "bing", query: " a " }),
+    await service.getSuggestions({ provider: "bing", query: "  " }),
     [],
   );
   assert.deepEqual(

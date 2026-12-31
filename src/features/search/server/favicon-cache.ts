@@ -1,13 +1,19 @@
-import { discardBody, readLimitedBody } from "../../../server/response-body.ts";
+import {
+  discardBody,
+  ResponseTooLargeError,
+  readLimitedBody,
+} from "../../../server/response-body.ts";
+import { faviconResolvers } from "../../settings/lib/provider-options.ts";
 
-export type FaviconResolver = "duckduckgo" | "google" | "kagi" | "yandex";
+export type FaviconResolver = (typeof faviconResolvers)[number];
 
 export type FaviconPayload = {
   body: Uint8Array<ArrayBuffer>;
   contentType: string;
 };
 
-type FaviconCacheValue = FaviconPayload | null;
+/** Null if there is no such file. Undefined if the service failed. */
+export type FaviconCacheValue = FaviconPayload | null | undefined;
 
 type FaviconCacheEntry = {
   expiresAt: number;
@@ -42,12 +48,8 @@ export function normalizeFaviconAuthority(value: string | null) {
   }
 }
 
-export function normalizeFaviconResolver(
-  value: string | null | undefined,
-): FaviconResolver {
-  return value === "duckduckgo" || value === "kagi" || value === "yandex"
-    ? value
-    : "google";
+export function isFaviconResolver(value: string): value is FaviconResolver {
+  return faviconResolvers.some((resolver) => resolver === value);
 }
 
 export function isUsableFaviconPayload(
@@ -62,52 +64,44 @@ export function isUsableFaviconPayload(
   return resolver !== "yandex" || byteLength !== 70;
 }
 
-export async function resolveFaviconResolver(
-  explicitResolver: string | null,
-  loadPreferredResolver: () => Promise<string | null | undefined>,
-) {
-  if (explicitResolver !== null) {
-    return normalizeFaviconResolver(explicitResolver);
-  }
-
-  return normalizeFaviconResolver(await loadPreferredResolver());
-}
-
 const MAX_FAVICON_BYTES = 256 * 1024;
 
-/** A small file, unless it is of another type, too large or cut off. */
+/** A small file, if the response has one of the wanted type. */
 export async function readFilePayload(
   response: Response,
   type: "audio/" | "image/",
   maxBytes: number,
-): Promise<FaviconPayload | null> {
+): Promise<FaviconCacheValue> {
   const contentType = response.headers.get("content-type")?.trim();
   const declaredLength = Number(response.headers.get("content-length"));
-  if (
-    !response.ok ||
-    !contentType?.toLowerCase().startsWith(type) ||
-    declaredLength > maxBytes
-  ) {
+
+  if (!response.ok || !contentType?.toLowerCase().startsWith(type)) {
+    await discardBody(response.body);
+    return response.status === 404 ? null : undefined;
+  }
+  if (declaredLength > maxBytes) {
     await discardBody(response.body);
     return null;
   }
 
   try {
     const body = await readLimitedBody(response.body, maxBytes);
-    return body.byteLength ? { body, contentType } : null;
-  } catch {
-    return null;
+    // A copy, as small buffers are parts of a large one that would stay in
+    // memory for as long as any of them.
+    return body.byteLength ? { body: new Uint8Array(body), contentType } : null;
+  } catch (error) {
+    return error instanceof ResponseTooLargeError ? null : undefined;
   }
 }
 
 export async function readFaviconPayload(
   response: Response,
   resolver: FaviconResolver,
-): Promise<FaviconPayload | null> {
+): Promise<FaviconCacheValue> {
   const payload = await readFilePayload(response, "image/", MAX_FAVICON_BYTES);
-  return payload && isUsableFaviconPayload(resolver, payload.body.byteLength)
-    ? payload
-    : null;
+  return payload && !isUsableFaviconPayload(resolver, payload.body.byteLength)
+    ? null
+    : payload;
 }
 
 const MAX_REDIRECTS = 3;
@@ -129,7 +123,7 @@ function getResolverUrl(authority: string, resolver: FaviconResolver) {
     case "yandex":
       return `https://favicon.yandex.net/favicon/${encodedAuthority}`;
     default:
-      return `https://t1.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=${encodeURIComponent(`https://${authority}`)}&size=32`;
+      return `https://t1.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=${encodeURIComponent(`https://${authority}`)}&size=64`;
   }
 }
 
@@ -157,17 +151,13 @@ function resolveRedirect(
 export async function fetchFavicon(
   authority: string,
   resolver: FaviconResolver,
-  fetcher: (url: URL, init: RequestInit) => Promise<Response>,
-): Promise<FaviconPayload | null> {
+  fetcher: (url: URL, headers: { accept: string }) => Promise<Response>,
+): Promise<FaviconCacheValue> {
   let url: URL | undefined = new URL(getResolverUrl(authority, resolver));
 
   try {
     for (let hop = 0; url && hop <= MAX_REDIRECTS; hop += 1) {
-      const response = await fetcher(url, {
-        method: "GET",
-        headers: { accept: "image/*" },
-        redirect: "manual",
-      });
+      const response = await fetcher(url, { accept: "image/*" });
 
       if (response.status < 300 || response.status >= 400) {
         return await readFaviconPayload(response, resolver);
@@ -177,7 +167,7 @@ export async function fetchFavicon(
       url = resolveRedirect(response.headers.get("location"), url, resolver);
     }
   } catch {
-    // An unreachable service is a cacheable miss too.
+    return undefined;
   }
 
   return null;
@@ -190,6 +180,29 @@ export function createFaviconHeaders(contentType: string) {
     "content-disposition": "attachment",
     "content-type": contentType,
   };
+}
+
+const FAVICON_CACHE_CONTROL = {
+  found: "public, max-age=604800, stale-while-revalidate=2592000",
+  missing: "public, max-age=86400",
+  failed: "public, max-age=60",
+};
+
+export function createFaviconResponse(favicon: FaviconCacheValue) {
+  if (!favicon) {
+    const { failed, missing } = FAVICON_CACHE_CONTROL;
+    return new Response(null, {
+      status: 404,
+      headers: { "cache-control": favicon === null ? missing : failed },
+    });
+  }
+
+  return new Response(favicon.body, {
+    headers: {
+      ...createFaviconHeaders(favicon.contentType),
+      "cache-control": FAVICON_CACHE_CONTROL.found,
+    },
+  });
 }
 
 export function createFaviconCache({
@@ -234,6 +247,10 @@ export function createFaviconCache({
   }
 
   function write(key: string, value: FaviconCacheValue, currentTime: number) {
+    if (value === undefined) {
+      return;
+    }
+
     const size = value?.body.byteLength ?? 0;
 
     if (size > maxBytes) {

@@ -17,10 +17,8 @@ import {
   type SiteOptions,
 } from "@/features/search/components/cards/site-offers";
 import { ResultImage } from "@/features/search/components/result-image";
-import {
-  getFaviconUrl,
-  hostOf,
-} from "@/features/search/components/result-source";
+import { hostOf } from "@/features/search/components/result-source";
+import { getFaviconUrl } from "@/features/search/lib/favicon-url";
 import { useIsBrowser } from "@/features/search/lib/match-time";
 import { describeAge } from "@/features/search/lib/media-age";
 import type { MediaCard, MediaItem } from "@/features/search/types";

@@ -1,10 +1,14 @@
-export const AUTOCOMPLETE_DEBOUNCE_MS = 80;
-const AUTOCOMPLETE_CACHE_TTL_MS = 2 * 60_000;
-const AUTOCOMPLETE_CACHE_MAX_ENTRIES = 40;
+/** Keys pressed in quick succession share a request. */
+export const AUTOCOMPLETE_REQUEST_SPACING_MS = 50;
+const REQUEST_TIMEOUT_MS = 5_000;
+const CACHE_TTL_MS = 10 * 60_000;
+const CACHE_MAX_ENTRIES = 300;
+/** The server's connection to the provider stays open a little longer. */
+const WARM_UP_INTERVAL_MS = 150_000;
 
 type AutocompleteFetcher = (
-  input: RequestInfo | URL,
-  init?: RequestInit,
+  input: string,
+  init: RequestInit,
 ) => Promise<Response>;
 
 type AutocompleteClientOptions = {
@@ -20,14 +24,6 @@ type AutocompleteClientOptions = {
 type CachedSuggestions = {
   expiresAt: number;
   suggestions: string[];
-};
-
-type InFlightRequest = {
-  controller: AbortController;
-  promise: Promise<string[]>;
-  settled: boolean;
-  stale: boolean;
-  subscribers: Set<symbol>;
 };
 
 export function normalizeAutocompleteQuery(query: string) {
@@ -60,250 +56,161 @@ function parseSuggestions(payload: unknown, maxSuggestions: number) {
   return [...suggestions];
 }
 
-function getAbortReason(signal: AbortSignal) {
-  return (
-    signal.reason ??
-    new DOMException("Autocomplete request aborted", "AbortError")
-  );
-}
-
+/**
+ * Suggestions of one provider. A request is never canceled: its answer also
+ * tells what to expect for the longer text that was typed in the meantime.
+ */
 export function createAutocompleteClient({
-  cacheMaxEntries = AUTOCOMPLETE_CACHE_MAX_ENTRIES,
-  cacheTtlMs = AUTOCOMPLETE_CACHE_TTL_MS,
+  cacheMaxEntries = CACHE_MAX_ENTRIES,
+  cacheTtlMs = CACHE_TTL_MS,
   fetcher = (input, init) => fetch(input, init),
   maxQueryLength,
   maxSuggestions,
   minQueryLength,
-  now = Date.now,
+  // Unlike the time of day, this never goes back.
+  now = () => performance.now(),
 }: AutocompleteClientOptions) {
   const cache = new Map<string, CachedSuggestions>();
-  const inFlightRequests = new Map<string, InFlightRequest>();
+  const inFlight = new Map<string, Promise<string[]>>();
+  let requestedAt = Number.NEGATIVE_INFINITY;
+  let warmedUpAt = Number.NEGATIVE_INFINITY;
 
-  function readCachedSuggestions(query: string) {
-    const key = createQueryKey(query);
+  function readCache(key: string) {
     const cached = cache.get(key);
 
     if (!cached) {
       return undefined;
     }
 
+    cache.delete(key);
+
     if (cached.expiresAt <= now()) {
-      cache.delete(key);
       return undefined;
     }
 
-    cache.delete(key);
+    // Re-insert to keep least-recently-used order.
     cache.set(key, cached);
-    return [...cached.suggestions];
+    return cached.suggestions;
   }
 
-  function writeCachedSuggestions(query: string, suggestions: string[]) {
-    if (cacheMaxEntries <= 0 || suggestions.length === 0) {
-      return;
-    }
-
-    const currentTime = now();
-
-    for (const [key, cached] of cache) {
-      if (cached.expiresAt <= currentTime) {
-        cache.delete(key);
-      }
-    }
-
-    const key = createQueryKey(query);
+  function writeCache(key: string, suggestions: string[]) {
     cache.delete(key);
-    cache.set(key, {
-      expiresAt: currentTime + cacheTtlMs,
-      suggestions: [...suggestions],
-    });
+    cache.set(key, { expiresAt: now() + cacheTtlMs, suggestions });
 
-    while (cache.size > cacheMaxEntries) {
-      const oldestKey = cache.keys().next().value;
-
-      if (oldestKey === undefined) {
+    for (const oldest of cache.keys()) {
+      if (cache.size <= cacheMaxEntries) {
         break;
       }
-
-      cache.delete(oldestKey);
+      cache.delete(oldest);
     }
   }
 
-  async function fetchSuggestions(
-    query: string,
-    signal: AbortSignal,
-    isStale: () => boolean,
-  ) {
-    const response = await fetcher(
+  function send(path: string) {
+    warmedUpAt = now();
+    return fetcher(path, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+  }
+
+  async function fetchSuggestions(query: string, key: string) {
+    requestedAt = now();
+    const response = await send(
       `/api/autocomplete?q=${encodeURIComponent(query)}`,
-      {
-        signal,
-        cache: "no-store",
-      },
     );
 
     if (!response.ok) {
+      void response.body?.cancel();
       return [];
     }
 
-    const payload: unknown = await response.json();
-    // A late response must not overwrite a newer request for the same query.
-    signal.throwIfAborted();
-    const suggestions = parseSuggestions(payload, maxSuggestions);
+    const suggestions = parseSuggestions(await response.json(), maxSuggestions);
 
-    if (!isStale()) {
-      writeCachedSuggestions(query, suggestions);
+    // No suggestions can also mean that the provider did not answer.
+    if (suggestions.length > 0) {
+      writeCache(key, suggestions);
     }
 
     return suggestions;
   }
 
-  function createInFlightRequest(query: string, key: string) {
-    const controller = new AbortController();
-    let entry: InFlightRequest;
-    const promise = fetchSuggestions(
-      query,
-      controller.signal,
-      () => entry.stale,
-    ).finally(() => {
-      entry.settled = true;
-
-      if (inFlightRequests.get(key) === entry) {
-        inFlightRequests.delete(key);
-      }
-    });
-
-    entry = {
-      controller,
-      promise,
-      settled: false,
-      stale: false,
-      subscribers: new Set(),
-    };
-    inFlightRequests.set(key, entry);
-    return entry;
-  }
-
-  function subscribeToRequest(
-    entry: InFlightRequest,
-    signal: AbortSignal | undefined,
-  ) {
-    const subscriber = Symbol("autocomplete-subscriber");
-    entry.subscribers.add(subscriber);
-
-    return new Promise<string[]>((resolve, reject) => {
-      let finished = false;
-
-      const release = (reason?: unknown) => {
-        entry.subscribers.delete(subscriber);
-
-        if (
-          !entry.settled &&
-          entry.subscribers.size === 0 &&
-          !entry.controller.signal.aborted
-        ) {
-          entry.controller.abort(reason);
-        }
-      };
-
-      const handleAbort = () => {
-        if (finished || !signal) {
-          return;
-        }
-
-        finished = true;
-        signal.removeEventListener("abort", handleAbort);
-        const reason = getAbortReason(signal);
-        release(reason);
-        reject(reason);
-      };
-
-      signal?.addEventListener("abort", handleAbort, { once: true });
-
-      void entry.promise.then(
-        (suggestions) => {
-          if (finished) {
-            return;
-          }
-
-          finished = true;
-          signal?.removeEventListener("abort", handleAbort);
-          release();
-          resolve([...suggestions]);
-        },
-        (error: unknown) => {
-          if (finished) {
-            return;
-          }
-
-          finished = true;
-          signal?.removeEventListener("abort", handleAbort);
-          release(error);
-          reject(error);
-        },
-      );
-    });
-  }
-
   function getCachedSuggestions(query: string) {
-    const normalizedQuery = normalizeAutocompleteQuery(query);
-
-    if (
-      normalizedQuery.length < minQueryLength ||
-      normalizedQuery.length > maxQueryLength
-    ) {
-      return undefined;
-    }
-
-    return readCachedSuggestions(normalizedQuery);
+    return readCache(createQueryKey(query));
   }
 
-  function requestSuggestions(query: string, signal?: AbortSignal) {
-    if (signal?.aborted) {
-      return Promise.reject<string[]>(getAbortReason(signal));
+  /** Suggestions for the beginning of a text that fit all of it. */
+  function getExpectedSuggestions(query: string) {
+    const key = createQueryKey(query);
+    const expected = new Set<string>();
+
+    for (let end = key.length - 1; end >= minQueryLength; end -= 1) {
+      for (const suggestion of readCache(key.slice(0, end)) ?? []) {
+        const candidate = suggestion.toLowerCase();
+
+        if (candidate.startsWith(key) && candidate !== key) {
+          expected.add(suggestion);
+        }
+      }
     }
 
+    return [...expected].slice(0, maxSuggestions);
+  }
+
+  /** How long to wait before the next request, usually not at all. */
+  function getRequestDelay() {
+    return Math.max(0, requestedAt + AUTOCOMPLETE_REQUEST_SPACING_MS - now());
+  }
+
+  function requestSuggestions(query: string): Promise<string[]> {
     const normalizedQuery = normalizeAutocompleteQuery(query);
 
     if (
       normalizedQuery.length < minQueryLength ||
       normalizedQuery.length > maxQueryLength
     ) {
-      return Promise.resolve<string[]>([]);
+      return Promise.resolve([]);
     }
 
-    const cached = readCachedSuggestions(normalizedQuery);
+    const key = createQueryKey(normalizedQuery);
+    const cached = readCache(key);
 
     if (cached) {
       return Promise.resolve(cached);
     }
 
-    const key = createQueryKey(normalizedQuery);
-    let entry = inFlightRequests.get(key);
+    let request = inFlight.get(key);
 
-    if (!entry || entry.controller.signal.aborted) {
-      entry = createInFlightRequest(normalizedQuery, key);
+    if (!request) {
+      request = fetchSuggestions(normalizedQuery, key).finally(() => {
+        inFlight.delete(key);
+      });
+      inFlight.set(key, request);
     }
 
-    return subscribeToRequest(entry, signal);
+    return request;
   }
 
-  /**
-   * Drops cached suggestions and detaches in-flight requests, for example
-   * after the provider preference changed. Pending callers still settle.
-   */
-  function clear() {
-    cache.clear();
-
-    for (const entry of inFlightRequests.values()) {
-      entry.stale = true;
+  /** Opens the connections that the first suggestions would wait for. */
+  async function warmUp() {
+    if (now() - warmedUpAt < WARM_UP_INTERVAL_MS) {
+      return;
     }
 
-    inFlightRequests.clear();
+    try {
+      // The browser keeps a request open until its answer was read.
+      await (await send("/api/autocomplete")).text();
+    } catch {
+      // The first letter connects by itself.
+    }
   }
 
   return {
-    clear,
     getCachedSuggestions,
+    getExpectedSuggestions,
+    getRequestDelay,
     requestSuggestions,
+    warmUp,
   };
 }
+
+export type AutocompleteClient = ReturnType<typeof createAutocompleteClient>;

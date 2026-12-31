@@ -249,10 +249,41 @@ interface if none is set.
 
 ## Autocomplete
 
-Autocomplete uses a separate provider in Settings. The server caches
-suggestions for one minute, the browser for two. It never switches providers on
+Autocomplete uses a separate provider in Settings. It never switches providers on
 failure. Turn it off to stop suggestion requests. Digest commands are excluded
 from suggestions.
+
+Every letter asks for suggestions at once, at most every 50 milliseconds. Until
+they arrive, the list shows those already known that fit the text. An open tab
+remembers suggestions for ten minutes. The server keeps them in memory for an
+hour, without who asked, and renews those older than ten minutes when they are
+used. When somebody enters the search field, the server connects to the provider
+ahead of the first letter, without sending any text.
+
+Google's suggestions depend on the country. The server passes on the region of
+the search language in Settings. If that has none, it takes the country that
+Cloudflare or Vercel report for the visitor, then the one in the browser's
+language. Otherwise Google goes by the address of the server.
+
+### In the address bar
+
+Browsers find AdminSearch by themselves, through `/opensearch.xml`. Open its home
+page once, then choose AdminSearch in the browser's settings for search engines.
+An entry that you made by hand has no suggestions and keeps the browser from
+adding the right one, so remove it first.
+
+The address bar then shows suggestions from the provider in Settings. They come
+from `/api/autocomplete?format=opensearch&q=…`, with scores, as Chromium shows
+only three without them. Behind a reverse proxy, pass on `Host` and
+`X-Forwarded-Proto`, or the addresses in `/opensearch.xml` are wrong.
+
+## Site icons
+
+`/api/favicon/<service>/<site>.ico` returns the icon of a site from one of the
+services in Settings, for example `/api/favicon/google/example.org.ico`. The
+address contains no search and ends like a file, so browsers and a CDN in front
+of the server keep the icon for a week. The server keeps it in memory for as
+long and loads the icons of a result page while the page is on its way.
 
 ## Command line
 

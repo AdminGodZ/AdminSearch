@@ -23,6 +23,7 @@ import {
   type RequestHeaders,
 } from "@/server/client-ip";
 import { checkRateLimit, createRateLimitHeaders } from "@/server/rate-limit";
+import { preloadFavicons } from "./favicon-service";
 import { instantAnswer } from "./instant-answers";
 import {
   ExpiredContinuationError,
@@ -144,6 +145,12 @@ async function executeTimedSearch({
             }),
           );
     signal?.throwIfAborted();
+    if (settings.showFavicons && request.tab !== "images") {
+      preloadFavicons(
+        payload.results.map((result) => result.url),
+        settings.faviconResolver,
+      );
+    }
     payload.requestDurationMs = timing.getElapsedDuration();
 
     return {

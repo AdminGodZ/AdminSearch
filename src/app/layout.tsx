@@ -68,6 +68,13 @@ export default async function RootLayout({
       className={`min-h-full font-sans ${madefor.variable}`}
     >
       <body className="min-h-screen bg-background text-foreground antialiased">
+        {/* Browsers offer AdminSearch as a search engine because of this. */}
+        <link
+          rel="search"
+          type="application/opensearchdescription+xml"
+          title="AdminSearch"
+          href="/opensearch.xml"
+        />
         <script
           // biome-ignore lint/security/noDangerouslySetInnerHtml: The script is fixed except for one of three appearance modes.
           dangerouslySetInnerHTML={{

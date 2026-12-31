@@ -80,7 +80,7 @@ export function createFileRoute({
         { headers: { accept: `${type}*` }, redirect: "error" },
         { timeoutMs },
       );
-      return await readFilePayload(response, type, maxBytes);
+      return (await readFilePayload(response, type, maxBytes)) ?? null;
     } catch {
       // An unreachable service is a cacheable miss too.
       return null;

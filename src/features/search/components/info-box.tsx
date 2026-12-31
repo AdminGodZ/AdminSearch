@@ -21,11 +21,9 @@ import {
   QueryLink,
   type SuggestionNavigation,
 } from "@/features/search/components/query-suggestions";
-import {
-  getFaviconUrl,
-  hostOf,
-} from "@/features/search/components/result-source";
+import { hostOf } from "@/features/search/components/result-source";
 import { SiteFavicon } from "@/features/search/components/site-favicon";
+import { getFaviconUrl } from "@/features/search/lib/favicon-url";
 import { getMapSearchUrl } from "@/features/search/lib/map-link";
 import { localizeTimes } from "@/features/search/lib/time-zone";
 import type {

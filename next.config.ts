@@ -37,7 +37,7 @@ const contentSecurityPolicy = cspDirectives
 const nextConfig: NextConfig = {
   output: "standalone",
   devIndicators: false,
-  serverExternalPackages: ["ioredis", "impit"],
+  serverExternalPackages: ["ioredis", "impit", "undici"],
   experimental: {
     // Pages that were loaded ahead stay good for a day, not for 5 minutes: a
     // host such as Railway puts the server to sleep, and a click in a tab
