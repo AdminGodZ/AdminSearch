@@ -708,17 +708,18 @@ test("MetaSearch bounds each caller by its own deadline during shared challenge 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
 /** Engines that answer when told to, each with one result of its own. */
-function createGatedEngines(ids) {
+function createGatedEngines(ids, extra = {}) {
   const gates = Object.fromEntries(
     ids.map((id) => [id, Promise.withResolvers()]),
   );
   return {
     ...createMetaSearch(
-      ids.map((id) =>
-        fakeEngine(id, (request) =>
+      ids.map((id) => ({
+        ...fakeEngine(id, (request) =>
           gates[id].promise.then((answer) => answer(request)),
         ),
-      ),
+        ...extra[id],
+      })),
     ),
     answer: async (id, response) => {
       gates[id].resolve(
@@ -826,6 +827,29 @@ test("a settled search needs fewer engines the longer it waits", async (t) => {
   await none.answer("startpage");
   assert.equal(empty.settled, true);
   assert.equal((await empty.promise).results.length, 1);
+});
+
+test("a settled search gives an engine that asks for it a while longer", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const ids = ["duckduckgo", "brave", "startpage", "google"];
+  const patient = { google: { patienceMs: () => 1_000 } };
+  const inTime = createGatedEngines(ids, patient);
+  const search = observe(inTime.metasearch.search(query, { settle: true }));
+  for (const id of ids.slice(0, 3)) await inTime.answer(id);
+  t.mock.timers.tick(900);
+  await flush();
+  assert.equal(search.settled, false, "three engines are enough otherwise");
+  await inTime.answer("google");
+  assert.equal(search.settled, true);
+  assert.equal(statuses(await search.promise).google, "ok");
+
+  const tooLate = createGatedEngines(ids, patient);
+  const second = observe(tooLate.metasearch.search(query, { settle: true }));
+  for (const id of ids.slice(0, 3)) await tooLate.answer(id);
+  t.mock.timers.tick(1_000);
+  await flush();
+  assert.equal(second.settled, true);
+  assert.equal(statuses(await second.promise).google, "late");
 });
 
 test("searches that wait for every engine do not join or change a settled one", async (t) => {

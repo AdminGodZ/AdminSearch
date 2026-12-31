@@ -33,7 +33,12 @@ export function mergeSearchResponses(
 
   for (const result of [...current.results, ...next.results]) {
     const key =
-      result.kind === "image" ? (result.imageUrl ?? result.url) : result.url;
+      result.kind === "image"
+        ? (result.imageUrl ?? result.url)
+        : // The shown address alone may be no more than a site.
+          result.openUrl
+          ? result.id
+          : result.url;
     const existingIndex = resultIndexes.get(key);
 
     if (existingIndex !== undefined) {

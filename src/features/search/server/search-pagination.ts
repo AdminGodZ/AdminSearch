@@ -7,12 +7,16 @@ import type {
   PageOffsets,
 } from "@/server/engines/types";
 import { type EngineId, isEngineId } from "../../../lib/search-providers.ts";
-import { normalizeUrlKey } from "../../../server/engines/url.ts";
+import {
+  resultKey,
+  unidentifiedKey,
+} from "../../../server/engines/hidden-links.ts";
 
 export type PageResult = EngineResult & { engines: EngineId[] };
 export type NativePage = {
   results: PageResult[];
   suggestions: string[];
+  correction?: string;
   providerFailures: SearchProviderFailure[];
   nextEngines: EngineId[];
   nextPages?: PageNumbers;
@@ -232,11 +236,16 @@ export async function consumeResultPage({
       }
 
       // Preserve multiple assets on one source page in an image search.
-      const key = normalizeUrlKey(result.imageUrl ?? result.url);
+      const key = resultKey(result);
       if (!key) continue;
       hasUsableLinks = true;
       const resultHash = hashResultUrl(key);
-      if (seenResultHashes.has(resultHash)) {
+      // The page may have been shown before anything told its address.
+      const earlierKey = unidentifiedKey(result);
+      if (
+        seenResultHashes.has(resultHash) ||
+        (earlierKey && seenResultHashes.has(hashResultUrl(earlierKey)))
+      ) {
         continue;
       }
 

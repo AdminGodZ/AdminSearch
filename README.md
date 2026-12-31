@@ -7,9 +7,9 @@
   <a href="THEMES.md">Themes</a>
 </p>
 
-AdminSearch is a self-hosted search engine that combines results from DuckDuckGo,
-Brave, Startpage and Bing. In **Settings → Engines**, choose a different
-mix for web, images, videos and news.
+AdminSearch is a self-hosted search engine that combines results from Google,
+DuckDuckGo, Brave, Startpage and Bing. In **Settings → Engines**, choose a
+different mix for web, images, videos and news.
 
 <details>
 <summary>Preview light and dark modes</summary>

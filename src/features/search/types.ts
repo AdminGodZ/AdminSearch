@@ -15,6 +15,11 @@ export type SearchResult = {
   kind: "web" | "image" | "video";
   title: string;
   url: string;
+  /**
+   * Set when the engine keeps the address to itself. This path on
+   * AdminSearch leads there; `url` is only what the engine shows of it.
+   */
+  openUrl?: string;
   displayUrl?: string;
   snippet?: string;
   imageUrl?: string;
@@ -46,6 +51,8 @@ export type SearchResponse = {
   noEngines?: boolean;
   results: SearchResult[];
   suggestions: string[];
+  /** What a misspelled query was probably meant to be. */
+  correction?: string;
   answers: string[];
   /** Reserved for API clients reading older responses. */
   infoboxes: never[];

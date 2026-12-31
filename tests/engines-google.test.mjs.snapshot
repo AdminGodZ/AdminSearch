@@ -1,0 +1,262 @@
+exports[`google: result pages > web-de-month.html 1`] = `
+{
+  "results": [
+    {
+      "title": "Bundesratswahlen: 9. Dezember 2026",
+      "url": "https://www.admin.ch/",
+      "snippet": "09.12.2026 — Die Vereinigte Bundesversammlung hat Marco Chiesa am 9. Dezember 2026 in den Bundesrat gewählt. Ignazio Cassis ist 2027 Bundespräsident.",
+      "hiddenLength": 56
+    },
+    {
+      "title": "Nachfolge von Guy Parmelin - So läuft die Bundesratswahl ...",
+      "url": "https://www.srf.ch/News/Schweiz/Bundesratswahl",
+      "snippet": "08.12.2026 — Nach dem Rücktritt von Bundesrat Guy Parmelin wählt die Vereinigte Bundesversammlung am 9. Dezember 2026 in einer Ersatzwahl einen neuen Bundesrat oder eine ...",
+      "hiddenLength": 105
+    },
+    {
+      "title": "Mitteilungen zum Verfahren für die Bundesratswahlen ...",
+      "url": "https://www.parlament.ch/_layouts/DocIdRedir",
+      "snippet": "09.12.2026 — 1 ParlG). 2. Ersatzwahl in den Bundesrat. Bei der Wahl der Nachfolge von Herrn Bundesrat Guy Parmelin vom 9. Dezember 2026 handelt es sich um eine Ersatzwahl ...",
+      "hiddenLength": 87
+    },
+    {
+      "title": "18.12.2026 | 1071. Sitzung des Bundesrates",
+      "url": "https://www.bundesrat.de/SharedDocs/to-node",
+      "snippet": "18.12.2026 — 1071. Sitzung des Bundesrates 18.12.2026, Beginn: 9:30 TOPs in chronologischer Reihenfolge, Stand: 18.12.2026 15:48 ...",
+      "hiddenLength": 56
+    },
+    {
+      "title": "️4. Dezember 2026, Sitzung des Bundesrates: Der ...",
+      "url": "https://www.instagram.com/",
+      "snippet": "4. Dezember 2026, Sitzung des Bundesrates: Der Bundesrat hat unter anderem Entscheide gefällt zu einem besseren Schutz der wesentlichen Infrastrukturen ...",
+      "hiddenLength": 40
+    },
+    {
+      "title": "Die Wahl von Marco Chiesa in den Bundesrat",
+      "url": "https://www.letemps.ch/Startseite/Schweiz",
+      "snippet": "09.12.2026 — Am Mittwoch, 9. Dezember 2026, ist Marco Chiesa mit 132 Stimmen zum Bundesrat gewählt worden. Er setzte sich gegen Thomas Aeschi und Céline Amaudruz durch.",
+      "hiddenLength": 192
+    },
+    {
+      "title": "Bundesratswahl: So läuft die Wahl am 9. Dezember ab",
+      "url": "https://www.20min.ch/Schweiz/Bundesratswahl",
+      "snippet": "08.12.2026 — Am 9. Dezember wählt die Vereinigte Bundesversammlung die Nachfolge des zurücktretenden Bundesrats Guy Parmelin (SVP). Die SVP nominiert Fraktionspräsident ...",
+      "hiddenLength": 87
+    },
+    {
+      "title": "Bundesrat Schweiz: Mitglieder, Departemente, Wahl",
+      "url": "https://fokus-nachhilfe.ch/wissen/bundesrat",
+      "snippet": "15.12.2026 — Neu im Bundesrat: Die Bundesversammlung hat am 9. Dezember 2026 Marco Chiesa als Nachfolger von Guy Parmelin gewählt, im dritten Wahlgang mit 132 Stimmen. Guy ..."
+    },
+    {
+      "title": "Wilde Wahl und lange Messer: Die Begriffe zur ...",
+      "url": "https://www.watson.ch/Wissen/Bundesrat",
+      "snippet": "09.12.2026 — Am 9. Dezember wählt das Parlament die Nachfolge von Bundesrat Guy Parmelin. Bis dahin wirst du mit Wörtern wie «Konkordanz», «Krawall-Ticket» oder ...",
+      "hiddenLength": 117
+    },
+    {
+      "title": "Bundesrat für Plan zur Prüfung eines AfD-Verbotsverfahrens",
+      "url": "https://www.tagesschau.de/Inland/Innenpolitik",
+      "snippet": "18.12.2026 — Der Bundesrat hat für die Einrichtung einer Bund-Länder-Arbeitsgruppe zur Prüfung eines AfD-Verbotsverfahrens gestimmt. Zwölf der 16 Bundesländer stimmten ...",
+      "hiddenLength": 94
+    }
+  ],
+  "suggestions": [],
+  "hasMore": true
+}
+`;
+
+exports[`google: result pages > web-direct-links.html 1`] = `
+{
+  "results": [
+    {
+      "title": "Multi-Granularity Augmented Graph Learning for Spoofing ...",
+      "url": "https://www.semanticscholar.org/paper",
+      "snippet": "This paper proposes HHGFD, a synergistic framework integrating reinforcement learning-driven dynamic grouping with hierarchical attention aggregation,",
+      "hiddenLength": 78
+    },
+    {
+      "title": "phishing-detection-and-loss-computation-hybrid- ...",
+      "url": "https://www.isaca.org/articles/journal/volume-1",
+      "snippet": "No information is available for this page.",
+      "hiddenLength": 158
+    },
+    {
+      "title": "Graph Learning-Based Blockchain Phishing Account ... - PMC",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9824179/",
+      "snippet": "by J Kim · 2023 · Cited by 33 — In this paper, we propose a novel heterogeneous graph structure called an account-transaction graph, ATGraph. ATGraph represents a multi-edge as single edges"
+    },
+    {
+      "title": "Quick survey of graph-based fraud detection methods - ADS",
+      "url": "https://ui.adsabs.harvard.edu/abs/abstract",
+      "snippet": "We present a survey on anomaly detection techniques used for fraud detection that exploit both the graph structure underlying the data and the contextual ...",
+      "hiddenLength": 62
+    },
+    {
+      "title": "US11995659B2 - Methods and apparatus for fraud detection",
+      "url": "https://patents.google.com/patent/US11995659B2/en",
+      "snippet": "This application relates to apparatus and methods for identifying fraudulent transactions. A computing device receives return data identifying the return of ..."
+    },
+    {
+      "title": "FraudGuess: Spotting and Explaining New Types of Fraud ...",
+      "url": "https://arxiv.org/html",
+      "snippet": "Sep 18, 2025 — In this paper, we propose FraudGuess, to achieve two goals: (a) for 'Detection', it spots new types of fraud as micro-clusters in a carefully ...",
+      "hiddenLength": 35
+    },
+    {
+      "title": "Part III: Graph-based spam/fraud detection algorithms and ...",
+      "url": "https://www.andrew.cmu.edu/lakoglu/wsdm13",
+      "snippet": "Applications: fraud and spam detection ❑ Online auction fraud ❑ Accounting fraud ❑ Fake review spam. Spam and fraud detection",
+      "hiddenLength": 80
+    },
+    {
+      "title": "The Role of the Underground Market in Twitter Spam and ...",
+      "url": "https://research.google/pubs",
+      "snippet": "by K Thomas · 2013 · Cited by 413 — we investigate the market for fraudulent Twitter accounts to monitor prices, availability, and fraud perpetrated by 27 merchants",
+      "hiddenLength": 122
+    },
+    {
+      "title": "How Does Graph Analytics Detect Financial Crime and Reduce ...",
+      "url": "https://www.youtube.com/",
+      "snippet": "4 views · 1 day ago",
+      "hiddenLength": 40
+    }
+  ],
+  "suggestions": [],
+  "hasMore": true
+}
+`;
+
+exports[`google: result pages > web-misspelled.html 1`] = `
+{
+  "results": [
+    {
+      "title": "ENTROPY Definition & Meaning",
+      "url": "https://www.merriam-webster.com/dictionary/entropy",
+      "snippet": "Nov 11, 2026 — The meaning of ENTROPY is a measure of the unavailable energy in a closed thermodynamic system that is also usually considered to be a ..."
+    },
+    {
+      "title": "Entropy",
+      "url": "https://en.wikipedia.org/wiki/Entropy",
+      "snippet": "Entropy is a thermodynamic state variable that quantifies the probabilistic distribution of accessible microstates in a system."
+    },
+    {
+      "title": "What is entropy really? - thermodynamics",
+      "url": "https://physics.stackexchange.com/questions",
+      "snippet": "Aug 15, 2014 — On this site, change in entropy is defined as the amount of energy dispersed divided by the absolute temperature. But I want to know: What is the definition ...",
+      "hiddenLength": 73
+    },
+    {
+      "title": "What is entropy? Part 1: A simple definition",
+      "url": "https://www.heinenhopman.com/",
+      "snippet": "Jun 25, 2020 — Entropy, loosely, is a measure of quality of energy in the sense that the lower the entropy the higher the quality.",
+      "hiddenLength": 81
+    },
+    {
+      "title": "Entropy - Glossary",
+      "url": "https://csrc.nist.gov/glossary/term/entropy",
+      "snippet": "Definitions: A measure of the disorder or randomness in a closed system. The entropy of uncertainty of a random variable X with probabilities pi, of a secret. ..."
+    },
+    {
+      "title": "What Is Entropy? A Measure of Just How Little We Really ...",
+      "url": "https://www.quantamagazine.org/",
+      "snippet": "Dec 13, 2024 — Entropy is a measure of disorder. It corresponds with how many possible microscopic configurations can underlie an overall state.",
+      "hiddenLength": 100
+    },
+    {
+      "title": "Can somebody easily explain to me what entropy is?",
+      "url": "https://www.reddit.com/",
+      "snippet": "Entropy is the tendency for A to take place in preference to B. Both are possible, but A is more likely. And this preference for A over B ...Read more",
+      "hiddenLength": 98
+    },
+    {
+      "title": "ENTROPY Definition & Meaning",
+      "url": "https://www.dictionary.com/browse/entropy",
+      "snippet": "Entropy is a measure of the amount of energy that is unavailable to do work in a closed system. In science, entropy is used to determine the amount of disorder ...Read more"
+    }
+  ],
+  "suggestions": [
+    "Receive definition of entropy physics",
+    "Receive definition of entropy thermodynamics",
+    "Receive definition of entropy chemistry",
+    "Entropy in thermodynamics definition",
+    "Entropy meaning",
+    "What is entropy in chemistry",
+    "Entropy meaning in life",
+    "Entropy simple definition"
+  ],
+  "correction": "receive definition of entropy",
+  "hasMore": true
+}
+`;
+
+exports[`google: result pages > web-rust-borrow-checker.html 1`] = `
+{
+  "results": [
+    {
+      "title": "The borrow checker - Rust Compiler Development Guide",
+      "url": "https://rustc-dev-guide.rust-lang.org/borrow-check",
+      "snippet": "The borrow check is Rust's “secret sauce” – it is tasked with enforcing a number of properties: That all variables are initialized before they are used.Read more",
+      "hiddenLength": 55
+    },
+    {
+      "title": "The Borrow Checker: Rust's Tough-Love Mentor",
+      "url": "https://woodruff.dev/blog",
+      "snippet": "21 Apr 2025 — What the borrow checker really teaches you is how long your variables live and who owns them. It makes lifetimes feel real, not abstract.",
+      "hiddenLength": 69
+    },
+    {
+      "title": "Rust's Borrow Checker: The Complete Guide | by yemuel",
+      "url": "https://medium.com/",
+      "snippet": "An immutable reference ( &T ) borrows data without copying it. The borrow checker tracks the reference's lifetime and ensures the original data ...Read more",
+      "hiddenLength": 90
+    },
+    {
+      "title": "About the borrow checker... : r/rust",
+      "url": "https://www.reddit.com/",
+      "snippet": "The borrow checker is the part of the compiler that validates the borrowing variables don't outlive the owner of the value. If it can't prove ...Read more",
+      "hiddenLength": 72
+    },
+    {
+      "title": "Understanding the Rust borrow checker",
+      "url": "https://blog.logrocket.com/",
+      "snippet": "25 Mar 2024 — The borrow checker is an essential feature of the Rust language and part of what makes Rust Rust. It helps you (or forces you) to manage ...Read more",
+      "hiddenLength": 59
+    },
+    {
+      "title": "Borrowing - Rust By Example",
+      "url": "https://doc.rust-lang.org/scope/borrow",
+      "snippet": "The compiler statically guarantees (via its borrow checker) that references always point to valid objects.",
+      "hiddenLength": 59
+    },
+    {
+      "title": "Rust Borrow Checker 2.0 is Finally Here",
+      "url": "https://dev.to/francescoxx",
+      "snippet": "9 Aug 2026 — Rust's borrow checker keeps our code safe from memory bugs. It can throw errors on code that is completely fine,",
+      "hiddenLength": 70
+    },
+    {
+      "title": "Understand Rust's Borrow Checker in 5 Minutes",
+      "url": "https://www.youtube.com/",
+      "snippet": "31,8K+ views · 5 years ago",
+      "hiddenLength": 40
+    },
+    {
+      "title": "The borrowchecker is what I like the least about Rust",
+      "url": "https://viralinstruction.com/posts/borrowchecker/",
+      "snippet": "18 Jul 2025 — The main innovation of Rust - really, its claim to fame - is its borrowchecker: the part of its compiler that enforces Rust's ownership rules ...Read more"
+    }
+  ],
+  "suggestions": [
+    "Rust borrow checker online",
+    "Rust borrow checker example",
+    "Rust borrow checker python",
+    "Rust borrow checker rules",
+    "Rust borrow checker java",
+    "Rust borrowing and ownership",
+    "Borrow Checker meme",
+    "Rust Borrow trait"
+  ],
+  "hasMore": true
+}
+`;

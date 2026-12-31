@@ -121,7 +121,20 @@
     "chooseEngines": "Suchmaschinen auswählen",
     "noEngines": "Keine Suchmaschinen aktiviert",
     "noEnginesDescription": "Wähle in den Einstellungen mindestens eine Suchmaschine für diesen Bereich aus.",
-    "refreshResults": "Ergebnisse aktualisieren"
+    "refreshResults": "Ergebnisse aktualisieren",
+    "didYouMean": "Meintest du <link>{query}</link>?",
+    "relatedSearches": "Ähnliche Suchanfragen"
+  },
+  "Open": {
+    "waitingTitle": "Google hält diesen Link kurz zurück",
+    "waitingDescription": "Er öffnet sich in etwa {seconds, plural, one {# Sekunde} other {# Sekunden}} von selbst.",
+    "failedTitle": "Dieser Link ließ sich nicht öffnen",
+    "failedDescription": "Google hat nicht verraten, wohin er führt. Lade diese Seite neu, um es nochmals zu versuchen, oder gehe direkt zur Website.",
+    "busyTitle": "Zu viele Links auf einmal",
+    "busyDescription": "Warte eine Minute und lade diese Seite dann neu.",
+    "expiredTitle": "Dieser Link ist abgelaufen",
+    "expiredDescription": "Gehe zurück und suche erneut, um einen neuen zu erhalten.",
+    "goToSite": "Stattdessen zu {site}"
   },
   "Settings": {
     "title": "Einstellungen",
@@ -241,7 +254,7 @@
     "title": "Datenschutz",
     "intro": "AdminSearch erfordert kein Benutzerkonto und verwendet weder clientseitige Analysen noch Werbetracker.",
     "searchRequestsTitle": "Suchanfragen",
-    "searchRequestsBody": "AdminSearch sendet Suchanfragen direkt an die für den jeweiligen Bereich aktivierten Anbieter. Der Server speichert Suchbegriffe und Ergebnisse vorübergehend im Arbeitsspeicher sowie Daten zum Nachladen gegebenenfalls in Redis oder Valkey. Bei aktiver Autovervollständigung geht Text während der Eingabe an den ausgewählten Anbieter. Hash-Befehle verarbeitet nur der AdminSearch-Server. Such-URLs können im Browserverlauf und in Hosting-Protokollen erscheinen. Gib daher keine Geheimnisse ein.",
+    "searchRequestsBody": "AdminSearch sendet Suchanfragen direkt an die für den jeweiligen Bereich aktivierten Anbieter. Google verbirgt die Adressen mancher Ergebnisse. Öffnest du ein solches, fragt der Server Google nach der Adresse oder sucht den Titel der Seite bei Brave. Der Server speichert Suchbegriffe und Ergebnisse vorübergehend im Arbeitsspeicher sowie Daten zum Nachladen gegebenenfalls in Redis oder Valkey. Bei aktiver Autovervollständigung geht Text während der Eingabe an den ausgewählten Anbieter. Hash-Befehle verarbeitet nur der AdminSearch-Server. Such-URLs können im Browserverlauf und in Hosting-Protokollen erscheinen. Gib daher keine Geheimnisse ein.",
     "browserStorageTitle": "Browserspeicher",
     "browserStorageBody": "Einstellungen werden bis zu einem Jahr in einem Erstanbieter-Cookie gespeichert oder nur für die aktuelle Sitzung, wenn dauerhafter Speicher deaktiviert ist. Im lokalen Speicher liegen eine Kopie des hellen oder dunklen Modus, die bei jedem Laden einer Seite aus dem Cookie erneuert wird, und der Zeitpunkt der letzten Änderung, um offene Tabs abzugleichen. Wenn die Wiederverwendung von Ergebnissen aktiviert ist, können aktuelle Suchergebnisse bis zu 30 Minuten im Sitzungsspeicher verbleiben. Das Cookie wird nur an AdminSearch gesendet; lokaler und Sitzungsspeicher bleiben auf deinem Gerät. Alle diese Daten können über die Websitedaten-Einstellungen deines Browsers entfernt werden.",
     "rateLimitingTitle": "Anfragenbegrenzung",
@@ -252,7 +265,7 @@
     "hostingBody": "Die betreute Bereitstellung wird bei Railway in Amsterdam gehostet. Railway verarbeitet die für den Betrieb erforderlichen Netzwerk- und technischen Anfragedaten. Infrastrukturprotokolle können Anfrage-Metadaten enthalten. Selbst gehostete AdminSearch-Instanzen können andere Anbieter sowie andere Protokollierungs- und Aufbewahrungseinstellungen verwenden.",
     "sourceTitle": "Quellcode und Fragen",
     "sourceBody": "AdminSearch ist quelloffen. Du kannst den Code einsehen oder den Maintainer über das <link>GitHub-Repository</link> kontaktieren.",
-    "lastUpdated": "Zuletzt aktualisiert am 25. Dezember 2026"
+    "lastUpdated": "Zuletzt aktualisiert am 31. Dezember 2026"
   },
   "ApiErrors": {
     "tooManySearchRequests": "Zu viele Suchanfragen. Bitte versuche es in Kürze erneut.",
