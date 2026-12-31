@@ -44,6 +44,11 @@ const RESULTS_PER_PAGE = 10;
  * browser that still has to start takes three seconds, too long for that.
  */
 const PATIENCE_MS = 1_000;
+/**
+ * After a quiet spell the same start can take longer than the five seconds a
+ * search has. The answer and the info box are shown even if they come late.
+ */
+const STARTUP_MS = 8_000;
 /** Since December 2026 Google wants visitors to sign in from page four on. */
 const MAX_PAGE = 3;
 const DEFAULT_PAGE_MARKER = 'id="cnt"';
@@ -134,6 +139,10 @@ export const googleEngine: Engine<null> = {
 
   patienceMs() {
     return browserLaneRunning() ? PATIENCE_MS : 0;
+  },
+
+  startupMs() {
+    return browserLaneRunning() ? 0 : STARTUP_MS;
   },
 
   createSession() {
