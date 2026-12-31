@@ -1,8 +1,9 @@
 "use client";
 
-import { useFormatter, useTranslations } from "next-intl";
+import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { type PointerEvent, useState } from "react";
 
+import { localizeTimes } from "@/features/search/lib/time-zone";
 import type { PriceChart as Chart, PriceChange } from "@/features/search/types";
 import { cn } from "@/lib/utils";
 
@@ -87,6 +88,7 @@ export function PriceChart({
 }) {
   const t = useTranslations("Search");
   const format = useFormatter();
+  const locale = useLocale();
   const [pointed, setPointed] = useState<number>();
   const all = lines.flatMap(({ isOutside, points }) =>
     points.map(([at, price]) => ({ at, price, isOutside })),
@@ -268,7 +270,7 @@ export function PriceChart({
                 // Labels at the ends stay inside.
                 style={{ left: `${at * 100}%`, translate: `${at * -100}%` }}
               >
-                {label}
+                {localizeTimes(label, locale)}
               </span>
             ))}
           </div>

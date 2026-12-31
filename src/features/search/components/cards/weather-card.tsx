@@ -19,6 +19,7 @@ import {
   CardShell,
 } from "@/features/search/components/cards/card-shell";
 import { WeatherIcon } from "@/features/search/components/cards/weather-icon";
+import { localizeTimes } from "@/features/search/lib/time-zone";
 import { formatTemperature, formatWind } from "@/features/search/lib/weather";
 import type { WeatherCard, WeatherDay } from "@/features/search/types";
 import type { UnitSystem } from "@/features/settings/lib/preferences";
@@ -55,6 +56,7 @@ export function WeatherCardPanel({
   units: UnitSystem;
 }) {
   const t = useTranslations("Search");
+  const locale = useLocale();
   const formatPercent = usePercent();
   const id = useId();
   const [day, setDay] = useState(selected);
@@ -72,7 +74,7 @@ export function WeatherCardPanel({
           </h2>
           {time ? (
             <p className="text-[13px] leading-5 text-muted-foreground">
-              {time}
+              {localizeTimes(time, locale)}
             </p>
           ) : null}
         </div>

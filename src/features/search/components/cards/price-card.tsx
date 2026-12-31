@@ -10,6 +10,7 @@ import {
 } from "@/features/search/components/cards/card-shell";
 import { PriceChart } from "@/features/search/components/cards/price-chart";
 import { formatMoney } from "@/features/search/lib/money";
+import { localizeTimes } from "@/features/search/lib/time-zone";
 import type { PriceCard, PriceChange } from "@/features/search/types";
 import { cn } from "@/lib/utils";
 
@@ -84,7 +85,7 @@ export function PriceCardPanel({
         </dl>
       ) : null}
 
-      <CardFooter notes={[time, t("cardsBy")]} />
+      <CardFooter notes={[time && localizeTimes(time, locale), t("cardsBy")]} />
     </CardShell>
   );
 }
