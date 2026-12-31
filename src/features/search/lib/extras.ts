@@ -11,6 +11,7 @@ import { normalizeWebUrl } from "./safe-url.ts";
 import { mapCardPages, mapInfoBoxPages } from "./site-pages.ts";
 
 const CARD_KINDS: AnswerCard["kind"][] = [
+  "clips",
   "clock",
   "episodes",
   "events",
@@ -19,7 +20,9 @@ const CARD_KINDS: AnswerCard["kind"][] = [
   "fares",
   "flight",
   "gallery",
+  "news",
   "places",
+  "posts",
   "price",
   "quakes",
   "questions",
@@ -28,6 +31,7 @@ const CARD_KINDS: AnswerCard["kind"][] = [
   "sports",
   "trains",
   "translation",
+  "videos",
   "watch",
   "weather",
 ];
@@ -107,6 +111,11 @@ function picturesOf(card: AnswerCard): (string | undefined)[] | undefined {
       return card.questions?.every(({ text }) => typeof text === "string")
         ? []
         : undefined;
+    case "news":
+    case "posts":
+    case "videos":
+    case "clips":
+      return card.items?.flatMap((item) => [item?.picture, item?.logo]);
     case "watch":
       return card.services?.map((service) => service?.logo);
     case "episodes":

@@ -9,6 +9,7 @@ import { ExchangeCardPanel } from "@/features/search/components/cards/exchange-c
 import { FaresCardPanel } from "@/features/search/components/cards/fares-card";
 import { FlightCardPanel } from "@/features/search/components/cards/flight-card";
 import { GalleryCardPanel } from "@/features/search/components/cards/gallery-card";
+import { MediaCardPanel } from "@/features/search/components/cards/media-card";
 import { PlacesCardPanel } from "@/features/search/components/cards/places-card";
 import { PriceCardPanel } from "@/features/search/components/cards/price-card";
 import { QuakesCardPanel } from "@/features/search/components/cards/quakes-card";
@@ -58,6 +59,11 @@ function Card({ card, units, ...options }: Options & { card: AnswerCard }) {
       return <FlightCardPanel card={card} />;
     case "gallery":
       return <GalleryCardPanel card={card} {...options} />;
+    case "news":
+    case "posts":
+    case "videos":
+    case "clips":
+      return <MediaCardPanel card={card} {...options} />;
     case "places":
       return <PlacesCardPanel card={card} {...options} />;
     case "price":
@@ -95,6 +101,11 @@ function Fact({ card: { notes, title, value } }: { card: FactCard }) {
   );
 }
 
+/** A page can have several cards of posts, with different titles. */
+function keyOf(card: AnswerCard) {
+  return "title" in card ? `${card.kind} ${card.title}` : card.kind;
+}
+
 /** The finished answers that Google shows above the results or between them. */
 export function AnswerCards({
   cards,
@@ -109,7 +120,7 @@ export function AnswerCards({
     isLate ? (
       // They move down for it instead of jumping.
       <div
-        key={card.kind}
+        key={keyOf(card)}
         className={cn(
           "appear grid grid-rows-[1fr] transition-[grid-template-rows,margin] duration-200 ease-out starting:-mt-5 starting:grid-rows-[0fr]",
           className,
@@ -120,7 +131,7 @@ export function AnswerCards({
         </div>
       </div>
     ) : (
-      <Card key={card.kind} card={card} {...options} />
+      <Card key={keyOf(card)} card={card} {...options} />
     ),
   );
 }

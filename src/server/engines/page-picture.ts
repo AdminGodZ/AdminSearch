@@ -61,8 +61,15 @@ export function readPictureAddress(
     : readScriptString(html, start);
 }
 
+const WRITTEN_PICTURE = /^data:image\/(?:png|jpeg|webp);base64,[\w+/]+=*$/u;
+
 /** The picture of an image: itself, or its address on this app. */
 export function readPicture(html: string, image: Element | null) {
+  const source = elementAttr(image, "src");
+  if (source && source.length < MAX_CHARS && WRITTEN_PICTURE.test(source)) {
+    return source;
+  }
+
   // Some images are known to the scripts by another id.
   for (const id of [image?.attribs.id, image?.attribs["data-iid"]]) {
     const picture =

@@ -3,6 +3,7 @@
 // built in a way of its own, so each has a reader of its own that returns
 // nothing on every other page.
 
+import { spreadCards } from "../../features/search/lib/card-place.ts";
 import type {
   ClockCard,
   FactCard,
@@ -13,6 +14,7 @@ import { readGoogleShowtimes } from "./google-cinemas.ts";
 import { readGoogleEvents } from "./google-events.ts";
 import { readGoogleFares, readGoogleFlight } from "./google-flights.ts";
 import { readGoogleGallery } from "./google-gallery.ts";
+import { readGoogleMedia } from "./google-media.ts";
 import { readGooglePlaces } from "./google-places.ts";
 import { readGoogleExchange, readGooglePrice } from "./google-prices.ts";
 import { readGoogleQuakes } from "./google-quakes.ts";
@@ -266,7 +268,7 @@ export function readGoogleCards(
 ): EngineCard[] {
   const selectors: Selectors = { ...DEFAULTS, ...extra };
 
-  return [
+  const cards = [
     readCalculation(document, selectors),
     readUnits(document, selectors),
     readClock(document, selectors),
@@ -289,5 +291,7 @@ export function readGoogleCards(
     readGoogleGallery(document, html, extra),
     readGooglePlaces(document, html, extra),
     ...readGoogleQuestions(document, extra),
+    ...readGoogleMedia(document, html, extra),
   ].filter((card) => card !== undefined);
+  return spreadCards(cards);
 }

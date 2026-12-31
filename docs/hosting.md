@@ -121,6 +121,10 @@ the photo or map of a place, the server gets it from Google, and keeps it for a
 day. The hosts are `ssl.gstatic.com`, `encrypted-tbn0.gstatic.com`,
 `lh3.googleusercontent.com` and `www.google.com`.
 
+News, posts, videos and short videos come from that page as well. Their pictures
+reach the visitor through the server like the others, and nothing is loaded from
+YouTube, Instagram or the like until somebody opens one.
+
 Between the results are the questions that others ask about the subject. Google
 writes an answer to them only when somebody opens one, so that is another search on
 Google, for the question itself.

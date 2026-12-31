@@ -231,7 +231,14 @@
     "placesMapClose": "Karte verkleinern",
     "questionSearch": "Ergebnisse",
     "questionLooking": "Eine Antwort wird gesucht…",
-    "questionNone": "Es wurde keine Antwort gefunden."
+    "questionNone": "Es wurde keine Antwort gefunden.",
+    "mediaKind": {
+      "news": "Nachrichten",
+      "posts": "Was andere sagen",
+      "videos": "Videos",
+      "clips": "Kurzvideos"
+    },
+    "mediaComment": "Beliebter Kommentar"
   },
   "Open": {
     "waitingTitle": "Google hält diesen Link kurz zurück",

@@ -231,7 +231,14 @@
     "placesMapClose": "Make the map smaller",
     "questionSearch": "Results",
     "questionLooking": "Looking for an answer…",
-    "questionNone": "No answer was found."
+    "questionNone": "No answer was found.",
+    "mediaKind": {
+      "news": "News",
+      "posts": "What people are saying",
+      "videos": "Videos",
+      "clips": "Short videos"
+    },
+    "mediaComment": "Popular comment"
   },
   "Open": {
     "waitingTitle": "Google is holding this link back for a moment",

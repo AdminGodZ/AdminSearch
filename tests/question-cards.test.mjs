@@ -29,7 +29,7 @@ const { getBundledEngineSelectors } = await import(
 const { answerQuestion } = await import(
   "../src/features/search/server/question-answer.ts"
 );
-const { placeLateCard } = await import(
+const { placeLateCards } = await import(
   "../src/features/search/lib/card-place.ts"
 );
 const { isAnswerCard } = await import("../src/features/search/lib/extras.ts");
@@ -92,7 +92,8 @@ describe("google: questions", () => {
             topic: "Benefits",
           },
         ],
-        after: 3,
+        // Google has it after three results. That is too close.
+        after: 4,
       },
     ]);
   });
@@ -137,11 +138,11 @@ describe("google: questions", () => {
   });
 
   test("do not push away results that are being read", () => {
-    const [card] = read("questions");
-    assert.equal(placeLateCard(card).after, 5);
-    assert.equal(placeLateCard({ ...card, after: 7 }).after, 7);
-    const events = { kind: "events", title: "a", events: [], after: 1 };
-    assert.equal(placeLateCard(events), events);
+    const placed = placeLateCards(read("questions"));
+    assert.deepEqual(
+      placed.map(({ after }) => after),
+      [5, 7],
+    );
   });
 });
 

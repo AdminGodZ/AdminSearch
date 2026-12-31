@@ -6,8 +6,8 @@ const MAX_TEXT = 80;
 /** A text for a card: short, and with the same dots everywhere. */
 export function shortText(text: string | undefined, max = MAX_TEXT) {
   const tidy = text
-    // Marks around a text whose direction is unknown.
-    ?.replace(/[\u2066-\u2069]/gu, "")
+    // Marks around a text whose direction is unknown, and for what is no text.
+    ?.replace(/[\u2066-\u2069\uFFFC]/gu, "")
     .replace(/\s+/gu, " ")
     .replace(/ ?· ?/gu, " · ")
     .trim();
