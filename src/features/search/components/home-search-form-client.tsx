@@ -36,7 +36,7 @@ export function HomeSearchFormClient({
 
   useEffect(() => {
     // The header of the results is then here before a search starts, and
-    // Enter shows it at once. It is loaded again when it gets old.
+    // Enter shows it at once. A change of the language throws it away.
     function loadResultsPage() {
       router.prefetch("/search", { onInvalidate: loadResultsPage });
     }

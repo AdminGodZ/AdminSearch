@@ -118,3 +118,19 @@ test("the placeholder and the light in the field share one sign", async () => {
   assert.match(loading, /<span hidden data-loading-results="" \/>/u);
   assert.match(results, /fallback=\{<ResultsPending \/>\}/u);
 });
+
+test("settings and privacy open without waiting for the server", async () => {
+  const [header, footer, brand, config] = await Promise.all([
+    read("components/site/header.tsx"),
+    read("components/site/footer.tsx"),
+    read("components/site/brand.tsx"),
+    read("../next.config.ts"),
+  ]);
+
+  // Without the word, only a page with a loading state is loaded ahead.
+  assert.match(header, /<Link href="\/settings" prefetch /u);
+  assert.match(footer, /<Link href="\/privacy" prefetch /u);
+  assert.match(brand, /href="\/"\s+prefetch/u);
+  // The default of 5 minutes is over before a sleeping server is noticed.
+  assert.match(config, /staleTimes: \{ static: 24 \* 60 \* 60 \}/u);
+});

@@ -13,7 +13,7 @@ export function Footer() {
     <footer className="flex h-14 shrink-0 items-center justify-between px-1 text-[13px] text-muted-foreground md:px-3">
       <LanguageSelect />
       <nav className="flex items-center">
-        <Link href="/privacy" className={linkClassName}>
+        <Link href="/privacy" prefetch className={linkClassName}>
           {t("privacy")}
         </Link>
         <a
