@@ -55,7 +55,9 @@ function Notice({
 }) {
   return (
     <div role={role} className="space-y-2 py-2 text-[15px] leading-6 text-body">
-      <h2 className="text-xl tracking-[-0.011em] text-foreground">{title}</h2>
+      <h2 className="text-xl tracking-[-0.011em] wrap-anywhere text-foreground">
+        {title}
+      </h2>
       {children}
     </div>
   );
@@ -152,6 +154,7 @@ function SearchResultsSection({
 
       {currentTab === "images" && suggestions.length ? (
         <ImageSuggestionStrip
+          key={suggestions.join("\n")}
           suggestions={suggestions}
           thumbnails={
             interfacePreferences.showThumbnails

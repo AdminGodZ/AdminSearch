@@ -1,6 +1,6 @@
 {
   "Metadata": {
-    "description": "Mit AdminSearch im Web, in Bildern, Videos und Nachrichten suchen. Wähle deine Suchmaschinen für jeden Bereich aus.",
+    "description": "Mit AdminSearch im Web, in Bildern, Videos und News suchen. Wähle deine Suchmaschinen für jeden Bereich aus.",
     "searchTitle": "Suche",
     "settingsTitle": "Einstellungen",
     "privacyTitle": "Datenschutz"
@@ -20,7 +20,7 @@
       "all": "Alle",
       "images": "Bilder",
       "videos": "Videos",
-      "news": "Nachrichten"
+      "news": "News"
     },
     "timeRanges": {
       "any": "Beliebige Zeit",
@@ -75,7 +75,7 @@
     "all": "Alle",
     "images": "Bilder",
     "videos": "Videos",
-    "news": "Nachrichten"
+    "news": "News"
   },
   "Filters": {
     "label": "Filter",
@@ -92,7 +92,7 @@
       "all": "Ergebnisse",
       "images": "Bildergebnisse",
       "videos": "Videoergebnisse",
-      "news": "Nachrichtenergebnisse"
+      "news": "News-Ergebnisse"
     },
     "showing": "{count, plural, one {# Ergebnis} other {# {type}}}",
     "showingWithDuration": "{count, plural, one {# Ergebnis} other {# {type}}} in {duration} s",
@@ -120,6 +120,8 @@
     "noEngines": "Für diesen Bereich ist keine Suchmaschine aktiv",
     "noEnginesDescription": "Aktiviere in den Einstellungen mindestens eine Suchmaschine, um hier zu suchen.",
     "refreshResults": "Ergebnisse aktualisieren",
+    "previousSuggestions": "Vorherige Vorschläge",
+    "nextSuggestions": "Weitere Vorschläge",
     "previousImage": "Vorheriges Bild",
     "nextImage": "Nächstes Bild",
     "copyAnswer": "Antwort kopieren",
@@ -141,7 +143,7 @@
       "general": "Web",
       "images": "Bilder",
       "videos": "Videos",
-      "news": "Nachrichten"
+      "news": "News"
     },
     "general": {
       "searchLocaleLabel": "Suchsprache",
@@ -179,7 +181,7 @@
       "showFaviconsLabel": "Website-Symbole",
       "showFaviconsDescription": "Kleine Symbole, an denen du Websites schneller erkennst.",
       "showThumbnailsLabel": "Vorschaubilder",
-      "showThumbnailsDescription": "Bilder bei Bildern, Videos und Nachrichten.",
+      "showThumbnailsDescription": "Bilder bei Bildern, Videos und News.",
       "compactDensityLabel": "Kompakte Liste",
       "compactDensityDescription": "Weniger Abstand zwischen Ergebnissen und kürzere Texte.",
       "queryTitleLabel": "Suche im Browser-Tab",
@@ -197,7 +199,7 @@
       "none": "Ohne Suchmaschine gibt es keine Ergebnisse: {tabs}."
     },
     "special": {
-      "description": "Gib so etwas ins Suchfeld ein, und dieser Server antwortet selbst, ohne eine Suchmaschine zu fragen.",
+      "description": "Suche im Tab „Alle“ nach so etwas, und dieser Server antwortet, ohne eine Suchmaschine zu fragen. Sind Vorschläge an, sieht ihr Anbieter trotzdem, was du tippst, außer bei Hash-Befehlen.",
       "alwaysAvailable": "Immer aktiv",
       "statisticsLabel": "Statistikfunktionen",
       "statisticsDescription": "Berechne Minimum, Maximum, Durchschnitt, Summe, Produkt oder Spannweite. Beispiel: avg 123 548 2.04 24.2.",

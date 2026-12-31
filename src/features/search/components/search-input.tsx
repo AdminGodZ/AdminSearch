@@ -323,7 +323,14 @@ export function SearchInput({
               return;
             }
 
-            if (!hasSuggestions) {
+            // With a modifier, the arrow keys select text or move the caret.
+            if (
+              !hasSuggestions ||
+              event.shiftKey ||
+              event.altKey ||
+              event.ctrlKey ||
+              event.metaKey
+            ) {
               return;
             }
 

@@ -2,7 +2,7 @@
 
 import { Check } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { Segmented } from "@/components/ui/segmented";
 import {
@@ -462,6 +462,20 @@ export function SettingsPageClient({
     settings,
     save: (changes) => setSaveFailed(!updateStoredSettings(changes)),
   };
+  const navRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    // On phones the sections are one row that is wider than the screen.
+    const nav = navRef.current;
+    const button = nav?.querySelector(`[data-section="${activeSection}"]`);
+
+    if (nav && button) {
+      const { left, width } = button.getBoundingClientRect();
+      const start = nav.getBoundingClientRect().left;
+      nav.scrollBy({ left: left - start - (nav.clientWidth - width) / 2 });
+    }
+  }, [activeSection]);
+
   const hasDescription =
     activeSection === "engines" || activeSection === "special";
 
@@ -482,6 +496,7 @@ export function SettingsPageClient({
       </div>
 
       <nav
+        ref={navRef}
         aria-label={t("sectionsAria")}
         className="-mx-4 mt-6 flex gap-1 overflow-x-auto px-4 py-1 [scrollbar-width:none] md:sticky md:top-6 md:mx-0 md:mr-6 md:-ml-3 md:flex-col md:self-start md:overflow-visible md:p-0"
       >
@@ -489,6 +504,7 @@ export function SettingsPageClient({
           <button
             key={section}
             type="button"
+            data-section={section}
             aria-current={section === activeSection ? "true" : undefined}
             onClick={() => setActiveSection(section)}
             className={cn(

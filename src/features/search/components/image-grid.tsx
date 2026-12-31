@@ -79,8 +79,17 @@ function ImagePreviewDialog({
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/60 duration-150 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0" />
       <DialogPrimitive.Content
-        className="fixed inset-x-0 bottom-0 z-50 flex h-[92dvh] flex-col overflow-hidden rounded-t-3xl bg-popover text-popover-foreground shadow-pop outline-none duration-200 ease-out data-open:animate-in data-open:fade-in-0 data-open:slide-in-from-bottom-4 data-closed:animate-out data-closed:fade-out-0 md:inset-6 md:m-auto md:h-auto md:max-h-[820px] md:max-w-[1200px] md:flex-row md:rounded-3xl"
+        className="fixed inset-x-0 bottom-0 z-50 flex h-[92dvh] flex-col overflow-hidden rounded-t-3xl bg-popover text-popover-foreground shadow-pop outline-none duration-200 ease-out data-open:animate-in data-open:fade-in-0 data-open:slide-in-from-bottom-4 data-closed:animate-out data-closed:fade-out-0 side:inset-3 side:m-auto side:h-auto side:max-h-[820px] side:max-w-[1200px] side:flex-row side:rounded-3xl md:inset-6"
         onKeyDown={(event) => {
+          if (
+            event.shiftKey ||
+            event.altKey ||
+            event.ctrlKey ||
+            event.metaKey
+          ) {
+            return;
+          }
+
           if (event.key === "ArrowLeft") onStep(-1);
           else if (event.key === "ArrowRight") onStep(1);
           else return;
@@ -101,7 +110,7 @@ function ImagePreviewDialog({
           />
         </div>
 
-        <div className="flex max-h-[42dvh] shrink-0 flex-col p-4 pt-3 md:max-h-none md:w-[340px] md:p-5">
+        <div className="flex max-h-[max(42dvh,260px)] shrink-0 flex-col p-4 pt-3 side:max-h-none side:w-[46%] side:max-w-[340px] md:p-5">
           <div className="flex items-center justify-between">
             <div className="-ml-2 flex">
               <Button
@@ -136,7 +145,11 @@ function ImagePreviewDialog({
             </DialogPrimitive.Close>
           </div>
 
-          <div className="mt-2 min-h-0 flex-1 overflow-y-auto md:mt-4">
+          {/* The key starts the next image at the top of its details. */}
+          <div
+            key={result.id}
+            className="mt-2 min-h-0 flex-1 overflow-y-auto md:mt-4"
+          >
             <DialogPrimitive.Title className="text-lg leading-6 font-medium tracking-[-0.011em] wrap-anywhere">
               {result.title}
             </DialogPrimitive.Title>

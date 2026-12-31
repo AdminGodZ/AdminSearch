@@ -10,7 +10,10 @@ export function HeaderActions({ className }: { className?: string }) {
   const t = useTranslations("Header");
 
   return (
-    <div className={cn("-mr-2 flex shrink-0 items-center gap-0.5", className)}>
+    <div
+      data-top-row=""
+      className={cn("-mr-2 flex shrink-0 items-center gap-0.5", className)}
+    >
       <ThemeToggle />
       <Button asChild variant="ghost" size="icon">
         <Link href="/settings" aria-label={t("settings")}>

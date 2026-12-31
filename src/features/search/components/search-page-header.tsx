@@ -31,9 +31,10 @@ export function SearchPageHeader({
 
   return (
     <>
-      {/* On phones the row with the logo scrolls away and the field stays. */}
-      <header className="scroll-edge sticky -top-14 z-30 grid grid-cols-[1fr_auto] items-center bg-background px-4 pb-2 md:top-0 md:h-18 md:grid-cols-[160px_minmax(0,692px)_1fr] md:px-6 md:pb-0">
-        <div className="flex h-14 items-center">
+      {/* On phones the row with the logo scrolls away and the field stays. It
+          comes back while the keyboard focus is in it. */}
+      <header className="scroll-edge sticky -top-14 z-30 [:root:not([data-pointer])_&:has([data-top-row]_:focus-visible)]:top-0 grid grid-cols-[1fr_auto] items-center bg-background px-4 pb-2 md:top-0 md:h-18 md:grid-cols-[160px_minmax(0,692px)_1fr] md:px-6 md:pb-0">
+        <div data-top-row="" className="flex h-14 items-center">
           <BrandLink />
         </div>
         <HeaderActions className="md:order-last md:ml-4 md:justify-self-end" />

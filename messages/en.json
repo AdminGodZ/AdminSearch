@@ -120,6 +120,8 @@
     "noEngines": "No engine is switched on for this tab",
     "noEnginesDescription": "Switch on at least one engine in the settings to search here.",
     "refreshResults": "Refresh results",
+    "previousSuggestions": "Previous suggestions",
+    "nextSuggestions": "More suggestions",
     "previousImage": "Previous image",
     "nextImage": "Next image",
     "copyAnswer": "Copy answer",
@@ -197,7 +199,7 @@
       "none": "Nothing can be found without an engine: {tabs}."
     },
     "special": {
-      "description": "Type one of these into the search field to get an answer from this server, without asking a search engine.",
+      "description": "Search for one of these in the All tab, and this server answers without asking a search engine. If suggestions are on, their provider still sees what you type, except for hash commands.",
       "alwaysAvailable": "Always on",
       "statisticsLabel": "Statistics functions",
       "statisticsDescription": "Compute min, max, average, sum, product, or range. For example: avg 123 548 2.04 24.2.",

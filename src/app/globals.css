@@ -4,6 +4,12 @@
 
 @custom-variant dark (&:is(.dark *));
 /* Focused, and the keyboard was used to get there. */
+/* Room for two columns next to each other, also on a phone held sideways. */
+@custom-variant side {
+  @media (width >= 48rem) or ((orientation: landscape) and (width >= 30rem)) {
+    @slot;
+  }
+}
 @custom-variant key-focus (:root:not([data-pointer]) &:focus-visible);
 @custom-variant has-key-focus (:root:not([data-pointer]) &:has(:focus-visible));
 @custom-variant group-key-focus (
