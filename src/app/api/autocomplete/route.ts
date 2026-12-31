@@ -13,6 +13,7 @@ import {
 import { getAutocompleteService } from "@/features/search/server/autocomplete-service";
 import { getPersistedPreferences } from "@/features/settings/server/preferences";
 import { getClientIp } from "@/server/client-ip";
+import { warmUpBrowserLane } from "@/server/engines/browser";
 import { readIntegerEnv } from "@/server/env";
 import { checkRateLimit, createRateLimitHeaders } from "@/server/rate-limit";
 import { createClientClosedResponse } from "@/server/upstream-fetch";
@@ -58,7 +59,10 @@ export async function GET(request: Request) {
     return suggestionsResponse([], headers);
   }
 
-  const { settings } = await getPersistedPreferences();
+  const { engines, settings } = await getPersistedPreferences();
+
+  // A search is probably on its way, and Google's browser takes a moment.
+  if (engines.general.has("google")) warmUpBrowserLane();
 
   // Only the provider the visitor selected is ever queried; an unknown value
   // yields no suggestions instead of a fallback provider.

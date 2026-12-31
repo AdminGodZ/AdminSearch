@@ -44,7 +44,7 @@ export const ResultCard = memo(function ResultCard({
 
       <h2 className="text-[20px] leading-tight font-normal tracking-tight">
         <a
-          href={result.url}
+          href={result.openUrl ?? result.url}
           target={openInNewTab ? "_blank" : undefined}
           rel={openInNewTab ? "noreferrer noopener" : undefined}
           className="text-primary transition-colors hover:underline"

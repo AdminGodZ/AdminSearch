@@ -7,6 +7,7 @@ import { bingEngine, bingImages, bingNews, bingVideos } from "./bing.ts";
 import { type BraveSession, braveEngine } from "./brave.ts";
 import { engineFetchWithBrowser } from "./browser.ts";
 import { duckduckgoEngine } from "./duckduckgo.ts";
+import { googleEngine } from "./google.ts";
 import { braveImages, duckduckgoImages, startpageImages } from "./images.ts";
 import { MetaSearch, type MetaSearchConfig } from "./metasearch.ts";
 import { braveNews, duckduckgoNews, startpageNews } from "./news.ts";
@@ -17,7 +18,13 @@ import { braveVideos, duckduckgoVideos, startpageVideos } from "./videos.ts";
 export { ENGINE_IDS, isEngineId } from "../../lib/search-providers.ts";
 
 const adapters = {
-  all: [duckduckgoEngine, braveEngine, startpageEngine, bingEngine],
+  all: [
+    googleEngine,
+    duckduckgoEngine,
+    braveEngine,
+    startpageEngine,
+    bingEngine,
+  ],
   images: [duckduckgoImages, braveImages, startpageImages, bingImages],
   videos: [duckduckgoVideos, braveVideos, startpageVideos, bingVideos],
   news: [duckduckgoNews, braveNews, startpageNews, bingNews],

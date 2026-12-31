@@ -1,5 +1,11 @@
 /** Public provider IDs are also used in settings, cursors and the CLI. */
-export const ENGINE_IDS = ["duckduckgo", "brave", "startpage", "bing"] as const;
+export const ENGINE_IDS = [
+  "google",
+  "duckduckgo",
+  "brave",
+  "startpage",
+  "bing",
+] as const;
 
 export type EngineId = (typeof ENGINE_IDS)[number];
 

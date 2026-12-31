@@ -126,6 +126,7 @@ export async function fetchNativeResults(
       nextPages: result.nextPages,
       nextOffsets: result.nextOffsets,
       suggestions: result.suggestions,
+      correction: result.correction,
       nextEngines: result.nextEngines,
       exhausted: !result.hasMore,
       providerFailures: result.engines
@@ -171,6 +172,8 @@ export async function fetchNativeResults(
     totalResults: consumed.numberOfResults,
     suggestions:
       request.page === 1 ? (consumed.firstPayload?.suggestions ?? []) : [],
+    correction:
+      request.page === 1 ? consumed.firstPayload?.correction : undefined,
     providerFailures: mergeProviderFailures(consumed.providerFailures),
     hasMore: Boolean(cursor),
     nextPageCursor: cursor,

@@ -105,6 +105,9 @@ function isValidCacheEntry(value: unknown): value is SearchCacheEntry {
         typeof result.id === "string" &&
         typeof result.title === "string" &&
         !!normalizeWebUrl(result.url) &&
+        (result.openUrl === undefined ||
+          (typeof result.openUrl === "string" &&
+            /^\/api\/open\?/u.test(result.openUrl))) &&
         (!result.thumbnailUrl || !!normalizeWebUrl(result.thumbnailUrl)) &&
         (!result.imageUrl || !!normalizeWebUrl(result.imageUrl)) &&
         (result.engine === undefined || typeof result.engine === "string") &&
@@ -114,6 +117,8 @@ function isValidCacheEntry(value: unknown): value is SearchCacheEntry {
     ) &&
     Array.isArray(entry.data.suggestions) &&
     entry.data.suggestions.every((item) => typeof item === "string") &&
+    (entry.data.correction === undefined ||
+      typeof entry.data.correction === "string") &&
     Array.isArray(entry.data.answers) &&
     entry.data.answers.every((item) => typeof item === "string") &&
     Array.isArray(entry.data.infoboxes) &&

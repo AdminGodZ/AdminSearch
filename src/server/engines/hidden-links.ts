@@ -1,0 +1,152 @@
+// Finding the address of results whose engine keeps it to itself (Google,
+// see google-links.ts). Other engines list many of the same pages in the
+// open. A hidden link gives away how long its address is, so a page on the
+// same site with that length and the same title or path is the one.
+
+import type { EngineResult } from "./types.ts";
+import { normalizeUrlKey } from "./url.ts";
+
+/** Share of a title's words that another title has to repeat. */
+const SAME_TITLE = 0.5;
+const VERY_SAME_TITLE = 0.8;
+/** Words of the title that tell unidentified results of a site apart. */
+const KEY_WORDS = 4;
+
+function siteOf(url: URL) {
+  return url.hostname.toLowerCase().replace(/^(?:www|m)\./u, "");
+}
+
+/** "Medium" stands for medium.com and every blog under it. */
+function isSameSite(site: string, other: string) {
+  return other === site || other.endsWith(`.${site}`);
+}
+
+function wordsOf(title: string) {
+  return title.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+}
+
+/** A shortened title without its dots and the word they cut in half. */
+export function wholeWords(title: string) {
+  return title.replace(/\S*(?:…|\.{2,})\s*$/u, "").trim();
+}
+
+function titleOverlap(title: string, other: string) {
+  const words = wordsOf(wholeWords(title));
+  const others = new Set(wordsOf(other));
+  return words.length
+    ? words.filter((word) => others.has(word)).length / words.length
+    : 0;
+}
+
+function decodedPath(url: URL) {
+  try {
+    return decodeURIComponent(url.pathname).toLowerCase();
+  } catch {
+    return url.pathname.toLowerCase();
+  }
+}
+
+/** True when `url` has every part of the path that the engine shows. */
+function hasShownPath(shown: URL, url: URL) {
+  const parts = decodedPath(shown).split("/").filter(Boolean);
+  const path = decodedPath(url);
+  return parts.length > 0 && parts.every((part) => path.includes(part));
+}
+
+/**
+ * Whether an address of `length` bytes can be another spelling of `url`: the
+ * other scheme, with or without "www." or a slash at the end. Google's links
+ * to YouTube lead to "http://m.youtube.com" first.
+ */
+function isOtherSpelling(url: URL, length: number) {
+  const { hostname, pathname, protocol, search } = url;
+  const difference = length - url.href.length;
+
+  return (
+    difference === (protocol === "https:" ? -1 : 1) ||
+    difference === (hostname.startsWith("www.") ? -4 : 4) ||
+    (!search && difference === (pathname.endsWith("/") ? -1 : 1)) ||
+    (hostname === "www.youtube.com" && difference === -3)
+  );
+}
+
+function findAddress(
+  { title, url, hidden }: EngineResult,
+  known: { result: EngineResult; url: URL }[],
+) {
+  const shown = URL.parse(url);
+
+  if (!shown || !hidden) return undefined;
+
+  const site = siteOf(shown);
+  const matches = known
+    .filter((other) => isSameSite(site, siteOf(other.url)))
+    .map((other) => {
+      const overlap = titleOverlap(title, other.result.title);
+      const exact = other.url.href.length === hidden.length;
+      const accepted = exact
+        ? overlap >= SAME_TITLE || hasShownPath(shown, other.url)
+        : overlap >= VERY_SAME_TITLE &&
+          isOtherSpelling(other.url, hidden.length);
+      return {
+        url: other.url.href,
+        score: accepted ? overlap + Number(exact) : -1,
+      };
+    })
+    .filter(({ score }) => score >= 0)
+    .sort((a, b) => b.score - a.score);
+  const [best, next] = matches.filter(
+    ({ url }, index) =>
+      matches.findIndex(
+        (match) => normalizeUrlKey(match.url) === normalizeUrlKey(url),
+      ) === index,
+  );
+
+  // Two pages that fit equally well: better no address than a wrong one.
+  return best && best.score !== next?.score ? best.url : undefined;
+}
+
+/**
+ * Returns `results` with the address of every hidden one that `known` lists
+ * too. The rest stay as they are.
+ */
+export function identifyHiddenResults(
+  results: EngineResult[],
+  known: EngineResult[],
+): EngineResult[] {
+  if (!results.some(({ hidden }) => hidden)) return results;
+
+  const candidates = known.flatMap((result) => {
+    const url = result.hidden ? null : URL.parse(result.url);
+    return url ? [{ result, url }] : [];
+  });
+
+  return results.map((result) => {
+    const url = result.hidden ? findAddress(result, candidates) : undefined;
+    if (!url) return result;
+    const { hidden: _hidden, ...rest } = result;
+    return { ...rest, url };
+  });
+}
+
+/** How an unidentified result with this address and title would be keyed. */
+function hiddenKey(url: URL, title: string, length: number) {
+  const words = wordsOf(title).slice(0, KEY_WORDS).join(" ");
+  return `hidden:${siteOf(url)}:${length}:${words}`;
+}
+
+/** Comparison key of a result: its page, or image in an image search. */
+export function resultKey(result: EngineResult): string | undefined {
+  if (!result.hidden) return normalizeUrlKey(result.imageUrl ?? result.url);
+  const url = URL.parse(result.url);
+  return url ? hiddenKey(url, result.title, result.hidden.length) : undefined;
+}
+
+/** The key the same page has while its address is still unknown. */
+export function unidentifiedKey(result: EngineResult): string | undefined {
+  const url =
+    result.hidden || result.imageUrl || !result.title
+      ? null
+      : URL.parse(result.url);
+  return url ? hiddenKey(url, result.title, url.href.length) : undefined;
+}

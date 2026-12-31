@@ -45,9 +45,15 @@ instead. Only name a header that visitors cannot set themselves.
 
 Turn on **Enable Outbound IPv6** in the service's network settings, or run
 `railway outbound-network ipv6 enable` and apply the staged change. It is off
-by default, and the app then reaches Bing and Brave from an IPv4 address that
-Bing may refuse, depending on which one a start happens to get. Startpage and
-DuckDuckGo have no IPv6 addresses, so nothing changes for them.
+by default, and the app then uses an IPv4 address that many other apps share.
+From such an address, Bing may refuse to answer and Google quietly gives poor
+results from the second search on. Startpage and DuckDuckGo have no IPv6
+addresses, so nothing changes for them.
+
+Set `RESULT_LINK_SECRET` to a long random value, for example from
+`openssl rand -hex 32`. It signs the links described under
+[Google](#google). Without it, links on an open results page stop working when
+the app restarts, which includes waking up from sleep.
 
 Use `/api/health` for health checks. It lists the configured providers and
 tabs without querying them. Sleeping instances lose in-memory caches, so the
@@ -72,10 +78,32 @@ script cache. Point `RATE_LIMIT_TEST_REDIS_URL` at a disposable instance.
 
 ## Search providers
 
-The Docker image includes Chromium and Xvfb for DuckDuckGo images, videos and
-news. Chromium starts on demand, uses about 320 MB and exits after one idle
-minute. Set `ENGINE_BROWSER_IDLE_MS` to change that interval. Without
-`ENGINE_BROWSER_PATH`, the app uses HTTP requests, which DuckDuckGo may decline.
+The Docker image includes Chromium and Xvfb for Google and for DuckDuckGo
+images, videos and news. Chromium starts on demand, uses about 500 MB and exits
+after ten idle minutes. Set `ENGINE_BROWSER_IDLE_MS` to change that interval.
+Without `ENGINE_BROWSER_PATH`, Google is left out and the app asks DuckDuckGo
+with HTTP requests, which it may decline.
+
+### Google
+
+Google only answers a real browser. Its terms don't allow automated searches.
+If it shows a CAPTCHA, the app pauses Google for a while and does not try to
+solve it. Every search needs the browser, so a first search after a break takes
+about three seconds longer for Google; the other engines don't wait for it.
+
+Google hides the addresses of its results behind its own links. The app finds
+about half of them by comparing the results with those of other engines. The
+rest link to `/api/open` on your server, which looks up the address when
+somebody opens the result. Google limits how many links it opens at once, so
+the app then searches Brave for the page, and if that fails, the visitor waits
+a few seconds.
+
+The browser reaches Google over IPv6 whenever the server can. Docker's default
+network has no IPv6. That is fine on a home connection. To a hosting provider's
+shared IPv4 address, Google often sends results that match only one word of the
+search. The app drops most of these answers, so Google then rarely helps.
+
+### Bing
 
 Bing gives real results only to connections that look like a current browser.
 The image includes [curl-impersonate](https://github.com/lexiforest/curl-impersonate)
@@ -87,6 +115,8 @@ On Railway, [outbound IPv6](#railway) helped.
 If a home connection is refused too, update curl-impersonate in the
 `Dockerfile` and set `ENGINE_CURL_PROFILE` to a newer browser (the default is
 `safari270`).
+
+### Selectors
 
 To override web result selectors, copy the relevant [provider JSON](../src/server/engines/config)
 into a mounted directory. Set `ENGINE_SELECTORS_DIR` to its path inside the

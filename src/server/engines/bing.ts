@@ -9,7 +9,7 @@
 //   help. Two things avoid it: requests go out as Safari over HTTP/3
 //   (safari.ts), and their URLs look like the ones Bing's own pages lead to
 //   (bingSearchUrl). What still comes back unrelated is a parse failure
-//   (bing-relevance.ts).
+//   (relevance.ts).
 // - The market travels in Bing's own `_EDGE_S` cookie (bingWebCookies).
 // - Result links are wrapped as `/ck/a?...&u=a1<base64url>`; the target is
 //   decoded locally (bing-shared.ts), never by following the wrapper.
@@ -32,7 +32,6 @@
 // a notice limiting use to personal RSS readers and it returned no items
 // for a market, so it is not used.
 
-import { isUnrelatedPage } from "./bing-relevance.ts";
 import {
   BING_ORIGIN,
   type BingSession,
@@ -63,6 +62,7 @@ import {
   queryAll,
   queryOne,
 } from "./html.ts";
+import { isUnrelatedPage } from "./relevance.ts";
 import {
   type Engine,
   EngineBlockedError,

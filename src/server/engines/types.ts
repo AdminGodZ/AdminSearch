@@ -58,11 +58,18 @@ export type EngineHttpRequest = {
   /**
    * Load `url` in the real-browser lane (see browser.ts) instead of fetching
    * it. The response handed to the engine is the one the page itself gets
-   * for its request to the path `capture`.
+   * for its request to the path `capture`, or the page if `document` is set.
    */
   browser?: {
     /** Path of the page's own request to capture, for example "/i.js". */
-    capture: string;
+    capture?: string;
+    /**
+     * Return the page itself as soon as it is one that contains this text.
+     * Any other page is a check that loads the real one when it passes.
+     */
+    document?: string;
+    /** Text after which nothing on that page is needed any more. */
+    until?: string;
     /**
      * Query parameters to change on the captured request; the page then
      * repeats it once and that answer is returned (paging, filters).
@@ -84,9 +91,21 @@ export type EngineHttpResponse = {
   body: string;
 };
 
+/**
+ * A result whose engine does not tell its address. `url` is then only what
+ * the engine shows of it, for display.
+ */
+export type HiddenLink = {
+  /** What the engine wants to be asked for the address (see google.ts). */
+  link: string;
+  /** Length of the address, which the link gives away. */
+  length: number;
+};
+
 export type EngineResult = {
   url: string;
   title: string;
+  hidden?: HiddenLink;
   snippet?: string;
   /** For an image result, url remains the source page. */
   imageUrl?: string;
@@ -103,6 +122,8 @@ export type EngineResult = {
 export type ParsedEnginePage = {
   results: EngineResult[];
   suggestions: string[];
+  /** What the engine thinks a misspelled query was meant to be. */
+  correction?: string;
   totalResults?: number;
   nextOffset?: number;
   /** False when the engine says there are no further pages. */
@@ -158,6 +179,13 @@ export type Engine<Session = unknown> = {
   weight: number;
   /** Last result page the engine serves; later pages skip the engine. */
   maxPage?: number;
+  /** False where the engine cannot work, for example without a browser. */
+  isAvailable?(): boolean;
+  /**
+   * How long a search waits for this engine, in milliseconds, although
+   * enough others have answered.
+   */
+  patienceMs?(): number;
   createSession(): Session;
   /**
    * Optional warm-up before the first query (for example fetching a form
