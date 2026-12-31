@@ -95,19 +95,23 @@ Some searches open a tool above the results. It is not in the response of
 search, in English and German, and the browser does the rest. No tool sends
 anything anywhere. The search engines are asked as usual.
 
-| Tool          | Examples                                        |
-| ------------- | ----------------------------------------------- |
-| Timer         | timer 5 minutes, set a timer for 1 hour, timer  |
-| Stopwatch     | stopwatch                                       |
-| Color picker  | color picker, #ff8800, rgb(255, 136, 0) to hex  |
-| Random number | random number, random number 1-10               |
-| Coin          | flip a coin, heads or tails                     |
-| Dice          | roll a die, 2d6 + d20                           |
-| Wheel         | spin the wheel, wheel of names, yes or no wheel |
+| Tool          | Examples                                           |
+| ------------- | -------------------------------------------------- |
+| Timer         | timer 5 minutes, set a timer for 1 hour, timer     |
+| Stopwatch     | stopwatch                                          |
+| Color picker  | color picker, #ff8800, rgb(255, 136, 0) to hex     |
+| Random number | random number, random number 1-10                  |
+| Coin          | flip a coin, heads or tails                        |
+| Dice          | roll a die, 2d6 + d20                              |
+| Wheel         | spin the wheel, wheel of names, yes or no wheel    |
+| Metronome     | metronome, metronome 120 bpm                       |
+| Tuner         | guitar tuner, ukulele tuner                        |
+| Breathing     | breathing exercise, box breathing, 4-7-8 breathing |
 
 A timer with a time in the search starts by itself. Its sound needs one click on
-the page first, as browsers block it otherwise. The menu "More tools" changes to
-another one without a new search. The setting "Small tools" turns them off.
+the page first, as browsers block it otherwise. The tuner only listens after a
+click on "Listen", and what it hears never leaves the browser. The menu "More
+tools" changes to another one without a new search. The setting "Small tools" turns them off.
 
 ## Cards
 

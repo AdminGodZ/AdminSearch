@@ -90,7 +90,10 @@
       "random": "Zufallszahl",
       "coin": "Münze",
       "dice": "Würfel",
-      "wheel": "Glücksrad"
+      "wheel": "Glücksrad",
+      "metronome": "Metronom",
+      "tuner": "Stimmgerät",
+      "breathing": "Atemübung"
     },
     "start": "Starten",
     "pause": "Pause",
@@ -129,7 +132,48 @@
     "colorValue": "Farbe als {format}",
     "colorCopy": "{value} kopieren",
     "colorPickScreen": "Farbe vom Bildschirm aufnehmen",
-    "colorShades": "Dieselbe Farbe von hell bis dunkel"
+    "colorShades": "Dieselbe Farbe von hell bis dunkel",
+    "metronomeUnit": "BPM",
+    "metronomeTap": "Tippen",
+    "metronomeTapHint": "Das Tempo tippen",
+    "metronomeTempo": "Schläge pro Minute",
+    "metronomeSlower": "Langsamer",
+    "metronomeFaster": "Schneller",
+    "metronomeBeats": "Schläge pro Takt",
+    "breathing": {
+      "in": "Einatmen",
+      "hold": "Halten",
+      "out": "Ausatmen",
+      "ready": "Bereit?",
+      "done": "Gut gemacht"
+    },
+    "breathingPattern": "Rhythmus",
+    "breathingPatterns": {
+      "calm": "Ruhig",
+      "box": "Box",
+      "sleep": "4-7-8"
+    },
+    "breathingLength": "Dauer",
+    "tuner": {
+      "ready": "Drücke eine Saite, um ihren Ton zu hören, oder lass das Mikrofon mithören.",
+      "play": "Spiele eine Saite",
+      "tooLow": "Zu tief",
+      "tooHigh": "Zu hoch",
+      "inTune": "Gestimmt",
+      "refused": "Der Browser erlaubt dieser Seite das Mikrofon nicht.",
+      "missing": "Es wurde kein Mikrofon gefunden."
+    },
+    "tunerListen": "Zuhören",
+    "tunerNotes": "C C♯ D D♯ E F F♯ G G♯ A A♯ H",
+    "tunerStrings": "Saiten",
+    "tunerPlay": "{note} spielen",
+    "tunerInstrument": "Instrument",
+    "instruments": {
+      "guitar": "Gitarre",
+      "bass": "Bass",
+      "ukulele": "Ukulele",
+      "violin": "Geige"
+    }
   },
   "Filters": {
     "label": "Filter",

@@ -15,7 +15,21 @@ import {
   readDigits,
 } from "../src/features/tools/lib/duration.ts";
 import { findTool } from "../src/features/tools/lib/find-tool.ts";
+import {
+  findPitch,
+  frequencyOf,
+  INSTRUMENTS,
+  noteAt,
+} from "../src/features/tools/lib/pitch.ts";
 import { parseDice, randomInteger } from "../src/features/tools/lib/random.ts";
+import {
+  BREATHING,
+  breathAt,
+  breathingSeconds,
+  clampBpm,
+  tap,
+  tempoName,
+} from "../src/features/tools/lib/rhythm.ts";
 
 test("a timer knows how long the search wants it to run", () => {
   for (const [query, seconds] of [
@@ -120,6 +134,29 @@ test("a color in the search opens the picker with it", () => {
   }
 });
 
+test("music and breathing tools start as the search says", () => {
+  for (const [query, tool] of [
+    ["metronome", { id: "metronome" }],
+    ["Metronom", { id: "metronome" }],
+    ["metronome 120 bpm", { id: "metronome", bpm: 120 }],
+    ["metronom mit 90 bpm", { id: "metronome", bpm: 90 }],
+    ["80 bpm metronome", { id: "metronome", bpm: 80 }],
+    ["guitar tuner", { id: "tuner" }],
+    ["online tuner", { id: "tuner" }],
+    ["Stimmgerät", { id: "tuner" }],
+    ["gitarre stimmen", { id: "tuner" }],
+    ["ukulele tuner", { id: "tuner", instrument: "ukulele" }],
+    ["bass tuner online", { id: "tuner", instrument: "bass" }],
+    ["geigen stimmgerät", { id: "tuner", instrument: "violin" }],
+    ["breathing exercise", { id: "breathing" }],
+    ["1 minute breathing exercise", { id: "breathing" }],
+    ["Atemübung", { id: "breathing" }],
+    ["box breathing", { id: "breathing", pattern: "box" }],
+    ["4-7-8 breathing technique", { id: "breathing", pattern: "sleep" }],
+  ])
+    assert.deepEqual(findTool(query), tool, query);
+});
+
 test("ordinary searches open no tool", () => {
   for (const query of [
     "",
@@ -151,6 +188,15 @@ test("ordinary searches open no tool", () => {
     "glücksrad",
     "fidget spinner",
     "wheel of fortune",
+    "tuner",
+    "ecu tuner",
+    "tuna",
+    "120 bpm",
+    "120 bpm songs",
+    "metronome band",
+    "breathing",
+    "breathe lyrics",
+    "atem",
     `timer ${"5 minutes ".repeat(20)}`,
   ])
     assert.equal(findTool(query), undefined, query);
@@ -209,4 +255,75 @@ test("random numbers reach both limits and nothing beyond", () => {
   assert.equal(randomInteger(7, 7), 7);
   const large = randomInteger(-999_999_999, 999_999_999);
   assert.ok(Number.isSafeInteger(large) && Math.abs(large) <= 999_999_999);
+});
+
+/** A string: its overtones can be louder than the note itself. */
+function playString(frequency, sampleRate = 48_000, length = 4096) {
+  return Float32Array.from({ length }, (_, index) => {
+    const angle = (2 * Math.PI * frequency * index) / sampleRate;
+    return (
+      0.1 * Math.sin(angle) +
+      0.2 * Math.sin(2 * angle) +
+      0.1 * Math.sin(3 * angle)
+    );
+  });
+}
+
+test("the tuner hears every string of every instrument", () => {
+  for (const note of new Set(Object.values(INSTRUMENTS).flat()))
+    for (const rate of [44_100, 48_000])
+      for (const cents of [-30, 0, 12]) {
+        const frequency = frequencyOf(note + cents / 100);
+        const heard = noteAt(findPitch(playString(frequency, rate), rate));
+        assert.equal(heard.note, note, `${note} at ${rate}`);
+        assert.ok(
+          Math.abs(heard.cents - cents) <= 2,
+          `${note}: ${heard.cents}`,
+        );
+      }
+});
+
+test("the tuner ignores silence and noise", () => {
+  assert.equal(findPitch(new Float32Array(4096), 48_000), undefined);
+  let seed = 1;
+  const noise = Float32Array.from({ length: 4096 }, () => {
+    seed = (seed * 16_807) % 2_147_483_647;
+    return seed / 2_147_483_647 - 0.5;
+  });
+  assert.equal(findPitch(noise, 48_000), undefined);
+});
+
+test("tapping sets the tempo until there is a break", () => {
+  let state = tap([], 1000);
+  assert.equal(state.bpm, undefined);
+  for (const now of [1500, 2010, 2500, 3000]) state = tap(state.taps, now);
+  assert.equal(state.bpm, 120);
+  assert.deepEqual(tap(state.taps, 9000), { taps: [9000], bpm: undefined });
+  assert.equal(clampBpm(999), 240);
+  assert.equal(tempoName(100), "Andante");
+  assert.equal(tempoName(240), "Prestissimo");
+});
+
+test("each breath goes through its phases and ends with the exercise", () => {
+  assert.deepEqual(breathAt("calm", 0), {
+    phase: "in",
+    isFull: true,
+    length: 4,
+    left: 4,
+  });
+  // There is nothing to hold in this rhythm.
+  assert.equal(breathAt("calm", 4).phase, "out");
+  assert.equal(breathAt("calm", 10).phase, "in");
+  assert.deepEqual(breathAt("box", 13), {
+    phase: "hold",
+    isFull: false,
+    length: 4,
+    left: 3,
+  });
+  assert.equal(breathAt("sleep", 10.9).phase, "hold");
+  for (const pattern of Object.keys(BREATHING)) {
+    const seconds = breathingSeconds(pattern, 1);
+    assert.ok(seconds >= 60 && seconds < 80);
+    assert.equal(breathAt(pattern, seconds).phase, "in");
+  }
 });

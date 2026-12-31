@@ -1,6 +1,8 @@
 import { type Hsv, parseColor } from "./color.ts";
 import { DURATION, parseDuration } from "./duration.ts";
+import type { Instrument } from "./pitch.ts";
 import { parseDice } from "./random.ts";
+import type { BreathingPattern } from "./rhythm.ts";
 
 /** Something small that runs in the browser of the reader. */
 export type Tool =
@@ -12,7 +14,10 @@ export type Tool =
   | { id: "coin" }
   /** The sides of each die. */
   | { id: "dice"; dice?: number[] }
-  | { id: "wheel"; isYesOrNo?: boolean };
+  | { id: "wheel"; isYesOrNo?: boolean }
+  | { id: "metronome"; bpm?: number }
+  | { id: "tuner"; instrument?: Instrument }
+  | { id: "breathing"; pattern?: BreathingPattern };
 
 export type ToolId = Tool["id"];
 
@@ -139,6 +144,70 @@ const WHEEL = whole(
 );
 const YES_OR_NO = whole("yes (?:or|and|/) no (?:wheel|spinner)|yes no wheel");
 
+const METRONOME = [
+  whole("metronome?(?: (?:(?:at|mit|auf) )?(?<bpm>\\d{2,3})(?: ?bpm)?)?"),
+  whole("(?<bpm>\\d{2,3}) ?bpm metronome?"),
+];
+
+const INSTRUMENT_NAMES: Record<string, Instrument> = {
+  bass: "bass",
+  bassgitarre: "bass",
+  ukulele: "ukulele",
+  uke: "ukulele",
+  geige: "violin",
+  geigen: "violin",
+  violin: "violin",
+  violine: "violin",
+  violinen: "violin",
+};
+const INSTRUMENT = `(?<name>guitar|acoustic guitar|electric guitar|gitarren?|${Object.keys(INSTRUMENT_NAMES).join("|")})`;
+const TUNERS = [
+  whole(`(?:chromatic |${INSTRUMENT}[ -]?)(?:tuner|stimmgerät)`),
+  // On its own, a tuner can also be for cars or for radios.
+  (query: string) =>
+    /^(?:google tuner|(?:online )(?:tuner|stimmgerät)|(?:tuner|stimmgerät) online|stimmgerät)$/iu.test(
+      query,
+    )
+      ? NOTHING
+      : undefined,
+  whole(`(?:tune (?:a |my )?${INSTRUMENT}|gitarre stimmen)`),
+];
+
+const BREATHING = whole(
+  [
+    "(?:(?:1|one|2|two|3|three|5|five)[ -]minute )?(?:deep |guided |calming )?breathing exercises?",
+    "atemübung(?:en)?|atem ?übung (?:1|eine) minute",
+    "(?<box>(?:box|square) breathing|(?:box|quadrat)[ -]?atmung)(?: (?:exercise|technique|timer|übung))?",
+    "(?<sleep>4[- ]?7[- ]?8[- ](?:breathing|atmung|atemübung|atemtechnik))(?: (?:exercise|technique|method|timer))?",
+  ].join("|"),
+);
+
+function findTuner(query: string): Tool | undefined {
+  for (const match of TUNERS) {
+    const found = match(query);
+    if (!found) continue;
+    const instrument = INSTRUMENT_NAMES[found.name?.toLowerCase() ?? ""];
+    return instrument ? { id: "tuner", instrument } : { id: "tuner" };
+  }
+}
+
+function findMetronome(query: string): Tool | undefined {
+  for (const match of METRONOME) {
+    const found = match(query);
+    if (found)
+      return found.bpm
+        ? { id: "metronome", bpm: Number(found.bpm) }
+        : { id: "metronome" };
+  }
+}
+
+function findBreathing(query: string): Tool | undefined {
+  const found = BREATHING(query);
+  if (!found) return;
+  const pattern = found.box ? "box" : found.sleep ? "sleep" : undefined;
+  return pattern ? { id: "breathing", pattern } : { id: "breathing" };
+}
+
 function findTimer(query: string): Tool | undefined {
   for (const match of TIMERS) {
     const { minutes, time } = match(query) ?? NOTHING;
@@ -217,6 +286,9 @@ export function findTool(search: string): Tool | undefined {
     findDice(query) ??
     findRandom(query) ??
     findColor(query) ??
-    findWheel(query)
+    findWheel(query) ??
+    findMetronome(query) ??
+    findTuner(query) ??
+    findBreathing(query)
   );
 }
