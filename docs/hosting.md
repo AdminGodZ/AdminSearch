@@ -121,6 +121,10 @@ the photo or map of a place, the server gets it from Google, and keeps it for a
 day. The hosts are `ssl.gstatic.com`, `encrypted-tbn0.gstatic.com`,
 `lh3.googleusercontent.com` and `www.google.com`.
 
+Between the results are the questions that others ask about the subject. Google
+writes an answer to them only when somebody opens one, so that is another search on
+Google, for the question itself.
+
 Google takes the location of the server for that of the visitor. A search for
 "pharmacy" or "restaurants near me" shows places near the server, so add the name
 of a town. Links to a map open OpenStreetMap.

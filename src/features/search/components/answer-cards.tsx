@@ -12,6 +12,7 @@ import { GalleryCardPanel } from "@/features/search/components/cards/gallery-car
 import { PlacesCardPanel } from "@/features/search/components/cards/places-card";
 import { PriceCardPanel } from "@/features/search/components/cards/price-card";
 import { QuakesCardPanel } from "@/features/search/components/cards/quakes-card";
+import { QuestionsCardPanel } from "@/features/search/components/cards/questions-card";
 import { RouteCardPanel } from "@/features/search/components/cards/route-card";
 import { ShowtimesCardPanel } from "@/features/search/components/cards/showtimes-card";
 import type { SiteOptions } from "@/features/search/components/cards/site-offers";
@@ -63,6 +64,8 @@ function Card({ card, units, ...options }: Options & { card: AnswerCard }) {
       return <PriceCardPanel card={card} />;
     case "quakes":
       return <QuakesCardPanel card={card} />;
+    case "questions":
+      return <QuestionsCardPanel card={card} {...options} />;
     case "route":
       return <RouteCardPanel card={card} />;
     case "showtimes":

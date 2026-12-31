@@ -119,6 +119,18 @@ export async function fetchSearchPages(
   return { data };
 }
 
+type EndedAnswer = { aiAnswer: AiAnswer } & Partial<SearchExtras>;
+
+/** Results with the end of their answer, if that is known by now. */
+function withEndedAnswer(
+  data: SearchResponse,
+  ended: EndedAnswer | undefined,
+): SearchResponse {
+  return ended && ended.aiAnswer.id === data.aiAnswer?.id
+    ? { ...data, ...ended }
+    : data;
+}
+
 function createLoadMoreError(
   previous: SearchResponse,
   error: unknown,
@@ -315,6 +327,9 @@ export function useSearchResults({
       activeData.page < SEARCH_MAX_PAGE,
   );
 
+  // The next page can be on its way when the answer ends.
+  const endedAnswerRef = useRef<EndedAnswer>(undefined);
+
   const handleLoadMore = useCallback(async () => {
     if (!activeData || !canLoadMore || loadMoreControllerRef.current) {
       return;
@@ -338,7 +353,10 @@ export function useSearchResults({
         return;
       }
 
-      const merged = mergeSearchResponses(activeData, nextPayload);
+      const merged = mergeSearchResponses(
+        withEndedAnswer(activeData, endedAnswerRef.current),
+        nextPayload,
+      );
       writeSearchCache(resultReuseMode, searchCacheKey, merged);
       setState({ status: "success", data: merged });
     } catch (error: unknown) {
@@ -346,12 +364,13 @@ export function useSearchResults({
         return;
       }
 
+      const shown = withEndedAnswer(activeData, endedAnswerRef.current);
       if (error instanceof ExpiredResultsError)
         writeSearchCache(resultReuseMode, searchCacheKey, {
-          ...activeData,
+          ...shown,
           transient: true,
         });
-      setState(createLoadMoreError(activeData, error, requestFailedMessage));
+      setState(createLoadMoreError(shown, error, requestFailedMessage));
     } finally {
       if (loadMoreControllerRef.current === controller) {
         loadMoreControllerRef.current = null;
@@ -375,6 +394,7 @@ export function useSearchResults({
     (aiAnswer: AiAnswer, extras?: SearchExtras) => {
       if (activeData?.aiAnswer?.id !== aiAnswer.id) return;
       const added = { aiAnswer, ...extras };
+      endedAnswerRef.current = added;
       writeSearchCache(resultReuseMode, searchCacheKey, {
         ...activeData,
         ...added,

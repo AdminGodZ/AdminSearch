@@ -22,6 +22,7 @@ const CARD_KINDS: AnswerCard["kind"][] = [
   "places",
   "price",
   "quakes",
+  "questions",
   "route",
   "showtimes",
   "sports",
@@ -102,6 +103,10 @@ function picturesOf(card: AnswerCard): (string | undefined)[] | undefined {
         card.notes &&
         card.places?.map((place) => place?.picture).concat(card.map?.data)
       );
+    case "questions":
+      return card.questions?.every(({ text }) => typeof text === "string")
+        ? []
+        : undefined;
     case "watch":
       return card.services?.map((service) => service?.logo);
     case "episodes":
