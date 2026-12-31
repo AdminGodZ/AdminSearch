@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { ToolRow, ToolStage } from "@/features/tools/components/tool-stage";
 import { useAlarm } from "@/features/tools/components/use-alarm";
 import { usePageTitle } from "@/features/tools/components/use-page-title";
+import { useWakeLock } from "@/features/tools/components/use-wake-lock";
 import {
   formatDuration,
   MAX_SECONDS,
@@ -55,6 +56,7 @@ export default function TimerTool({ seconds }: { seconds?: number }) {
   const text = formatDuration(Math.ceil(left / 1000));
 
   useAlarm(endsAt, isLoud);
+  useWakeLock(isRunning && !isOver);
   usePageTitle(
     isOver ? t("timerOver") : isRunning ? `${text} · ${t("names.timer")}` : "",
   );

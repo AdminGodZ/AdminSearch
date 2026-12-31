@@ -5,11 +5,14 @@ import {
   Coins,
   Dices,
   FerrisWheel,
+  Guitar,
   Hourglass,
   type LucideIcon,
+  Metronome,
   Palette,
   Shuffle,
   Timer,
+  Wind,
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
@@ -33,6 +36,10 @@ function Placeholder() {
   return <div className="-mx-2 mt-3 h-32 rounded-2xl bg-raised" />;
 }
 
+const BreathingTool = dynamic(
+  () => import("@/features/tools/components/breathing-tool"),
+  { loading: Placeholder },
+);
 const CoinTool = dynamic(
   () => import("@/features/tools/components/coin-tool"),
   { loading: Placeholder },
@@ -45,6 +52,10 @@ const DiceTool = dynamic(
   () => import("@/features/tools/components/dice-tool"),
   { loading: Placeholder },
 );
+const MetronomeTool = dynamic(
+  () => import("@/features/tools/components/metronome-tool"),
+  { loading: Placeholder },
+);
 const RandomTool = dynamic(
   () => import("@/features/tools/components/random-tool"),
   { loading: Placeholder },
@@ -55,6 +66,10 @@ const StopwatchTool = dynamic(
 );
 const TimerTool = dynamic(
   () => import("@/features/tools/components/timer-tool"),
+  { loading: Placeholder },
+);
+const TunerTool = dynamic(
+  () => import("@/features/tools/components/tuner-tool"),
   { loading: Placeholder },
 );
 const WheelTool = dynamic(
@@ -70,6 +85,9 @@ const ICONS: Record<ToolId, LucideIcon> = {
   coin: Coins,
   dice: Dices,
   wheel: FerrisWheel,
+  metronome: Metronome,
+  tuner: Guitar,
+  breathing: Wind,
 };
 
 function Content({ tool }: { tool: Tool }) {
@@ -88,6 +106,12 @@ function Content({ tool }: { tool: Tool }) {
       return <DiceTool dice={tool.dice} />;
     case "wheel":
       return <WheelTool isYesOrNo={tool.isYesOrNo} />;
+    case "metronome":
+      return <MetronomeTool bpm={tool.bpm} />;
+    case "tuner":
+      return <TunerTool instrument={tool.instrument} />;
+    case "breathing":
+      return <BreathingTool pattern={tool.pattern} />;
   }
 }
 

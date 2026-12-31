@@ -90,7 +90,10 @@
       "random": "Random number",
       "coin": "Coin",
       "dice": "Dice",
-      "wheel": "Wheel"
+      "wheel": "Wheel",
+      "metronome": "Metronome",
+      "tuner": "Tuner",
+      "breathing": "Breathing exercise"
     },
     "start": "Start",
     "pause": "Pause",
@@ -129,7 +132,48 @@
     "colorValue": "Color as {format}",
     "colorCopy": "Copy {value}",
     "colorPickScreen": "Pick a color from the screen",
-    "colorShades": "The same color from light to dark"
+    "colorShades": "The same color from light to dark",
+    "metronomeUnit": "BPM",
+    "metronomeTap": "Tap",
+    "metronomeTapHint": "Tap the tempo",
+    "metronomeTempo": "Beats per minute",
+    "metronomeSlower": "Slower",
+    "metronomeFaster": "Faster",
+    "metronomeBeats": "Beats in a bar",
+    "breathing": {
+      "in": "Breathe in",
+      "hold": "Hold",
+      "out": "Breathe out",
+      "ready": "Ready?",
+      "done": "Well done"
+    },
+    "breathingPattern": "Rhythm",
+    "breathingPatterns": {
+      "calm": "Calm",
+      "box": "Box",
+      "sleep": "4-7-8"
+    },
+    "breathingLength": "Length",
+    "tuner": {
+      "ready": "Press a string to hear its note, or let the microphone listen.",
+      "play": "Play a string",
+      "tooLow": "Too low",
+      "tooHigh": "Too high",
+      "inTune": "In tune",
+      "refused": "The browser does not allow the microphone for this page.",
+      "missing": "No microphone was found."
+    },
+    "tunerListen": "Listen",
+    "tunerNotes": "C C♯ D D♯ E F F♯ G G♯ A A♯ B",
+    "tunerStrings": "Strings",
+    "tunerPlay": "Play {note}",
+    "tunerInstrument": "Instrument",
+    "instruments": {
+      "guitar": "Guitar",
+      "bass": "Bass",
+      "ukulele": "Ukulele",
+      "violin": "Violin"
+    }
   },
   "Filters": {
     "label": "Filters",

@@ -63,3 +63,54 @@ export function ringIn(seconds: number) {
     source.disconnect();
   };
 }
+
+/** The click of a metronome at a time of the audio clock. */
+export function clickAt(
+  audio: AudioContext,
+  output: AudioNode,
+  at: number,
+  isFirst: boolean,
+) {
+  const tone = audio.createOscillator();
+  const volume = audio.createGain();
+  tone.type = "triangle";
+  tone.frequency.value = isFirst ? 1760 : 1175;
+  volume.gain.setValueAtTime(0, at);
+  volume.gain.linearRampToValueAtTime(isFirst ? 0.8 : 0.5, at + 0.001);
+  volume.gain.exponentialRampToValueAtTime(0.001, at + 0.05);
+  tone.connect(volume).connect(output);
+  tone.start(at);
+  tone.stop(at + 0.06);
+}
+
+const STRING_SECONDS = 3;
+
+/** Plays a note like a plucked string. The result stops it. */
+export function pluck(frequency: number) {
+  const audio = getAudio();
+  const now = audio.currentTime;
+  const volume = audio.createGain();
+  volume.gain.setValueAtTime(0, now);
+  volume.gain.linearRampToValueAtTime(0.5, now + 0.005);
+  volume.gain.exponentialRampToValueAtTime(0.001, now + STRING_SECONDS);
+  volume.connect(audio.destination);
+  // Small speakers have no low notes. The overtones make up for them.
+  for (const [overtone, share] of [
+    [1, 0.6],
+    [2, 0.3],
+    [3, 0.15],
+    [4, 0.08],
+  ]) {
+    const tone = audio.createOscillator();
+    const part = audio.createGain();
+    tone.frequency.value = frequency * overtone;
+    part.gain.value = share;
+    tone.connect(part).connect(volume);
+    tone.start(now);
+    tone.stop(now + STRING_SECONDS);
+  }
+  return () => {
+    volume.gain.cancelScheduledValues(audio.currentTime);
+    volume.gain.setTargetAtTime(0, audio.currentTime, 0.03);
+  };
+}

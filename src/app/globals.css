@@ -274,6 +274,53 @@
   }
 }
 
+/* A range input. --part says how much of it is filled. */
+@utility slider {
+  --bar: linear-gradient(
+    to right,
+    var(--primary) var(--part),
+    var(--accent) var(--part)
+  );
+
+  height: 40px;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+
+  &::-webkit-slider-runnable-track {
+    height: 8px;
+    border-radius: 4px;
+    background: var(--bar);
+  }
+
+  &::-moz-range-track {
+    height: 8px;
+    border-radius: 4px;
+    background: var(--bar);
+  }
+
+  &::-webkit-slider-thumb {
+    width: 10px;
+    height: 26px;
+    margin-top: -9px;
+    appearance: none;
+    border-radius: 5px;
+    background: var(--primary);
+  }
+
+  &::-moz-range-thumb {
+    width: 10px;
+    height: 26px;
+    border: 0;
+    border-radius: 5px;
+    background: var(--primary);
+  }
+
+  &:focus-visible {
+    --primary: var(--brand);
+  }
+}
+
 /* A coin that is thrown up, and dice in a hand. */
 @keyframes coin-hop {
   45% {
