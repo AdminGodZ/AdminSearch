@@ -58,7 +58,6 @@ export default async function RootLayout({
   return (
     <html
       lang={locale}
-      data-color-theme={preferences.settings.colorTheme}
       // Next.js then jumps to the top of a new page instead of scrolling there.
       data-scroll-behavior="smooth"
       suppressHydrationWarning

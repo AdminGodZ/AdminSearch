@@ -152,7 +152,7 @@
       },
       "interface": {
         "label": "Oberfläche",
-        "description": "Design, Dichte und Verhalten von Ergebnislinks."
+        "description": "Darstellung, Dichte und Verhalten von Ergebnislinks."
       },
       "privacy": {
         "label": "Datenschutz",
@@ -199,8 +199,6 @@
       "uiLanguageDescription": "Sprache der AdminSearch-Oberfläche, unabhängig von der Suchregion.",
       "appearanceLabel": "Darstellung",
       "appearanceDescription": "Verwende den hellen oder dunklen Modus oder folge der Systemeinstellung.",
-      "themeLabel": "Farbschema",
-      "themeDescription": "Wähle das Farbschema für den hellen und dunklen Modus.",
       "openNewTabLabel": "Ergebnisse in neuem Tab öffnen",
       "openNewTabDescription": "Links aus den Ergebnissen werden in einem neuen Browser-Tab geöffnet.",
       "urlFormattingLabel": "URL-Darstellung",

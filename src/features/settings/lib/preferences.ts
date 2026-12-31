@@ -6,10 +6,7 @@ import {
 import {
   type AppearanceMode,
   appearanceModes,
-  type ColorTheme,
-  colorThemes,
   DEFAULT_APPEARANCE_MODE,
-  DEFAULT_COLOR_THEME,
 } from "@/features/settings/lib/themes";
 import { ENGINE_IDS } from "@/lib/search-providers";
 
@@ -32,7 +29,6 @@ export type SettingsState = {
   urlFormatting: string;
   uiLanguage: string;
   theme: AppearanceMode;
-  colorTheme: ColorTheme;
   openInNewTab: boolean;
   infiniteScroll: boolean;
   showFavicons: boolean;
@@ -80,7 +76,6 @@ export const defaultSettingsState: SettingsState = {
   urlFormatting: "pretty",
   uiLanguage: "en",
   theme: DEFAULT_APPEARANCE_MODE,
-  colorTheme: DEFAULT_COLOR_THEME,
   openInNewTab: true,
   infiniteScroll: true,
   showFavicons: true,
@@ -163,7 +158,6 @@ const stringSettingOptions = {
   urlFormatting: ["pretty", "full", "host"],
   uiLanguage: ["en", "de"],
   theme: appearanceModes,
-  colorTheme: colorThemes.map(({ value }) => value),
 } satisfies Record<
   {
     [K in keyof SettingsState]: SettingsState[K] extends string ? K : never;

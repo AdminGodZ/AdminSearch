@@ -152,7 +152,7 @@
       },
       "interface": {
         "label": "Interface",
-        "description": "Theme, density, and result link behavior."
+        "description": "Appearance, density, and result link behavior."
       },
       "privacy": {
         "label": "Privacy",
@@ -199,8 +199,6 @@
       "uiLanguageDescription": "AdminSearch interface language, separate from search locale.",
       "appearanceLabel": "Appearance",
       "appearanceDescription": "Use light or dark mode, or follow your system preference.",
-      "themeLabel": "Theme",
-      "themeDescription": "Choose the color theme used in both light and dark mode.",
       "openNewTabLabel": "Open results in new tab",
       "openNewTabDescription": "Links from results open in a new browser tab.",
       "urlFormattingLabel": "URL formatting",
