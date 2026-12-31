@@ -59,12 +59,13 @@ const SOURCES: Record<string, FileSource> = {
   },
   /**
    * Somebody's photo of a place, for example "grass-cs/AB…cd=w114-h114-n", or
-   * the logo of a site, for example "AB…cd=w52-h52".
+   * the logo of a site, for example "AB…cd=w52-h52". Those in "p/" are only
+   * for people who are signed in.
    */
   photo: {
     host: /^lh\d\.googleusercontent\.com$/u,
     path: "/",
-    name: /^((?:[a-z\d-]{1,16}\/)?[\w-]{20,400}=[a-z\d-]{2,40})$/u,
+    name: /^((?!p\/)(?:[a-z\d-]{1,16}\/)?[\w-]{20,400}=[a-z\d-]{2,40})$/u,
     valid: /^(?:[a-z\d-]{1,16}\/)?[\w-]{20,400}=[a-z\d-]{2,40}$/u,
     locate: (name) => `https://lh3.googleusercontent.com/${name}`,
   },

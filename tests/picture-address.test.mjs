@@ -23,6 +23,12 @@ const map = "Cj_-x".repeat(60);
 const sourceOf = (query) => getPictureSource(new URLSearchParams(query))?.href;
 
 describe("pictures that Google only gives the address of", () => {
+  test("photos for people who are signed in are left out", () => {
+    const id = `p/${"AF1Qip-x".repeat(5)}=k-no`;
+    const source = `https://lh3.googleusercontent.com/${id}`;
+    assert.equal(toPictureAddress(source), undefined);
+  });
+
   for (const [source, address, origin] of [
     [
       `//ssl.gstatic.com/onebox/media/sports/logos/optimized/${badge}_48x48.png`,

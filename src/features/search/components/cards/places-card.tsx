@@ -137,6 +137,7 @@ function PlaceRow({
     rating,
     status,
   } = place;
+  const [isMissing, setIsMissing] = useState(false);
   const page = isFromSite ? links[0]?.page : undefined;
   const map = position && (
     <a
@@ -156,13 +157,14 @@ function PlaceRow({
 
   return (
     <li className="relative flex gap-3.5 rounded-xl px-2.5 py-2.5 transition-colors hover:bg-hover">
-      {picture && showThumbnails ? (
+      {picture && showThumbnails && !isMissing ? (
         <Image
           src={picture}
           alt=""
           width={80}
           height={80}
           unoptimized
+          onError={() => setIsMissing(true)}
           className="size-20 shrink-0 rounded-xl object-cover"
         />
       ) : null}
