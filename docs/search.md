@@ -113,6 +113,7 @@ clocks are from Google. Their `kind` tells what is in them:
 | `events`      | bruno mars tour   | The dates of a tour with `tickets`, or what is on in a city.                                                                |
 | `gallery`     | cast of friends   | People or things with a picture each.                                                                                       |
 | `places`      | hotels in rome    | Restaurants, shops, hotels or sights that fit, with `rating`, `status`, `price`, `position` and `links`, and maybe a `map`. |
+| `questions`   | metronome         | What people also ask, each question with its `text`, and some with a `topic`. There are no answers.                         |
 
 The lines of a `chart` are points: where they are on the time axis, from 0 to 1,
 and the price there. `span` tells what the axis covers, in minutes after midnight
@@ -137,6 +138,12 @@ do. If only the name is known, there is just an `openUrl`, or no link at all.
 A `query` is what to search for to learn more. For a `season` that is on show,
 and for episodes that are all there, there is none. The `price` of a hotel is for
 the days in the `notes` of the card.
+
+Google writes the answer to one of the `questions` only when somebody asks for it.
+`/api/question?q=<question>` does that. It is a search like any other and takes
+`language` and `safeSearch` too. The response has an `aiAnswer` that can be
+followed as above, the `result` that fits best and more `questions`. If Google has
+nothing to say, the `result` is from one of the other engines.
 
 Names, times and conditions are in the language of the search, or in that of the
 interface if none is set.

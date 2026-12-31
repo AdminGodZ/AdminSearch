@@ -662,6 +662,29 @@ export type GalleryCard = {
   items: { name: string; note?: string; picture?: string; query: string }[];
 };
 
+/** Something else that people ask about the subject of the search. */
+export type Question = {
+  text: string;
+  /** What it is about in a word or two, for example "History". */
+  topic?: string;
+};
+
+/** Questions whose answers are only looked up when somebody wants to know. */
+export type QuestionsCard = {
+  kind: "questions";
+  title: string;
+  questions: Question[];
+};
+
+/** What there is to say about one of the questions. */
+export type QuestionAnswer = {
+  aiAnswer?: AiAnswer;
+  /** The page that fits best. */
+  result?: SearchResult;
+  /** What people ask next. */
+  questions: Question[];
+};
+
 /** A shop, a restaurant, a hotel or a sight in a list of places. */
 export type PlaceItem<Page = SitePage> = {
   name: string;
@@ -720,6 +743,7 @@ export type AnswerCard<Page = SitePage> = (
   | EventsCard<Page>
   | GalleryCard
   | PlacesCard<Page>
+  | QuestionsCard
 ) & {
   /** So many results come before it. Without this it stands above them. */
   after?: number;

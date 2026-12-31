@@ -84,6 +84,7 @@ describe("google: cards", () => {
         name.endsWith(".html") &&
         !name.startsWith("card-") &&
         !name.startsWith("places-") &&
+        !name.startsWith("questions") &&
         // Somebody asked for their opening hours, which are a card.
         !["place-night.html", "place-shop.html"].includes(name),
     );

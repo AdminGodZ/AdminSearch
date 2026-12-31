@@ -406,6 +406,11 @@
     "cardOpeningTime": ".TLou0b",
     "cardOpeningTitle": ".G3375c",
     "cardOpeningDoubt": ".Ph7k9c",
-    "cardOpeningOther": ".MGQXVc"
+    "cardOpeningOther": ".MGQXVc",
+    "cardQuestions": "[data-initq]",
+    "cardQuestionsTitle": "[role=\"heading\"][aria-level=\"2\"]",
+    "cardQuestionsItem": "[data-q]",
+    "cardTopic": "[data-attrid^=\"lab/title/\"]",
+    "cardTopicQuestion": ".VnhmVe"
   }
 }

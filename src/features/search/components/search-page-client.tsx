@@ -31,7 +31,10 @@ import { SearchPageHeader } from "@/features/search/components/search-page-heade
 import { useResultKeys } from "@/features/search/components/use-result-keys";
 import { useSearchNavigation } from "@/features/search/components/use-search-navigation";
 import { useSearchResults } from "@/features/search/components/use-search-results";
-import { isBetweenResults } from "@/features/search/lib/card-place";
+import {
+  isBetweenResults,
+  placeLateCard,
+} from "@/features/search/lib/card-place";
 import { formatEngineName } from "@/features/search/lib/result-engines";
 import {
   buildHref,
@@ -223,7 +226,12 @@ function SearchResultsSection({
           onExtras={
             isReady
               ? undefined
-              : (extras) => setLate({ ...extras, answerId: aiAnswer.id })
+              : (extras) =>
+                  setLate({
+                    ...extras,
+                    cards: extras.cards.map(placeLateCard),
+                    answerId: aiAnswer.id,
+                  })
           }
           faviconResolver={interfacePreferences.faviconResolver}
           openInNewTab={interfacePreferences.openInNewTab}

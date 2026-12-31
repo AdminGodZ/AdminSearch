@@ -228,7 +228,10 @@
     "busiest": "Am meisten los gegen {time}",
     "busyUnknown": "Über diesen Tag ist nichts bekannt",
     "placesMapOpen": "Ganze Karte zeigen",
-    "placesMapClose": "Karte verkleinern"
+    "placesMapClose": "Karte verkleinern",
+    "questionSearch": "Ergebnisse",
+    "questionLooking": "Eine Antwort wird gesucht…",
+    "questionNone": "Es wurde keine Antwort gefunden."
   },
   "Open": {
     "waitingTitle": "Google hält diesen Link kurz zurück",
