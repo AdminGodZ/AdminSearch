@@ -221,6 +221,12 @@ export type Engine<Session = unknown> = {
    * enough others have answered.
    */
   patienceMs?(): number;
+  /**
+   * Time a request gets on top of the usual limit, in milliseconds, because
+   * something has to start first. A search does not wait for that when other
+   * engines have results.
+   */
+  startupMs?(): number;
   createSession(): Session;
   /**
    * Optional warm-up before the first query (for example fetching a form

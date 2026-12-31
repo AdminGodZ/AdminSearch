@@ -405,3 +405,19 @@ describe("google: links", () => {
     assert.deepEqual(asked, []);
   });
 });
+
+test("google: the first search gets time for the browser to start", () => {
+  const key = Symbol.for("adminsearch.browser-lane");
+  const before = globalThis[key];
+
+  try {
+    globalThis[key] = { lane: { running: false } };
+    assert.equal(googleEngine.patienceMs(), 0, "nobody waits for that");
+    assert.ok(googleEngine.startupMs() > 3_000);
+    globalThis[key] = { lane: { running: true } };
+    assert.ok(googleEngine.patienceMs() > 0);
+    assert.equal(googleEngine.startupMs(), 0);
+  } finally {
+    globalThis[key] = before;
+  }
+});

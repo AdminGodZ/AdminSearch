@@ -700,11 +700,12 @@ export class MetaSearch {
 
     const { ticket } = admission;
     const started = performance.now();
-    const signal = AbortSignal.timeout(this.#engineTimeoutMs);
+    const timeoutMs = this.#engineTimeoutMs + (engine.startupMs?.() ?? 0);
+    const signal = AbortSignal.timeout(timeoutMs);
     const fetchOptions: EngineFetchOptions = {
       acceptLanguage: acceptLanguageFor(query.language),
       signal,
-      timeoutMs: this.#engineTimeoutMs,
+      timeoutMs,
     };
     const fetchPage = (request: EngineHttpRequest) => {
       signal.throwIfAborted();

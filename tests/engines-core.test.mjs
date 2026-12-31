@@ -382,6 +382,30 @@ test("a transport ignoring cancellation cannot stall the other engines", async (
   );
 });
 
+test("an engine that has to start something gets more time for it", async () => {
+  for (const [startupMs, status] of [
+    [0, "timeout"],
+    [2_000, "ok"],
+  ]) {
+    const google = fakeEngine("google");
+    google.startupMs = () => startupMs;
+    let allowed;
+    const metasearch = new MetaSearch({
+      engines: [google],
+      selectors: () => ({}),
+      engineTimeoutMs: 30,
+      fetch: async (_id, _request, { timeoutMs }) => {
+        allowed = timeoutMs;
+        await new Promise((resolve) => setTimeout(resolve, 90));
+        return page([{ url: "https://ok.test/", title: "OK" }]);
+      },
+    });
+    const { engines } = await metasearch.search(query);
+    assert.equal(engines[0].status, status);
+    assert.equal(allowed, 30 + startupMs);
+  }
+});
+
 test("MetaSearch merges engines and reports failures per engine", async () => {
   const { metasearch } = createMetaSearch([
     fakeEngine("duckduckgo", () =>
