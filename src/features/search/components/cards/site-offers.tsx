@@ -26,9 +26,9 @@ export type SiteOptions = {
   showFavicons: boolean;
 };
 
-const hrefOf = ({ openUrl, url }: SitePage) => openUrl ?? url;
+export const hrefOf = ({ openUrl, url }: SitePage) => openUrl ?? url;
 
-const external = (openInNewTab: boolean) =>
+export const external = (openInNewTab: boolean) =>
   openInNewTab ? { target: "_blank", rel: "noreferrer noopener" } : {};
 
 /** The logo of a service, else the icon of its site, else its first letter. */
@@ -74,7 +74,7 @@ function SiteLogo({
   );
 }
 
-/** Where something can be watched, one site below the other. */
+/** Where to get something, one site below the other. */
 export function OfferList({
   className,
   first,
@@ -96,26 +96,46 @@ export function OfferList({
     <>
       <ul aria-label={label} className={className}>
         {(isLong && !isOpen ? offers.slice(0, first) : offers).map((offer) => {
-          const { page, terms } = offer;
+          const { page, price, terms } = offer;
+          const href = hrefOf(page);
+          const rowClassName =
+            "flex min-h-12 items-center gap-3 rounded-xl px-2.5 py-1.5";
+          const row = (
+            <>
+              <SiteLogo offer={offer} {...options} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm leading-5 text-foreground">
+                  {page.site}
+                </span>
+                {terms ? (
+                  <span className="block text-xs leading-4 text-pretty text-muted-foreground">
+                    {terms}
+                  </span>
+                ) : null}
+              </span>
+              {price ? (
+                <span className="shrink-0 text-sm leading-5 font-medium text-foreground tabular-nums">
+                  {price}
+                </span>
+              ) : null}
+            </>
+          );
           return (
             <li key={page.site} className="min-w-0">
-              <a
-                href={hrefOf(page)}
-                {...external(options.openInNewTab)}
-                className="flex min-h-12 items-center gap-3 rounded-xl px-2.5 py-1.5 transition-colors hover:bg-hover"
-              >
-                <SiteLogo offer={offer} {...options} />
-                <span className="min-w-0">
-                  <span className="block truncate text-sm leading-5 text-foreground">
-                    {page.site}
-                  </span>
-                  {terms ? (
-                    <span className="block text-xs leading-4 text-pretty text-muted-foreground">
-                      {terms}
-                    </span>
-                  ) : null}
-                </span>
-              </a>
+              {href ? (
+                <a
+                  href={href}
+                  {...external(options.openInNewTab)}
+                  className={cn(
+                    rowClassName,
+                    "transition-colors hover:bg-hover",
+                  )}
+                >
+                  {row}
+                </a>
+              ) : (
+                <div className={rowClassName}>{row}</div>
+              )}
             </li>
           );
         })}
@@ -136,12 +156,14 @@ const buttonClassName = "h-8 gap-1.5 rounded-lg px-3 text-[13px]";
 /** A button that lists the sites, or leads to the only one. */
 export function OfferButton({
   children,
+  className,
   label,
   offers,
   ...options
 }: SiteOptions & {
   /** What a button with several sites behind it is called. */
   children: ReactNode;
+  className?: string;
   /** The same with what it is about, for example "Watch: Pilot". */
   label: string;
   offers: SiteOffer[];
@@ -151,7 +173,7 @@ export function OfferButton({
 
   if (!others.length) {
     return (
-      <Button asChild className={buttonClassName}>
+      <Button asChild className={cn(buttonClassName, className)}>
         <a
           href={hrefOf(only.page)}
           {...external(options.openInNewTab)}
@@ -166,7 +188,10 @@ export function OfferButton({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button aria-label={label} className={cn(buttonClassName, "pr-2")}>
+        <Button
+          aria-label={label}
+          className={cn(buttonClassName, "pr-2", className)}
+        >
           {children}
           <ChevronDown
             aria-hidden="true"

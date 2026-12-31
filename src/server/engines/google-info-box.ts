@@ -7,13 +7,21 @@
 // Everything on it that only works on Google stays out: maps, its own reviews,
 // videos.
 
-import type { InfoBoxFact, InfoBoxText } from "../../features/search/types.ts";
+import { toPictureAddress } from "../../features/search/lib/picture-address.ts";
+import type {
+  InfoBoxFact,
+  InfoBoxPicture,
+  InfoBoxText,
+} from "../../features/search/types.ts";
 import { clampText, cutEnd, webUrl } from "./fields.ts";
+import { readGoogleHours, readIsOpen } from "./google-hours.ts";
 import {
   readGoogleLink,
   readGoogleQuery,
   readSitePage,
 } from "./google-links.ts";
+import { readGooglePlaceBox } from "./google-place-box.ts";
+import { shortText } from "./google-text.ts";
 import { readGoogleServices } from "./google-watch.ts";
 import {
   type AnyNode,
@@ -22,42 +30,61 @@ import {
   elementText,
   isElement,
   isText,
+  matches,
   queryAll,
   queryOne,
 } from "./html.ts";
-import { readPagePicture } from "./page-picture.ts";
+import { readPagePicture, readPictureAddress } from "./page-picture.ts";
 import type { EngineInfoBox } from "./types.ts";
 
 /** Can be overridden in config/google.json. */
 const DEFAULTS = {
   infoTitle: '[data-attrid="title"]',
-  /** Its last element says what it is; before that may be a rating. */
+  /** Its last words say what it is, unless they are a way to get there. */
   infoSubtitle: '[data-attrid="subtitle"]',
+  infoSubtitleLink: 'a[data-local-attribute="d3ph"], a[href^="/goto"]',
   infoRating: ".yi40Hd, .Aq14fc",
   infoDescription:
     '[data-attrid="description"], [data-attrid="VisualDigestDescription"], [data-md="179"]',
   infoDescriptionText: ".kno-rdesc > span, [data-owe] > span, .Yy0acb",
   /** The button behind it that opens the rest, which the page has anyway. */
   infoDescriptionMore: ".piXPB",
+  /** What Google itself writes about a place, if there is nothing else. */
+  infoSummary: ".ggV7z, .mPcsfb",
   infoPicture:
-    '[data-attrid="VisualDigestFirstImageResult"] img[id], [data-attrid="VisualDigestImageResult"] img[id], [data-attrid="TravelImageFeedback"] img[id], [data-attrid="image"] img[id], .luibli img[id]',
+    '[data-attrid="VisualDigestFirstImageResult"] img[id], [data-attrid="VisualDigestImageResult"] img[id], [data-attrid="TravelImageFeedback"] img[id], [data-attrid="image"] img[id], .luibli img[id], .s55YNe img[data-iid], .Nk6nhc img[data-iid]',
   /** A line such as "Capital: Nairobi". */
-  infoFact: "[data-md]:has(.w8qArf)",
-  infoFactLabel: ".w8qArf",
-  infoFactValue: '.LrzXr, [role="button"][aria-expanded] > :first-child',
+  infoFact:
+    '[data-md]:has(.w8qArf), [data-md]:has(.hOiVKe), [data-md="142"], [data-md="143"], [data-md="800"], :has(> .UW1x8c), .F69Jbc:has(.THkfd)',
+  infoFactLabel: ".w8qArf, .hOiVKe, .qcfW5d, .BwVoq, .GKdNbc, .UW1x8c, .lLVkmd",
+  infoFactValue:
+    '.LrzXr, .IxTADb, .qcfW5d + a, .gMNMze, .GKdNbc + span, .UW1x8c + span, .il6UG, [role="button"][aria-expanded]:not(:has(.GKdNbc)) > :first-child',
+  /** Where the value is a row of short texts, such as "Free Wi-Fi". */
+  infoFactItem: ".THkfd",
+  /** Who said so, and buttons. */
+  infoFactExtra: ".iGP8Ue, .ZZhrTe",
+  infoAddress: '[data-md="1002"]',
+  infoHours: '[data-md="1005"]',
+  infoHoursStatus: '[style*="color:"]',
+  /** The hours of something else there: "Delivery: Now · Ends 4 AM". */
+  infoHoursOther: ".XK6DDf",
+  infoHoursOtherName: "b",
   infoPhone: 'a[data-local-attribute="d3ph"]',
   /** A card with a label, a value and maybe a second line. */
   infoCard: '[data-attrid^="lab/fact/1p/"]',
   infoCardLabel: ".mIkrUd",
   infoCardValue: ".TLIZ",
   /** People or works, with pictures: a cast, the members of a band. */
-  infoList: '[data-attrid^="kc:/"][data-md="228"]',
-  infoListItem: "[data-rentity]",
+  infoList:
+    '[data-attrid^="kc:/"][data-md="228"], [data-attrid^="kc:/"][data-md="318"], [data-offering-set-index]',
+  infoListItem: "[data-rentity], [data-offering-index]",
+  infoListName: '[role="heading"], [data-original-name]',
   infoProfile: '[data-attrid="kc:/common/topic:social media presence"] a[href]',
   /** What other sites think of a film, a book or a game. */
-  infoScore: '[data-attrid$=":reviews"] a[href], .eD8fgb a[href]',
-  infoScoreValue: ".AiE9Ef, .oyHKOe",
-  infoScoreSite: ".TIupLe, .bItGqe",
+  infoScore:
+    '[data-attrid$=":reviews"] a[href], .eD8fgb a[href], a.Ct4vxd[href]',
+  infoScoreValue: ".AiE9Ef, .oyHKOe, .vX1WNd",
+  infoScoreSite: ".TIupLe, .bItGqe, .Zyo9Wd",
 };
 
 const MAX_TITLE = 120;
@@ -72,6 +99,8 @@ const MAX_SCORES = 4;
 const MAX_SCORE = 12;
 /** Anything smaller is a name written as a logo, next to the same name. */
 const MIN_PICTURE_SIDE = 40;
+/** Twice as many points as the box is wide, for sharp screens. */
+const PHOTO_SIZE = { width: 640, height: 426 };
 
 /** Which person, place or thing a part of the page is about. */
 function readSubject(element: Element) {
@@ -124,13 +153,13 @@ function tidyValue(pieces: InfoBoxText[]) {
   return value.filter(({ text }) => text);
 }
 
-/** Text with links to other searches. */
-function readValue(element: Element): InfoBoxText[] {
+/** Text with links to other searches, without what matches `extra`. */
+function readValue(element: Element, extra: string): InfoBoxText[] {
   const pieces: InfoBoxText[] = [];
   const visit = (node: AnyNode) => {
     if (isText(node)) {
       pieces.push({ text: node.data });
-    } else if (isElement(node)) {
+    } else if (isElement(node) && !matches(node, extra)) {
       const href = node.name === "a" ? (node.attribs.href ?? "") : "";
       const query = readGoogleQuery(href);
       const text = query && elementText(node);
@@ -139,7 +168,7 @@ function readValue(element: Element): InfoBoxText[] {
       else if (!readGoogleLink(href)) node.children.forEach(visit);
     }
   };
-  element.children.forEach(visit);
+  visit(element);
 
   const value = tidyValue(pieces);
   const before = value.at(-2);
@@ -162,22 +191,84 @@ function readPhone(element: Element): InfoBoxText[] {
 type Selectors = typeof DEFAULTS;
 type IsPart = (element: Element) => boolean;
 
-function readFacts(document: Document, selectors: Selectors, isPart: IsPart) {
+/** Says of an address where it is, for a map. */
+function withPlace(value: InfoBoxText[], title: string) {
+  const text = value.map((piece) => piece.text).join("");
+  // "75001 Paris, France" alone would be the whole quarter.
+  const place = /^\d{4,}\D+$/u.test(text) ? `${title}, ${text}` : text;
+  return text ? [{ text, place }] : [];
+}
+
+/** Sets "Closed" apart from the rest of "Closed · Opens 9 AM". */
+function withStatus(value: InfoBoxText[], status: Element | null) {
+  const isOpen = readIsOpen(status);
+  const start = shortText(elementText(status)) ?? "";
+  const [first, ...others] = value;
+  return first && start && isOpen !== undefined && first.text.startsWith(start)
+    ? [
+        { text: start, isOpen },
+        { text: first.text.slice(start.length) },
+        ...others,
+      ].filter(({ text }) => text)
+    : value;
+}
+
+function readFacts(
+  document: Document,
+  html: string,
+  title: string,
+  selectors: Selectors,
+  extra: Record<string, string>,
+  isPart: IsPart,
+) {
   const facts = new Map<string, InfoBoxFact>();
-  const add = (label: string, value: InfoBoxText[]) => {
+  const add = (
+    label: string,
+    value: InfoBoxText[],
+    more?: Pick<InfoBoxFact, "days">,
+  ) => {
     const key = label.toLowerCase();
     if (key && value.length && !facts.has(key))
-      facts.set(key, { label, value });
+      facts.set(key, { label, value, ...more });
   };
 
   for (const line of queryAll(document, selectors.infoFact).filter(isPart)) {
+    const label = readLabel(queryOne(line, selectors.infoFactLabel));
     const phone = queryOne(line, selectors.infoPhone);
-    const value = phone ?? queryOne(line, selectors.infoFactValue);
-    if (!value) continue;
-    add(
-      readLabel(queryOne(line, selectors.infoFactLabel)),
-      phone ? readPhone(phone) : readValue(value),
-    );
+    if (phone) {
+      add(label, readPhone(phone));
+      continue;
+    }
+
+    const element = queryOne(line, selectors.infoFactValue);
+    if (!element) continue;
+
+    const items = queryAll(element, selectors.infoFactItem);
+    const value = items.length
+      ? tidyValue([
+          { text: items.map((item) => elementText(item)).join(" · ") },
+        ])
+      : readValue(element, selectors.infoFactExtra);
+
+    if (matches(line, selectors.infoAddress)) {
+      add(label, withPlace(value, title));
+    } else if (matches(line, selectors.infoHours)) {
+      const days = readGoogleHours(line, html, extra);
+      add(
+        label,
+        withStatus(value, queryOne(element, selectors.infoHoursStatus)),
+        days.length ? { days } : undefined,
+      );
+      for (const other of queryAll(line, selectors.infoHoursOther)) {
+        const name = elementText(queryOne(other, selectors.infoHoursOtherName));
+        const text = elementText(other)?.slice(name?.length ?? 0);
+        add(readLabel(queryOne(other, selectors.infoHoursOtherName)), [
+          ...tidyValue([{ text: text?.replace(/^\s*:\s*/u, "") ?? "" }]),
+        ]);
+      }
+    } else {
+      add(label, value);
+    }
   }
 
   const cards: InfoBoxFact[] = [];
@@ -201,7 +292,15 @@ function readFacts(document: Document, selectors: Selectors, isPart: IsPart) {
     }
   }
 
-  return [...cards, ...facts.values()].slice(0, MAX_FACTS);
+  // How to get to a place and when it is open comes before everything else.
+  const lines = [...facts.values()];
+  const isVisit = ({ days, value }: InfoBoxFact) =>
+    Boolean(days) || value.some(({ phone, place }) => phone || place);
+  return [
+    ...lines.filter(isVisit),
+    ...cards,
+    ...lines.filter((line) => !isVisit(line)),
+  ].slice(0, MAX_FACTS);
 }
 
 /** The heading of a list, which stands before it. */
@@ -236,7 +335,7 @@ function readLists(
       0,
       MAX_LIST_ITEMS,
     )) {
-      const heading = queryOne(item, '[role="heading"]');
+      const heading = queryOne(item, selectors.infoListName);
       const text = elementText(heading);
       if (!heading || !text) continue;
 
@@ -260,22 +359,35 @@ function readLists(
   return lists.slice(0, MAX_LISTS);
 }
 
+/**
+ * Somebody's photo of a place, which the page only gives an address. That
+ * ends with the size, as "=w326-h312-n-k-no", and Google has every other one.
+ */
+function readPhoto(html: string, image: Element): InfoBoxPicture | undefined {
+  const [source, size] =
+    readPictureAddress(html, image, image.attribs["data-iid"])?.split("=") ??
+    [];
+  const data = size?.includes("w")
+    ? toPictureAddress(
+        `${source}=w${PHOTO_SIZE.width}-h${PHOTO_SIZE.height}-p-k-no`,
+      )
+    : undefined;
+  return data ? { data, ...PHOTO_SIZE } : undefined;
+}
+
 function findPicture(
   document: Document,
   html: string,
   selectors: Selectors,
   isPart: IsPart,
 ): EngineInfoBox["picture"] {
-  for (const image of queryAll(document, selectors.infoPicture).filter(
-    isPart,
-  )) {
+  const images = queryAll(document, selectors.infoPicture).filter(isPart);
+  const isLarge = ({ height, width }: InfoBoxPicture) =>
+    Math.min(width, height) >= MIN_PICTURE_SIDE;
+
+  for (const image of images) {
     const picture = readPagePicture(html, image.attribs.id);
-    if (
-      !picture ||
-      Math.min(picture.width, picture.height) < MIN_PICTURE_SIDE
-    ) {
-      continue;
-    }
+    if (!picture || !isLarge(picture)) continue;
 
     let holder: Element | null = image;
     while (holder && !holder.attribs["data-lpage"]) {
@@ -287,6 +399,12 @@ function findPicture(
     return page && !page.hostname.endsWith(".gstatic.com")
       ? { ...picture, url: page.href }
       : picture;
+  }
+
+  // The page itself has no picture, only the address of one.
+  for (const image of images) {
+    const photo = readPhoto(html, image);
+    if (photo) return photo;
   }
 
   return undefined;
@@ -342,22 +460,30 @@ export function readGoogleInfoBox(
   const rating = elementText(
     subtitle && queryOne(subtitle, selectors.infoRating),
   );
-  const count = /\d[\d.,'’\s]*/u.exec(
+  // "8,021 Google reviews", "(31K)" or "1,2 Mio. Rezensionen"
+  const count = /\d[\d.,'’\s]*(?:[KM]\b|Mio\.|Tsd\.)?/u.exec(
     elementText(subtitle && queryOne(subtitle, "a")) ?? "",
   )?.[0];
   const about = queryOne(document, selectors.infoDescription);
   const text = about && queryOne(about, selectors.infoDescriptionText);
-  const description = cutEnd(
-    elementText(text) ?? "",
-    elementText(text && queryOne(text, selectors.infoDescriptionMore)),
-  );
+  const description =
+    cutEnd(
+      elementText(text) ?? "",
+      elementText(text && queryOne(text, selectors.infoDescriptionMore)),
+    ) ||
+    (elementText(queryOne(document, selectors.infoSummary)) ?? "").replace(
+      /\s*[-–]\s*Google$/u,
+      "",
+    );
   const facts = uniqueBy(
     [
-      ...readFacts(document, selectors, isPart),
+      ...readFacts(document, html, title, selectors, extra, isPart),
       ...readLists(document, title, selectors, isPart),
     ],
     ({ label }) => label,
   );
+
+  const place = readGooglePlaceBox(document, html, title, extra);
 
   if (!description && !facts.length) return undefined;
 
@@ -365,8 +491,10 @@ export function readGoogleInfoBox(
     title,
     subtitle:
       childElements(subtitle)
+        .filter((element) => !matches(element, selectors.infoSubtitleLink))
         .map((element) => elementText(element))
-        .findLast(Boolean) ?? elementText(subtitle),
+        .findLast((words) => words && /\p{L}/u.test(words)) ??
+      elementText(subtitle),
     rating:
       rating && count && /^[1-5][.,]\d$/u.test(rating)
         ? { value: rating, count: count.trim() }
@@ -383,6 +511,7 @@ export function readGoogleInfoBox(
       : undefined,
     picture: findPicture(document, html, selectors, isPart),
     facts,
+    ...place,
     services: readGoogleServices(document, html, title, extra),
     profiles: uniqueBy(
       queryAll(document, selectors.infoProfile)

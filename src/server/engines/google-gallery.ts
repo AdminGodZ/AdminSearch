@@ -1,13 +1,12 @@
 // Reads the people or things that Google shows with a picture each when they
 // are the answer, for example a cast.
 
-import { toPictureAddress } from "../../features/search/lib/picture-address.ts";
 import type { GalleryCard } from "../../features/search/types.ts";
 import { readGoogleQuery } from "./google-links.ts";
 import { withHiddenParts } from "./google-scripts.ts";
 import { createReader } from "./google-text.ts";
 import { type Document, elementAttr, queryAll, queryOne } from "./html.ts";
-import { readPagePicture, readPictureAddress } from "./page-picture.ts";
+import { readPicture } from "./page-picture.ts";
 
 /** Can be overridden in config/google.json. */
 const DEFAULTS = {
@@ -45,9 +44,7 @@ export function readGoogleGallery(
             {
               name,
               note: read(selectors.cardGalleryNote),
-              picture:
-                readPagePicture(html, image?.attribs.id)?.data ??
-                toPictureAddress(readPictureAddress(html, image)),
+              picture: readPicture(html, image),
               query,
             },
           ]

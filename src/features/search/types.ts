@@ -92,9 +92,43 @@ export type InfoBoxText = {
   query?: string;
   /** The telephone number that it is, without spaces. */
   phone?: string;
+  /** What to look for on a map, if it is an address. */
+  place?: string;
+  /** Whether it says that a place is open right now, or that it is not. */
+  isOpen?: boolean;
 };
 
-export type InfoBoxFact = { label: string; value: InfoBoxText[] };
+/** When a place is open on one day. */
+export type OpeningDay = {
+  name: string;
+  /** For example "10 AM–6 PM", or "Closed". */
+  times: string[];
+  /** For example the name of a holiday. */
+  notes: string[];
+};
+
+export type InfoBoxFact = {
+  label: string;
+  value: InfoBoxText[];
+  /** The opening hours from today on, if the fact is about them. */
+  days?: OpeningDay[];
+};
+
+/** How many people are usually at a place. */
+export type BusyTimes = {
+  /** `level` goes up to 100. */
+  days: {
+    name: string;
+    short: string;
+    hours: { hour: number; level: number; text?: string }[];
+  }[];
+  /** A position in `days`. */
+  today: number;
+  /** Right now. */
+  live?: { hour: number; level: number; text: string };
+  /** For example "People typically spend 1–3 hours here". */
+  stay?: string;
+};
 
 export type InfoBoxPicture = {
   /** The picture itself, as a "data:" address. */
@@ -113,6 +147,8 @@ export type SiteOffer<Page = SitePage> = {
   page: Page;
   /** For example "Subscription" or "From $3.99". */
   terms?: string;
+  /** What it costs there, if the list is about that. */
+  price?: string;
   /** A "data:" address, or one on this app. */
   logo?: string;
 };
@@ -131,8 +167,24 @@ export type InfoBox<Page = SitePage> = {
   source?: Page;
   /** `url` is the page that shows it. */
   picture?: InfoBoxPicture & { url?: string };
+  /** For example "Temporarily closed". */
+  notice?: string;
+  /** Its website, its menu and the like. */
+  links: { label: string; page: Page }[];
   facts: InfoBoxFact[];
+  busy?: BusyTimes;
+  /** What a ticket or a night costs; the notes say when. */
+  prices: { title: string; notes: string[]; offers: SiteOffer<Page>[] }[];
   services: SiteOffer<Page>[];
+  /** What a place says about itself. */
+  words?: { title: string; text: string };
+  posts: {
+    title?: string;
+    text: string;
+    /** For example "6 days ago". */
+    notes: string[];
+    link?: { label: string; page: Page };
+  }[];
   /** Its own pages in social networks. */
   profiles: Page[];
 };
@@ -610,6 +662,44 @@ export type GalleryCard = {
   items: { name: string; note?: string; picture?: string; query: string }[];
 };
 
+/** A shop, a restaurant, a hotel or a sight in a list of places. */
+export type PlaceItem<Page = SitePage> = {
+  name: string;
+  /** What people on Google think of it, from 1 to 5. */
+  rating?: { value: string; count: string };
+  /** What it is and how expensive, for example "Italian" and "€20–30". */
+  notes: string[];
+  address?: string;
+  /** As written, and without spaces. */
+  phone?: { text: string; number: string };
+  /** For example "Closed · Opens 9 AM". */
+  status?: { text: string; isOpen?: boolean };
+  /** For the entry, or for a night. */
+  price?: string;
+  /** For example "Great deal · 30% less than usual". */
+  deal?: string;
+  /** What it offers, in a few words. */
+  about?: string;
+  /** What somebody has said about it. */
+  quote?: string;
+  picture?: string;
+  position?: { lat: number; lng: number };
+  /** What to search for to learn more about it. */
+  query: string;
+  /** Its own pages. Each has the name of the button, such as "Website". */
+  links: SiteOffer<Page>[];
+};
+
+/** Places that fit the search. */
+export type PlacesCard<Page = SitePage> = {
+  kind: "places";
+  title: string;
+  /** For example the days that the prices are for. */
+  notes: string[];
+  places: PlaceItem<Page>[];
+  map?: InfoBoxPicture;
+};
+
 /** A finished answer that a search engine shows instead of links. */
 export type AnswerCard<Page = SitePage> = (
   | WeatherCard
@@ -629,6 +719,7 @@ export type AnswerCard<Page = SitePage> = (
   | ShowtimesCard
   | EventsCard<Page>
   | GalleryCard
+  | PlacesCard<Page>
 ) & {
   /** So many results come before it. Without this it stands above them. */
   after?: number;

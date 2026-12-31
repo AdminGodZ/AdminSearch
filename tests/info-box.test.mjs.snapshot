@@ -114,6 +114,9 @@ exports[`google: info box > band 1`] = `
       ]
     }
   ],
+  "links": [],
+  "prices": [],
+  "posts": [],
   "services": [],
   "profiles": []
 }
@@ -201,6 +204,9 @@ exports[`google: info box > book 1`] = `
       ]
     }
   ],
+  "links": [],
+  "prices": [],
+  "posts": [],
   "services": [],
   "profiles": []
 }
@@ -361,6 +367,9 @@ exports[`google: info box > person 1`] = `
       ]
     }
   ],
+  "links": [],
+  "prices": [],
+  "posts": [],
   "services": [],
   "profiles": []
 }
@@ -391,7 +400,8 @@ exports[`google: info box > place 1`] = `
       "label": "Adresse",
       "value": [
         {
-          "text": "Heimpl. 1/5, 8001 Zürich"
+          "text": "Heimpl. 1/5, 8001 Zürich",
+          "place": "Heimpl. 1/5, 8001 Zürich"
         }
       ]
     },
@@ -429,6 +439,9 @@ exports[`google: info box > place 1`] = `
       ]
     }
   ],
+  "links": [],
+  "prices": [],
+  "posts": [],
   "services": [],
   "profiles": [
     {

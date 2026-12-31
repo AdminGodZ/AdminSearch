@@ -9,6 +9,7 @@ import { ExchangeCardPanel } from "@/features/search/components/cards/exchange-c
 import { FaresCardPanel } from "@/features/search/components/cards/fares-card";
 import { FlightCardPanel } from "@/features/search/components/cards/flight-card";
 import { GalleryCardPanel } from "@/features/search/components/cards/gallery-card";
+import { PlacesCardPanel } from "@/features/search/components/cards/places-card";
 import { PriceCardPanel } from "@/features/search/components/cards/price-card";
 import { QuakesCardPanel } from "@/features/search/components/cards/quakes-card";
 import { RouteCardPanel } from "@/features/search/components/cards/route-card";
@@ -56,6 +57,8 @@ function Card({ card, units, ...options }: Options & { card: AnswerCard }) {
       return <FlightCardPanel card={card} />;
     case "gallery":
       return <GalleryCardPanel card={card} {...options} />;
+    case "places":
+      return <PlacesCardPanel card={card} {...options} />;
     case "price":
       return <PriceCardPanel card={card} />;
     case "quakes":

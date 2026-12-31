@@ -18,6 +18,8 @@ const { GET } = await import("../src/app/api/picture/route.ts");
 
 const badge = "Th4fAVAZeCJWRcKoLW7koA";
 const preview = `ANd9Gc${"R-_8x".repeat(8)}`;
+const photo = `grass-cs/${"AL4_-x".repeat(8)}=w640-h426-p-k-no`;
+const map = "Cj_-x".repeat(60);
 const sourceOf = (query) => getPictureSource(new URLSearchParams(query))?.href;
 
 describe("pictures that Google only gives the address of", () => {
@@ -46,6 +48,16 @@ describe("pictures that Google only gives the address of", () => {
       `https://encrypted-tbn0.gstatic.com/licensed-image?q=tbn:${preview}&s=19`,
       `licensed=${preview}`,
       `https://encrypted-tbn0.gstatic.com/licensed-image?q=tbn:${preview}&s=19`,
+    ],
+    [
+      `https://lh5.googleusercontent.com/${photo}`,
+      `photo=${encodeURIComponent(photo)}`,
+      `https://lh3.googleusercontent.com/${photo}`,
+    ],
+    [
+      `//www.google.com/maps/vt/data=${map}`,
+      `map=${map}`,
+      `https://www.google.com/maps/vt/data=${map}`,
     ],
   ]) {
     test(`come from this app: ${address.slice(0, 20)}`, () => {
@@ -83,6 +95,10 @@ describe("pictures that Google only gives the address of", () => {
       "preview=short",
       `constructor=${badge}`,
       `url=https://example.com/`,
+      `photo=../${photo}`,
+      `photo=grass-cs/..%2F${photo}`,
+      `map=${map}/../../search`,
+      `map=${map}%26x=1`,
     ]) {
       assert.equal(sourceOf(query), undefined, query);
       assert.equal(isPictureAddress(`/api/picture?${query}`), false, query);

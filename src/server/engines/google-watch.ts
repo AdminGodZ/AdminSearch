@@ -1,7 +1,6 @@
 // Reads what Google knows about watching a film or a series: which services
 // have it, and the episodes of a season.
 
-import { toPictureAddress } from "../../features/search/lib/picture-address.ts";
 import type { SiteOffer } from "../../features/search/types.ts";
 import { readGoogleQuery, readSitePage } from "./google-links.ts";
 import { placeCard } from "./google-place.ts";
@@ -17,7 +16,7 @@ import {
   queryAll,
   queryOne,
 } from "./html.ts";
-import { readPagePicture, readPictureAddress } from "./page-picture.ts";
+import { readPicture } from "./page-picture.ts";
 import { findSiteName } from "./site-names.ts";
 import type { EngineCard, EngineSitePage } from "./types.ts";
 
@@ -77,10 +76,7 @@ function uniqueServices(services: Service[], max: number) {
 
 function readLogo(link: Element, html: string, selectors: Selectors) {
   const image = queryOne(link, selectors.cardWatchLogo);
-  return (
-    readPagePicture(html, image?.attribs.id)?.data ??
-    toPictureAddress(readPictureAddress(html, image))
-  );
+  return readPicture(html, image);
 }
 
 function readServices(
@@ -210,7 +206,7 @@ export function readGoogleEpisodes(
           title: name,
           note: read(selectors.cardEpisodeNote),
           text: read(selectors.cardEpisodeText, MAX_EPISODE_TEXT),
-          picture: readPagePicture(html, picture?.attribs.id)?.data,
+          picture: readPicture(html, picture),
           services: uniqueServices(services, MAX_EPISODE_SERVICES),
         },
       ];

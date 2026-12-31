@@ -63,8 +63,9 @@ const DEFAULT_LEG_END = "id:'_";
 const DEFAULT_TRIP_MARKER = 'class="OxsfJf"';
 const DEFAULT_TRIP_END = "</html>";
 /**
- * What has parts that open on a click: episodes, cinemas, events, a cast and
- * where to watch something. The scripts have them, 0.1 s later as well.
+ * What has parts that open on a click: episodes, cinemas, events, a cast,
+ * where to watch something, when a shop is open. The scripts have them, 0.1 s
+ * later as well, and where the places of a list are.
  */
 const DEFAULT_PART_MARKERS = [
   'class="yHqfHc"',
@@ -75,6 +76,9 @@ const DEFAULT_PART_MARKERS = [
   "<wp-grid-tile",
   'WatchAction"',
   ':media_actions_wholepage"',
+  'class="VkpGBb',
+  'class="pLGvK',
+  'data-md="1005"',
 ].join("|");
 const DEFAULT_PART_END = "</html>";
 const DEFAULT_PUZZLE_ATTRIBUTE = "data-chal";

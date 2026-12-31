@@ -107,18 +107,23 @@ proxy, don't buffer or compress `/api/answer`, or the answer arrives in one go.
 Each visitor can turn it off in **Settings → General**.
 
 For many people, places, companies and films, Google also shows a box with a
-description, facts and a picture. The app reads it from the same page. The
-picture comes with it, so the visitor's browser does not ask Google or anybody
-else for it.
+description, facts and a picture. For a place it also has the opening hours, how
+busy it usually is and what a ticket or a night costs. The app reads it from the
+same page, so the visitor's browser does not ask Google or anybody else for it.
 
 The same page can have a finished answer: the weather, a price, a currency, the
 time, a date, a translation, the result of a calculation, the matches and tables
-of a sport, episodes, cinema times or the dates of a tour. The app draws these
-itself from what is on the page, also without any request to Google by the
-visitor's browser. Where the page only has the address of a small picture, such
-as a team's badge, the logo of a streaming service or a portrait, the server gets
-it from Google's picture hosts, `ssl.gstatic.com` and
-`encrypted-tbn0.gstatic.com`, and keeps it for a day.
+of a sport, episodes, cinema times, the dates of a tour or a list of restaurants.
+The app draws these itself from what is on the page, also without any request to
+Google by the visitor's browser. Where the page only has the address of a small
+picture, such as a team's badge, the logo of a streaming service, a portrait or
+the photo or map of a place, the server gets it from Google, and keeps it for a
+day. The hosts are `ssl.gstatic.com`, `encrypted-tbn0.gstatic.com`,
+`lh3.googleusercontent.com` and `www.google.com`.
+
+Google takes the location of the server for that of the visitor. A search for
+"pharmacy" or "restaurants near me" shows places near the server, so add the name
+of a town. Links to a map open OpenStreetMap.
 
 The browser reaches Google over IPv6 whenever the server can. Docker's default
 network has no IPv6. That is fine on a home connection. To a hosting provider's

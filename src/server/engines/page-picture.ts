@@ -1,3 +1,4 @@
+import { toPictureAddress } from "../../features/search/lib/picture-address.ts";
 import type { InfoBoxPicture } from "../../features/search/types.ts";
 import { readScriptString } from "./google-scripts.ts";
 import { type Element, elementAttr } from "./html.ts";
@@ -39,9 +40,12 @@ export function readPagePicture(
  * address: google.ldi={"dimg_1":"https://ssl.gstatic.com/…"}, or the script
  * above with "https:" in place of "data:".
  */
-export function readPictureAddress(html: string, image: Element | null) {
+export function readPictureAddress(
+  html: string,
+  image: Element | null,
+  id = image?.attribs.id,
+) {
   const source = elementAttr(image, "data-src");
-  const id = image?.attribs.id;
   if (source || !id || !/^[\w-]{1,100}$/u.test(id)) return source;
 
   const entry = `"${id}":"`;
@@ -55,4 +59,17 @@ export function readPictureAddress(html: string, image: Element | null) {
   return used < 0 || start < 7 || used - start > MAX_ADDRESS
     ? undefined
     : readScriptString(html, start);
+}
+
+/** The picture of an image: itself, or its address on this app. */
+export function readPicture(html: string, image: Element | null) {
+  // Some images are known to the scripts by another id.
+  for (const id of [image?.attribs.id, image?.attribs["data-iid"]]) {
+    const picture =
+      readPagePicture(html, id)?.data ??
+      toPictureAddress(readPictureAddress(html, image, id));
+    if (picture) return picture;
+  }
+
+  return undefined;
 }

@@ -3,7 +3,9 @@
 // reader never asks Google, so /api/picture gets those.
 
 type Source = {
-  /** Where Google keeps such pictures, on any of its picture hosts. */
+  /** On which host, if it is not one of the usual ones. */
+  host?: RegExp;
+  /** Where Google keeps such pictures there. */
   path: string;
   /** Finds the name of a picture in the rest of its address. */
   name: RegExp;
@@ -40,6 +42,22 @@ const SOURCES: Record<string, Source> = {
     locate: (id) =>
       `https://encrypted-tbn0.gstatic.com/licensed-image?q=tbn:${id}&s=19`,
   },
+  /** Somebody's photo of a place, for example "grass-cs/AB…cd=w114-h114-n". */
+  photo: {
+    host: /^lh\d\.googleusercontent\.com$/u,
+    path: "/",
+    name: /^([a-z\d-]{1,16}\/[\w-]{20,400}=[a-z\d-]{2,40})$/u,
+    valid: /^[a-z\d-]{1,16}\/[\w-]{20,400}=[a-z\d-]{2,40}$/u,
+    locate: (name) => `https://lh3.googleusercontent.com/${name}`,
+  },
+  /** A map with places on it. */
+  map: {
+    host: /^www\.google\.com$/u,
+    path: "/maps/vt/data=",
+    name: /^([\w-]{100,6000})$/u,
+    valid: /^[\w-]{100,6000}$/u,
+    locate: (id) => `https://www.google.com/maps/vt/data=${id}`,
+  },
 };
 
 const HOST = /^(?:ssl|www|encrypted-tbn\d)\.gstatic\.com$/u;
@@ -50,12 +68,12 @@ const HOST = /^(?:ssl|www|encrypted-tbn\d)\.gstatic\.com$/u;
  */
 export function toPictureAddress(source: string | undefined) {
   const url = source ? URL.parse(source, "https://ssl.gstatic.com/") : null;
-  if (!url || !HOST.test(url.hostname)) return undefined;
+  if (!url) return undefined;
 
-  for (const [kind, { name, path }] of Object.entries(SOURCES)) {
-    if (!url.pathname.startsWith(path)) continue;
+  for (const [kind, { host = HOST, name, path }] of Object.entries(SOURCES)) {
+    if (!host.test(url.hostname) || !url.pathname.startsWith(path)) continue;
     const found = name.exec(url.pathname.slice(path.length) + url.search)?.[1];
-    if (found) return `/api/picture?${kind}=${found}`;
+    if (found) return `/api/picture?${kind}=${encodeURIComponent(found)}`;
   }
 
   return undefined;
