@@ -1,6 +1,5 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useEffectEvent, useId, useMemo, useState } from "react";
 
@@ -14,6 +13,7 @@ import {
   CardFooter,
   CardHeader,
   CardShell,
+  OpeningItem,
 } from "@/features/search/components/cards/card-shell";
 import type { SiteOptions } from "@/features/search/components/cards/site-offers";
 import {
@@ -218,65 +218,31 @@ function QuestionRow({
   onQuestions: (questions: Question[]) => void;
   question: Question;
 }) {
-  const id = useId();
-  const [isOpen, setIsOpen] = useState(false);
-  // It stays there when it is closed again, and goes on being written.
-  const [wasOpen, setWasOpen] = useState(false);
-
   return (
-    <li>
-      <h3>
-        <button
-          type="button"
-          aria-expanded={isOpen}
-          aria-controls={id}
-          onClick={() => {
-            setIsOpen(!isOpen);
-            setWasOpen(true);
-          }}
-          className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-4 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-hover"
+    <OpeningItem
+      summary={(isOpen) => (
+        <span
+          className={cn(
+            "min-w-0 text-[15px] leading-[1.375rem] text-pretty wrap-break-word",
+            isOpen && "font-medium",
+          )}
         >
-          <span
-            className={cn(
-              "min-w-0 text-[15px] leading-[1.375rem] text-pretty wrap-break-word",
-              isOpen && "font-medium",
-            )}
-          >
-            {topic ? (
-              <>
-                <span className="font-medium">{topic}</span>
-                <span className="sr-only">: </span>
-                <span className="block text-[13px] leading-5 text-muted-foreground">
-                  {text}
-                </span>
-              </>
-            ) : (
-              text
-            )}
-          </span>
-          <ChevronDown
-            aria-hidden="true"
-            className={cn(
-              "size-4 shrink-0 text-muted-foreground transition-transform duration-200",
-              isOpen && "rotate-180",
-            )}
-            strokeWidth={1.75}
-          />
-        </button>
-      </h3>
-      <div
-        id={id}
-        inert={!isOpen}
-        className={cn(
-          "grid transition-[grid-template-rows] duration-200 ease-out",
-          isOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
-        )}
-      >
-        <div className="min-h-0 overflow-hidden">
-          {wasOpen ? <Answer {...options} question={text} /> : null}
-        </div>
-      </div>
-    </li>
+          {topic ? (
+            <>
+              <span className="font-medium">{topic}</span>
+              <span className="sr-only">: </span>
+              <span className="block text-[13px] leading-5 text-muted-foreground">
+                {text}
+              </span>
+            </>
+          ) : (
+            text
+          )}
+        </span>
+      )}
+    >
+      <Answer {...options} question={text} />
+    </OpeningItem>
   );
 }
 

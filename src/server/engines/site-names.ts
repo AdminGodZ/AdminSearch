@@ -132,6 +132,42 @@ const NAMED_SITES: Record<string, string> = {
   "rotten tomatoes": "www.rottentomatoes.com",
   "vudu - fandango": "athome.fandango.com",
   "wer streamt es?": "www.werstreamt.es",
+
+  // Jobs.
+  adzuna: "www.adzuna.com",
+  bebee: "bebee.com",
+  "bundesagentur für arbeit": "www.arbeitsagentur.de",
+  careerbuilder: "www.careerbuilder.com",
+  craigslist: "www.craigslist.org",
+  glassdoor: "www.glassdoor.com",
+  heyjobs: "www.heyjobs.co",
+  indeed: "www.indeed.com",
+  "indeed ch": "ch.indeed.com",
+  "job today": "jobtoday.com",
+  jobleads: "www.jobleads.com",
+  jobrapido: "www.jobrapido.com",
+  jooble: "jooble.org",
+  kununu: "www.kununu.com",
+  simplyhired: "www.simplyhired.com",
+  stepstone: "www.stepstone.de",
+  "the muse": "www.themuse.com",
+  totaljobs: "www.totaljobs.com",
+  xing: "www.xing.com",
+  ziprecruiter: "www.ziprecruiter.com",
+
+  // Who to call.
+  angi: "www.angi.com",
+  checkatrade: "www.checkatrade.com",
+  doctify: "www.doctify.com",
+  healthgrades: "www.healthgrades.com",
+  mybuilder: "www.mybuilder.com",
+  thumbtack: "www.thumbtack.com",
+  "time out": "www.timeout.com",
+  trustatrader: "www.trustatrader.com",
+  whatclinic: "www.whatclinic.com",
+  yell: "www.yell.com",
+  yelp: "www.yelp.com",
+  zocdoc: "www.zocdoc.com",
 };
 
 /** The address of a site that Google only names. */

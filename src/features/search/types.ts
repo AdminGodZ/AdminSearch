@@ -299,6 +299,13 @@ export type PriceChange = {
 };
 
 /** What a share, an index or a coin costs. Numbers are as Google wrote them. */
+export type RelatedPrice = {
+  name: string;
+  value: string;
+  change?: PriceChange;
+  query: string;
+};
+
 export type PriceCard = {
   kind: "price";
   name: string;
@@ -313,6 +320,8 @@ export type PriceCard = {
   outside?: { label: string; price: string; change?: PriceChange };
   facts: { label: string; value: string }[];
   chart?: PriceChart;
+  /** Other prices that go up and down with it, such as an index. */
+  related: RelatedPrice[];
 };
 
 /** An amount of money in another currency. */
@@ -870,6 +879,42 @@ export type ListingCard<Page = SitePage> = {
   items: ListingItem<Page>[];
 };
 
+/** Something to read on another site, without a picture. */
+export type LinkItem<Page = SitePage> = {
+  title: string;
+  page: Page;
+  /** For example "Zhang" and "Cited by 1136". */
+  facts: string[];
+  logo?: string;
+};
+
+/** Papers about the subject, or sites that have lists of what is wanted. */
+export type LinksCard<Page = SitePage> = {
+  kind: "links";
+  title: string;
+  items: LinkItem<Page>[];
+};
+
+export type JobItem<Page = SitePage> = {
+  title: string;
+  company: string;
+  /** Where it is, and which site says so: "Bern", "via LinkedIn". */
+  notes: string[];
+  /** For example "8 days ago", "$30 an hour" or "Full-time". */
+  facts: string[];
+  logo?: string;
+  /** What the company writes, with its line breaks. */
+  text?: string;
+  /** Where to apply. */
+  offers: SiteOffer<Page>[];
+};
+
+export type JobsCard<Page = SitePage> = {
+  kind: "jobs";
+  title: string;
+  jobs: JobItem<Page>[];
+};
+
 /** A finished answer that a search engine shows instead of links. */
 export type AnswerCard<Page = SitePage> = (
   | WeatherCard
@@ -896,6 +941,8 @@ export type AnswerCard<Page = SitePage> = (
   | MediaCard<Page>
   | ImagesCard<Page>
   | ListingCard<Page>
+  | LinksCard<Page>
+  | JobsCard<Page>
 ) & {
   /** So many results come before it. Without this it stands above them. */
   after?: number;

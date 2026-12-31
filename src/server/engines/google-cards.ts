@@ -13,8 +13,10 @@ import { clampText } from "./fields.ts";
 import { readGoogleShowtimes } from "./google-cinemas.ts";
 import { readGoogleEvents } from "./google-events.ts";
 import { readGoogleFares, readGoogleFlight } from "./google-flights.ts";
-import { readGoogleGallery } from "./google-gallery.ts";
+import { readGoogleGallery, readGoogleSimilar } from "./google-gallery.ts";
 import { readGoogleImages } from "./google-images.ts";
+import { readGoogleJobs } from "./google-jobs.ts";
+import { readGoogleLinkLists } from "./google-link-lists.ts";
 import { readGoogleListings } from "./google-listings.ts";
 import { readGoogleMedia } from "./google-media.ts";
 import { readGooglePlaces } from "./google-places.ts";
@@ -295,10 +297,13 @@ export function readGoogleCards(
     readGoogleEvents(document, html, extra),
     readGoogleGallery(document, html, extra),
     readGooglePlaces(document, html, extra),
+    readGoogleJobs(document, html, extra),
     readGoogleImages(document, html, extra),
     ...readGoogleQuestions(document, extra),
     ...readGoogleMedia(document, html, extra),
     ...readGoogleListings(document, html, extra),
+    ...readGoogleLinkLists(document, html, extra),
+    readGoogleSimilar(document, html, extra),
   ].filter((card) => card !== undefined);
   return spreadCards(cards);
 }

@@ -3,9 +3,8 @@
 // it says about itself and its latest posts.
 
 import type { InfoBox } from "../../features/search/types.ts";
-import { webUrl } from "./fields.ts";
 import { readGoogleBusyTimes } from "./google-hours.ts";
-import { readGoogleLink, readSitePage } from "./google-links.ts";
+import { readGoogleLink, readNamedPage } from "./google-links.ts";
 import { createReader, shortText } from "./google-text.ts";
 import {
   type Document,
@@ -55,8 +54,6 @@ const MAX_PRICES = 8;
 const MAX_POSTS = 3;
 const MAX_WORDS = 1_000;
 const MAX_POST = 240;
-/** "kronenhalle.com" */
-const HOST = /^(?:[a-z\d-]+\.)+[a-z]{2,}$/iu;
 
 type Selectors = typeof DEFAULTS;
 type Box = InfoBox<EngineSitePage>;
@@ -64,14 +61,6 @@ type PlaceBox = Pick<
   Box,
   "busy" | "links" | "notice" | "offers" | "posts" | "words"
 >;
-
-/** A link that may only be named after the site it leads to. */
-function toPage(link: Element, site: string, title: string) {
-  const home = HOST.test(site) ? webUrl(`https://${site}/`) : undefined;
-  return home
-    ? readSitePage(site.replace(/^www\./iu, ""), link.attribs.href, title, home)
-    : readSitePage(site, link.attribs.href, title);
-}
 
 function readLinks(
   document: Document,
@@ -82,7 +71,7 @@ function readLinks(
     links.flatMap((link) => {
       const site = shortText(elementText(link));
       if (!site || !readGoogleLink(link.attribs.href ?? "")) return [];
-      const page = toPage(link, site, title);
+      const page = readNamedPage(site, link.attribs.href, title);
       return [{ label: label ?? page.site, page }];
     });
 
@@ -136,7 +125,7 @@ function readPrices(
     );
     return [
       {
-        page: toPage(offer, site, title),
+        page: readNamedPage(site, offer.attribs.href, title),
         price,
         terms: notes.join(" · ") || undefined,
         logo: readPicture(html, queryOne(offer, "img")),
@@ -201,7 +190,10 @@ function readPosts(
               ].flatMap((note) => note ?? []),
               link:
                 link && label
-                  ? { label, page: toPage(link, title, title) }
+                  ? {
+                      label,
+                      page: readNamedPage(title, link.attribs.href, title),
+                    }
                   : undefined,
             },
           ]

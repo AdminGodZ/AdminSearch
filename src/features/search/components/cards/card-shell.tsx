@@ -1,7 +1,8 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import type { ReactNode } from "react";
+import { type ReactNode, useId, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { useIsBrowser } from "@/features/search/lib/match-time";
@@ -84,6 +85,61 @@ export function ShowAllButton({
     >
       {isOpen ? t("showLess") : t("cardsShowAll", { count })}
     </Button>
+  );
+}
+
+/**
+ * An item of a list that opens below itself. What is in it is made when it is
+ * opened first, and stays there when it is closed again.
+ */
+export function OpeningItem({
+  children,
+  summary,
+}: {
+  children: ReactNode;
+  summary: (isOpen: boolean) => ReactNode;
+}) {
+  const id = useId();
+  const [isOpen, setIsOpen] = useState(false);
+  const [wasOpen, setWasOpen] = useState(false);
+
+  return (
+    <li>
+      <h3>
+        <button
+          type="button"
+          aria-expanded={isOpen}
+          aria-controls={id}
+          onClick={() => {
+            setIsOpen(!isOpen);
+            setWasOpen(true);
+          }}
+          className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-4 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-hover"
+        >
+          {summary(isOpen)}
+          <ChevronDown
+            aria-hidden="true"
+            className={cn(
+              "size-4 shrink-0 text-muted-foreground transition-transform duration-200",
+              isOpen && "rotate-180",
+            )}
+            strokeWidth={1.75}
+          />
+        </button>
+      </h3>
+      <div
+        id={id}
+        inert={!isOpen}
+        className={cn(
+          "grid transition-[grid-template-rows] duration-200 ease-out",
+          isOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
+        )}
+      >
+        <div className="min-h-0 overflow-hidden">
+          {wasOpen ? children : null}
+        </div>
+      </div>
+    </li>
   );
 }
 

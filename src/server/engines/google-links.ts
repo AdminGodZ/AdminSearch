@@ -226,6 +226,21 @@ export function readSitePage(
   };
 }
 
+/** "kronenhalle.com" */
+const HOST = /^(?:[a-z\d-]+\.)+[a-z]{2,}$/iu;
+
+/** The same for a site that may be called like its address. */
+export function readNamedPage(
+  site: string,
+  href: string | undefined,
+  title: string,
+): EngineSitePage {
+  const home = HOST.test(site) ? webUrl(`https://${site}/`) : undefined;
+  return home
+    ? readSitePage(site.replace(/^www\./iu, ""), href, title, home)
+    : readSitePage(site, href, title);
+}
+
 /** What a link to another search on Google looks for. */
 export function readGoogleQuery(href: string | undefined) {
   const url = webUrl(href, GOOGLE_ORIGIN);

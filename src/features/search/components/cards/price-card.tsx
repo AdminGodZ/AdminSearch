@@ -9,15 +9,94 @@ import {
   CardShell,
 } from "@/features/search/components/cards/card-shell";
 import { PriceChart } from "@/features/search/components/cards/price-chart";
+import {
+  QueryLink,
+  type SuggestionNavigation,
+} from "@/features/search/components/query-suggestions";
 import { formatMoney } from "@/features/search/lib/money";
 import { localizeTimes } from "@/features/search/lib/time-zone";
-import type { PriceCard, PriceChange } from "@/features/search/types";
+import type {
+  PriceCard,
+  PriceChange,
+  RelatedPrice,
+} from "@/features/search/types";
 import { cn } from "@/lib/utils";
 
+const trendColors: Record<PriceChange["trend"], string> = {
+  down: "text-fall",
+  flat: "text-muted-foreground",
+  up: "text-rise",
+};
+
+/** Prices of the like, each of which leads to a search for it. */
+function RelatedPrices({
+  navigation,
+  prices,
+}: {
+  navigation: SuggestionNavigation;
+  prices: RelatedPrice[];
+}) {
+  const t = useTranslations("Search");
+  const id = useId();
+
+  return (
+    <>
+      <h3 id={id} className="mt-5 text-[13px] leading-5 font-medium">
+        {t("priceRelated")}
+      </h3>
+      <ul
+        aria-labelledby={id}
+        className="-mx-2 mt-1.5 grid gap-x-3 rounded-2xl bg-raised p-1.5 sm:grid-cols-2"
+      >
+        {prices.map(({ change, name, query, value }) => (
+          <li key={name} className="min-w-0">
+            <QueryLink
+              {...navigation}
+              query={query}
+              className="flex min-h-10 items-center gap-3 rounded-xl px-2.5 py-1.5 text-[13px] leading-5 transition-colors hover:bg-hover"
+            >
+              <span className="min-w-0 flex-1 truncate">{name}</span>
+              <span className="shrink-0 tabular-nums">{value}</span>
+              {change ? (
+                <span
+                  className={cn(
+                    "min-w-14 shrink-0 text-right font-medium tabular-nums",
+                    trendColors[change.trend],
+                  )}
+                >
+                  {change.trend === "down"
+                    ? "−"
+                    : change.trend === "up"
+                      ? "+"
+                      : null}
+                  {change.percent}
+                </span>
+              ) : null}
+            </QueryLink>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 export function PriceCardPanel({
-  card: { change, chart, currency, facts, name, outside, price, symbol, time },
+  card: {
+    change,
+    chart,
+    currency,
+    facts,
+    name,
+    outside,
+    price,
+    related,
+    symbol,
+    time,
+  },
+  navigation,
 }: {
   card: PriceCard;
+  navigation: SuggestionNavigation;
 }) {
   const t = useTranslations("Search");
   const locale = useLocale();
@@ -83,6 +162,10 @@ export function PriceCardPanel({
             </div>
           ))}
         </dl>
+      ) : null}
+
+      {related.length ? (
+        <RelatedPrices prices={related} navigation={navigation} />
       ) : null}
 
       <CardFooter notes={[time && localizeTimes(time, locale), t("cardsBy")]} />
