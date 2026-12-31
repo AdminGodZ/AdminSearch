@@ -1,7 +1,7 @@
 import type { SearchTab } from "@/features/search/types";
 import type { PersistedPreferences } from "@/features/settings/lib/preferences";
 
-const SEARCH_CACHE_VERSION = 17;
+const SEARCH_CACHE_VERSION = 18;
 
 export function createSearchRuntimeKey(
   preferences: PersistedPreferences,

@@ -63,23 +63,23 @@ curl -N 'http://localhost/api/answer?id=<id>'
 With Google enabled, page one of a web search can have one entry in
 `infoboxes`, what Google knows about the person, place or thing searched for:
 
-| Field         | Meaning                                                                                                                                                                              |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `title`       | Its name.                                                                                                                                                                            |
-| `subtitle`    | What it is, for example "Mountain in Europe".                                                                                                                                        |
-| `rating`      | For places: the average `value` and the `count` of reviews on Google.                                                                                                                |
-| `description` | A short text. `source` is the `site` it is from, with a link if known.                                                                                                               |
-| `picture`     | `data` is the picture itself as a `data:` URL, or its address on this app, and `url` the page that shows it.                                                                         |
-| `notice`      | For places: for example "Temporarily closed".                                                                                                                                        |
-| `links`       | For places: the website, the menu and the like, each with a `label` and a `page`.                                                                                                    |
-| `facts`       | Each has a `label` and a `value` in pieces: `text`, and maybe a `query` to search for, a `phone` number, a `place` to look for on a map or `isOpen`. Opening hours also have `days`. |
-| `busy`        | For places: how many people are usually there in each hour of the `days`, from 0 to 100, and `live` right now.                                                                       |
-| `prices`      | For places: what a ticket or a night costs, with the `offers` of other sites.                                                                                                        |
-| `scores`      | The `value` that another site gives it, and the `page` there.                                                                                                                        |
-| `services`    | Where to watch it, as in the card `watch`.                                                                                                                                           |
-| `words`       | What a place says about itself.                                                                                                                                                      |
-| `posts`       | The last news from a place.                                                                                                                                                          |
-| `profiles`    | Its pages in social networks: `site` and `url`.                                                                                                                                      |
+| Field         | Meaning                                                                                                                                                                                                                   |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `title`       | Its name.                                                                                                                                                                                                                 |
+| `subtitle`    | What it is, for example "Mountain in Europe".                                                                                                                                                                             |
+| `rating`      | For places: the average `value` and the `count` of reviews on Google.                                                                                                                                                     |
+| `description` | A short text. `source` is the `site` it is from, with a link if known.                                                                                                                                                    |
+| `picture`     | `data` is the picture itself as a `data:` URL, or its address on this app, and `url` the page that shows it.                                                                                                              |
+| `notice`      | For places: for example "Temporarily closed".                                                                                                                                                                             |
+| `links`       | For places: the website, the menu and the like, each with a `label` and a `page`.                                                                                                                                         |
+| `facts`       | Each has a `label` and a `value` in pieces: `text`, and maybe a `query` to search for, a `phone` number, a `place` to look for on a map or `isOpen`. Opening hours also have `days`.                                      |
+| `lists`       | What belongs to it, with pictures: a cast, the songs of a band, the players of a team, and others like it. Each has a `title` and `items` with a `name`, a `note`, a `picture` and a `query`; `isRows` if they are songs. |
+| `busy`        | For places: how many people are usually there in each hour of the `days`, from 0 to 100, and `live` right now.                                                                                                            |
+| `offers`      | Where to watch, listen, read, play, book or buy it: groups with a `title`, `notes` such as dates, and the `offers` of other sites, as in the card `watch`. A group without a title is about watching.                     |
+| `scores`      | The `value` that another site gives it, and the `page` there.                                                                                                                                                             |
+| `words`       | What a place says about itself.                                                                                                                                                                                           |
+| `posts`       | The last news from a place.                                                                                                                                                                                               |
+| `profiles`    | Its pages in social networks: `site` and `url`.                                                                                                                                                                           |
 
 Every field but `title` and the lists can be missing. Links can have
 an `openUrl`, as results do.

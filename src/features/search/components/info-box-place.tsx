@@ -8,14 +8,11 @@ import {
   external,
   hrefOf,
   OfferButton,
-  OfferList,
   type SiteOptions,
 } from "@/features/search/components/cards/site-offers";
 import type { InfoBox, SiteOffer } from "@/features/search/types";
 import { cn } from "@/lib/utils";
 
-/** The others open on request. */
-const FIRST_PRICES = 3;
 /** Characters that fit into the lines shown at first. */
 const FIRST_WORDS = 170;
 
@@ -68,29 +65,6 @@ export function PlaceLinks({
       })}
     </ul>
   ) : null;
-}
-
-/** What a ticket or a night costs on other sites. */
-export function PlacePrices({
-  prices: { notes, offers, title },
-  className,
-  ...options
-}: SiteOptions & { prices: InfoBox["prices"][number]; className?: string }) {
-  return (
-    <div className={className}>
-      <h3 className="text-muted-foreground">
-        {title}
-        {notes.length ? ` · ${notes.join(" – ")}` : null}
-      </h3>
-      <OfferList
-        {...options}
-        label={title}
-        offers={offers}
-        first={FIRST_PRICES}
-        className="-mx-2.5 mt-1"
-      />
-    </div>
-  );
 }
 
 /** What a place says about itself. */

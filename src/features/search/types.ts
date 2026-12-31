@@ -179,6 +179,23 @@ export type SiteOffer<Page = SitePage> = {
   logo?: string;
 };
 
+/** Offers for one purpose, for example "Where to watch". */
+export type OfferGroup<Page = SitePage> = {
+  /** Without one it is about watching a film. */
+  title?: string;
+  /** For example the dates that the prices are for. */
+  notes: string[];
+  offers: SiteOffer<Page>[];
+};
+
+/** A person or thing with a picture, which a search says more about. */
+export type PictureItem = {
+  name: string;
+  note?: string;
+  picture?: string;
+  query: string;
+};
+
 /** What a search engine knows about the person, place or thing searched for. */
 export type InfoBox<Page = SitePage> = {
   title: string;
@@ -198,10 +215,11 @@ export type InfoBox<Page = SitePage> = {
   /** Its website, its menu and the like. */
   links: { label: string; page: Page }[];
   facts: InfoBoxFact[];
+  /** What belongs to it, such as the cast of a film or the songs of a band. */
+  lists: { title: string; items: PictureItem[]; isRows?: boolean }[];
   busy?: BusyTimes;
-  /** What a ticket or a night costs; the notes say when. */
-  prices: { title: string; notes: string[]; offers: SiteOffer<Page>[] }[];
-  services: SiteOffer<Page>[];
+  /** Where to watch, read, book or buy it. */
+  offers: OfferGroup<Page>[];
   /** What a place says about itself. */
   words?: { title: string; text: string };
   posts: {
@@ -685,7 +703,7 @@ export type EventsCard<Page = SitePage> = {
 export type GalleryCard = {
   kind: "gallery";
   title: string;
-  items: { name: string; note?: string; picture?: string; query: string }[];
+  items: PictureItem[];
 };
 
 /** One part of a spoken word. */

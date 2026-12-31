@@ -36,8 +36,13 @@ describe("pictures that Google only gives the address of", () => {
     ],
     [
       "https://www.gstatic.com/kpui/watch/fandango_at_home_40x40.png",
-      "service=fandango_at_home",
+      "service=watch%2Ffandango_at_home_40x40",
       "https://ssl.gstatic.com/kpui/watch/fandango_at_home_40x40.png",
+    ],
+    [
+      "https://ssl.gstatic.com/kpui/listen/deezer_44X44.png",
+      "service=listen%2Fdeezer_44X44",
+      "https://ssl.gstatic.com/kpui/listen/deezer_44X44.png",
     ],
     [
       `https://encrypted-tbn2.gstatic.com/images?q=tbn:${preview}&s=10`,
@@ -100,8 +105,9 @@ describe("pictures that Google only gives the address of", () => {
       `badge=${badge}%0A`,
       `badge=${badge}&x=1`,
       `badge=${badge}&badge=${badge}`,
-      "service=Hulu",
+      "service=hulu",
       "service=../hulu",
+      "service=watch/a/b",
       "preview=short",
       `constructor=${badge}`,
       `url=https://example.com/`,
@@ -133,7 +139,7 @@ describe("/api/picture", () => {
       () => new Response("logo", { headers: { "content-type": "image/png" } }),
     );
     for (let count = 0; count < 2; count += 1) {
-      const response = await ask("service=netflix");
+      const response = await ask("service=watch%2Fnetflix");
       assert.equal(response.status, 200);
       assert.equal(response.headers.get("content-type"), "image/png");
       assert.match(response.headers.get("cache-control"), /max-age=86400/u);

@@ -155,12 +155,12 @@ describe("google: places", () => {
   });
 
   test("only hotel prices that nobody paid for are shown", () => {
-    const [nights] = readBox("hotel").prices;
+    const [nights] = readBox("hotel").offers;
     assert.equal(nights.title, "Compare prices");
     const ads = readBox(
       "hotel",
       replace('data-section-type="organic"', 'data-section-type="ads"'),
-    ).prices;
+    ).offers;
     assert.deepEqual(
       ads.map(({ title }) => title),
       ["Admission"],
@@ -261,8 +261,8 @@ describe("places: on their way to the browser", () => {
       { links: undefined },
       { links: [{ label: 1, page: { site: "a" } }] },
       { links: [{ label: "a", page: { site: "a", openUrl: "//a.org" } }] },
-      { prices: [{ title: "a", notes: [] }] },
-      { prices: [{ title: "a", notes: [], offers: [{ price: 5 }] }] },
+      { offers: [{ title: "a", notes: [] }] },
+      { offers: [{ title: "a", notes: [], offers: [{ price: 5 }] }] },
       { posts: [{ notes: [] }] },
       { posts: [{ text: "a", notes: [], link: { label: "a", page: {} } }] },
       { busy: { days: [], today: 0 } },

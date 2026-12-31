@@ -63,10 +63,12 @@ export function CardHeader({
 
 /** Opens the rest of a list, or closes it again. */
 export function ShowAllButton({
+  className,
   count,
   isOpen,
   onToggle,
 }: {
+  className?: string;
   count: number;
   isOpen: boolean;
   onToggle: () => void;
@@ -78,7 +80,7 @@ export function ShowAllButton({
       variant="ghost"
       aria-expanded={isOpen}
       onClick={onToggle}
-      className="mt-1 ml-1.5 h-8 px-2.5 text-[13px]"
+      className={cn("mt-1 ml-1.5 h-8 px-2.5 text-[13px]", className)}
     >
       {isOpen ? t("showLess") : t("cardsShowAll", { count })}
     </Button>

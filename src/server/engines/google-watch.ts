@@ -18,7 +18,7 @@ import {
 } from "./html.ts";
 import { readPicture } from "./page-picture.ts";
 import { findSiteName } from "./site-names.ts";
-import type { EngineCard, EngineSitePage } from "./types.ts";
+import type { EngineCard, EngineInfoBox, EngineSitePage } from "./types.ts";
 
 /** Can be overridden in config/google.json. */
 const DEFAULTS = {
@@ -28,6 +28,8 @@ const DEFAULTS = {
   cardWatchSide: "#rhs",
   cardWatchSideList:
     '[data-attrid$="WatchAction"], [data-attrid$=":media_actions_wholepage"]',
+  /** Says what it is for: "Where to watch" or "Play now". */
+  cardWatchLabel: '[role="list"][aria-label]',
   cardSiteOffer: "a[href]:has(.bclEt), a[href]:has(.xdSppf)",
   cardWatchName: ".bclEt, .xdSppf",
   cardWatchTerms: ".rsj3fb, .eawvHd",
@@ -131,19 +133,18 @@ function isInside(element: Element, selector: string) {
   return false;
 }
 
-/** The services that stand next to the results, for the info box. */
+/** Where to watch a film or play a game, for the info box. */
 export function readGoogleServices(
   document: Document,
   html: string,
   title: string,
   extra: Record<string, string> = {},
-): Service[] {
+): EngineInfoBox["offers"] {
   const selectors: Selectors = { ...DEFAULTS, ...extra };
   const lists = queryAll(document, selectors.cardWatchSideList).filter((list) =>
     isInside(list, selectors.cardWatchSide),
   );
-
-  return uniqueServices(
+  const offers = uniqueServices(
     [
       ...lists.flatMap((list) =>
         readFirstService(list, html, title, selectors),
@@ -152,6 +153,13 @@ export function readGoogleServices(
     ],
     MAX_SERVICES,
   );
+  const label = lists
+    .map((list) =>
+      elementAttr(queryOne(list, selectors.cardWatchLabel), "aria-label"),
+    )
+    .find(Boolean);
+
+  return offers.length ? [{ title: shortText(label), notes: [], offers }] : [];
 }
 
 /** Where to watch a film, if that was the question. */

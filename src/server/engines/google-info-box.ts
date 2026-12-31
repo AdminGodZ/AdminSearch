@@ -12,8 +12,10 @@ import type {
   InfoBoxFact,
   InfoBoxPicture,
   InfoBoxText,
+  PictureItem,
 } from "../../features/search/types.ts";
 import { clampText, cutEnd, webUrl } from "./fields.ts";
+import { readGoogleBoxOffers } from "./google-box-offers.ts";
 import { readGoogleHours, readIsOpen } from "./google-hours.ts";
 import {
   readGoogleLink,
@@ -34,7 +36,11 @@ import {
   queryAll,
   queryOne,
 } from "./html.ts";
-import { readPagePicture, readPictureAddress } from "./page-picture.ts";
+import {
+  readPagePicture,
+  readPicture,
+  readPictureAddress,
+} from "./page-picture.ts";
 import type { EngineInfoBox } from "./types.ts";
 
 /** Can be overridden in config/google.json. */
@@ -76,9 +82,18 @@ const DEFAULTS = {
   infoCardValue: ".TLIZ",
   /** People or works, with pictures: a cast, the members of a band. */
   infoList:
-    '[data-attrid^="kc:/"][data-md="228"], [data-attrid^="kc:/"][data-md="318"], [data-offering-set-index]',
+    '[data-attrid^="kc:/"][data-md="13"], [data-attrid^="kc:/"][data-md="228"], [data-attrid^="kc:/"][data-md="318"], [data-offering-set-index]',
   infoListItem: "[data-rentity], [data-offering-index]",
-  infoListName: '[role="heading"], [data-original-name]',
+  infoListName: '[role="heading"], [data-original-name], .ZhosBf',
+  infoListNote: ".oYQBg",
+  /** What a restaurant has. */
+  infoListMenu: "[data-offering-set-index]",
+  /** The songs of an album or an artist, one below the other. */
+  infoListRows: '[data-attrid^="kc:/"][data-md="23"]',
+  /** Others like it: "People also search for". */
+  infoSimilar: '.oIk2Cb:has([role="listitem"])',
+  infoSimilarItem: '[role="listitem"]',
+  infoSimilarTitle: '.M6HR1c [role="heading"]',
   infoProfile: '[data-attrid="kc:/common/topic:social media presence"] a[href]',
   /** What other sites think of a film, a book or a game. */
   infoScore:
@@ -92,13 +107,17 @@ const MAX_DESCRIPTION = 1_200;
 const MAX_LABEL = 60;
 const MAX_VALUE = 300;
 const MAX_FACTS = 16;
-const MAX_LISTS = 3;
+const MAX_LISTS = 4;
 const MAX_LIST_ITEMS = 6;
+/** Two lines of four. */
+const MAX_LIST_PICTURES = 8;
 const MAX_PROFILES = 8;
 const MAX_SCORES = 4;
 const MAX_SCORE = 12;
 /** Anything smaller is a name written as a logo, next to the same name. */
-const MIN_PICTURE_SIDE = 40;
+const MIN_PICTURE = { width: 32, height: 40 };
+/** Large enough to look for nothing better. */
+const GOOD_PICTURE_SIDE = 100;
 /** Twice as many points as the box is wide, for sharp screens. */
 const PHOTO_SIZE = { width: 640, height: 426 };
 
@@ -319,44 +338,117 @@ function readHeading(list: Element) {
   return "";
 }
 
+/**
+ * The things of a list, each once. `isKnownBy` finds the ones that need the
+ * name of the subject, as the songs of an album do.
+ */
+function readListItems(
+  items: Element[],
+  html: string,
+  selectors: Selectors,
+  title = "",
+  isKnownBy: (note: string) => boolean = () => false,
+) {
+  const things = items.flatMap((item): PictureItem[] => {
+    const heading = queryOne(item, selectors.infoListName);
+    const name = elementText(heading);
+    if (!heading || !name) return [];
+
+    const line = queryOne(item, selectors.infoListNote);
+    const lines = childElements(
+      heading.parent && isElement(heading.parent) ? heading.parent : null,
+    ).filter((element) => element !== heading);
+    const note = (line ? [line] : lines)
+      .map((element) => elementText(element)?.replace(/\s*·\s*/gu, " · "))
+      .find(Boolean);
+    const link = matches(item, "a[href]") ? item : queryOne(item, "a[href]");
+    const query = readGoogleQuery(link?.attribs.href ?? "") ?? name;
+    const isUnclear =
+      query.toLowerCase() === name.toLowerCase() && isKnownBy(note ?? "");
+
+    return [
+      {
+        name,
+        note,
+        picture: readPicture(html, queryOne(item, "img")),
+        query: isUnclear ? `${name} ${title}` : query,
+      },
+    ];
+  });
+  return uniqueBy(things, ({ name }) => name);
+}
+
+/** Things that belong to the subject: with pictures, or as lines of text. */
 function readLists(
   document: Document,
+  html: string,
   title: string,
   selectors: Selectors,
   isPart: IsPart,
 ) {
-  const lists: InfoBoxFact[] = [];
+  const facts: InfoBoxFact[] = [];
+  const lists: EngineInfoBox["lists"] = [];
 
-  for (const list of queryAll(document, selectors.infoList).filter(isPart)) {
+  for (const list of queryAll(
+    document,
+    `${selectors.infoList}, ${selectors.infoListRows}`,
+  ).filter(isPart)) {
     const label = readHeading(list);
-    const pieces: InfoBoxText[] = [];
-
-    for (const item of queryAll(list, selectors.infoListItem).slice(
-      0,
-      MAX_LIST_ITEMS,
-    )) {
-      const heading = queryOne(item, selectors.infoListName);
-      const text = elementText(heading);
-      if (!heading || !text) continue;
-
-      const detail = childElements(
-        heading.parent && isElement(heading.parent) ? heading.parent : null,
-      )
-        .filter((element) => element !== heading)
-        .map((element) => elementText(element))
-        .find(Boolean);
+    const isRows = matches(list, selectors.infoListRows);
+    const isWork = isRows || matches(list, selectors.infoListMenu);
+    const items = readListItems(
+      queryAll(list, selectors.infoListItem),
+      html,
+      selectors,
+      title,
       // A person is known by the name; "Creep" needs to know whose it is.
-      const isWork = /^\d{4}$/u.test(detail ?? "");
-      if (pieces.length) pieces.push({ text: ", " });
-      pieces.push({ text, query: isWork ? `${text} ${title}` : text });
-      if (detail) pieces.push({ text: ` (${detail})` });
+      (note) => isWork || /^\d{4}$/u.test(note),
+    );
+    if (!label || !items.length) continue;
+
+    if (items.filter(({ picture }) => picture).length * 2 > items.length) {
+      lists.push({
+        title: label,
+        items: items.slice(0, MAX_LIST_PICTURES),
+        isRows: isRows || undefined,
+      });
+      continue;
     }
 
-    const value = tidyValue(pieces);
-    if (label && value.length) lists.push({ label, value });
+    const value = tidyValue(
+      items
+        .slice(0, MAX_LIST_ITEMS)
+        .flatMap(({ name, note, query }, index): InfoBoxText[] => [
+          { text: index ? ", " : "" },
+          { text: name, query },
+          { text: note ? ` (${note})` : "" },
+        ]),
+    );
+    if (value.length) facts.push({ label, value });
   }
 
-  return lists.slice(0, MAX_LISTS);
+  return {
+    facts: facts.slice(0, MAX_LISTS),
+    lists: uniqueBy(lists, (list) => list.title).slice(0, MAX_LISTS),
+  };
+}
+
+/** Others that are like the subject, such as other bands. */
+function readSimilar(
+  document: Document,
+  html: string,
+  selectors: Selectors,
+): EngineInfoBox["lists"] {
+  const list = queryOne(document, selectors.infoSimilar);
+  const name = readLabel(list && queryOne(list, selectors.infoSimilarTitle));
+  const items = readListItems(
+    list ? queryAll(list, selectors.infoSimilarItem) : [],
+    html,
+    selectors,
+  ).filter(({ picture }) => picture);
+  return name && items.length
+    ? [{ title: name, items: items.slice(0, MAX_LIST_PICTURES) }]
+    : [];
 }
 
 /**
@@ -375,6 +467,20 @@ function readPhoto(html: string, image: Element): InfoBoxPicture | undefined {
   return data ? { data, ...PHOTO_SIZE } : undefined;
 }
 
+/** The page that shows a picture, as far as Google says. */
+function readPicturePage(image: Element) {
+  let holder: Element | null = image;
+  while (holder && !holder.attribs["data-lpage"]) {
+    holder = holder.parent && isElement(holder.parent) ? holder.parent : null;
+  }
+
+  const page = webUrl(holder?.attribs["data-lpage"]);
+  // Some pictures only say where Google keeps them.
+  return page && !page.hostname.endsWith(".gstatic.com")
+    ? { url: page.href }
+    : undefined;
+}
+
 function findPicture(
   document: Document,
   html: string,
@@ -382,32 +488,28 @@ function findPicture(
   isPart: IsPart,
 ): EngineInfoBox["picture"] {
   const images = queryAll(document, selectors.infoPicture).filter(isPart);
-  const isLarge = ({ height, width }: InfoBoxPicture) =>
-    Math.min(width, height) >= MIN_PICTURE_SIDE;
+  let small: EngineInfoBox["picture"];
 
   for (const image of images) {
     const picture = readPagePicture(html, image.attribs.id);
-    if (!picture || !isLarge(picture)) continue;
+    if (!picture) continue;
 
-    let holder: Element | null = image;
-    while (holder && !holder.attribs["data-lpage"]) {
-      holder = holder.parent && isElement(holder.parent) ? holder.parent : null;
+    const { height, width } = picture;
+    if (Math.min(width, height) >= GOOD_PICTURE_SIDE) {
+      return { ...picture, ...readPicturePage(image) };
     }
-
-    const page = webUrl(holder?.attribs["data-lpage"]);
-    // Some pictures only say where Google keeps them.
-    return page && !page.hostname.endsWith(".gstatic.com")
-      ? { ...picture, url: page.href }
-      : picture;
+    if (width >= MIN_PICTURE.width && height >= MIN_PICTURE.height) {
+      small ??= { ...picture, ...readPicturePage(image) };
+    }
   }
 
-  // The page itself has no picture, only the address of one.
+  // Of some pictures the page has only the address.
   for (const image of images) {
     const photo = readPhoto(html, image);
     if (photo) return photo;
   }
 
-  return undefined;
+  return small;
 }
 
 /** A link to a site that is only named, about `title`. */
@@ -475,17 +577,18 @@ export function readGoogleInfoBox(
       /\s*[-–]\s*Google$/u,
       "",
     );
+  const things = readLists(document, html, title, selectors, isPart);
   const facts = uniqueBy(
     [
       ...readFacts(document, html, title, selectors, extra, isPart),
-      ...readLists(document, title, selectors, isPart),
+      ...things.facts,
     ],
     ({ label }) => label,
-  );
+  ).filter(({ label }) => !things.lists.some((list) => list.title === label));
 
   const place = readGooglePlaceBox(document, html, title, extra);
 
-  if (!description && !facts.length) return undefined;
+  if (!description && !facts.length && !things.lists.length) return undefined;
 
   return {
     title,
@@ -511,8 +614,13 @@ export function readGoogleInfoBox(
       : undefined,
     picture: findPicture(document, html, selectors, isPart),
     facts,
+    lists: [...things.lists, ...readSimilar(document, html, selectors)],
     ...place,
-    services: readGoogleServices(document, html, title, extra),
+    offers: [
+      ...place.offers,
+      ...readGoogleServices(document, html, title, extra),
+      ...readGoogleBoxOffers(document, html, title, readHeading, extra),
+    ],
     profiles: uniqueBy(
       queryAll(document, selectors.infoProfile)
         .filter(isPart)

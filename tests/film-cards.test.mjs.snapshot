@@ -90,26 +90,32 @@ exports[`google: films, series and events > cast 1`] = `
       "page": "Rotten Tomatoes: https://www.rottentomatoes.com/ (38 characters)"
     }
   ],
-  "services": [
+  "offers": [
     {
-      "page": "HBO MAX: https://www.hbomax.com/ (90 characters)",
-      "terms": "Subscription",
-      "logo": "data"
-    },
-    {
-      "page": "Hulu: https://www.hulu.com/ (61 characters)",
-      "terms": "Subscription (Requires add-on)",
-      "logo": "data"
-    },
-    {
-      "page": "The Roku Channel: https://therokuchannel.roku.com/ (80 characters)",
-      "terms": "Subscription (Requires add-on)",
-      "logo": "data"
-    },
-    {
-      "page": "DIRECTV: https://www.directv.com/ (127 characters)",
-      "terms": "Subscription (Requires add-on)",
-      "logo": "data"
+      "title": "Where to watch",
+      "notes": [],
+      "offers": [
+        {
+          "page": "HBO MAX: https://www.hbomax.com/ (90 characters)",
+          "terms": "Subscription",
+          "logo": "data"
+        },
+        {
+          "page": "Hulu: https://www.hulu.com/ (61 characters)",
+          "terms": "Subscription (Requires add-on)",
+          "logo": "data"
+        },
+        {
+          "page": "The Roku Channel: https://therokuchannel.roku.com/ (80 characters)",
+          "terms": "Subscription (Requires add-on)",
+          "logo": "data"
+        },
+        {
+          "page": "DIRECTV: https://www.directv.com/ (127 characters)",
+          "terms": "Subscription (Requires add-on)",
+          "logo": "data"
+        }
+      ]
     }
   ]
 }
@@ -299,7 +305,7 @@ exports[`google: films, series and events > cinemas 1`] = `
       "page": "Rotten Tomatoes: https://www.rottentomatoes.com/ (45 characters)"
     }
   ],
-  "services": []
+  "offers": []
 }
 `;
 
@@ -503,7 +509,7 @@ exports[`google: films, series and events > cinemas-de 1`] = `
       "page": "Cineman: https://www.cineman.ch/ (59 characters)"
     }
   ],
-  "services": []
+  "offers": []
 }
 `;
 
@@ -560,17 +566,17 @@ exports[`google: films, series and events > episodes 1`] = `
             {
               "page": "HBO MAX: https://www.hbomax.com/ (97 characters)",
               "terms": "Subscription",
-              "logo": "/api/picture?service=beam"
+              "logo": "/api/picture?service=watch%2Fbeam_40x40"
             },
             {
               "page": "YouTube: https://www.youtube.com/ (265 characters)",
               "terms": "Primetime subscription",
-              "logo": "/api/picture?service=youtube"
+              "logo": "/api/picture?service=watch%2Fyoutube_40x40"
             },
             {
               "page": "Hulu: https://www.hulu.com/ (60 characters)",
               "terms": "Subscription (Requires add-on)",
-              "logo": "/api/picture?service=hulu"
+              "logo": "/api/picture?service=watch%2Fhulu_40x40"
             }
           ]
         },
@@ -583,17 +589,17 @@ exports[`google: films, series and events > episodes 1`] = `
             {
               "page": "HBO MAX: https://www.hbomax.com/ (97 characters)",
               "terms": "Subscription",
-              "logo": "/api/picture?service=beam"
+              "logo": "/api/picture?service=watch%2Fbeam_40x40"
             },
             {
               "page": "YouTube: https://www.youtube.com/ (265 characters)",
               "terms": "Primetime subscription",
-              "logo": "/api/picture?service=youtube"
+              "logo": "/api/picture?service=watch%2Fyoutube_40x40"
             },
             {
               "page": "Hulu: https://www.hulu.com/ (60 characters)",
               "terms": "Subscription (Requires add-on)",
-              "logo": "/api/picture?service=hulu"
+              "logo": "/api/picture?service=watch%2Fhulu_40x40"
             }
           ]
         },
@@ -606,17 +612,17 @@ exports[`google: films, series and events > episodes 1`] = `
             {
               "page": "HBO MAX: https://www.hbomax.com/ (97 characters)",
               "terms": "Subscription",
-              "logo": "/api/picture?service=beam"
+              "logo": "/api/picture?service=watch%2Fbeam_40x40"
             },
             {
               "page": "Hulu: https://www.hulu.com/ (60 characters)",
               "terms": "Subscription (Requires add-on)",
-              "logo": "/api/picture?service=hulu"
+              "logo": "/api/picture?service=watch%2Fhulu_40x40"
             },
             {
               "page": "The Roku Channel: https://therokuchannel.roku.com/ (70 characters)",
               "terms": "Subscription (Requires add-on)",
-              "logo": "/api/picture?service=roku"
+              "logo": "/api/picture?service=watch%2Froku_40x40"
             }
           ]
         }
@@ -633,41 +639,47 @@ exports[`google: films, series and events > episodes 1`] = `
       "page": "Rotten Tomatoes: https://www.rottentomatoes.com/ (46 characters)"
     }
   ],
-  "services": [
+  "offers": [
     {
-      "page": "HBO MAX: https://www.hbomax.com/ (90 characters)",
-      "terms": "Subscription",
-      "logo": "data"
-    },
-    {
-      "page": "Hulu: https://www.hulu.com/ (61 characters)",
-      "terms": "Subscription (Requires add-on)",
-      "logo": "data"
-    },
-    {
-      "page": "The Roku Channel: https://therokuchannel.roku.com/ (88 characters)",
-      "terms": "Subscription (Requires add-on)",
-      "logo": "data"
-    },
-    {
-      "page": "DIRECTV: https://www.directv.com/ (127 characters)",
-      "terms": "Subscription (Requires add-on)",
-      "logo": "data"
-    },
-    {
-      "page": "Sling TV: https://www.sling.com/ (95 characters)",
-      "terms": "Subscription (Requires add-on)",
-      "logo": "/api/picture?service=sling"
-    },
-    {
-      "page": "Amazon Prime Video: https://www.primevideo.com/ (116 characters)",
-      "terms": "Subscription (Requires add-on)",
-      "logo": "/api/picture?service=amazon_prime"
-    },
-    {
-      "page": "YouTube TV: https://tv.youtube.com/ (69 characters)",
-      "terms": "Subscription (Requires add-on)",
-      "logo": "/api/picture?service=yttv"
+      "title": "Where to watch",
+      "notes": [],
+      "offers": [
+        {
+          "page": "HBO MAX: https://www.hbomax.com/ (90 characters)",
+          "terms": "Subscription",
+          "logo": "data"
+        },
+        {
+          "page": "Hulu: https://www.hulu.com/ (61 characters)",
+          "terms": "Subscription (Requires add-on)",
+          "logo": "data"
+        },
+        {
+          "page": "The Roku Channel: https://therokuchannel.roku.com/ (88 characters)",
+          "terms": "Subscription (Requires add-on)",
+          "logo": "data"
+        },
+        {
+          "page": "DIRECTV: https://www.directv.com/ (127 characters)",
+          "terms": "Subscription (Requires add-on)",
+          "logo": "data"
+        },
+        {
+          "page": "Sling TV: https://www.sling.com/ (95 characters)",
+          "terms": "Subscription (Requires add-on)",
+          "logo": "/api/picture?service=watch%2Fsling_40x40"
+        },
+        {
+          "page": "Amazon Prime Video: https://www.primevideo.com/ (116 characters)",
+          "terms": "Subscription (Requires add-on)",
+          "logo": "/api/picture?service=watch%2Famazon_prime_40x40"
+        },
+        {
+          "page": "YouTube TV: https://tv.youtube.com/ (69 characters)",
+          "terms": "Subscription (Requires add-on)",
+          "logo": "/api/picture?service=watch%2Fyttv_40x40"
+        }
+      ]
     }
   ]
 }
@@ -708,11 +720,16 @@ exports[`google: films, series and events > episodes-de 1`] = `
     }
   ],
   "scores": [],
-  "services": [
+  "offers": [
     {
-      "page": "Netflix: https://www.netflix.com/ (45 characters)",
-      "terms": "Abo",
-      "logo": "data"
+      "notes": [],
+      "offers": [
+        {
+          "page": "Netflix: https://www.netflix.com/ (45 characters)",
+          "terms": "Abo",
+          "logo": "data"
+        }
+      ]
     }
   ]
 }
@@ -736,17 +753,17 @@ exports[`google: films, series and events > episodes-few 1`] = `
             {
               "page": "Peacock: https://www.peacocktv.com/ (317 characters)",
               "terms": "Subscription",
-              "logo": "/api/picture?service=peacock"
+              "logo": "/api/picture?service=watch%2Fpeacock_40x40"
             },
             {
               "page": "YouTube: https://www.youtube.com/ (265 characters)",
               "terms": "Primetime subscription",
-              "logo": "/api/picture?service=youtube"
+              "logo": "/api/picture?service=watch%2Fyoutube_40x40"
             },
             {
               "page": "The Roku Channel: https://therokuchannel.roku.com/ (70 characters)",
               "terms": "Subscription (Requires add-on)",
-              "logo": "/api/picture?service=roku"
+              "logo": "/api/picture?service=watch%2Froku_40x40"
             }
           ]
         },
@@ -759,17 +776,17 @@ exports[`google: films, series and events > episodes-few 1`] = `
             {
               "page": "Peacock: https://www.peacocktv.com/ (325 characters)",
               "terms": "Subscription",
-              "logo": "/api/picture?service=peacock"
+              "logo": "/api/picture?service=watch%2Fpeacock_40x40"
             },
             {
               "page": "YouTube: https://www.youtube.com/ (265 characters)",
               "terms": "Primetime subscription",
-              "logo": "/api/picture?service=youtube"
+              "logo": "/api/picture?service=watch%2Fyoutube_40x40"
             },
             {
               "page": "The Roku Channel: https://therokuchannel.roku.com/ (70 characters)",
               "terms": "Subscription (Requires add-on)",
-              "logo": "/api/picture?service=roku"
+              "logo": "/api/picture?service=watch%2Froku_40x40"
             }
           ]
         },
@@ -782,17 +799,17 @@ exports[`google: films, series and events > episodes-few 1`] = `
             {
               "page": "Hulu: https://www.hulu.com/ (60 characters)",
               "terms": "Subscription",
-              "logo": "/api/picture?service=hulu"
+              "logo": "/api/picture?service=watch%2Fhulu_40x40"
             },
             {
               "page": "Peacock: https://www.peacocktv.com/ (324 characters)",
               "terms": "Subscription",
-              "logo": "/api/picture?service=peacock"
+              "logo": "/api/picture?service=watch%2Fpeacock_40x40"
             },
             {
               "page": "YouTube: https://www.youtube.com/ (265 characters)",
               "terms": "Primetime subscription",
-              "logo": "/api/picture?service=youtube"
+              "logo": "/api/picture?service=watch%2Fyoutube_40x40"
             }
           ]
         }
@@ -810,21 +827,27 @@ exports[`google: films, series and events > episodes-few 1`] = `
       "page": "Rotten Tomatoes: https://www.rottentomatoes.com/ (41 characters)"
     }
   ],
-  "services": [
+  "offers": [
     {
-      "page": "Peacock: https://www.peacocktv.com/ (245 characters)",
-      "terms": "Subscription",
-      "logo": "data"
-    },
-    {
-      "page": "Hulu: https://www.hulu.com/ (61 characters)",
-      "terms": "Subscription (Requires add-on)",
-      "logo": "/api/picture?service=hulu"
-    },
-    {
-      "page": "The Roku Channel: https://therokuchannel.roku.com/ (83 characters)",
-      "terms": "Subscription (Requires add-on)",
-      "logo": "/api/picture?service=roku"
+      "title": "Where to watch",
+      "notes": [],
+      "offers": [
+        {
+          "page": "Peacock: https://www.peacocktv.com/ (245 characters)",
+          "terms": "Subscription",
+          "logo": "data"
+        },
+        {
+          "page": "Hulu: https://www.hulu.com/ (61 characters)",
+          "terms": "Subscription (Requires add-on)",
+          "logo": "/api/picture?service=watch%2Fhulu_40x40"
+        },
+        {
+          "page": "The Roku Channel: https://therokuchannel.roku.com/ (83 characters)",
+          "terms": "Subscription (Requires add-on)",
+          "logo": "/api/picture?service=watch%2Froku_40x40"
+        }
+      ]
     }
   ]
 }
@@ -893,7 +916,7 @@ exports[`google: films, series and events > events 1`] = `
     }
   ],
   "scores": [],
-  "services": []
+  "offers": []
 }
 `;
 
@@ -914,21 +937,27 @@ exports[`google: films, series and events > film 1`] = `
       "page": "Letterboxd: https://letterboxd.com/ (38 characters)"
     }
   ],
-  "services": [
+  "offers": [
     {
-      "page": "Apple TV: https://tv.apple.com/ (73 characters)",
-      "terms": "Subscription",
-      "logo": "data"
-    },
-    {
-      "page": "Paramount+: https://www.paramountplus.com/ (148 characters)",
-      "terms": "Subscription",
-      "logo": "/api/picture?service=paramount_plus"
-    },
-    {
-      "page": "YouTube: https://www.youtube.com/ (265 characters)",
-      "terms": "Primetime subscription",
-      "logo": "/api/picture?service=youtube"
+      "title": "Where to watch",
+      "notes": [],
+      "offers": [
+        {
+          "page": "Apple TV: https://tv.apple.com/ (73 characters)",
+          "terms": "Subscription",
+          "logo": "data"
+        },
+        {
+          "page": "Paramount+: https://www.paramountplus.com/ (148 characters)",
+          "terms": "Subscription",
+          "logo": "/api/picture?service=watch%2Fparamount_plus_40x40"
+        },
+        {
+          "page": "YouTube: https://www.youtube.com/ (265 characters)",
+          "terms": "Primetime subscription",
+          "logo": "/api/picture?service=watch%2Fyoutube_40x40"
+        }
+      ]
     }
   ]
 }
@@ -1005,7 +1034,7 @@ exports[`google: films, series and events > tour 1`] = `
     }
   ],
   "scores": [],
-  "services": []
+  "offers": []
 }
 `;
 
@@ -1041,7 +1070,7 @@ exports[`google: films, series and events > tour-between 1`] = `
     }
   ],
   "scores": [],
-  "services": []
+  "offers": []
 }
 `;
 
@@ -1089,7 +1118,7 @@ exports[`google: films, series and events > watch 1`] = `
       "page": "Metacritic: https://www.metacritic.com/ (57 characters)"
     }
   ],
-  "services": []
+  "offers": []
 }
 `;
 
@@ -1147,6 +1176,6 @@ exports[`google: films, series and events > watch-de 1`] = `
       "page": "Moviepilot: https://www.moviepilot.de/ (46 characters)"
     }
   ],
-  "services": []
+  "offers": []
 }
 `;

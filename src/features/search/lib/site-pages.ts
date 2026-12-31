@@ -27,11 +27,10 @@ export function mapInfoBoxPages<From, To>(
     source: box.source && map(box.source),
     scores: mapLinks(box.scores, map),
     links: mapLinks(box.links, map),
-    prices: box.prices.map((list) => ({
-      ...list,
-      offers: mapOffers(list.offers, map),
+    offers: box.offers.map((group) => ({
+      ...group,
+      offers: mapOffers(group.offers, map),
     })),
-    services: mapOffers(box.services, map),
     posts: box.posts.map((post) => ({
       ...post,
       link: post.link && { ...post.link, page: map(post.link.page) },

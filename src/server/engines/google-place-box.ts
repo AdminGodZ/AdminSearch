@@ -62,7 +62,7 @@ type Selectors = typeof DEFAULTS;
 type Box = InfoBox<EngineSitePage>;
 type PlaceBox = Pick<
   Box,
-  "busy" | "links" | "notice" | "posts" | "prices" | "words"
+  "busy" | "links" | "notice" | "offers" | "posts" | "words"
 >;
 
 /** A link that may only be named after the site it leads to. */
@@ -124,7 +124,7 @@ function readPrices(
   html: string,
   title: string,
   selectors: Selectors,
-): Box["prices"] {
+): Box["offers"] {
   const name = createReader(list)(selectors.infoPricesTitle);
   const offers = queryAll(list, selectors.infoPrice).flatMap((offer) => {
     const site = ownText(queryOne(offer, selectors.infoPriceSite));
@@ -221,7 +221,7 @@ export function readGooglePlaceBox(
   return {
     notice: createReader(document)(selectors.infoNotice),
     links: readLinks(document, title, selectors),
-    prices: [selectors.infoNights, selectors.infoTickets].flatMap((list) => {
+    offers: [selectors.infoNights, selectors.infoTickets].flatMap((list) => {
       const element = queryOne(document, list);
       return element ? readPrices(element, html, title, selectors) : [];
     }),

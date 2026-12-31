@@ -90,13 +90,13 @@ describe("google: films, series and events", () => {
       const { cards, infoBox } = read(name);
       const shared = shareExtras({ cards, infoBox }, true);
       const scores = infoBox?.scores ?? [];
-      const services = infoBox?.services ?? [];
-      assert.ok(cards.length || services.length);
+      const offers = infoBox?.offers ?? [];
+      assert.ok(cards.length || offers.length);
       assert.ok(shared.cards.every(isAnswerCard));
       assert.ok(shared.infoboxes.every(isInfoBox));
       // The browser of the reader never gets a link to Google.
       assert.doesNotMatch(JSON.stringify(shared), /google\.com\/(?!store)/u);
-      t.assert.snapshot(shortened({ cards, scores, services }));
+      t.assert.snapshot(shortened({ cards, scores, offers }));
     });
   }
 
@@ -256,7 +256,12 @@ describe("google: stored film cards", () => {
       assert.ok(isAnswerCard(card(services({ openUrl: "/api/open?r=x" }))));
       assert.ok(
         isAnswerCard(
-          card(services({ url: "https://a.org/" }, "/api/picture?service=a")),
+          card(
+            services(
+              { url: "https://a.org/" },
+              "/api/picture?service=watch%2Fa",
+            ),
+          ),
         ),
       );
       for (const offers of [

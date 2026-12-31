@@ -4,6 +4,7 @@ import type {
   ImageItem,
   InfoBox,
   InfoBoxFact,
+  PictureItem,
   SiteOffer,
   SitePage,
 } from "@/features/search/types";
@@ -228,6 +229,15 @@ function isFact({ days, label, value }: InfoBoxFact) {
   );
 }
 
+function isPictureItem({ name, note, picture, query }: PictureItem) {
+  return (
+    typeof name === "string" &&
+    typeof query === "string" &&
+    isOptionalText(note) &&
+    (picture === undefined || isPictureSource(picture))
+  );
+}
+
 function isBusyTimes({ days, today }: BusyTimes) {
   return (
     days[today] !== undefined &&
@@ -252,13 +262,19 @@ export function isInfoBox(value: unknown): value is InfoBox {
           typeof box.rating.count === "string")) &&
       (box.picture === undefined || isPicture(box.picture)) &&
       box.facts.every(isFact) &&
+      box.lists.every(
+        ({ items, title }) =>
+          typeof title === "string" && items.every(isPictureItem),
+      ) &&
       box.links.every((link) => typeof link.label === "string") &&
       box.scores.every((score) => typeof score.value === "string") &&
       (box.busy === undefined || isBusyTimes(box.busy)) &&
-      box.prices.every(
-        (list) => typeof list.title === "string" && list.offers.every(isOffer),
+      box.offers.every(
+        ({ notes, offers, title }) =>
+          isOptionalText(title) &&
+          Array.isArray(notes) &&
+          offers.every(isOffer),
       ) &&
-      box.services.every(isOffer) &&
       (box.words === undefined || typeof box.words.text === "string") &&
       box.posts.every((post) => typeof post.text === "string") &&
       areAllPages((check) => mapInfoBoxPages(box, check))

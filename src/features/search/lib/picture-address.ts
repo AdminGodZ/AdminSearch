@@ -14,11 +14,12 @@ const SOURCES: Record<string, FileSource> = {
     locate: (id) =>
       `https://ssl.gstatic.com/onebox/media/sports/logos/optimized/${id}_96x96.png`,
   },
+  /** Where to watch, listen or read, for example "watch/hulu_40x40". */
   service: {
-    path: "/kpui/watch/",
-    name: /^([a-z\d_]{1,40})_40x40\.png$/u,
-    valid: /^[a-z\d_]{1,40}$/u,
-    locate: (name) => `https://ssl.gstatic.com/kpui/watch/${name}_40x40.png`,
+    path: "/kpui/",
+    name: /^([a-z]{1,10}\/\w{1,60})\.png$/u,
+    valid: /^[a-z]{1,10}\/\w{1,60}$/u,
+    locate: (name) => `https://ssl.gstatic.com/kpui/${name}.png`,
   },
   preview: {
     path: "/images",

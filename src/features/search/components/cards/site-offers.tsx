@@ -76,12 +76,14 @@ function SiteLogo({
 
 /** Where to get something, one site below the other. */
 export function OfferList({
+  buttonClassName,
   className,
   first,
   label,
   offers,
   ...options
 }: SiteOptions & {
+  buttonClassName?: string;
   className?: string;
   /** The others open on request. */
   first: number;
@@ -145,6 +147,7 @@ export function OfferList({
           count={offers.length}
           isOpen={isOpen}
           onToggle={() => setIsOpen(!isOpen)}
+          className={buttonClassName}
         />
       ) : null}
     </>
