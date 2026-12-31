@@ -14,18 +14,17 @@ test("the homepage and home links use one theme-aware inline mark", async () => 
   assert.match(brand, /href="\/"/u);
   assert.match(brand, /<Kestrel\b/u);
 
-  const header = await read("src/components/site/page-header.tsx");
-  assert.match(header, /<Brand \/>/u);
-  for (const source of [
-    header,
-    await read("src/features/search/components/search-page-header.tsx"),
+  assert.match(await read("src/app/page.tsx"), /<h1>\s*<Brand\b/u);
+
+  for (const page of [
+    "src/components/site/page-header.tsx",
+    "src/features/search/components/search-page-header.tsx",
   ]) {
-    assert.match(source, /<BrandLink\b/u);
+    assert.match(await read(page), /<BrandLink\b/u, page);
   }
 
-  // The mark has one size and one place on every page, so it never moves.
-  assert.doesNotMatch(brand, /ViewTransition|size[:=?]/u);
-  assert.match(await read("src/app/page.tsx"), /<PageHeader isHome \/>/u);
+  // It must not travel from its place on one page to its place on the next.
+  assert.doesNotMatch(brand, /ViewTransition/u);
 });
 
 test("the app and published artwork share the Kestrel silhouette", async () => {
