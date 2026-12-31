@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 
 import type { SearchProviderFailure } from "@/features/search/types";
 import type {
+  EngineInfoBox,
   EngineResult,
   PageNumbers,
   PageOffsets,
@@ -17,6 +18,7 @@ export type NativePage = {
   results: PageResult[];
   suggestions: string[];
   correction?: string;
+  infoBox?: EngineInfoBox;
   providerFailures: SearchProviderFailure[];
   nextEngines: EngineId[];
   nextPages?: PageNumbers;

@@ -128,6 +128,7 @@ describe("google: result pages", () => {
       results: [],
       suggestions: [],
       correction: undefined,
+      infoBox: undefined,
       hasMore: false,
     });
     assert.throws(

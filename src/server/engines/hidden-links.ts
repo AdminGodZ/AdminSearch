@@ -3,7 +3,11 @@
 // open. A hidden link gives away how long its address is, so a page on the
 // same site with that length and the same title or path is the one.
 
-import type { EngineResult } from "./types.ts";
+import type {
+  EngineInfoBox,
+  EngineInfoBoxPage,
+  EngineResult,
+} from "./types.ts";
 import { normalizeUrlKey } from "./url.ts";
 
 /** Share of a title's words that another title has to repeat. */
@@ -127,6 +131,27 @@ export function identifyHiddenResults(
     const { hidden: _hidden, ...rest } = result;
     return { ...rest, url };
   });
+}
+
+/** The same for the pages that an info box refers to. */
+export function identifyInfoBox(
+  box: EngineInfoBox | undefined,
+  known: EngineResult[],
+): EngineInfoBox | undefined {
+  const identify = (page: EngineInfoBoxPage): EngineInfoBoxPage => {
+    const [result] = page.result
+      ? identifyHiddenResults([page.result], known)
+      : [];
+    return { ...page, result };
+  };
+
+  return (
+    box && {
+      ...box,
+      source: box.source && identify(box.source),
+      profiles: box.profiles.map(identify),
+    }
+  );
 }
 
 /** How an unidentified result with this address and title would be keyed. */

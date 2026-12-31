@@ -1,0 +1,468 @@
+exports[`google: info box > band 1`] = `
+{
+  "title": "Radiohead",
+  "subtitle": "Rock band",
+  "picture": {
+    "data": "data:image/png;base64,",
+    "width": 344,
+    "height": 296,
+    "url": "https://www.billboard.com/music/music-news/radiohead-underworld-japan-summer-sonic-7480353/"
+  },
+  "facts": [
+    {
+      "label": "Origin",
+      "value": [
+        {
+          "text": "Abingdon, United Kingdom"
+        }
+      ]
+    },
+    {
+      "label": "Active from",
+      "value": [
+        {
+          "text": "1985"
+        }
+      ]
+    },
+    {
+      "label": "Members",
+      "value": [
+        {
+          "text": "Thom Yorke",
+          "query": "Thom Yorke"
+        },
+        {
+          "text": " (Lead vocalist), "
+        },
+        {
+          "text": "Jonny Greenwood",
+          "query": "Jonny Greenwood"
+        },
+        {
+          "text": " (Guitar), "
+        },
+        {
+          "text": "Colin Greenwood",
+          "query": "Colin Greenwood"
+        },
+        {
+          "text": " (Bass guitar), "
+        },
+        {
+          "text": "Philip Selway",
+          "query": "Philip Selway"
+        },
+        {
+          "text": ", "
+        },
+        {
+          "text": "Ed O'Brien",
+          "query": "Ed O'Brien"
+        },
+        {
+          "text": " (Guitar)"
+        }
+      ]
+    },
+    {
+      "label": "Albums",
+      "value": [
+        {
+          "text": "OK Computer",
+          "query": "OK Computer Radiohead"
+        },
+        {
+          "text": " (1997), "
+        },
+        {
+          "text": "The Bends",
+          "query": "The Bends Radiohead"
+        },
+        {
+          "text": " (1995), "
+        },
+        {
+          "text": "In Rainbows",
+          "query": "In Rainbows Radiohead"
+        },
+        {
+          "text": " (2007), "
+        },
+        {
+          "text": "Kid A",
+          "query": "Kid A Radiohead"
+        },
+        {
+          "text": " (2000), "
+        },
+        {
+          "text": "Pablo Honey",
+          "query": "Pablo Honey Radiohead"
+        },
+        {
+          "text": " (1993), "
+        },
+        {
+          "text": "Hail to the Thief",
+          "query": "Hail to the Thief Radiohead"
+        },
+        {
+          "text": " (2003)"
+        }
+      ]
+    }
+  ],
+  "profiles": []
+}
+`;
+
+exports[`google: info box > book 1`] = `
+{
+  "title": "Nineteen Eighty-Four",
+  "subtitle": "Novel by George Orwell",
+  "picture": {
+    "data": "data:image/png;base64,",
+    "width": 162,
+    "height": 162,
+    "url": "https://www.walmart.com/ip/1984-75th-Anniversary-Anniversary-1-Paperback/438978"
+  },
+  "facts": [
+    {
+      "label": "Originally published",
+      "value": [
+        {
+          "text": "June 8, 1949"
+        }
+      ]
+    },
+    {
+      "label": "Author",
+      "value": [
+        {
+          "text": "George Orwell",
+          "query": "George Orwell"
+        }
+      ]
+    },
+    {
+      "label": "Genres",
+      "value": [
+        {
+          "text": "Dystopian Fiction, Dark fantasy, Political fiction, Social science fiction"
+        }
+      ]
+    },
+    {
+      "label": "Characters",
+      "value": [
+        {
+          "text": "Big Brother",
+          "query": "Big Brother (Nineteen Eighty-Four)"
+        },
+        {
+          "text": ", "
+        },
+        {
+          "text": "Winston Smith",
+          "query": "Winston Smith"
+        },
+        {
+          "text": ", "
+        },
+        {
+          "text": "Emmanuel Goldstein",
+          "query": "Emmanuel Goldstein"
+        },
+        {
+          "text": ", "
+        },
+        {
+          "text": "Julia",
+          "query": "Julia (Nineteen Eighty-Four)"
+        },
+        {
+          "text": ", "
+        },
+        {
+          "text": "O'Brien",
+          "query": "o brien 1984"
+        },
+        {
+          "text": ", "
+        },
+        {
+          "text": "Syme",
+          "query": "Syme 1984"
+        }
+      ]
+    }
+  ],
+  "profiles": []
+}
+`;
+
+exports[`google: info box > person 1`] = `
+{
+  "title": "William Shakespeare",
+  "subtitle": "English playwright and poet",
+  "description": "William Shakespeare was an English playwright, poet and actor. He is widely regarded as the greatest writer in the English language and the world's pre-eminent dramatist. He is often called England's national poet and the \\"Bard of Avon\\" or simply \\"the Bard\\".",
+  "source": {
+    "site": "Wikipedia",
+    "result": {
+      "title": "William Shakespeare",
+      "url": "https://www.wikipedia.org/",
+      "hidden": {
+        "length": 46
+      }
+    }
+  },
+  "picture": {
+    "data": "data:image/png;base64,",
+    "width": 312,
+    "height": 312,
+    "url": "https://www.biography.com/authors-writers/william-shakespeare"
+  },
+  "facts": [
+    {
+      "label": "Born",
+      "value": [
+        {
+          "text": "April 1564, "
+        },
+        {
+          "text": "Stratford-upon-Avon",
+          "query": "Stratford-upon-Avon"
+        }
+      ]
+    },
+    {
+      "label": "Died",
+      "value": [
+        {
+          "text": "23 April 1616 (age 52 years), "
+        },
+        {
+          "text": "Stratford-upon-Avon",
+          "query": "Stratford-upon-Avon"
+        }
+      ]
+    },
+    {
+      "label": "Spouse",
+      "value": [
+        {
+          "text": "Anne Hathaway",
+          "query": "Anne Hathaway (wife of Shakespeare)"
+        },
+        {
+          "text": " (m. 1582–1616)"
+        }
+      ]
+    },
+    {
+      "label": "Children",
+      "value": [
+        {
+          "text": "Hamnet Shakespeare",
+          "query": "Hamnet Shakespeare"
+        },
+        {
+          "text": ", "
+        },
+        {
+          "text": "Judith Quiney",
+          "query": "Judith Shakespeare"
+        },
+        {
+          "text": ", "
+        },
+        {
+          "text": "Susanna Hall",
+          "query": "Susanna Hall"
+        }
+      ]
+    },
+    {
+      "label": "Education",
+      "value": [
+        {
+          "text": "King Edward VI School",
+          "query": "King Edward VI School, Stratford-upon-Avon"
+        }
+      ]
+    },
+    {
+      "label": "Siblings",
+      "value": [
+        {
+          "text": "Joan Shakespeare",
+          "query": "Joan Shakespeare"
+        },
+        {
+          "text": ", "
+        },
+        {
+          "text": "Edmund Shakespeare",
+          "query": "Edmund Shakespeare"
+        }
+      ]
+    },
+    {
+      "label": "Plays",
+      "value": [
+        {
+          "text": "Hamlet",
+          "query": "Hamlet William Shakespeare"
+        },
+        {
+          "text": " (1623), "
+        },
+        {
+          "text": "Romeo and Juliet",
+          "query": "Romeo and Juliet William Shakespeare"
+        },
+        {
+          "text": " (1597), "
+        },
+        {
+          "text": "King Lear",
+          "query": "King Lear William Shakespeare"
+        },
+        {
+          "text": " (1606), "
+        },
+        {
+          "text": "The Tempest",
+          "query": "The Tempest William Shakespeare"
+        },
+        {
+          "text": " (1611), "
+        },
+        {
+          "text": "Julius Caesar",
+          "query": "Julius Caesar William Shakespeare"
+        },
+        {
+          "text": " (1599), "
+        },
+        {
+          "text": "Much Ado About Nothing",
+          "query": "Much Ado About Nothing William Shakespeare"
+        },
+        {
+          "text": " (1600)"
+        }
+      ]
+    }
+  ],
+  "profiles": []
+}
+`;
+
+exports[`google: info box > place 1`] = `
+{
+  "title": "Kunsthaus Zürich",
+  "subtitle": "Kunstmuseum in Zürich",
+  "rating": {
+    "value": "4.7",
+    "count": "9719"
+  },
+  "description": "Das Kunsthaus Zürich ist mit 11'500 Quadratmeter Ausstellungsfläche das grösste Kunstmuseum der Schweiz. Es besteht aus einem vierteiligen Gebäudekomplex, dem alten, dreiteiligen Gebäudetrakt Moserbau, Bührlesaal und Müllerbau sowie dem 2021 eröffneten Erweiterungsbau von Chipperfield Architects Berlin.",
+  "source": {
+    "site": "Wikipedia",
+    "result": {
+      "title": "Kunsthaus Zürich",
+      "url": "https://www.wikipedia.org/",
+      "hidden": {
+        "length": 48
+      }
+    }
+  },
+  "facts": [
+    {
+      "label": "Adresse",
+      "value": [
+        {
+          "text": "Heimpl. 1/5, 8001 Zürich"
+        }
+      ]
+    },
+    {
+      "label": "Telefonnummer",
+      "value": [
+        {
+          "text": "044 253 84 84",
+          "phone": "0442538484"
+        }
+      ]
+    },
+    {
+      "label": "Öffnungszeiten",
+      "value": [
+        {
+          "text": "Geschlossen · Öffnet um 10:00"
+        }
+      ]
+    },
+    {
+      "label": "Eröffnet",
+      "value": [
+        {
+          "text": "April 1910"
+        }
+      ]
+    },
+    {
+      "label": "Funktion",
+      "value": [
+        {
+          "text": "Kunstmuseum"
+        }
+      ]
+    }
+  ],
+  "profiles": [
+    {
+      "site": "Instagram",
+      "result": {
+        "title": "Kunsthaus Zürich",
+        "url": "https://www.instagram.com/",
+        "hidden": {
+          "length": 40
+        }
+      }
+    },
+    {
+      "site": "Facebook",
+      "result": {
+        "title": "Kunsthaus Zürich",
+        "url": "https://www.facebook.com/",
+        "hidden": {
+          "length": 38
+        }
+      }
+    },
+    {
+      "site": "LinkedIn",
+      "result": {
+        "title": "Kunsthaus Zürich",
+        "url": "https://www.linkedin.com/",
+        "hidden": {
+          "length": 51
+        }
+      }
+    },
+    {
+      "site": "YouTube",
+      "result": {
+        "title": "Kunsthaus Zürich",
+        "url": "https://www.youtube.com/",
+        "hidden": {
+          "length": 37
+        }
+      }
+    }
+  ]
+}
+`;

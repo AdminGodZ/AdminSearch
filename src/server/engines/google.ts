@@ -10,7 +10,12 @@
 
 import { browserLaneAvailable, browserLaneRunning } from "./browser.ts";
 import { expectAnswer, readGoogleAnswer } from "./google-answer.ts";
-import { createLinkUnlocker, readGoogleLink } from "./google-links.ts";
+import { readGoogleInfoBox } from "./google-info-box.ts";
+import {
+  createLinkUnlocker,
+  readGoogleLink,
+  readSiteName,
+} from "./google-links.ts";
 import {
   type Document,
   elementAttr,
@@ -65,32 +70,6 @@ const INTERFACE_LANGUAGES: Record<string, string> = {
   zh: "zh-CN",
 };
 
-/**
- * Sites that Google names without showing an address, by the first part of
- * a name such as "Reddit · r/rust".
- */
-const NAMED_SITES: Record<string, string> = {
-  dailymotion: "www.dailymotion.com",
-  facebook: "www.facebook.com",
-  github: "github.com",
-  instagram: "www.instagram.com",
-  linkedin: "www.linkedin.com",
-  medium: "medium.com",
-  pinterest: "www.pinterest.com",
-  quora: "www.quora.com",
-  reddit: "www.reddit.com",
-  "stack overflow": "stackoverflow.com",
-  "super user": "superuser.com",
-  substack: "substack.com",
-  threads: "www.threads.com",
-  tiktok: "www.tiktok.com",
-  tripadvisor: "www.tripadvisor.com",
-  tumblr: "www.tumblr.com",
-  vimeo: "vimeo.com",
-  x: "x.com",
-  youtube: "www.youtube.com",
-};
-
 /** Interface language and country for a search language such as "de-CH". */
 export function googleLocale(language: string | undefined) {
   const { base, country } = splitLanguage(language);
@@ -126,11 +105,8 @@ function shownAddress(
     return { url, complete: usable.length === parts.length };
   }
 
-  const name = siteName?.split("·")[0]?.trim().toLowerCase() ?? "";
-  const host = Object.hasOwn(NAMED_SITES, name) ? NAMED_SITES[name] : undefined;
-  return host
-    ? { url: new URL(`https://${host}/`), complete: false }
-    : undefined;
+  const site = readSiteName(siteName);
+  return site && { url: site, complete: false };
 }
 
 /** The shown address itself, if it is as long as the hidden one. */
@@ -289,6 +265,8 @@ export const googleEngine: Engine<null> = {
       results: finalized,
       suggestions: extractSuggestions(document, selectors),
       correction,
+      infoBox:
+        query.page === 1 ? readGoogleInfoBox(document, html, extra) : undefined,
       hasMore: matchesAny(document, selectors.nextPage),
     };
   },

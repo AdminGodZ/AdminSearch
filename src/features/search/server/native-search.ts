@@ -7,6 +7,7 @@ import { type EngineId, isEngineId } from "@/lib/search-providers";
 import { getSearchEngines, type MetaSearchResult } from "@/server/engines";
 import type { PageNumbers, PageOffsets } from "@/server/engines/types";
 import { shareAiAnswer } from "./ai-answer";
+import { shareInfoBox } from "./info-box";
 import {
   createSearchContinuationFingerprint,
   loadSearchContinuation,
@@ -133,6 +134,7 @@ export async function fetchNativeResults(
       nextOffsets: result.nextOffsets,
       suggestions: result.suggestions,
       correction: result.correction,
+      infoBox: result.infoBox,
       nextEngines: result.nextEngines,
       exhausted: !result.hasMore,
       providerFailures: result.engines
@@ -180,6 +182,10 @@ export async function fetchNativeResults(
       request.page === 1 ? (consumed.firstPayload?.suggestions ?? []) : [],
     correction:
       request.page === 1 ? consumed.firstPayload?.correction : undefined,
+    infoboxes:
+      request.page === 1
+        ? shareInfoBox(consumed.firstPayload?.infoBox, cleanTracking)
+        : [],
     aiAnswer: shareAiAnswer(liveAnswer, cleanTracking),
     providerFailures: mergeProviderFailures(consumed.providerFailures),
     hasMore: Boolean(cursor),

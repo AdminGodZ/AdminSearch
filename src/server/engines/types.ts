@@ -4,7 +4,7 @@
 // imports, relative imports with explicit `.ts` extensions, so the same code
 // runs inside the app, in `node --test`, and in the CLI.
 
-import type { AnswerBlock } from "../../features/search/types.ts";
+import type { AnswerBlock, InfoBox } from "../../features/search/types.ts";
 import type { EngineId } from "../../lib/search-providers.ts";
 import type { parseHtml } from "./html.ts";
 import type { EngineSelectors } from "./selectors.ts";
@@ -142,11 +142,21 @@ export type EngineAnswer = {
   sources: EngineResult[];
 };
 
+/** A page an info box refers to; `result` is missing if nobody knows where. */
+export type EngineInfoBoxPage = { site: string; result?: EngineResult };
+
+/** What the engine knows about the person, place or thing searched for. */
+export type EngineInfoBox = Omit<InfoBox, "source" | "profiles"> & {
+  source?: EngineInfoBoxPage;
+  profiles: EngineInfoBoxPage[];
+};
+
 export type ParsedEnginePage = {
   results: EngineResult[];
   suggestions: string[];
   /** What the engine thinks a misspelled query was meant to be. */
   correction?: string;
+  infoBox?: EngineInfoBox;
   totalResults?: number;
   nextOffset?: number;
   /** False when the engine says there are no further pages. */
