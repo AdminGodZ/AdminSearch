@@ -94,9 +94,11 @@
       "coin": "Münze",
       "dice": "Würfel",
       "wheel": "Glücksrad",
+      "dreidel": "Dreidel",
       "metronome": "Metronom",
       "tuner": "Stimmgerät",
       "breathing": "Atemübung",
+      "elements": "Periodensystem",
       "ticTacToe": "Tic-Tac-Toe",
       "snake": "Snake",
       "minesweeper": "Minesweeper",
@@ -330,6 +332,70 @@
         "orange": "Orange",
         "pink": "Rosa",
         "gray": "Grau"
+      }
+    },
+    "elements": {
+      "find": "Element suchen",
+      "kinds": {
+        "alkali": "Alkalimetalle",
+        "alkalineEarth": "Erdalkalimetalle",
+        "transition": "Übergangsmetalle",
+        "postTransition": "Metalle",
+        "metalloid": "Halbmetalle",
+        "nonmetal": "Nichtmetalle",
+        "halogen": "Halogene",
+        "nobleGas": "Edelgase",
+        "lanthanide": "Lanthanoide",
+        "actinide": "Actinoide"
+      },
+      "kind": {
+        "alkali": "Alkalimetall",
+        "alkalineEarth": "Erdalkalimetall",
+        "transition": "Übergangsmetall",
+        "postTransition": "Metall",
+        "metalloid": "Halbmetall",
+        "nonmetal": "Nichtmetall",
+        "halogen": "Halogen",
+        "nobleGas": "Edelgas",
+        "lanthanide": "Lanthanoid",
+        "actinide": "Actinoid"
+      },
+      "group": "Gruppe {group}",
+      "period": "Periode {period}",
+      "mass": "Atommasse",
+      "isotope": "{mass} (langlebigstes Isotop)",
+      "state": "Bei Raumtemperatur",
+      "states": {
+        "solid": "Fest",
+        "liquid": "Flüssig",
+        "gas": "Gasförmig"
+      },
+      "density": "Dichte",
+      "melts": "Schmilzt bei",
+      "boils": "Siedet bei",
+      "sublimes": "Wird zu Gas bei",
+      "electronegativity": "Elektronegativität",
+      "electrons": "Elektronen",
+      "electronsPredicted": "Elektronen (vorhergesagt)",
+      "oxidation": "Oxidationszahlen",
+      "discovered": "Entdeckt",
+      "ancient": "Seit dem Altertum bekannt",
+      "query": "{name} Element",
+      "more": "Nach {name} suchen"
+    },
+    "dreidel": {
+      "spin": "Drehen",
+      "names": {
+        "nun": "Nun",
+        "gimel": "Gimel",
+        "hei": "He",
+        "shin": "Schin"
+      },
+      "meanings": {
+        "nun": "Nichts passiert",
+        "gimel": "Du nimmst den ganzen Topf",
+        "hei": "Du nimmst den halben Topf",
+        "shin": "Du legst eins in den Topf"
       }
     }
   },

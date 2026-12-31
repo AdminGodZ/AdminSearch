@@ -94,9 +94,11 @@
       "coin": "Coin",
       "dice": "Dice",
       "wheel": "Wheel",
+      "dreidel": "Dreidel",
       "metronome": "Metronome",
       "tuner": "Tuner",
       "breathing": "Breathing exercise",
+      "elements": "Periodic table",
       "ticTacToe": "Tic-tac-toe",
       "snake": "Snake",
       "minesweeper": "Minesweeper",
@@ -330,6 +332,70 @@
         "orange": "orange",
         "pink": "pink",
         "gray": "gray"
+      }
+    },
+    "elements": {
+      "find": "Find an element",
+      "kinds": {
+        "alkali": "Alkali metals",
+        "alkalineEarth": "Alkaline earth metals",
+        "transition": "Transition metals",
+        "postTransition": "Post-transition metals",
+        "metalloid": "Metalloids",
+        "nonmetal": "Nonmetals",
+        "halogen": "Halogens",
+        "nobleGas": "Noble gases",
+        "lanthanide": "Lanthanides",
+        "actinide": "Actinides"
+      },
+      "kind": {
+        "alkali": "Alkali metal",
+        "alkalineEarth": "Alkaline earth metal",
+        "transition": "Transition metal",
+        "postTransition": "Post-transition metal",
+        "metalloid": "Metalloid",
+        "nonmetal": "Nonmetal",
+        "halogen": "Halogen",
+        "nobleGas": "Noble gas",
+        "lanthanide": "Lanthanide",
+        "actinide": "Actinide"
+      },
+      "group": "Group {group}",
+      "period": "Period {period}",
+      "mass": "Atomic mass",
+      "isotope": "{mass} (longest-lived isotope)",
+      "state": "At room temperature",
+      "states": {
+        "solid": "Solid",
+        "liquid": "Liquid",
+        "gas": "Gas"
+      },
+      "density": "Density",
+      "melts": "Melts at",
+      "boils": "Boils at",
+      "sublimes": "Turns into gas at",
+      "electronegativity": "Electronegativity",
+      "electrons": "Electrons",
+      "electronsPredicted": "Electrons (predicted)",
+      "oxidation": "Oxidation states",
+      "discovered": "Discovered",
+      "ancient": "In ancient times",
+      "query": "{name} element",
+      "more": "Search for {name}"
+    },
+    "dreidel": {
+      "spin": "Spin",
+      "names": {
+        "nun": "Nun",
+        "gimel": "Gimel",
+        "hei": "Hei",
+        "shin": "Shin"
+      },
+      "meanings": {
+        "nun": "Nothing happens",
+        "gimel": "You take the whole pot",
+        "hei": "You take half of the pot",
+        "shin": "You put one in the pot"
       }
     }
   },

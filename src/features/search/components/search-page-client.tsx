@@ -526,7 +526,11 @@ export function SearchPageClient({
         {/* It needs no search engine, so it does not wait for one. */}
         {tool ? (
           <div className="mb-5">
-            <ToolPanel key={currentQuery} tool={tool} />
+            <ToolPanel
+              key={currentQuery}
+              tool={tool}
+              navigation={{ target, startSearch }}
+            />
           </div>
         ) : null}
         {currentTab === "images" ? (

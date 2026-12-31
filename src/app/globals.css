@@ -341,6 +341,18 @@
   }
 }
 
+@keyframes dreidel-sway {
+  15%,
+  60% {
+    transform: rotate(4deg);
+  }
+
+  35%,
+  80% {
+    transform: rotate(-4deg);
+  }
+}
+
 @keyframes die-shake {
   25% {
     transform: rotate(-7deg) translateY(-2px);
