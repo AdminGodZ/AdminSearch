@@ -23,6 +23,21 @@ import {
 } from "../src/features/tools/lib/duration.ts";
 import { findTool } from "../src/features/tools/lib/find-tool.ts";
 import {
+  BREAKER_LEVELS,
+  BREAKER_WIDTH,
+  launchBall,
+  movePaddle,
+  newBreakerGame,
+  stepBreaker,
+} from "../src/features/tools/lib/games/block-breaker.ts";
+import {
+  hasTileMoves,
+  matchingTiles,
+  newTileBoard,
+  removeTiles,
+  TILE_SIZES,
+} from "../src/features/tools/lib/games/color-tiles.ts";
+import {
   cellsAround,
   MINE_SIZES,
   minesLeft,
@@ -39,6 +54,19 @@ import {
   stepSnake,
   turnSnake,
 } from "../src/features/tools/lib/games/snake.ts";
+import {
+  canFinish,
+  cardsAt,
+  dealSolitaire,
+  drawCards,
+  findTarget,
+  finishStep,
+  hasWonSolitaire,
+  isRed,
+  moveCards,
+  rankOf,
+  suitOf,
+} from "../src/features/tools/lib/games/solitaire.ts";
 import {
   chooseCell,
   EMPTY_BOARD,
@@ -563,6 +591,17 @@ test("a search for a game opens it", () => {
     ["minesweeper online", "minesweeper"],
     ["memory game", "memory"],
     ["Memory spielen", "memory"],
+    ["solitaire", "solitaire"],
+    ["play solitaire", "solitaire"],
+    ["Solitär online spielen", "solitaire"],
+    ["klondike solitaire", "solitaire"],
+    ["patience spielen", "solitaire"],
+    ["block breaker", "blockBreaker"],
+    ["google block breaker", "blockBreaker"],
+    ["brick breaker game", "blockBreaker"],
+    ["breakout spielen", "blockBreaker"],
+    ["color tiles game", "colorTiles"],
+    ["google color tiles", "colorTiles"],
   ])
     assert.deepEqual(findTool(query), { id }, query);
   for (const query of [
@@ -573,6 +612,11 @@ test("a search for a game opens it", () => {
     "minesweeper strategy",
     "tic tac toe rules",
     "memory foam",
+    "spider solitaire",
+    "patience",
+    "breakout",
+    "color tiles",
+    "circuit breaker",
     "play",
   ])
     assert.equal(findTool(query), undefined, query);
@@ -726,4 +770,197 @@ test("shuffling keeps all cards", () => {
     shuffled([1, 2, 3], (count) => count - 1),
     [3, 2, 1],
   );
+});
+
+/** The cards of a game, however they lie. */
+function allCards({ done, piles, stock, waste }) {
+  return [
+    ...stock,
+    ...waste,
+    ...piles.flatMap(({ cards }) => cards),
+    ...done.flatMap((count, suit) =>
+      Array.from({ length: count }, (_, rank) => suit * 13 + rank),
+    ),
+  ].toSorted((a, b) => a - b);
+}
+
+test("solitaire deals 28 cards, one of each pile face up", () => {
+  const game = dealSolitaire(1);
+  assert.deepEqual(
+    game.piles.map(({ cards, closed }) => [cards.length, closed]),
+    [1, 2, 3, 4, 5, 6, 7].map((count) => [count, count - 1]),
+  );
+  assert.equal(game.stock.length, 24);
+  assert.equal(new Set(allCards(game)).size, 52);
+  assert.deepEqual([rankOf(0), rankOf(12), suitOf(13)], [1, 13, 1]);
+  assert.deepEqual([0, 13, 26, 39].map(isRed), [false, true, true, false]);
+});
+
+test("the stock of solitaire turns one or three cards and starts again", () => {
+  const start = dealSolitaire(3);
+  const once = drawCards(start);
+  // The card that was on top is now below the two after it.
+  assert.deepEqual(once.waste, start.stock.slice(-3).toReversed());
+  let game = start;
+  for (let turn = 0; turn < 8; turn += 1) game = drawCards(game);
+  assert.equal(game.stock.length, 0);
+  assert.deepEqual(drawCards(game).stock, start.stock);
+  assert.equal(drawCards(dealSolitaire(1)).waste.length, 1);
+});
+
+test("solitaire only allows moves by its rules", () => {
+  const [spades, hearts, , clubs] = [0, 13, 26, 39];
+  const pile = (closed, ...cards) => ({ cards, closed });
+  const game = {
+    drawCount: 1,
+    stock: [],
+    waste: [hearts + 4],
+    done: [1, 0, 0, 0],
+    piles: [
+      // A closed card, then the 6 of spades.
+      pile(1, clubs + 8, spades + 5),
+      pile(0, hearts + 6),
+      pile(0, spades + 1),
+      pile(0),
+      pile(0, clubs + 12, hearts + 11),
+      pile(0, spades + 6),
+      pile(0, hearts),
+    ],
+  };
+  const from = (pileIndex, index) => ({
+    from: "pile",
+    pile: pileIndex,
+    index,
+  });
+  const to = (pileIndex) => ({ to: "pile", pile: pileIndex });
+
+  const moved = moveCards(game, from(0, 1), to(1));
+  assert.deepEqual(moved.piles[1].cards, [hearts + 6, spades + 5]);
+  // The card below turns around.
+  assert.deepEqual(moved.piles[0], pile(0, clubs + 8));
+  assert.deepEqual(moveCards(game, { from: "waste" }, to(0)).waste, []);
+
+  // Not on the same color, not the wrong rank, and nothing that is closed.
+  assert.equal(moveCards(game, from(0, 1), to(5)), undefined);
+  assert.equal(moveCards(game, from(5, 0), to(1)), undefined);
+  assert.equal(moveCards(game, from(0, 0), to(1)), undefined);
+  // Only kings go to a free pile, with everything on them.
+  assert.equal(moveCards(game, from(5, 0), to(3)), undefined);
+  const king = moveCards(game, from(4, 0), to(3));
+  assert.deepEqual(king.piles[3].cards, [clubs + 12, hearts + 11]);
+  assert.equal(findTarget(game, from(4, 0)), undefined);
+
+  // Aces first, then one after the other.
+  assert.deepEqual(findTarget(game, from(6, 0)), { to: "done" });
+  assert.deepEqual(findTarget(game, from(2, 0)), { to: "done" });
+  assert.equal(moveCards(game, from(1, 0), { to: "done" }), undefined);
+  assert.deepEqual(cardsAt(game, { from: "done", suit: 0 }), [spades]);
+  assert.deepEqual(cardsAt(game, { from: "done", suit: 1 }), []);
+});
+
+test("solitaire finishes by itself once all cards are open", () => {
+  // Every pile in order, and the rest of the cards in the stock.
+  let game = {
+    ...dealSolitaire(1),
+    piles: [12, 25, 38, 51].map((card) => ({
+      cards: [card, ((card + 13) % 52) - 1],
+      closed: 0,
+    })),
+  };
+  const used = new Set(game.piles.flatMap(({ cards }) => cards));
+  game.stock = Array.from({ length: 52 }, (_, card) => card).filter(
+    (card) => !used.has(card),
+  );
+  game.piles = [...game.piles, ...Array(3).fill({ cards: [], closed: 0 })];
+  assert.equal(allCards(game).length, 52);
+  assert.equal(canFinish(game), true);
+  assert.equal(canFinish({ ...game, drawCount: 3 }), false);
+  let steps = 0;
+  while (!hasWonSolitaire(game) && steps < 2000) {
+    game = finishStep(game);
+    steps += 1;
+  }
+  assert.equal(hasWonSolitaire(game), true);
+  assert.equal(canFinish(game), false);
+});
+
+test("a ball in block breaker always comes back and clears the wall", () => {
+  for (const difficulty of Object.keys(BREAKER_LEVELS)) {
+    let game = newBreakerGame(difficulty);
+    let turn = 0;
+    let quiet = 0;
+    for (let frame = 0; frame < 60 * 600 && game.level < 7; frame += 1) {
+      const before = game.score;
+      if (game.isServing) game = launchBall(game, (turn % 9) * 8 - 32);
+      // Somebody who always gets the ball, but never in the same way.
+      turn += 1;
+      const width = BREAKER_LEVELS[difficulty].paddle;
+      game = movePaddle(
+        game,
+        game.ball.x + (((turn * 37) % 80) / 100 - 0.4) * width,
+      );
+      game = stepBreaker(game, 1 / 60);
+      assert.ok(game.ball.x >= 0 && game.ball.x <= BREAKER_WIDTH);
+      assert.ok(game.ball.y >= 0);
+      quiet = game.score === before ? quiet + 1 : 0;
+      assert.ok(quiet < 60 * 60, `${difficulty}: nothing hit for a minute`);
+    }
+    assert.equal(game.lives, 3, difficulty);
+    assert.equal(game.level, 7, difficulty);
+  }
+});
+
+test("block breaker is over after three lost balls", () => {
+  let game = launchBall(newBreakerGame("medium"), 0);
+  assert.equal(launchBall(game, 20), game);
+  for (let frame = 0; frame < 3000 && !game.isOver; frame += 1) {
+    if (game.isServing) game = launchBall(game, 0);
+    game = movePaddle(game, game.ball.x > 50 ? 0 : BREAKER_WIDTH);
+    game = stepBreaker(game, 1 / 60);
+  }
+  assert.equal(game.isOver, true);
+  assert.equal(game.lives, 0);
+  assert.equal(stepBreaker(game, 1), game);
+});
+
+test("color tiles that match around a cell go away together", () => {
+  const board = (columns, text) => ({
+    columns,
+    rows: text.length / columns,
+    cells: [...text].map((cell) => (cell === "." ? undefined : Number(cell))),
+  });
+  // Up 1, right 2, down 1, left 2 of the middle.
+  const cross = board(5, "..1..2...2..1..");
+  assert.deepEqual(
+    matchingTiles(cross, 7).toSorted((a, b) => a - b),
+    [2, 5, 9, 12],
+  );
+  // Only the closest one counts, and a tile itself cannot be clicked.
+  assert.deepEqual(matchingTiles(board(5, "12.31"), 2), []);
+  assert.deepEqual(matchingTiles(board(5, "11.11"), 2), [3, 1]);
+  assert.deepEqual(matchingTiles(cross, 2), []);
+  // An edge is an end, not a way around to the next row.
+  assert.deepEqual(matchingTiles(board(3, "..11.."), 2), []);
+
+  const rest = removeTiles(cross, [2, 12]);
+  assert.equal(hasTileMoves(rest), true);
+  assert.equal(hasTileMoves(removeTiles(rest, [5])), false);
+});
+
+test("every field of color tiles has pairs of all its colors", () => {
+  for (const { narrow, wide } of Object.values(TILE_SIZES))
+    for (const size of [narrow, wide]) {
+      const { cells } = newTileBoard(size);
+      assert.equal(cells.length, size.columns * size.rows);
+      const counts = new Map();
+      for (const color of cells)
+        if (color !== undefined)
+          counts.set(color, (counts.get(color) ?? 0) + 1);
+      assert.equal(counts.size, size.colors);
+      assert.ok([...counts.values()].every((count) => count % 2 === 0));
+      assert.equal(
+        [...counts.values()].reduce((sum, count) => sum + count, 0),
+        size.tiles,
+      );
+    }
 });

@@ -26,7 +26,10 @@ export type Tool =
   | { id: "ticTacToe" }
   | { id: "snake" }
   | { id: "minesweeper" }
-  | { id: "memory" };
+  | { id: "memory" }
+  | { id: "solitaire" }
+  | { id: "blockBreaker" }
+  | { id: "colorTiles" };
 
 export type ToolId = Tool["id"];
 
@@ -194,7 +197,7 @@ const BREATHING = whole(
 const PLAY = "(?:play(?:ing)?|spiel(?:e|en)?) ";
 /** Some names only mean the game if it says so, or that somebody wants to play. */
 function game(name: string, isClear: boolean) {
-  const ending = " ?(?:game|spiel|spielen)";
+  const ending = `(?: (?:${AROUND}))* ?(?:game|spiel|spielen)`;
   return whole(
     `(?:(?:${ARTICLE}) )?(?:${PLAY}(?:(?:${ARTICLE}) )?(?:${name})(?:${ending})?|(?:${name})${isClear ? `(?:${ending})?` : ending})(?: (?:against|vs|gegen)(?: (?:the|den))? computer)?`,
   );
@@ -206,6 +209,16 @@ const GAMES = [
   ["snake", game("google snake", true)],
   ["minesweeper", game("mine ?sweeper", true)],
   ["memory", game("memory|memo|memory matching|matching pairs", false)],
+  [
+    "solitaire",
+    game("(?:classic |klondike )?(?:solitaire|solitär|solitaer)", true),
+  ],
+  ["solitaire", game("klondike|patience|patiencen", false)],
+  ["blockBreaker", game("(?:block|brick)s? ?breaker|atari breakout", true)],
+  ["blockBreaker", game("breakout", false)],
+  // On its own, somebody may want to renew their bathroom.
+  ["colorTiles", game("colou?r tiles", false)],
+  ["colorTiles", game("google colou?r tiles|farbkacheln", true)],
 ] as const;
 
 function findGame(query: string): Tool | undefined {

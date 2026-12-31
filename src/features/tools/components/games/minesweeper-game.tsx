@@ -13,6 +13,7 @@ import {
   LevelSelect,
 } from "@/features/tools/components/games/game-parts";
 import { useBest } from "@/features/tools/components/games/use-best";
+import { useGridFocus } from "@/features/tools/components/games/use-grid-focus";
 import { useSeconds } from "@/features/tools/components/games/use-seconds";
 import { ToolStage } from "@/features/tools/components/tool-stage";
 import { formatDuration } from "@/features/tools/lib/duration";
@@ -64,15 +65,13 @@ export default function MinesweeperGame() {
   const [level, setLevel] = useState<Level>("easy");
   const [field, setField] = useState(() => newMineField(MINE_SIZES.easy.wide));
   const [isFlagging, setIsFlagging] = useState(false);
-  /** The one cell that the tab key goes to. */
-  const [active, setActive] = useState(0);
   const { cells, columns, hit, status } = field;
+  const { active, grid, move, setActive } = useGridFocus(columns, cells.length);
   const isOver = status === "won" || status === "lost";
   const { resetSeconds, seconds: passed } = useSeconds(status === "playing");
   // Nobody wins in no time.
   const seconds = status === "won" ? Math.max(passed, 1) : passed;
   const { best, report } = useBest(`minesweeper.${level}`, "least");
-  const grid = useRef<HTMLDivElement>(null);
   const hold = useRef<{ timeout: number; isDone: boolean }>(undefined);
 
   useEffect(() => {
@@ -101,23 +100,10 @@ export default function MinesweeperGame() {
     else setField(openCell(field, index, draw));
   };
 
-  const move = (event: KeyboardEvent) => {
+  const type = (event: KeyboardEvent) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
-    const column = active % columns;
-    const next = {
-      ArrowUp: active - columns,
-      ArrowDown: active + columns,
-      ArrowLeft: column ? active - 1 : -1,
-      ArrowRight: column < columns - 1 ? active + 1 : -1,
-    }[event.key];
-    if (next !== undefined) {
-      event.preventDefault();
-      if (!cells[next]) return;
-      setActive(next);
-      grid.current
-        ?.querySelectorAll<HTMLButtonElement>("button")
-        [next]?.focus();
-    } else if (event.key.toLowerCase() === "f") {
+    if (move(event)) return;
+    if (event.key.toLowerCase() === "f") {
       event.preventDefault();
       flag(active);
     }
@@ -141,7 +127,7 @@ export default function MinesweeperGame() {
         {/* biome-ignore lint/a11y/noStaticElementInteractions: The keys only move between its buttons. */}
         <div
           ref={grid}
-          onKeyDown={move}
+          onKeyDown={type}
           onContextMenu={(event) => event.preventDefault()}
           className={cn(
             "mx-auto grid touch-manipulation gap-0.5 select-none [-webkit-touch-callout:none]",

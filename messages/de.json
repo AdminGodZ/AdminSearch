@@ -100,7 +100,10 @@
       "ticTacToe": "Tic-Tac-Toe",
       "snake": "Snake",
       "minesweeper": "Minesweeper",
-      "memory": "Memory"
+      "memory": "Memory",
+      "solitaire": "Solitär",
+      "blockBreaker": "Block Breaker",
+      "colorTiles": "Farbkacheln"
     },
     "start": "Starten",
     "pause": "Pause",
@@ -284,6 +287,49 @@
         "snail": "Schnecke",
         "squirrel": "Eichhörnchen",
         "moon": "Mond"
+      }
+    },
+    "solitaire": {
+      "ranks": "A 2 3 4 5 6 7 8 9 10 B D K",
+      "rankNames": "Ass 2 3 4 5 6 7 8 9 10 Bube Dame König",
+      "suits": {
+        "spades": "Pik",
+        "hearts": "Herz",
+        "diamonds": "Karo",
+        "clubs": "Kreuz"
+      },
+      "card": "{suit} {rank}",
+      "drawCount": "Karten, die zusammen umgedreht werden",
+      "drawOne": "1 Karte",
+      "drawThree": "3 Karten",
+      "draw": "Nächste Karte umdrehen. Noch {count}",
+      "turn": "Mit den umgedrehten Karten neu beginnen",
+      "undo": "Rückgängig",
+      "finish": "Fertig spielen"
+    },
+    "blockBreaker": {
+      "field": "Das Feld mit den Blöcken, dem Ball und dem Schläger",
+      "keys": "Maus bewegen oder Pfeiltasten, Leertaste für Pause",
+      "swipe": "Finger auf dem Feld bewegen",
+      "lives": "Übrige Bälle"
+    },
+    "colorTiles": {
+      "rules": "Klicke auf ein leeres Feld. Von den nächsten Kacheln darüber, darunter, links und rechts verschwinden die mit gleicher Farbe. Ein Klick ohne Treffer kostet {seconds} Sekunden.",
+      "empty": "Zeile {row}, Spalte {column}: leer",
+      "tile": "Zeile {row}, Spalte {column}: {color}",
+      "left": "Übrige Zeit",
+      "stuck": "Nichts passt mehr zusammen",
+      "result": "{count, plural, one {# Kachel} other {# Kacheln}}",
+      "colors": {
+        "red": "Rot",
+        "blue": "Blau",
+        "yellow": "Gelb",
+        "green": "Grün",
+        "violet": "Violett",
+        "lightBlue": "Hellblau",
+        "orange": "Orange",
+        "pink": "Rosa",
+        "gray": "Grau"
       }
     }
   },

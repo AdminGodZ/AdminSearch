@@ -100,7 +100,10 @@
       "ticTacToe": "Tic-tac-toe",
       "snake": "Snake",
       "minesweeper": "Minesweeper",
-      "memory": "Memory"
+      "memory": "Memory",
+      "solitaire": "Solitaire",
+      "blockBreaker": "Block breaker",
+      "colorTiles": "Color tiles"
     },
     "start": "Start",
     "pause": "Pause",
@@ -284,6 +287,49 @@
         "snail": "snail",
         "squirrel": "squirrel",
         "moon": "moon"
+      }
+    },
+    "solitaire": {
+      "ranks": "A 2 3 4 5 6 7 8 9 10 J Q K",
+      "rankNames": "ace 2 3 4 5 6 7 8 9 10 jack queen king",
+      "suits": {
+        "spades": "spades",
+        "hearts": "hearts",
+        "diamonds": "diamonds",
+        "clubs": "clubs"
+      },
+      "card": "{rank} of {suit}",
+      "drawCount": "Cards to turn at once",
+      "drawOne": "Turn 1",
+      "drawThree": "Turn 3",
+      "draw": "Turn the next card. {count} left",
+      "turn": "Start again with the turned cards",
+      "undo": "Undo",
+      "finish": "Finish"
+    },
+    "blockBreaker": {
+      "field": "The field with the blocks, the ball and the paddle",
+      "keys": "Move the mouse or use the arrow keys, space to pause",
+      "swipe": "Move your finger on the field",
+      "lives": "Balls left"
+    },
+    "colorTiles": {
+      "rules": "Click an empty cell. Of the closest tiles above, below, left and right of it, those with the same color disappear. A click without a match costs {seconds} seconds.",
+      "empty": "Row {row}, column {column}: empty",
+      "tile": "Row {row}, column {column}: {color}",
+      "left": "Time left",
+      "stuck": "Nothing left to match",
+      "result": "{count, plural, one {# tile} other {# tiles}}",
+      "colors": {
+        "red": "red",
+        "blue": "blue",
+        "yellow": "yellow",
+        "green": "green",
+        "violet": "violet",
+        "lightBlue": "light blue",
+        "orange": "orange",
+        "pink": "pink",
+        "gray": "gray"
       }
     }
   },

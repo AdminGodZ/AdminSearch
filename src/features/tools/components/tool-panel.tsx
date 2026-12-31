@@ -2,12 +2,14 @@
 
 import {
   ArrowLeftRight,
+  Blocks,
   Bomb,
   Calculator,
   ChevronDown,
   Coins,
   Dices,
   FerrisWheel,
+  Grid2x2,
   Grid3x3,
   Guitar,
   Hourglass,
@@ -15,6 +17,7 @@ import {
   Metronome,
   Palette,
   Shuffle,
+  Spade,
   SquareStack,
   Timer,
   Wind,
@@ -107,6 +110,18 @@ const MemoryGame = dynamic(
   () => import("@/features/tools/components/games/memory-game"),
   { loading: Placeholder },
 );
+const SolitaireGame = dynamic(
+  () => import("@/features/tools/components/games/solitaire-game"),
+  { loading: Placeholder },
+);
+const BlockBreakerGame = dynamic(
+  () => import("@/features/tools/components/games/block-breaker-game"),
+  { loading: Placeholder },
+);
+const ColorTilesGame = dynamic(
+  () => import("@/features/tools/components/games/color-tiles-game"),
+  { loading: Placeholder },
+);
 
 const TOOL_ICONS = {
   calculator: Calculator,
@@ -127,6 +142,9 @@ const GAME_ICONS = {
   snake: Worm,
   minesweeper: Bomb,
   memory: SquareStack,
+  solitaire: Spade,
+  blockBreaker: Blocks,
+  colorTiles: Grid2x2,
 } satisfies Partial<Record<ToolId, LucideIcon>>;
 /** The menu has either all tools or all games, as nobody mixes them up. */
 const MENUS = [
@@ -168,6 +186,12 @@ function Content({ tool }: { tool: Tool }) {
       return <MinesweeperGame />;
     case "memory":
       return <MemoryGame />;
+    case "solitaire":
+      return <SolitaireGame />;
+    case "blockBreaker":
+      return <BlockBreakerGame />;
+    case "colorTiles":
+      return <ColorTilesGame />;
   }
 }
 
