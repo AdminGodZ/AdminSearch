@@ -3,8 +3,9 @@
 // Each adapter builds a URL on a fixed, allowlisted HTTPS host and parses
 // that provider's documented or long-standing public response shape. No
 // adapter sends cookies, tokens, client headers or anything beyond the typed
-// query and an optional language hint, and there is no fallback between
-// providers: a query only ever goes to the provider the user selected.
+// query and an optional hint of the language, for Google also of the country.
+// There is no fallback between providers: a query only ever goes to the
+// provider the user selected.
 
 import {
   type AutocompleteProviderId,
@@ -64,11 +65,23 @@ export function resolveAutocompleteLocale(
   return { language, region: match[2] ?? defaultRegions[language] };
 }
 
+/** What the visitor chose, or else what their browser and address tell. */
+export type AutocompleteVisitor = {
+  /** Two lowercase letters. */
+  country?: string;
+  /** A tag such as "de" or "pt-BR". */
+  language?: string;
+};
+
 type ProviderAdapter = {
   hosts: readonly string[];
   /** Answers only clients that connect like a browser. */
   browserOnly?: boolean;
-  buildUrl: (query: string, locale: AutocompleteLocale | undefined) => URL;
+  buildUrl: (
+    query: string,
+    locale: AutocompleteLocale | undefined,
+    visitor: AutocompleteVisitor | undefined,
+  ) => URL;
   parse: (payload: unknown) => unknown[];
 };
 
@@ -155,13 +168,15 @@ export const autocompleteAdapters: Record<
   },
   google: {
     hosts: ["suggestqueries.google.com"],
-    buildUrl: (query, locale) =>
+    // Without a country, Google takes the one the server is in.
+    buildUrl: (query, locale, visitor) =>
       createUrl("https://suggestqueries.google.com/complete/search", {
         client: "firefox",
         ie: "utf-8",
         oe: "utf-8",
         q: query,
-        hl: locale?.language,
+        hl: locale?.language ?? visitor?.language,
+        gl: visitor?.country,
       }),
     parse: parseOpenSearch,
   },
@@ -219,9 +234,10 @@ export function buildAutocompleteUrl(
   provider: AutocompleteProviderId,
   query: string,
   locale?: AutocompleteLocale,
+  visitor?: AutocompleteVisitor,
 ) {
   const adapter = autocompleteAdapters[provider];
-  const url = adapter.buildUrl(query, locale);
+  const url = adapter.buildUrl(query, locale, visitor);
 
   if (
     url.protocol !== "https:" ||

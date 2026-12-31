@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 
 import {
   AUTOCOMPLETE_MAX_QUERY_LENGTH,
+  AUTOCOMPLETE_MAX_SUGGESTIONS,
   AUTOCOMPLETE_MIN_QUERY_LENGTH,
 } from "@/features/search/lib/limits";
 import { isPrivateQuery } from "@/features/search/lib/private-queries";
@@ -11,22 +12,22 @@ import {
   resolveAutocompleteLocale,
 } from "@/features/search/server/autocomplete-providers";
 import { getAutocompleteService } from "@/features/search/server/autocomplete-service";
+import { createBrowserSuggestions } from "@/features/search/server/browser-suggestions";
 import { getPersistedPreferences } from "@/features/settings/server/preferences";
 import { getClientIp } from "@/server/client-ip";
 import { warmUpBrowserLane } from "@/server/engines/browser";
 import { readIntegerEnv } from "@/server/env";
 import { checkRateLimit, createRateLimitHeaders } from "@/server/rate-limit";
 import { createClientClosedResponse } from "@/server/upstream-fetch";
+import { resolveVisitor } from "@/server/visitor";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-function suggestionsResponse(suggestions: string[], headers: Headers) {
-  return NextResponse.json({ suggestions }, { headers });
-}
-
 export async function GET(request: Request) {
-  const query = new URL(request.url).searchParams.get("q")?.trim() ?? "";
+  const { searchParams } = new URL(request.url);
+  const input = searchParams.get("q") ?? "";
+  const query = input.trim();
   const rateLimit = await checkRateLimit(
     `autocomplete:${getClientIp(request)}`,
     {
@@ -47,6 +48,21 @@ export async function GET(request: Request) {
     );
   }
 
+  function suggestionsResponse(suggestions: string[]) {
+    // The address bar of a browser, see /opensearch.xml.
+    if (searchParams.get("format") === "opensearch") {
+      headers.set("content-type", "application/x-suggestions+json");
+      return NextResponse.json(createBrowserSuggestions(input, suggestions), {
+        headers,
+      });
+    }
+
+    return NextResponse.json(
+      { suggestions: suggestions.slice(0, AUTOCOMPLETE_MAX_SUGGESTIONS) },
+      { headers },
+    );
+  }
+
   if (request.signal.aborted) {
     return createClientClosedResponse(headers);
   }
@@ -56,7 +72,7 @@ export async function GET(request: Request) {
     query.length < AUTOCOMPLETE_MIN_QUERY_LENGTH ||
     query.length > AUTOCOMPLETE_MAX_QUERY_LENGTH
   ) {
-    return suggestionsResponse([], headers);
+    return suggestionsResponse([]);
   }
 
   const { engines, settings } = await getPersistedPreferences();
@@ -67,7 +83,7 @@ export async function GET(request: Request) {
   // Only the provider the visitor selected is ever queried; an unknown value
   // yields no suggestions instead of a fallback provider.
   if (!isAutocompleteProvider(settings.autocomplete)) {
-    return suggestionsResponse([], headers);
+    return suggestionsResponse([]);
   }
 
   try {
@@ -76,9 +92,10 @@ export async function GET(request: Request) {
       provider: settings.autocomplete,
       query,
       signal: request.signal,
+      visitor: resolveVisitor(settings.locale, request.headers),
     });
 
-    return suggestionsResponse(suggestions, headers);
+    return suggestionsResponse(suggestions);
   } catch {
     // The service only rejects when the client went away.
     return createClientClosedResponse(headers);

@@ -1,5 +1,7 @@
 export const AUTOCOMPLETE_MAX_SUGGESTIONS = 8;
-export const AUTOCOMPLETE_MIN_QUERY_LENGTH = 2;
+/** For the address bar, where some give way to pages from the history. */
+export const AUTOCOMPLETE_MAX_BROWSER_SUGGESTIONS = 10;
+export const AUTOCOMPLETE_MIN_QUERY_LENGTH = 1;
 export const AUTOCOMPLETE_MAX_QUERY_LENGTH = 128;
 export const SEARCH_QUERY_MAX_LENGTH = 512;
 export const SEARCH_CURSOR_MAX_LENGTH = 4096;

@@ -40,7 +40,8 @@ docker compose up -d --build
 
 Open [localhost](http://localhost) and try `100 cm to m` or `time Berlin`.
 AdminSearch handles both on your server. By default, the site is only
-accessible from this computer.
+accessible from this computer. To search from the address bar with suggestions,
+[make it your browser's search engine](docs/search.md#in-the-address-bar).
 
 ## Privacy
 

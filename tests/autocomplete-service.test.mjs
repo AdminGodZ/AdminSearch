@@ -222,6 +222,30 @@ test("an already canceled caller never starts an upstream request", async () => 
   assert.equal(calls.length, 0);
 });
 
+test("only Google learns the visitor's country, and nobody gets another's", async () => {
+  const { calls, fetcher } = createRecordingFetcher((url) =>
+    openSearch("migros", [`in ${url.searchParams.get("gl")}`]),
+  );
+  const service = createAutocompleteService({ fetcher });
+  const get = (provider, country) =>
+    service.getSuggestions({
+      provider,
+      query: "migros",
+      visitor: { country, language: "de-CH" },
+    });
+
+  assert.deepEqual(await get("google", "ch"), ["in ch"]);
+  assert.deepEqual(await get("google", "nl"), ["in nl"]);
+  assert.deepEqual(await get("google", "ch"), ["in ch"]);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].url.searchParams.get("hl"), "de-CH");
+
+  await get("bing", "ch");
+  await get("bing", "nl");
+  assert.equal(calls.length, 3);
+  assert.equal(calls[2].url.search, "?query=migros");
+});
+
 test("invalid query lengths never reach a provider", async () => {
   const { calls, fetcher } = createRecordingFetcher(() =>
     openSearch("q", ["x"]),
@@ -229,7 +253,7 @@ test("invalid query lengths never reach a provider", async () => {
   const service = createAutocompleteService({ fetcher });
 
   assert.deepEqual(
-    await service.getSuggestions({ provider: "bing", query: " a " }),
+    await service.getSuggestions({ provider: "bing", query: "  " }),
     [],
   );
   assert.deepEqual(

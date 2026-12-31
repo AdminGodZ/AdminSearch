@@ -8,13 +8,14 @@
 import { browserFetch } from "../../../server/engines/http.ts";
 import { discardBody, readLimitedBody } from "../../../server/response-body.ts";
 import {
+  AUTOCOMPLETE_MAX_BROWSER_SUGGESTIONS,
   AUTOCOMPLETE_MAX_QUERY_LENGTH,
-  AUTOCOMPLETE_MAX_SUGGESTIONS,
   AUTOCOMPLETE_MIN_QUERY_LENGTH,
 } from "../lib/limits.ts";
 import {
   type AutocompleteLocale,
   type AutocompleteProviderId,
+  type AutocompleteVisitor,
   autocompleteAdapters,
   buildAutocompleteUrl,
   parseAutocompleteSuggestions,
@@ -65,6 +66,7 @@ export type AutocompleteRequest = {
   provider: AutocompleteProviderId;
   query: string;
   signal?: AbortSignal;
+  visitor?: AutocompleteVisitor;
 };
 
 type CachedSuggestions = {
@@ -129,7 +131,7 @@ export function createAutocompleteService({
   fetcher = (input, init) => fetch(input, init),
   maxBodyBytes = AUTOCOMPLETE_MAX_BODY_BYTES,
   maxCooldownMs = AUTOCOMPLETE_MAX_COOLDOWN_MS,
-  maxSuggestions = AUTOCOMPLETE_MAX_SUGGESTIONS,
+  maxSuggestions = AUTOCOMPLETE_MAX_BROWSER_SUGGESTIONS,
   now = Date.now,
   timeoutMs = AUTOCOMPLETE_UPSTREAM_TIMEOUT_MS,
 }: AutocompleteServiceOptions = {}) {
@@ -213,17 +215,12 @@ export function createAutocompleteService({
   }
 
   async function fetchFromProvider(
-    request: Required<Pick<AutocompleteRequest, "provider" | "query">> &
-      Pick<AutocompleteRequest, "locale">,
+    request: Pick<AutocompleteRequest, "provider" | "query"> & { url: URL },
     state: ProviderState,
     key: string,
     controller: AbortController,
   ) {
-    const url = buildAutocompleteUrl(
-      request.provider,
-      request.query,
-      request.locale,
-    );
+    const { url } = request;
     const signal = AbortSignal.any([
       controller.signal,
       AbortSignal.timeout(timeoutMs),
@@ -369,6 +366,7 @@ export function createAutocompleteService({
     provider,
     query,
     signal,
+    visitor,
   }: AutocompleteRequest): Promise<string[]> {
     if (signal?.aborted) {
       return Promise.reject(abortReason(signal));
@@ -384,7 +382,14 @@ export function createAutocompleteService({
     }
 
     const state = getState(provider);
-    const key = `${locale ? `${locale.language}-${locale.region}` : "*"}\u0000${normalizedQuery.toLowerCase()}`;
+    const url = buildAutocompleteUrl(
+      provider,
+      normalizedQuery,
+      locale,
+      visitor,
+    );
+    // The address has everything that the suggestions depend on.
+    const key = url.href.toLowerCase();
     const cached = readCache(state, key);
 
     if (cached) {
@@ -397,7 +402,7 @@ export function createAutocompleteService({
 
     const flight =
       state.flights.get(key) ??
-      startFlight({ locale, provider, query: normalizedQuery }, state, key);
+      startFlight({ provider, query: normalizedQuery, url }, state, key);
 
     return subscribe(flight, state, key, signal);
   }

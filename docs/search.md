@@ -254,6 +254,23 @@ suggestions for one minute, the browser for two. It never switches providers on
 failure. Turn it off to stop suggestion requests. Digest commands are excluded
 from suggestions.
 
+Google's suggestions depend on the country. The server passes on the region of
+the search language in Settings. If that has none, it takes the country that
+Cloudflare or Vercel report for the visitor, then the one in the browser's
+language. Otherwise Google goes by the address of the server.
+
+### In the address bar
+
+Browsers find AdminSearch by themselves, through `/opensearch.xml`. Open its home
+page once, then choose AdminSearch in the browser's settings for search engines.
+An entry that you made by hand has no suggestions and keeps the browser from
+adding the right one, so remove it first.
+
+The address bar then shows suggestions from the provider in Settings. They come
+from `/api/autocomplete?format=opensearch&q=…`, with scores, as Chromium shows
+only three without them. Behind a reverse proxy, pass on `Host` and
+`X-Forwarded-Proto`, or the addresses in `/opensearch.xml` are wrong.
+
 ## Command line
 
 After `npm ci`, run the engines directly without starting Next.js. The CLI
