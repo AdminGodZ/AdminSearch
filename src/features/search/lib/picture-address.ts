@@ -31,9 +31,16 @@ const SOURCES: Record<string, Source> = {
   },
   preview: {
     path: "/images",
-    name: /^\?q=tbn(?::|%3A)([\w-]{20,120})(?:&|$)/u,
-    valid: /^[\w-]{20,120}$/u,
+    name: /^\?q=tbn(?::|%3A)([\w-]{20,200})(?:&|$)/u,
+    valid: /^[\w-]{20,200}$/u,
     locate: (id) => `https://encrypted-tbn0.gstatic.com/images?q=tbn:${id}`,
+  },
+  /** Something that a shop sells. */
+  product: {
+    path: "/shopping",
+    name: /^\?q=tbn(?::|%3A)([\w-]{20,200})(?:&|$)/u,
+    valid: /^[\w-]{20,200}$/u,
+    locate: (id) => `https://encrypted-tbn0.gstatic.com/shopping?q=tbn:${id}`,
   },
   licensed: {
     path: "/licensed-image",

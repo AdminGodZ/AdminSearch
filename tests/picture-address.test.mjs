@@ -45,6 +45,11 @@ describe("pictures that Google only gives the address of", () => {
       `https://encrypted-tbn0.gstatic.com/images?q=tbn:${preview}`,
     ],
     [
+      `https://encrypted-tbn3.gstatic.com/shopping?q=tbn:${preview}&usqp=CAc`,
+      `product=${preview}`,
+      `https://encrypted-tbn0.gstatic.com/shopping?q=tbn:${preview}`,
+    ],
+    [
       `https://encrypted-tbn0.gstatic.com/licensed-image?q=tbn:${preview}&s=19`,
       `licensed=${preview}`,
       `https://encrypted-tbn0.gstatic.com/licensed-image?q=tbn:${preview}&s=19`,

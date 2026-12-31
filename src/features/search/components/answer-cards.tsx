@@ -10,6 +10,7 @@ import { FaresCardPanel } from "@/features/search/components/cards/fares-card";
 import { FlightCardPanel } from "@/features/search/components/cards/flight-card";
 import { GalleryCardPanel } from "@/features/search/components/cards/gallery-card";
 import { ImagesCardPanel } from "@/features/search/components/cards/images-card";
+import { ListingCardPanel } from "@/features/search/components/cards/listing-card";
 import { MediaCardPanel } from "@/features/search/components/cards/media-card";
 import { PlacesCardPanel } from "@/features/search/components/cards/places-card";
 import { PriceCardPanel } from "@/features/search/components/cards/price-card";
@@ -67,6 +68,10 @@ function Card({ card, units, ...options }: Options & { card: AnswerCard }) {
     case "videos":
     case "clips":
       return <MediaCardPanel card={card} {...options} />;
+    case "products":
+    case "recipes":
+    case "tours":
+      return <ListingCardPanel card={card} {...options} />;
     case "places":
       return <PlacesCardPanel card={card} {...options} />;
     case "price":

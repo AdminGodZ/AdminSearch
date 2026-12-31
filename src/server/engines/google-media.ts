@@ -3,15 +3,13 @@
 
 import type { MediaCard, MediaItem } from "../../features/search/types.ts";
 import { readSitePage } from "./google-links.ts";
-import { placeCard } from "./google-place.ts";
+import { findBlock, placeCard } from "./google-place.ts";
 import { calmText, createReader, shortText } from "./google-text.ts";
 import {
   type Document,
   type Element,
   elementAttr,
   elementText,
-  isElement,
-  matches,
   queryAll,
   queryOne,
 } from "./html.ts";
@@ -176,14 +174,6 @@ function readClip(item: Element, html: string, selectors: Selectors) {
   return readVideoOf(item, html, selectors, cardClipTitle, cardClipSource);
 }
 
-function findBlock(item: Element, { cardMediaBlock }: Selectors) {
-  let block = item.parent;
-  while (block && !(isElement(block) && matches(block, cardMediaBlock))) {
-    block = block.parent;
-  }
-  return block && isElement(block) ? block : undefined;
-}
-
 function readTitle(block: Element, selectors: Selectors) {
   const cluster = queryOne(block, selectors.cardMediaCluster);
   return (
@@ -206,7 +196,7 @@ function readCards(
   const blocks = new Map<Element, Item[]>();
 
   for (const element of queryAll(document, itemSelector)) {
-    const block = findBlock(element, selectors);
+    const block = findBlock(element, selectors.cardMediaBlock);
     if (!block) continue;
 
     const items = blocks.get(block) ?? [];

@@ -19,7 +19,10 @@ const ASIDES: AnswerCard["kind"][] = [
   "images",
   "news",
   "posts",
+  "products",
   "questions",
+  "recipes",
+  "tours",
   "videos",
 ];
 /** The least number of results from one card to an aside after it. */

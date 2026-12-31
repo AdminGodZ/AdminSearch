@@ -239,6 +239,13 @@
       "clips": "Kurzvideos"
     },
     "mediaComment": "Beliebter Kommentar",
+    "listingKind": {
+      "products": "Produkte",
+      "recipes": "Rezepte",
+      "tours": "Aktivitäten"
+    },
+    "listingOldPrice": "Vorher",
+    "listingSearches": "Links suchen nach dem Produkt",
     "imagesTitle": "Bilder",
     "imagesMore": "Weitere Bilder",
     "resultRating": "Bewertung",

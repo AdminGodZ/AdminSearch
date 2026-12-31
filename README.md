@@ -12,11 +12,12 @@ different mix for web, images, videos and news. When Google's AI has an answer,
 it is shown above the results with its sources. So are the weather, prices of
 shares and coins, currencies, the time in other places, translations, sports
 results, flights, trains, routes, earthquakes, episodes, cinema times, events,
-hotels and places nearby. What Google knows about a person, a place, a company or
-a film stands next to them, also when it is open or where to watch it. News,
-posts, images, videos and questions that others ask are between the results. A
-question gets its answer when you open it. The results themselves have ratings,
-prices, pictures and links to other pages of the site, if Google shows any.
+hotels and places nearby. What Google knows about a person, a place, a company
+or a film stands next to them, also when it is open or where to watch it. News,
+posts, images, videos, recipes, products and questions that others ask are
+between the results. A question gets its answer when you open it. The results
+themselves have ratings, prices, pictures and links to other pages of the site,
+if Google shows any.
 
 <details>
 <summary>Preview light and dark modes</summary>

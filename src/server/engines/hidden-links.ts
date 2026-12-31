@@ -179,15 +179,45 @@ export function identifyHiddenResults(
   });
 }
 
+function lettersOf(name: string) {
+  return name
+    .normalize("NFKD")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, "");
+}
+
+/**
+ * The home of a site that is only named: "Sally's Baking Addiction" is
+ * sallysbakingaddiction.com, if one of the results is there.
+ */
+function findNamedSite(name: string, known: EngineResult[]) {
+  const letters = lettersOf(name);
+
+  for (const { url } of known) {
+    const page = letters ? URL.parse(url) : null;
+    const site = page && siteOf(page);
+    if (
+      site &&
+      [site, site.slice(0, site.lastIndexOf("."))].some(
+        (host) => lettersOf(host) === letters,
+      )
+    ) {
+      return `${page.origin}/`;
+    }
+  }
+
+  return "";
+}
+
 /** The same for the pages of everything that is shown besides the results. */
 export function identifyExtras(
   extras: EngineExtras | undefined,
   known: EngineResult[],
 ): EngineExtras | undefined {
   const identify = (page: EngineSitePage): EngineSitePage => {
-    const [result] = page.result
-      ? identifyHiddenResults([page.result], known)
-      : [];
+    if (!page.result) return page;
+    const url = page.result.url || findNamedSite(page.site, known);
+    const [result] = identifyHiddenResults([{ ...page.result, url }], known);
     return { ...page, result };
   };
 
