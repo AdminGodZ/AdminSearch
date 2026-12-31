@@ -58,6 +58,24 @@ no answer.
 curl -N 'http://localhost/api/answer?id=<id>'
 ```
 
+## Info box
+
+With Google enabled, page one of a web search can have one entry in
+`infoboxes`, what Google knows about the person, place or thing searched for:
+
+| Field         | Meaning                                                                                                    |
+| ------------- | ---------------------------------------------------------------------------------------------------------- |
+| `title`       | Its name.                                                                                                  |
+| `subtitle`    | What it is, for example "Mountain in Europe".                                                              |
+| `rating`      | For places: the average `value` and the `count` of reviews on Google.                                      |
+| `description` | A short text. `source` is the `site` it is from, with a link if known.                                     |
+| `picture`     | `data` is the picture itself as a `data:` URL, `url` the page that shows it.                               |
+| `facts`       | Each has a `label` and a `value` in pieces: `text`, and maybe a `query` to search for or a `phone` number. |
+| `profiles`    | Its pages in social networks: `site` and `url`.                                                            |
+
+Every field but `title`, `facts` and `profiles` can be missing. Links can have
+an `openUrl`, as results do.
+
 ## Result types
 
 - **Web** results can have an `openUrl`. Google hides some addresses, and `url`

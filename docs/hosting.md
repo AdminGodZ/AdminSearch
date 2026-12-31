@@ -106,6 +106,11 @@ while it is written. This needs no further search on Google. Behind a reverse
 proxy, don't buffer or compress `/api/answer`, or the answer arrives in one go.
 Each visitor can turn it off in **Settings → General**.
 
+For many people, places, companies and films, Google also shows a box with a
+description, facts and a picture. The app reads it from the same page. The
+picture comes with it, so the visitor's browser does not ask Google or anybody
+else for it.
+
 The browser reaches Google over IPv6 whenever the server can. Docker's default
 network has no IPv6. That is fine on a home connection. To a hosting provider's
 shared IPv4 address, Google often sends results that match only one word of the

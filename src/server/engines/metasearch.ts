@@ -9,7 +9,7 @@ import {
   EngineHealth,
   type FailureKind,
 } from "./health.ts";
-import { identifyHiddenResults } from "./hidden-links.ts";
+import { identifyHiddenResults, identifyInfoBox } from "./hidden-links.ts";
 import { createPageParser } from "./html.ts";
 import {
   acceptLanguageFor,
@@ -27,6 +27,7 @@ import {
   type EngineHttpRequest,
   type EngineHttpResponse,
   type EngineId,
+  type EngineInfoBox,
   EngineParseError,
   type EngineQuery,
   type PageNumbers,
@@ -79,6 +80,8 @@ export type MetaSearchResult = {
   suggestions: string[];
   /** What an engine thinks a misspelled query was meant to be. */
   correction?: string;
+  /** What an engine knows about the subject of the query. */
+  infoBox?: EngineInfoBox;
   hasMore: boolean;
   nextEngines: EngineId[];
   /**
@@ -607,6 +610,10 @@ export class MetaSearch {
       suggestions,
       correction: succeeded.find(({ page }) => page?.correction)?.page
         ?.correction,
+      infoBox: identifyInfoBox(
+        succeeded.find(({ page }) => page?.infoBox)?.page?.infoBox,
+        results,
+      ),
       hasMore: nextEngines.length > 0,
       nextEngines,
       nextPages,

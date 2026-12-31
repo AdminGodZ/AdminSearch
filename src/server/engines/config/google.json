@@ -37,6 +37,22 @@
     "answerCode": ".aiModeUiCodeBlock__Container",
     "answerInvitation": ".AHmQrc",
     "laterAnswerMarker": "data-async-type=\"folsrch\"",
-    "laterAnswerPath": "/async/folsrch"
+    "laterAnswerPath": "/async/folsrch",
+    "infoTitle": "[data-attrid=\"title\"]",
+    "infoSubtitle": "[data-attrid=\"subtitle\"]",
+    "infoRating": ".yi40Hd, .Aq14fc",
+    "infoDescription": "[data-attrid=\"description\"], [data-attrid=\"VisualDigestDescription\"], [data-md=\"179\"]",
+    "infoDescriptionText": ".kno-rdesc > span, [data-owe] > span, .Yy0acb",
+    "infoPicture": "[data-attrid=\"VisualDigestFirstImageResult\"] img[id], [data-attrid=\"VisualDigestImageResult\"] img[id], [data-attrid=\"TravelImageFeedback\"] img[id], [data-attrid=\"image\"] img[id], .luibli img[id]",
+    "infoFact": "[data-md]:has(.w8qArf)",
+    "infoFactLabel": ".w8qArf",
+    "infoFactValue": ".LrzXr, [role=\"button\"][aria-expanded] > :first-child",
+    "infoPhone": "a[data-local-attribute=\"d3ph\"]",
+    "infoCard": "[data-attrid^=\"lab/fact/1p/\"]",
+    "infoCardLabel": ".mIkrUd",
+    "infoCardValue": ".TLIZ",
+    "infoList": "[data-attrid^=\"kc:/\"][data-md=\"228\"]",
+    "infoListItem": "[data-rentity]",
+    "infoProfile": "[data-attrid=\"kc:/common/topic:social media presence\"] a[href]"
   }
 }

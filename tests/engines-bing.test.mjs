@@ -1142,8 +1142,8 @@ test("bing pages about the query are kept", () => {
 });
 
 test("bing pages are only judged when that is safe", () => {
-  // Too little to go by: few results, short words, numbers, operators,
-  // excluded words, and scripts without spaces between words.
+  // Too little to go by: few results, short words, numbers or a single word
+  // next to one, operators, excluded words, and scripts without spaces.
   assert.equal(isUnrelatedPage("omelette", ROBLOX_PAGE.slice(0, 2)), false);
 
   for (const text of [
@@ -1151,6 +1151,7 @@ test("bing pages are only judged when that is safe", () => {
     "a b c",
     "+41 44 123 45 67",
     "0441234567",
+    "1984 book",
     "site:example.org",
     "vpn -omelette",
     "北京天气预报",

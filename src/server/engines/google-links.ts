@@ -13,7 +13,7 @@ import { createDecipheriv, createHash } from "node:crypto";
 import { webUrl } from "./fields.ts";
 import { engineFetch } from "./http.ts";
 
-const ORIGIN = "https://www.google.com";
+export const GOOGLE_ORIGIN = "https://www.google.com";
 /** The page's own script gives up after this many steps too. */
 const MAX_STEPS = 1_000_000;
 /** Far more than the five steps seen, far less than would block the app. */
@@ -24,6 +24,43 @@ const LONG_TOKEN_OVERHEAD = 63;
 const OPEN_TIMEOUT_MS = 6_000;
 /** What Google asks for when it does not say how long to wait. */
 const DEFAULT_WAIT_MS = 30_000;
+
+/**
+ * Sites that Google names without showing an address, by the first part of
+ * a name such as "Reddit · r/rust" or "X (Twitter)".
+ */
+const NAMED_SITES: Record<string, string> = {
+  dailymotion: "www.dailymotion.com",
+  facebook: "www.facebook.com",
+  github: "github.com",
+  instagram: "www.instagram.com",
+  linkedin: "www.linkedin.com",
+  medium: "medium.com",
+  pinterest: "www.pinterest.com",
+  quora: "www.quora.com",
+  reddit: "www.reddit.com",
+  soundcloud: "soundcloud.com",
+  "stack overflow": "stackoverflow.com",
+  "super user": "superuser.com",
+  substack: "substack.com",
+  threads: "www.threads.com",
+  tiktok: "www.tiktok.com",
+  tripadvisor: "www.tripadvisor.com",
+  tumblr: "www.tumblr.com",
+  twitch: "www.twitch.tv",
+  vimeo: "vimeo.com",
+  wikipedia: "www.wikipedia.org",
+  x: "x.com",
+  youtube: "www.youtube.com",
+};
+
+/** The address of a site that Google only names. */
+export function readSiteName(siteName: string | undefined): URL | undefined {
+  const name = siteName?.split(/[·(]/u)[0]?.trim().toLowerCase() ?? "";
+  return Object.hasOwn(NAMED_SITES, name)
+    ? new URL(`https://${NAMED_SITES[name]}/`)
+    : undefined;
+}
 
 type Puzzle = {
   modulus: bigint;
@@ -180,10 +217,10 @@ function addressLength(token: string): number | undefined {
 
 /** What a result's link says about its address; undefined for other links. */
 export function readGoogleLink(href: string): GoogleLink | undefined {
-  const url = webUrl(href, ORIGIN);
+  const url = webUrl(href, GOOGLE_ORIGIN);
 
   if (!url) return undefined;
-  if (url.origin !== ORIGIN) return { url: url.href };
+  if (url.origin !== GOOGLE_ORIGIN) return { url: url.href };
 
   if (url.pathname === "/url") {
     const target = webUrl(url.searchParams.get("url") ?? undefined);
@@ -224,7 +261,8 @@ export async function openGoogleLink(
 ): Promise<OpenedLink | undefined> {
   const url = webUrl(link);
 
-  if (url?.origin !== ORIGIN || url.pathname !== "/goto") return undefined;
+  if (url?.origin !== GOOGLE_ORIGIN || url.pathname !== "/goto")
+    return undefined;
 
   const timeout = AbortSignal.timeout(OPEN_TIMEOUT_MS);
   const response = await fetchPage(
@@ -232,7 +270,7 @@ export async function openGoogleLink(
     {
       method: "GET",
       url: url.href,
-      headers: { referer: `${ORIGIN}/` },
+      headers: { referer: `${GOOGLE_ORIGIN}/` },
       keepRedirect: true,
     },
     {
@@ -244,7 +282,7 @@ export async function openGoogleLink(
 
   if (response.status >= 300 && response.status < 400) {
     // Anything on Google itself is its CAPTCHA, not a result.
-    return target && target.origin !== ORIGIN
+    return target && target.origin !== GOOGLE_ORIGIN
       ? { url: withoutMarker(target) }
       : undefined;
   }

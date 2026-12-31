@@ -18,6 +18,9 @@ import {
   wholeWords,
 } from "../../../server/engines/hidden-links.ts";
 import type { EngineResult } from "../../../server/engines/types.ts";
+import { cleanResultUrl } from "../../../server/engines/url.ts";
+import { normalizeWebUrl } from "../lib/safe-url.ts";
+import type { SearchResult } from "../types.ts";
 
 export const OPEN_PATH = "/api/open";
 const MAX_TITLE = 160;
@@ -61,6 +64,20 @@ export function createOpenPath({ title, url, hidden }: HiddenResult) {
   ).toString("base64url");
   const signature = sign(payload).toString("base64url");
   return `${OPEN_PATH}?r=${payload}.${signature}`;
+}
+
+/** What a browser needs to link to a page, wherever its address is known. */
+export function createLink(
+  result: EngineResult,
+  cleanTracking: boolean,
+): Pick<SearchResult, "url" | "openUrl"> {
+  const url = new URL(normalizeWebUrl(result.url) ?? "about:blank");
+  return {
+    url: cleanTracking ? cleanResultUrl(url) : url.href,
+    ...(result.hidden
+      ? { openUrl: createOpenPath(result as HiddenResult) }
+      : {}),
+  };
 }
 
 /** The result behind the parameter `r`; undefined if it is not our own. */

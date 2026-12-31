@@ -6,10 +6,8 @@ import { setTimeout as delay } from "node:timers/promises";
 import { LRUCache } from "lru-cache";
 
 import type { LiveAnswer } from "../../../server/engines/live-answer.ts";
-import { cleanResultUrl } from "../../../server/engines/url.ts";
-import { normalizeWebUrl } from "../lib/safe-url.ts";
 import type { AiAnswer, AnswerSource } from "../types.ts";
-import { createOpenPath, type HiddenResult } from "./open-link.ts";
+import { createLink } from "./open-link.ts";
 
 /** Pieces arrive every few milliseconds; nobody can read that fast. */
 const UPDATE_MS = 200;
@@ -44,17 +42,13 @@ function describeAnswer(answer: LiveAnswer, cleanTracking: boolean): AiAnswer {
     id: answer.id,
     state: answer.state,
     blocks,
-    sources: sources.map((source): AnswerSource => {
-      const url = new URL(normalizeWebUrl(source.url) ?? "about:blank");
-      return {
+    sources: sources.map(
+      (source): AnswerSource => ({
         title: source.title,
-        url: cleanTracking ? cleanResultUrl(url) : url.href,
+        ...createLink(source, cleanTracking),
         ...(source.source ? { site: source.source } : {}),
-        ...(source.hidden
-          ? { openUrl: createOpenPath(source as HiddenResult) }
-          : {}),
-      };
-    }),
+      }),
+    ),
   };
 }
 

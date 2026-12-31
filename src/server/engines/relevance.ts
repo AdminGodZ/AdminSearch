@@ -67,6 +67,11 @@ const MIN_RESULTS_TO_JUDGE = 3;
 /** Results of a long question rarely mention more of its words than this. */
 const MAX_WORDS_EXPECTED = 4;
 const MIN_CONSONANTS = 4;
+/**
+ * A number this long can be the topic itself, and pages may write it in
+ * another way: "1984 book" lists "Nineteen Eighty-Four".
+ */
+const TOPIC_NUMBER = /^\p{N}{4,}$/u;
 
 /** Highest coverage at which a web or image page counts as unrelated. */
 const UNRELATED_COVERAGE = 1 / 3;
@@ -76,16 +81,17 @@ const UNRELATED_COVERAGE = 1 / 3;
  * undefined when that cannot be judged. Only words of four letters or more
  * count, and only their first five letters, so that inflected words still
  * match. Separators do not matter ("rtx5090" is "RTX 5090"). Queries in
- * scripts that do not separate words with spaces are never judged.
+ * scripts that do not separate words with spaces are never judged, nor is a
+ * single word with a number that may be what the query is about.
  */
 export function queryCoverage(query: string, results: EngineResult[]) {
+  const parts =
+    foldText(query)
+      // Operators ("site:example.org") and excluded words.
+      .replace(/(?<=^|\s)(?:-|\p{L}+:)\S+/gu, " ")
+      .match(/[\p{L}\p{N}]+/gu) ?? [];
   const words = new Set(
-    (
-      foldText(query)
-        // Operators ("site:example.org") and excluded words.
-        .replace(/(?<=^|\s)(?:-|\p{L}+:)\S+/gu, " ")
-        .match(/[\p{L}\p{N}]+/gu) ?? []
-    ).filter(
+    parts.filter(
       (word) =>
         word.length >= 4 && /\p{L}/u.test(word) && !FILLER_WORDS.has(word),
     ),
@@ -94,6 +100,7 @@ export function queryCoverage(query: string, results: EngineResult[]) {
   if (
     results.length < MIN_RESULTS_TO_JUDGE ||
     words.size === 0 ||
+    (words.size === 1 && parts.some((part) => TOPIC_NUMBER.test(part))) ||
     ![...words].every((word) =>
       /^[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}\p{N}]+$/u.test(
         word,

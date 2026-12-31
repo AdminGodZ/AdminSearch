@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { AiAnswerPanel } from "@/features/search/components/ai-answer";
 import { ImagePreviewRoot } from "@/features/search/components/image-grid";
 import { ImageSuggestionStrip } from "@/features/search/components/image-suggestion-strip";
+import { InfoBoxPanel } from "@/features/search/components/info-box";
 import { LoadingResults } from "@/features/search/components/loading-results";
 import {
   QueryCorrection,
@@ -118,6 +119,7 @@ function SearchResultsSection({
     aiAnswer,
     answers,
     correction,
+    infoboxes: [infoBox],
     noEngines,
     providerFailures,
     results,
@@ -270,15 +272,34 @@ function SearchResultsSection({
     </div>
   );
 
-  return currentTab === "all" && suggestions.length ? (
+  const hasRelated = suggestions.length > 0;
+
+  return currentTab === "all" && (infoBox || hasRelated) ? (
     <div
       data-wide=""
-      className="grid max-w-[652px] gap-x-14 gap-y-10 xl:max-w-none xl:grid-cols-[minmax(0,652px)_minmax(0,288px)]"
+      className="grid max-w-[652px] gap-x-14 gap-y-10 xl:max-w-none xl:grid-cols-[minmax(0,652px)_minmax(0,1fr)] xl:grid-rows-[auto_1fr]"
     >
-      {column}
-      <div className="appear">
-        <RelatedSearches suggestions={suggestions} {...suggestionNavigation} />
-      </div>
+      <div className="min-w-0 xl:row-span-2">{column}</div>
+      {infoBox ? (
+        <InfoBoxPanel
+          key={infoBox.title}
+          box={infoBox}
+          faviconResolver={interfacePreferences.faviconResolver}
+          openInNewTab={interfacePreferences.openInNewTab}
+          showFavicons={interfacePreferences.showFavicons}
+          showPicture={interfacePreferences.showThumbnails}
+          className="appear max-xl:order-first max-xl:-mb-5 md:max-xl:-mx-5 xl:max-w-[360px]"
+          {...suggestionNavigation}
+        />
+      ) : null}
+      {hasRelated ? (
+        <div className="appear xl:max-w-[288px]">
+          <RelatedSearches
+            suggestions={suggestions}
+            {...suggestionNavigation}
+          />
+        </div>
+      ) : null}
     </div>
   ) : (
     column
