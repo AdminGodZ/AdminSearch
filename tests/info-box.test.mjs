@@ -17,7 +17,7 @@ const { googleEngine } = await import("../src/server/engines/google.ts");
 const { readGoogleInfoBox } = await import(
   "../src/server/engines/google-info-box.ts"
 );
-const { identifyInfoBox } = await import(
+const { identifyExtras } = await import(
   "../src/server/engines/hidden-links.ts"
 );
 const { parseHtml } = await import("../src/server/engines/html.ts");
@@ -26,10 +26,8 @@ const { MetaSearch } = await import("../src/server/engines/metasearch.ts");
 const { getBundledEngineSelectors, parseEngineSelectors } = await import(
   "../src/server/engines/selectors.ts"
 );
-const { shareInfoBox } = await import(
-  "../src/features/search/server/info-box.ts"
-);
-const { isInfoBox } = await import("../src/features/search/lib/info-box.ts");
+const { shareExtras } = await import("../src/features/search/server/extras.ts");
+const { isInfoBox } = await import("../src/features/search/lib/extras.ts");
 
 // Parts of real pages, captured 2026-12-31 and reduced like the result pages
 // next to them. The pictures are blank ones of the same size.
@@ -74,8 +72,9 @@ describe("google: info box", () => {
     ["book", "1984 book"],
   ]) {
     test(name, (t) => {
-      const { infoBox, results } = parse(name, query);
-      const withoutLinks = JSON.stringify(infoBox, (key, value) =>
+      const { extras, results } = parse(name, query);
+      assert.deepEqual(extras.cards, []);
+      const withoutLinks = JSON.stringify(extras.infoBox, (key, value) =>
         key === "hidden"
           ? { length: value.length }
           : key === "data"
@@ -88,7 +87,7 @@ describe("google: info box", () => {
   }
 
   test("is only read from the first page", () => {
-    assert.equal(parse("band", "radiohead", 2).infoBox, undefined);
+    assert.equal(parse("band", "radiohead", 2).extras, undefined);
   });
 
   test("needs to say more than a name", () => {
@@ -265,7 +264,10 @@ describe("info box: size of a picture", () => {
 });
 
 describe("info box: on its way to the browser", () => {
-  const { infoBox } = parse("place", "kunsthaus zürich");
+  const { extras } = parse("place", "kunsthaus zürich");
+  const { infoBox } = extras;
+  const share = (infoBox) =>
+    shareExtras({ infoBox, cards: [] }, true).infoboxes;
 
   test("links lead to pages that other engines know the address of", () => {
     const address = "https://de.wikipedia.org/wiki/Kunsthaus_Z%C3%BCrich";
@@ -274,17 +276,21 @@ describe("info box: on its way to the browser", () => {
       title: "Kunsthaus Zürich – Wikipedia",
       url: address.padEnd(hidden.length, "x").slice(0, hidden.length),
     };
-    const box = identifyInfoBox(infoBox, [known]);
+    const box = identifyExtras(extras, [known]).infoBox;
     assert.equal(box.source.result.url, known.url);
     assert.equal(box.source.result.hidden, undefined);
     assert.ok(box.profiles.every(({ result }) => result.hidden));
-    assert.equal(identifyInfoBox(undefined, [known]), undefined);
+    assert.equal(identifyExtras(undefined, [known]), undefined);
   });
 
   test("the browser gets links to this app instead of Google's", () => {
-    const [box, ...others] = shareInfoBox(infoBox, true);
+    const [box, ...others] = share(infoBox);
     assert.equal(others.length, 0);
-    assert.deepEqual(shareInfoBox(undefined, true), []);
+    assert.deepEqual(share(undefined), []);
+    assert.deepEqual(shareExtras(undefined, true), {
+      cards: [],
+      infoboxes: [],
+    });
     assert.ok(isInfoBox(box));
     assert.ok(isInfoBox(JSON.parse(JSON.stringify(box))));
     assert.doesNotMatch(JSON.stringify(box), /google\.com/u);
@@ -302,7 +308,7 @@ describe("info box: on its way to the browser", () => {
   });
 
   test("stored boxes with other links or pictures are not shown", () => {
-    const [box] = shareInfoBox(infoBox, true);
+    const [box] = share(infoBox);
     const picture = { data: "data:image/png;base64,AA==", width: 9, height: 9 };
     assert.ok(isInfoBox({ ...box, picture }));
 
@@ -320,7 +326,7 @@ describe("info box: on its way to the browser", () => {
   });
 
   test("a search passes on the box of whichever engine has one", async () => {
-    const engine = (id, infoBox) => ({
+    const engine = (id, extras) => ({
       id,
       ...(id === "google" ? { readAnswer: () => null } : {}),
       displayName: id,
@@ -332,7 +338,7 @@ describe("info box: on its way to the browser", () => {
         results: [{ title: id, url: `https://${id}.test/page` }],
         suggestions: [],
         hasMore: false,
-        infoBox,
+        extras,
       }),
     });
     const query = { query: "x", page: 1, safeSearch: 1, answer: true };
@@ -354,9 +360,9 @@ describe("info box: on its way to the browser", () => {
       });
     const search = (engines) => create(engines).search(query);
 
-    const found = await search([engine("bing"), engine("google", infoBox)]);
-    assert.equal(found.infoBox.title, "Kunsthaus Zürich");
-    assert.equal((await search([engine("bing")])).infoBox, undefined);
+    const found = await search([engine("bing"), engine("google", extras)]);
+    assert.equal(found.extras.infoBox.title, "Kunsthaus Zürich");
+    assert.equal((await search([engine("bing")])).extras, undefined);
 
     // Nobody waits for a slow engine. Its box can be had from the answer.
     const metasearch = create(
@@ -364,18 +370,18 @@ describe("info box: on its way to the browser", () => {
         engine("bing"),
         engine("brave"),
         engine("duckduckgo"),
-        engine("google", infoBox),
+        engine("google", extras),
       ],
       true,
     );
     const early = await metasearch.search(query, { settle: true });
-    assert.equal(early.infoBox, undefined);
-    assert.equal(early.answer.readInfoBox(), undefined);
+    assert.equal(early.extras, undefined);
+    assert.equal(early.answer.readExtras(), undefined);
     slow.resolve();
     while (!early.answer.isFinal) await early.answer.changed();
-    assert.equal(early.answer.readInfoBox().title, "Kunsthaus Zürich");
+    assert.equal(early.answer.readExtras().infoBox.title, "Kunsthaus Zürich");
     const again = await metasearch.search(query, { settle: true });
     assert.equal(again.cache, "fresh");
-    assert.equal(again.answer.readInfoBox().title, "Kunsthaus Zürich");
+    assert.equal(again.answer.readExtras().infoBox.title, "Kunsthaus Zürich");
   });
 });

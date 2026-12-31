@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { calculateAnswer } from "../src/features/search/lib/calculator.ts";
 import { looksLikeCalculatorExpression } from "../src/features/search/lib/calculator-query.ts";
+import { minutesAheadOfUtc } from "../src/features/search/lib/time-zone.ts";
 import { instantAnswer } from "../src/features/search/server/instant-answers.ts";
 import {
   getClientIp,
@@ -117,7 +118,6 @@ const options = {
   },
   clientIp: "192.0.2.1",
   userAgent: "Example browser",
-  now: new Date("2026-01-01T10:00:00.000Z"),
 };
 
 test("recognized local commands answer directly", async () => {
@@ -131,10 +131,11 @@ test("recognized local commands answer directly", async () => {
   );
   assert.equal(await instantAnswer("1+1", options), "1 + 1 = 2");
   assert.equal(await instantAnswer("100 cm to m", options), "100 cm = 1 m");
-  assert.match(
-    await instantAnswer("time Berlin", options),
-    /^Europe\/Berlin .*11:00:00/u,
-  );
+  assert.deepEqual(await instantAnswer("time Berlin", options), {
+    kind: "clock",
+    zone: "Europe/Berlin",
+    place: "Berlin",
+  });
   assert.match(await instantAnswer("random uuid", options), /^[a-f0-9-]{36}$/u);
   assert.equal((await instantAnswer("random string 20", options)).length, 20);
   assert.equal(await instantAnswer("random number 20 20", options), "20");
@@ -324,27 +325,38 @@ test("German numbers have decimal commas and dots only group digits", async () =
   assert.equal(await instantAnswer("ip", german), "192.0.2.1");
 });
 
-test("time answers follow daylight saving and fractional offsets", async () => {
-  const at = async (query, now, context = options) =>
-    instantAnswer(query, { ...context, now: new Date(now) });
-  assert.match(await at("time Berlin", "2026-03-29T00:59:59Z"), /1:59:59/u);
-  assert.match(await at("time Berlin", "2026-03-29T01:00:00Z"), /3:00:00/u);
-  assert.match(await at("time Berlin", "2026-10-25T01:00:00Z"), /2:00:00/u);
-  assert.match(await at("time Chatham", "2026-07-01T10:00:00Z"), /10:45:00/u);
-  for (const [query, answer] of [
-    ["time in Kolkata", /^Asia\/Kolkata .*3:30:00/u],
-    ["time Kathmandu", /^Asia\/Kathmandu .*3:45:00/u],
-    ["time in Kyiv", /^Europe\/Kyiv .*1:00:00/u],
-    ["time Ho Chi Minh", /^Asia\/Ho Chi Minh .*5:00:00/u],
-    ["time in São Paulo", /^America\/Sao Paulo .*7:00:00/u],
+test("places are found by their current names, with or without accents", async () => {
+  for (const [query, zone, place] of [
+    ["time in Kolkata", "Asia/Kolkata", "Kolkata"],
+    ["time Kathmandu", "Asia/Kathmandu", "Kathmandu"],
+    ["time in Kyiv", "Europe/Kyiv", "Kyiv"],
+    ["time Ho Chi Minh", "Asia/Ho_Chi_Minh", "Ho Chi Minh"],
+    ["time in São Paulo", "America/Sao_Paulo", "Sao Paulo"],
+    ["time utc", "UTC", "UTC"],
+    ["Uhrzeit Zürich", "Europe/Zurich", "Zurich"],
+    [`Uhrzeit ${"Zürich".normalize("NFD")}`, "Europe/Zurich", "Zurich"],
+    ["uhrzeit in zurich", "Europe/Zurich", "Zurich"],
   ]) {
-    assert.match(await at(query, "2026-07-01T10:00:00Z"), answer, query);
-  }
-  for (const spelling of ["Zürich", "Zürich".normalize("NFD"), "zurich"]) {
-    assert.match(
-      await at(`Uhrzeit ${spelling}`, "2026-07-01T10:00:00Z", german),
-      /^Europe\/Zurich .*12:00:00/u,
+    assert.deepEqual(
+      await instantAnswer(query, options),
+      { kind: "clock", zone, place },
+      query,
     );
+  }
+});
+
+test("clocks follow daylight saving and fractional offsets", () => {
+  for (const [zone, date, minutes] of [
+    ["Europe/Berlin", "2026-03-29T00:59:59Z", 60],
+    ["Europe/Berlin", "2026-03-29T01:00:00Z", 120],
+    ["Europe/Berlin", "2026-10-25T01:00:00Z", 60],
+    ["Pacific/Chatham", "2026-07-01T10:00:00Z", 765],
+    ["Asia/Kathmandu", "2026-07-01T10:00:00Z", 345],
+    ["America/New_York", "2026-12-31T23:59:59Z", -300],
+    ["Pacific/Kiritimati", "2026-12-31T23:59:59Z", 840],
+    ["UTC", "2026-07-01T10:00:00Z", 0],
+  ]) {
+    assert.equal(minutesAheadOfUtc(new Date(date), zone), minutes, zone);
   }
 });
 
@@ -358,9 +370,9 @@ test("places that share a name with a small time zone need the full zone name", 
   ]) {
     assert.equal(await instantAnswer(query, options), undefined, query);
   }
-  assert.match(
-    await instantAnswer("time Pacific/Norfolk", options),
-    /^Pacific\/Norfolk /u,
+  assert.equal(
+    (await instantAnswer("time Pacific/Norfolk", options)).zone,
+    "Pacific/Norfolk",
   );
 });
 

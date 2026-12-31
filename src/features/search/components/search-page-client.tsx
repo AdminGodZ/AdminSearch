@@ -15,6 +15,7 @@ import {
 import { DashRing } from "@/components/loading-ui/dash-ring";
 import { Button } from "@/components/ui/button";
 import { AiAnswerPanel } from "@/features/search/components/ai-answer";
+import { AnswerCards } from "@/features/search/components/answer-cards";
 import { ImagePreviewRoot } from "@/features/search/components/image-grid";
 import { ImageSuggestionStrip } from "@/features/search/components/image-suggestion-strip";
 import { InfoBoxPanel } from "@/features/search/components/info-box";
@@ -37,8 +38,8 @@ import {
   type SearchPageState,
 } from "@/features/search/lib/url-state";
 import type {
-  InfoBox,
   InitialSearchResult,
+  SearchExtras,
   SearchTab,
 } from "@/features/search/types";
 import {
@@ -108,7 +109,7 @@ function SearchResultsSection({
     state,
   } = searchResults;
 
-  const [lateBox, setLateBox] = useState<{ answerId: string; box: InfoBox }>();
+  const [late, setLate] = useState<SearchExtras & { answerId: string }>();
 
   if (!currentQuery) {
     return (
@@ -132,7 +133,6 @@ function SearchResultsSection({
     aiAnswer,
     answers,
     correction,
-    infoboxes: [readyBox],
     noEngines,
     providerFailures,
     results,
@@ -153,8 +153,18 @@ function SearchResultsSection({
       ? "providersUnavailable"
       : "noResults";
 
-  const column = (
-    <div className="appear min-w-0 space-y-5">
+  const isReady =
+    activeData.cards.length > 0 || activeData.infoboxes.length > 0;
+  // Also once they are kept with the results: nothing moves a second time.
+  const isLate = !!aiAnswer && late?.answerId === aiAnswer.id;
+  const {
+    cards,
+    infoboxes: [infoBox],
+  } = isLate ? late : activeData;
+  const hasAnswer = cards.length > 0 || answers.length > 0;
+
+  const top = (
+    <>
       {hasResults ? (
         <p
           role="status"
@@ -184,16 +194,27 @@ function SearchResultsSection({
       ) : null}
 
       <SearchAnswers answers={answers} />
+      <AnswerCards
+        cards={cards}
+        isLate={isLate}
+        units={interfacePreferences.units}
+      />
+    </>
+  );
+  const hasTop =
+    hasResults || state.status === "error" || Boolean(correction) || hasAnswer;
 
+  const list = (
+    <>
       {aiAnswer ? (
         <AiAnswerPanel
           key={aiAnswer.id}
           answer={aiAnswer}
           onEnd={keepAiAnswer}
-          onInfoBox={
-            readyBox
+          onExtras={
+            isReady
               ? undefined
-              : (box) => setLateBox({ answerId: aiAnswer.id, box })
+              : (extras) => setLate({ ...extras, answerId: aiAnswer.id })
           }
           faviconResolver={interfacePreferences.faviconResolver}
           openInNewTab={interfacePreferences.openInNewTab}
@@ -227,7 +248,7 @@ function SearchResultsSection({
         />
       ) : null}
 
-      {!hasResults && !answers.length ? (
+      {!hasResults && !hasAnswer ? (
         <Notice title={t(reason, { query: currentQuery })}>
           <p role="status">{t(`${reason}Description`)}</p>
           {reason === "providersUnavailable" ? (
@@ -287,46 +308,58 @@ function SearchResultsSection({
           </Button>
         </div>
       ) : null}
-    </div>
+    </>
   );
 
-  const hasRelated = suggestions.length > 0;
-  const isLate = Boolean(aiAnswer) && lateBox?.answerId === aiAnswer?.id;
-  const infoBox = readyBox ?? (isLate ? lateBox?.box : undefined);
+  if (currentTab !== "all") {
+    return (
+      <div className="appear min-w-0 space-y-5">
+        {top}
+        {list}
+      </div>
+    );
+  }
 
-  return currentTab === "all" && (infoBox || hasRelated) ? (
+  // Side by side on a wide screen. On others the wrappers are not there, and
+  // the parts of both columns follow each other in the order below.
+  return (
     <div
       data-wide=""
-      className="grid max-w-[652px] gap-x-14 gap-y-10 xl:max-w-none xl:grid-cols-[minmax(0,652px)_minmax(0,1fr)] xl:grid-rows-[auto_1fr]"
+      className="grid max-w-[652px] gap-5 xl:max-w-none xl:grid-cols-[minmax(0,652px)_minmax(0,1fr)] xl:gap-x-14"
     >
-      <div className="min-w-0 xl:row-span-2">{column}</div>
-      {infoBox ? (
-        <InfoBoxPanel
-          key={infoBox.title}
-          box={infoBox}
-          faviconResolver={interfacePreferences.faviconResolver}
-          openInNewTab={interfacePreferences.openInNewTab}
-          showFavicons={interfacePreferences.showFavicons}
-          showPicture={interfacePreferences.showThumbnails}
-          className={cn(
-            "appear md:max-xl:-mx-5 xl:max-w-[360px]",
-            // Above the results, a late one would push them away.
-            !isLate && "max-xl:order-first max-xl:-mb-5",
-          )}
-          {...suggestionNavigation}
-        />
-      ) : null}
-      {hasRelated ? (
-        <div className="appear xl:max-w-[288px]">
-          <RelatedSearches
-            suggestions={suggestions}
+      <div className="max-xl:contents xl:min-w-0 xl:space-y-5">
+        {hasTop ? (
+          <div className="appear order-2 min-w-0 space-y-5">{top}</div>
+        ) : null}
+        <div className="appear order-4 min-w-0 space-y-5">{list}</div>
+      </div>
+      <div className="max-xl:contents xl:space-y-10">
+        {infoBox ? (
+          <InfoBoxPanel
+            key={infoBox.title}
+            box={infoBox}
+            faviconResolver={interfacePreferences.faviconResolver}
+            openInNewTab={interfacePreferences.openInNewTab}
+            showFavicons={interfacePreferences.showFavicons}
+            showPicture={interfacePreferences.showThumbnails}
+            className={cn(
+              "appear md:max-xl:-mx-5 xl:max-w-[360px]",
+              // An answer comes first. A late box would push the results away.
+              isLate ? "order-5" : hasAnswer ? "order-3" : "order-1",
+            )}
             {...suggestionNavigation}
           />
-        </div>
-      ) : null}
+        ) : null}
+        {suggestions.length ? (
+          <div className="appear order-6 max-xl:mt-5 xl:max-w-[288px]">
+            <RelatedSearches
+              suggestions={suggestions}
+              {...suggestionNavigation}
+            />
+          </div>
+        ) : null}
+      </div>
     </div>
-  ) : (
-    column
   );
 }
 

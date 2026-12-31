@@ -124,7 +124,11 @@ async function executeTimedSearch({
       answer !== undefined
         ? {
             ...emptySearch(request),
-            answers: request.page === 1 ? [answer] : [],
+            ...(request.page > 1
+              ? {}
+              : typeof answer === "string"
+                ? { answers: [answer] }
+                : { cards: [answer] }),
             transient: true,
           }
         : await timing.measureAsync("upstream", () =>
@@ -132,6 +136,7 @@ async function executeTimedSearch({
               enabledEngines: getEnabledEnginesForTab(engines, request.tab),
               resultsPerPage: getResultsPerPage(settings),
               cleanTracking: settings.trackerCleaner,
+              uiLanguage: settings.uiLanguage,
               aiAnswer: settings.aiAnswer,
               onEnginePage: timing.recordEnginePage,
               signal,

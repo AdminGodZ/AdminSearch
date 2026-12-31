@@ -10,6 +10,7 @@
 
 import { browserLaneAvailable, browserLaneRunning } from "./browser.ts";
 import { expectAnswer, readGoogleAnswer } from "./google-answer.ts";
+import { readGoogleCards } from "./google-cards.ts";
 import { readGoogleInfoBox } from "./google-info-box.ts";
 import {
   createLinkUnlocker,
@@ -46,7 +47,7 @@ const RESULTS_PER_PAGE = 10;
 const PATIENCE_MS = 1_000;
 /**
  * After a quiet spell the same start can take longer than the five seconds a
- * search has. The answer and the info box are shown even if they come late.
+ * search has. The answer and what else there is are shown even if late.
  */
 const STARTUP_MS = 8_000;
 /** Since December 2026 Google wants visitors to sign in from page four on. */
@@ -54,6 +55,9 @@ const MAX_PAGE = 3;
 const DEFAULT_PAGE_MARKER = 'id="cnt"';
 /** The footer; after it come only scripts and pictures, half of the page. */
 const DEFAULT_PAGE_END = 'id="footcnt"';
+/** With the weather, the scripts have the hours. They come 0.1 s later. */
+const DEFAULT_DATA_MARKER = 'id="wob_wc"';
+const DEFAULT_DATA_END = "google.pmc=";
 const DEFAULT_PUZZLE_ATTRIBUTE = "data-chal";
 
 const TIME_RANGES: Record<NonNullable<EngineQuery["timeRange"]>, string> = {
@@ -76,7 +80,13 @@ const INTERFACE_LANGUAGES: Record<string, string> = {
 };
 
 /** Interface language and country for a search language such as "de-CH". */
-export function googleLocale(language: string | undefined) {
+export function googleLocale(
+  language: string | undefined,
+  interfaceLanguage = "en",
+) {
+  // Only the language changes then, results are still those for everyone.
+  if (!language) return { hl: interfaceLanguage, gl: "US" };
+
   const { base, country } = splitLanguage(language);
   const hl =
     INTERFACE_LANGUAGES[`${base}-${country}`] ??
@@ -150,7 +160,7 @@ export const googleEngine: Engine<null> = {
   },
 
   buildRequest(query, { selectors }) {
-    const { hl, gl } = googleLocale(query.language);
+    const { hl, gl } = googleLocale(query.language, query.interfaceLanguage);
     const params = new URLSearchParams({ q: query.query, hl });
 
     if (gl) params.set("gl", gl.toLowerCase());
@@ -168,6 +178,10 @@ export const googleEngine: Engine<null> = {
       browser: {
         document: selectors.extra.pageMarker ?? DEFAULT_PAGE_MARKER,
         until: selectors.extra.pageEnd ?? DEFAULT_PAGE_END,
+        further: {
+          marker: selectors.extra.dataMarker ?? DEFAULT_DATA_MARKER,
+          until: selectors.extra.dataEnd ?? DEFAULT_DATA_END,
+        },
         ...(query.answer ? { more: expectAnswer(selectors.extra) } : {}),
       },
     };
@@ -274,8 +288,13 @@ export const googleEngine: Engine<null> = {
       results: finalized,
       suggestions: extractSuggestions(document, selectors),
       correction,
-      infoBox:
-        query.page === 1 ? readGoogleInfoBox(document, html, extra) : undefined,
+      extras:
+        query.page === 1
+          ? {
+              infoBox: readGoogleInfoBox(document, html, extra),
+              cards: readGoogleCards(document, html, extra),
+            }
+          : undefined,
       hasMore: matchesAny(document, selectors.nextPage),
     };
   },

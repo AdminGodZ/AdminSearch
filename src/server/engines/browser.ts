@@ -102,6 +102,8 @@ const MAX_TAILS = 3;
 const TAIL_MS = 15_000;
 /** How long a page may take to ask for what it announced. */
 const LATER_REQUEST_MS = 5_000;
+/** What a page can do without is not waited for any longer. */
+const FURTHER_MS = 500;
 /** Feeds are a few hundred kilobytes; anything far larger is refused. */
 const MAX_ENCODED_BYTES = 2 * 1024 * 1024;
 const MAX_BODY_CHARS = 4 * 1024 * 1024;
@@ -1138,6 +1140,12 @@ function createPageStream(until?: string) {
     get reachedEnd() {
       return end >= 0;
     },
+    /** Moves the end on to the next `until`; false while that is missing. */
+    extend(next: string) {
+      const position = text.indexOf(next, end);
+      if (position >= 0) end = position;
+      return position >= 0;
+    },
     /** The response up to `until`. */
     get text() {
       return end >= 0 ? text.slice(0, end) : text;
@@ -1458,8 +1466,17 @@ async function loadAndCapture(
         );
       });
       const wanted = page.wanted as Download;
+      const { stream } = wanted;
+      const { further } = plan;
+
+      if (stream?.reachedEnd && further && stream.text.includes(further.marker))
+        await waitFor(
+          () => stream.extend(further.until) || isComplete(wanted),
+          FURTHER_MS,
+        );
+
       checkSize(wanted);
-      let text = wanted.stream?.text;
+      let text = stream?.text;
 
       try {
         text ??= await readBody(wanted.requestId);

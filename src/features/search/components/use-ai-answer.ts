@@ -7,31 +7,31 @@ import {
   followAiAnswer,
   isFinalAnswer,
 } from "@/features/search/lib/ai-answer";
-import type { AiAnswer, InfoBox } from "@/features/search/types";
+import type { AiAnswer, SearchExtras } from "@/features/search/types";
 
 export type AiAnswerHandlers = {
   /** Gets the last state, to be kept with the results. */
-  onEnd: (answer: AiAnswer, infoBox?: InfoBox) => void;
-  /** Gets the info box if the search responded before it was there. */
-  onInfoBox?: (infoBox: InfoBox) => void;
+  onEnd: (answer: AiAnswer, extras?: SearchExtras) => void;
+  /** Gets cards and info box if the search responded before they were there. */
+  onExtras?: (extras: SearchExtras) => void;
 };
 
 /** Follows an answer that was still being written when the search responded. */
 export function useAiAnswer(
   initial: AiAnswer,
-  { onEnd, onInfoBox }: AiAnswerHandlers,
+  { onEnd, onExtras }: AiAnswerHandlers,
 ) {
   const [latest, setLatest] = useState(initial);
   const { id } = initial;
   const isFinal = isFinalAnswer(initial);
   const getInitial = useEffectEvent(() => initial);
-  const wantsInfoBox = useEffectEvent(() => Boolean(onInfoBox));
-  const showInfoBox = useEffectEvent((infoBox: InfoBox) =>
-    onInfoBox?.(infoBox),
+  const wantsExtras = useEffectEvent(() => Boolean(onExtras));
+  const showExtras = useEffectEvent((extras: SearchExtras) =>
+    onExtras?.(extras),
   );
-  const end = useEffectEvent((answer: AiAnswer, infoBox?: InfoBox) => {
+  const end = useEffectEvent((answer: AiAnswer, extras?: SearchExtras) => {
     setLatest(answer);
-    onEnd(answer, infoBox);
+    onEnd(answer, extras);
   });
 
   // The stream ends with the answer or when the page is left.
@@ -42,9 +42,9 @@ export function useAiAnswer(
     const controller = new AbortController();
     const { signal } = controller;
     let last = getInitial();
-    let infoBox: InfoBox | undefined;
+    let extras: SearchExtras | undefined;
     const finish = () => {
-      if (!signal.aborted) end(endAiAnswer(last), infoBox);
+      if (!signal.aborted) end(endAiAnswer(last), extras);
     };
 
     followAiAnswer(id, {
@@ -53,11 +53,11 @@ export function useAiAnswer(
         last = answer;
         if (!signal.aborted && !isFinalAnswer(answer)) setLatest(answer);
       },
-      ...(wantsInfoBox()
+      ...(wantsExtras()
         ? {
-            onInfoBox(box) {
-              infoBox = box;
-              if (!signal.aborted) showInfoBox(box);
+            onExtras(late) {
+              extras = late;
+              if (!signal.aborted) showExtras(late);
             },
           }
         : {}),

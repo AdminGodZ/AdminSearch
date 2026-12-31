@@ -33,7 +33,7 @@ export async function GET(request: Request) {
 
   const stream = streamAiAnswer(answer, {
     cleanTracking: settings.trackerCleaner,
-    withInfoBox: searchParams.get("infobox") === "1",
+    withExtras: searchParams.get("extras") === "1",
   });
 
   return new Response(stream, {

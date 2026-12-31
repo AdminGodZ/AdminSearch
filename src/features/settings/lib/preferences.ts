@@ -28,6 +28,7 @@ export type SettingsState = {
   resultReuseMode: string;
   urlFormatting: string;
   uiLanguage: string;
+  units: string;
   theme: AppearanceMode;
   openInNewTab: boolean;
   infiniteScroll: boolean;
@@ -45,6 +46,9 @@ export type SettingsState = {
   torCheck: boolean;
   timeZone: boolean;
 };
+
+export const unitSystems = ["metric", "imperial"] as const;
+export type UnitSystem = (typeof unitSystems)[number];
 
 export type ResultReuseMode = "fresh" | "cache";
 export type UrlFormattingMode = "pretty" | "full" | "host";
@@ -76,6 +80,7 @@ export const defaultSettingsState: SettingsState = {
   resultReuseMode: "fresh",
   urlFormatting: "pretty",
   uiLanguage: "en",
+  units: "metric",
   theme: DEFAULT_APPEARANCE_MODE,
   openInNewTab: true,
   infiniteScroll: true,
@@ -134,6 +139,7 @@ export type SearchInterfacePreferences = Pick<
   | "showThumbnails"
 > & {
   resultReuseMode: ResultReuseMode;
+  units: UnitSystem;
   urlFormatting: UrlFormattingMode;
 };
 
@@ -159,6 +165,7 @@ const stringSettingOptions = {
   resultReuseMode: ["fresh", "cache"],
   urlFormatting: ["pretty", "full", "host"],
   uiLanguage: ["en", "de"],
+  units: unitSystems,
   theme: appearanceModes,
 } satisfies Record<
   {
@@ -480,6 +487,7 @@ export function getSearchInterfacePreferences(
     resultReuseMode: normalizeResultReuseMode(settings.resultReuseMode),
     showFavicons: settings.showFavicons,
     showThumbnails: settings.showThumbnails,
+    units: settings.units === "imperial" ? "imperial" : "metric",
     urlFormatting: normalizeUrlFormattingMode(settings.urlFormatting),
   };
 }

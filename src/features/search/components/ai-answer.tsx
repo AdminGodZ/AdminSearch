@@ -52,13 +52,13 @@ export function AiAnswerPanel({
   answer: initial,
   faviconResolver,
   onEnd,
-  onInfoBox,
+  onExtras,
   openInNewTab,
   showFavicons,
 }: AiAnswerPanelProps) {
   const t = useTranslations("Search");
   const id = useId();
-  const answer = useAiAnswer(initial, { onEnd, onInfoBox });
+  const answer = useAiAnswer(initial, { onEnd, onExtras });
   const { blocks, sources, state } = answer;
   const isWriting = !isFinalAnswer(answer);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -119,9 +119,9 @@ export function AiAnswerPanel({
         aria-labelledby={`${id}-title`}
         aria-busy={isWriting}
         className={cn(
-          "grid transition-[grid-template-rows,opacity] duration-200 ease-out md:-mx-5",
+          "grid transition-[grid-template-rows,margin,opacity] duration-200 ease-out md:-mx-5",
           state === "none"
-            ? "grid-rows-[0fr] opacity-0"
+            ? "mb-0 grid-rows-[0fr] opacity-0"
             : "grid-rows-[1fr] opacity-100",
         )}
       >

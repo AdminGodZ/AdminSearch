@@ -76,9 +76,30 @@ With Google enabled, page one of a web search can have one entry in
 Every field but `title`, `facts` and `profiles` can be missing. Links can have
 an `openUrl`, as results do.
 
-If the search was faster than Google, `infoboxes` is empty but there is an
-`aiAnswer` to follow. With `/api/answer?id=<id>&infobox=1`, one of the lines then
-also has the box, as `infoBox`.
+If the search was faster than Google, `infoboxes` and `cards` are empty but there
+is an `aiAnswer` to follow. With `/api/answer?id=<id>&extras=1`, one of the lines
+then also has both.
+
+## Cards
+
+`cards` on page one of a web search are finished answers. All but some of the
+clocks are from Google. Their `kind` tells what is in them:
+
+| Kind          | Example         | What is in it                                                                                                      |
+| ------------- | --------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `weather`     | weather zurich  | `now`, the next `days`, all `hours` until then and official `warnings`. Temperatures and wind are in both systems. |
+| `price`       | apple stock     | The `price` of a share, an index or a coin as Google writes it, its `change`, `facts` and a `chart`.               |
+| `exchange`    | 100 usd to chf  | The `amount`, the `rate` between `from` and `to`, and a `chart`.                                                   |
+| `clock`       | time in tokyo   | The `place` and its time `zone`, for example `Asia/Tokyo`.                                                         |
+| `translation` | hello in french | The text in both languages, how to say it, and `words` from a dictionary.                                          |
+| `fact`        | easter 2027     | A short `value` such as a date, the time of a sunset or the result of a calculation.                               |
+
+The lines of a `chart` are points: where they are on the time axis, from 0 to 1,
+and the price there. `span` tells what the axis covers, in minutes after midnight
+or days since 1970.
+
+Names, times and conditions are in the language of the search, or in that of the
+interface if none is set.
 
 ## Result types
 

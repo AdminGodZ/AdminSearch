@@ -138,6 +138,19 @@ test("the AI answer is on until somebody turns it off", () => {
   );
 });
 
+test("the weather is in degrees Celsius unless somebody wants Fahrenheit", () => {
+  const read = (settings) =>
+    parsePreferencesCookie(encodeCookie({ version: 7, settings }));
+  assert.equal(read({}).settings.units, "metric");
+  assert.equal(read({ units: "kelvin" }).settings.units, "metric");
+  const imperial = read({ units: "imperial" });
+  assert.equal(imperial.settings.units, "imperial");
+  assert.deepEqual(
+    parsePreferencesCookie(serializePreferencesCookie(imperial)),
+    imperial,
+  );
+});
+
 test("search tabs map onto engine groups", () => {
   assert.equal(getEngineGroupForTab("all"), "general");
   assert.equal(getEngineGroupForTab("images"), "images");

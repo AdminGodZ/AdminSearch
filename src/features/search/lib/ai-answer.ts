@@ -3,7 +3,7 @@ import type {
   AiAnswerUpdate,
   AnswerBlock,
   AnswerSpan,
-  InfoBox,
+  SearchExtras,
 } from "@/features/search/types";
 import { normalizeWebUrl } from "./safe-url.ts";
 
@@ -49,8 +49,8 @@ export function isAiAnswer(value: unknown): value is AiAnswer {
 
 type FollowOptions = {
   onChange: (answer: AiAnswer) => void;
-  /** Without it, the info box is not asked for. */
-  onInfoBox?: (infoBox: InfoBox) => void;
+  /** Without it, cards and info box are not asked for. */
+  onExtras?: (extras: SearchExtras) => void;
   signal: AbortSignal;
 };
 
@@ -60,10 +60,10 @@ type FollowOptions = {
  */
 export async function followAiAnswer(
   id: string,
-  { onChange, onInfoBox, signal }: FollowOptions,
+  { onChange, onExtras, signal }: FollowOptions,
 ) {
   const params = new URLSearchParams({ id });
-  if (onInfoBox) params.set("infobox", "1");
+  if (onExtras) params.set("extras", "1");
 
   const response = await fetch(`/api/answer?${params}`, {
     signal,
@@ -82,8 +82,10 @@ export async function followAiAnswer(
     let latest: AiAnswer | undefined;
 
     for (const line of lines.filter(Boolean)) {
-      const { infoBox, ...answer } = JSON.parse(line) as AiAnswerUpdate;
-      if (infoBox) onInfoBox?.(infoBox);
+      const { cards, infoboxes, ...answer } = JSON.parse(
+        line,
+      ) as AiAnswerUpdate;
+      if (cards && infoboxes) onExtras?.({ cards, infoboxes });
       latest = answer;
     }
 

@@ -128,7 +128,7 @@ describe("google: result pages", () => {
       results: [],
       suggestions: [],
       correction: undefined,
-      infoBox: undefined,
+      extras: { infoBox: undefined, cards: [] },
       hasMore: false,
     });
     assert.throws(
@@ -267,6 +267,11 @@ describe("google: requests", () => {
     assert.deepEqual(googleLocale("zh-TW"), { hl: "zh-TW", gl: "TW" });
     assert.deepEqual(googleLocale("he"), { hl: "iw", gl: undefined });
     assert.deepEqual(googleLocale("en-GB"), { hl: "en", gl: "GB" });
+  });
+
+  test("Google's own words are in the language of the interface", () => {
+    assert.deepEqual(googleLocale(undefined, "de"), { hl: "de", gl: "US" });
+    assert.deepEqual(googleLocale("fr-CH", "de"), { hl: "fr", gl: "CH" });
   });
 });
 

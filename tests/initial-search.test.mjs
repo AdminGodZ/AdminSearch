@@ -42,6 +42,7 @@ function createPage(page) {
       ],
       suggestions: [],
       answers: [],
+      cards: [],
       infoboxes: [],
       providerFailures: [],
       hasMore: true,

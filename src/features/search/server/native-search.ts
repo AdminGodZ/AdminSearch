@@ -7,7 +7,7 @@ import { type EngineId, isEngineId } from "@/lib/search-providers";
 import { getSearchEngines, type MetaSearchResult } from "@/server/engines";
 import type { PageNumbers, PageOffsets } from "@/server/engines/types";
 import { shareAiAnswer } from "./ai-answer";
-import { shareInfoBox } from "./info-box";
+import { shareExtras } from "./extras";
 import {
   createSearchContinuationFingerprint,
   loadSearchContinuation,
@@ -35,6 +35,8 @@ type NativeSearchOptions = {
   enabledEngines: string[];
   resultsPerPage: number;
   cleanTracking?: boolean;
+  /** Language of the interface, for what the engines write themselves. */
+  uiLanguage?: string;
   /** Whether the answer of an engine's own AI is wanted as well. */
   aiAnswer?: boolean;
   onEnginePage?: (page: MetaSearchResult) => void;
@@ -49,6 +51,7 @@ export function emptySearch(request: SearchRequest): SearchResponse {
     results: [],
     suggestions: [],
     answers: [],
+    cards: [],
     infoboxes: [],
     providerFailures: [],
     totalResults: 0,
@@ -63,6 +66,7 @@ export async function fetchNativeResults(
     enabledEngines,
     resultsPerPage,
     cleanTracking = false,
+    uiLanguage,
     aiAnswer = false,
     onEnginePage,
     signal,
@@ -77,6 +81,7 @@ export async function fetchNativeResults(
   const query = {
     query: request.q,
     language,
+    interfaceLanguage: uiLanguage,
     safeSearch: request.safeSearch ?? 0,
     timeRange: request.timeRange,
   };
@@ -134,7 +139,7 @@ export async function fetchNativeResults(
       nextOffsets: result.nextOffsets,
       suggestions: result.suggestions,
       correction: result.correction,
-      infoBox: result.infoBox,
+      extras: result.extras,
       nextEngines: result.nextEngines,
       exhausted: !result.hasMore,
       providerFailures: result.engines
@@ -182,14 +187,13 @@ export async function fetchNativeResults(
       request.page === 1 ? (consumed.firstPayload?.suggestions ?? []) : [],
     correction:
       request.page === 1 ? consumed.firstPayload?.correction : undefined,
-    infoboxes:
+    ...shareExtras(
       request.page === 1
-        ? shareInfoBox(
-            // An engine that was late may have it by now.
-            consumed.firstPayload?.infoBox ?? liveAnswer?.readInfoBox(),
-            cleanTracking,
-          )
-        : [],
+        ? // An engine that was late may have them by now.
+          (consumed.firstPayload?.extras ?? liveAnswer?.readExtras())
+        : undefined,
+      cleanTracking,
+    ),
     aiAnswer: shareAiAnswer(liveAnswer, cleanTracking),
     providerFailures: mergeProviderFailures(consumed.providerFailures),
     hasMore: Boolean(cursor),

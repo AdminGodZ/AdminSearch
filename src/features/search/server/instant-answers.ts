@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomInt, randomUUID } from "node:crypto";
 import { isIP } from "node:net";
+import type { ClockCard } from "@/features/search/types";
 import type { SettingsState } from "@/features/settings/lib/preferences";
 import { readLimitedBody } from "../../../server/response-body.ts";
 import {
@@ -13,7 +14,6 @@ type AnswerContext = {
   settings: SettingsState;
   clientIp?: string;
   userAgent?: string;
-  now?: Date;
 };
 
 const stats = {
@@ -187,7 +187,7 @@ const AMBIGUOUS_CITIES = new Set([
 ]);
 
 let zoneNames: string[] | undefined;
-function timeInZone(query: string, locale: string, now: Date) {
+function clockFor(query: string): ClockCard | undefined {
   const city = /^(?:time(?: in)?|uhrzeit(?: in)?)\s+([\p{L} _/-]{2,70})$/iu
     // Zone names are plain ASCII: "Zürich" is Europe/Zurich.
     .exec(query.normalize("NFD").replace(/\p{M}/gu, ""))?.[1];
@@ -203,12 +203,8 @@ function timeInZone(query: string, locale: string, now: Date) {
     (z) => z.toLowerCase() === name || z.toLowerCase().endsWith(`/${name}`),
   );
   if (!zone) return;
-  const formatted = new Intl.DateTimeFormat(locale, {
-    timeZone: zone,
-    timeStyle: "medium",
-    dateStyle: "medium",
-  }).format(now);
-  return `${zone.replaceAll("_", " ")} · ${formatted}`;
+  const place = zone.slice(zone.lastIndexOf("/") + 1).replaceAll("_", " ");
+  return { kind: "clock", zone, place };
 }
 
 async function convertUnits(query: string) {
@@ -233,8 +229,8 @@ async function convertUnits(query: string) {
 /** Only unambiguous answer commands short-circuit outbound searches. */
 export async function instantAnswer(
   query: string,
-  { settings, clientIp, userAgent, now }: AnswerContext,
-): Promise<string | undefined> {
+  { settings, clientIp, userAgent }: AnswerContext,
+): Promise<string | ClockCard | undefined> {
   const de = settings.uiLanguage === "de";
   if (settings.selfInfo) {
     if (/^(ip|my ip)$/iu.test(query))
@@ -261,10 +257,7 @@ export async function instantAnswer(
     return createHash(algorithm).update(hash[2]).digest("hex");
   }
   const simple =
-    randomAnswer(query) ??
-    (settings.timeZone
-      ? timeInZone(query, settings.uiLanguage, now ?? new Date())
-      : undefined);
+    randomAnswer(query) ?? (settings.timeZone ? clockFor(query) : undefined);
   if (simple) return simple;
   const calculated = await calculatedAnswer(query, settings, de);
   return calculated && de ? writeGermanNumbers(calculated) : calculated;

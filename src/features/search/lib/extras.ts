@@ -1,6 +1,14 @@
-import type { InfoBox, InfoBoxPage } from "@/features/search/types";
+import type { AnswerCard, InfoBox, InfoBoxPage } from "@/features/search/types";
 import { normalizeWebUrl } from "./safe-url.ts";
 
+const CARD_KINDS: AnswerCard["kind"][] = [
+  "clock",
+  "exchange",
+  "fact",
+  "price",
+  "translation",
+  "weather",
+];
 const PICTURE = /^data:image\/(?:png|jpeg|webp);base64,[\w+/]+=*$/u;
 
 function isOptionalText(value: unknown) {
@@ -27,6 +35,12 @@ function isPicture({
     height > 0 &&
     (url === undefined || Boolean(normalizeWebUrl(url)))
   );
+}
+
+/** Whether stored data is a card. Cards have no links to be careful with. */
+export function isAnswerCard(value: unknown): value is AnswerCard {
+  const kind = (value as Partial<AnswerCard> | null | undefined)?.kind;
+  return CARD_KINDS.some((known) => known === kind);
 }
 
 /** Whether stored data still has the shape and the links of an info box. */

@@ -1,13 +1,14 @@
 // The answer of an engine's AI, from the moment the engine is asked until it
 // is complete. That takes longer than a search does, so it lives on its own:
 // the search returns what is there, and whoever shows it follows the rest.
-// It also holds the info box of the same page, which can miss the search too.
+// It also holds the info box and the cards of the same page, which can miss
+// the search too.
 
 import { randomUUID } from "node:crypto";
 
 import type { AiAnswer } from "../../features/search/types.ts";
-import { identifyHiddenResults, identifyInfoBox } from "./hidden-links.ts";
-import type { EngineAnswer, EngineInfoBox, EngineResult } from "./types.ts";
+import { identifyExtras, identifyHiddenResults } from "./hidden-links.ts";
+import type { EngineAnswer, EngineExtras, EngineResult } from "./types.ts";
 
 type AnswerState = AiAnswer["state"];
 
@@ -16,7 +17,7 @@ export class LiveAnswer {
   readonly id: string = randomUUID();
   #state: AnswerState = "waiting";
   #answer: EngineAnswer = { blocks: [], sources: [] };
-  #infoBox?: EngineInfoBox;
+  #extras?: EngineExtras;
   readonly #known = new Map<string, EngineResult>();
   #change = Promise.withResolvers<void>();
 
@@ -39,9 +40,9 @@ export class LiveAnswer {
     };
   }
 
-  /** The info box of the engine's page, once that is there. */
-  readInfoBox(): EngineInfoBox | undefined {
-    return identifyInfoBox(this.#infoBox, [...this.#known.values()]);
+  /** What else the engine's page shows, once that is there. */
+  readExtras(): EngineExtras | undefined {
+    return identifyExtras(this.#extras, [...this.#known.values()]);
   }
 
   /** Resolves with the next change, at once after the last one. */
@@ -57,8 +58,8 @@ export class LiveAnswer {
   }
 
   /** Has to come before the answer: nobody follows it after its end. */
-  addInfoBox(infoBox: EngineInfoBox | undefined) {
-    this.#infoBox = infoBox;
+  addExtras(extras: EngineExtras | undefined) {
+    this.#extras = extras;
   }
 
   /** Takes over the versions of an answer until the last one. */

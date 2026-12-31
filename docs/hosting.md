@@ -111,6 +111,11 @@ description, facts and a picture. The app reads it from the same page. The
 picture comes with it, so the visitor's browser does not ask Google or anybody
 else for it.
 
+The same page can have a finished answer: the weather, a price, a currency, the
+time, a date, a translation or the result of a calculation. The app draws these
+itself from the numbers on the page, also without any request to Google by the
+visitor's browser.
+
 The browser reaches Google over IPv6 whenever the server can. Docker's default
 network has no IPv6. That is fine on a home connection. To a hosting provider's
 shared IPv4 address, Google often sends results that match only one word of the

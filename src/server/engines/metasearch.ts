@@ -9,7 +9,7 @@ import {
   EngineHealth,
   type FailureKind,
 } from "./health.ts";
-import { identifyHiddenResults, identifyInfoBox } from "./hidden-links.ts";
+import { identifyExtras, identifyHiddenResults } from "./hidden-links.ts";
 import { createPageParser } from "./html.ts";
 import {
   acceptLanguageFor,
@@ -24,10 +24,10 @@ import {
   type BlockSignal,
   type Engine,
   EngineBlockedError,
+  type EngineExtras,
   type EngineHttpRequest,
   type EngineHttpResponse,
   type EngineId,
-  type EngineInfoBox,
   EngineParseError,
   type EngineQuery,
   type PageNumbers,
@@ -80,8 +80,8 @@ export type MetaSearchResult = {
   suggestions: string[];
   /** What an engine thinks a misspelled query was meant to be. */
   correction?: string;
-  /** What an engine knows about the subject of the query. */
-  infoBox?: EngineInfoBox;
+  /** What an engine shows besides its results. */
+  extras?: EngineExtras;
   hasMore: boolean;
   nextEngines: EngineId[];
   /**
@@ -165,6 +165,7 @@ function createSearchKey(query: EngineQuery) {
     // spaces in an exact phrase are a different upstream request.
     query.query.trim(),
     query.language ?? "",
+    query.interfaceLanguage ?? "",
     query.safeSearch,
     query.timeRange ?? "",
   ]);
@@ -610,8 +611,8 @@ export class MetaSearch {
       suggestions,
       correction: succeeded.find(({ page }) => page?.correction)?.page
         ?.correction,
-      infoBox: identifyInfoBox(
-        succeeded.find(({ page }) => page?.infoBox)?.page?.infoBox,
+      extras: identifyExtras(
+        succeeded.find(({ page }) => page?.extras)?.page?.extras,
         results,
       ),
       hasMore: nextEngines.length > 0,
@@ -803,7 +804,7 @@ export class MetaSearch {
       const latencyMs = Math.round(performance.now() - started);
 
       this.health.recordSuccess(id, latencyMs, ticket);
-      answer?.addInfoBox(page.infoBox);
+      answer?.addExtras(page.extras);
 
       const versions = answer && engine.readAnswer?.(response, ctx);
 
