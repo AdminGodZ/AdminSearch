@@ -1,8 +1,13 @@
 "use client";
 
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { memo } from "react";
 
+import {
+  ResultFacts,
+  ResultLinks,
+  ResultPicture,
+} from "@/features/search/components/result-details";
 import { ResultImage } from "@/features/search/components/result-image";
 import {
   getResultMeta,
@@ -37,16 +42,26 @@ export const ResultCard = memo(function ResultCard({
   urlFormatting = "pretty",
 }: ResultCardProps) {
   const locale = useLocale();
+  const t = useTranslations("Search");
   const meta = getResultMeta(result, faviconResolver);
   const engineNames = formatResultEngineNames(result);
+  const href = result.openUrl ?? result.url;
   const publishedAt = news ? result.publishedAt : undefined;
 
   return (
     <article className="-m-3 flex items-start gap-5 rounded-3xl p-3 transition-colors has-key-focus:bg-field [contain-intrinsic-size:auto_140px] [content-visibility:auto]">
-      <div className="min-w-0 flex-1">
+      <div className="flow-root min-w-0 flex-1">
+        {showThumbnails && result.picture ? (
+          <ResultPicture
+            duration={result.duration}
+            href={href}
+            openInNewTab={openInNewTab}
+            picture={result.picture}
+          />
+        ) : null}
         <a
           data-result=""
-          href={result.openUrl ?? result.url}
+          href={href}
           target={openInNewTab ? "_blank" : undefined}
           rel={openInNewTab ? "noreferrer noopener" : undefined}
           className="group/link block w-fit max-w-full scroll-my-28 text-link [--focus-fill:transparent] visited:text-visited"
@@ -77,6 +92,23 @@ export const ResultCard = memo(function ResultCard({
             ) : null}
             {result.snippet}
           </p>
+        ) : null}
+
+        {result.quote && !compactDensity ? (
+          <p className="mt-1 line-clamp-2 text-sm leading-[1.6] text-body">
+            <span className="text-foreground">{t("resultQuote")}:</span>{" "}
+            {result.quote}
+          </p>
+        ) : null}
+
+        <ResultFacts facts={result.facts} rating={result.rating} />
+
+        {result.links?.length ? (
+          <ResultLinks
+            isCompact={compactDensity}
+            links={result.links}
+            openInNewTab={openInNewTab}
+          />
         ) : null}
 
         {engineNames ? (

@@ -7,7 +7,7 @@ const MAX_TEXT = 80;
 export function shortText(text: string | undefined, max = MAX_TEXT) {
   const tidy = text
     // Marks around a text whose direction is unknown, and for what is no text.
-    ?.replace(/[\u2066-\u2069\uFFFC]/gu, "")
+    ?.replace(/[\u200E\u200F\u2066-\u2069\uFFFC]/gu, "")
     .replace(/\s+/gu, " ")
     .replace(/ ?· ?/gu, " · ")
     .trim();

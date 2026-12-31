@@ -206,8 +206,8 @@ describe("google: result pages", () => {
       ctx,
     );
     assert.deepEqual(
-      results.map(({ url, snippet }) => [url, snippet]),
-      [["https://www.reddit.com/", "3 comments"]],
+      results.map(({ facts, snippet, url }) => [url, snippet, facts]),
+      [["https://www.reddit.com/", undefined, ["someone", "3 comments"]]],
     );
   });
 

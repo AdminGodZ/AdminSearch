@@ -10,6 +10,7 @@ import {
   type FailureKind,
 } from "./health.ts";
 import {
+  hidesAddress,
   identifyExtras,
   identifyHiddenResults,
   knownPages,
@@ -478,7 +479,7 @@ export class MetaSearch {
       results: outcome.page?.results ?? [],
     }));
 
-    if (lists.some(({ results }) => results.some(({ hidden }) => hidden))) {
+    if (lists.some(({ results }) => results.some(hidesAddress))) {
       // Earlier pages of the same search can hold an address as well.
       const search = createSearchKey(query);
       const known = [

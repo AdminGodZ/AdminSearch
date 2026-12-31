@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { rankResultsByEngineConsensus } from "@/features/search/lib/result-engines";
 import { normalizeWebUrl } from "@/features/search/lib/safe-url";
 import {
+  createLink,
   createOpenPath,
   type HiddenResult,
 } from "@/features/search/server/open-link";
@@ -55,6 +56,16 @@ export function transformResults(
       duration: item.duration,
       publishedAt: item.publishedAt,
       views: item.views,
+      rating: item.rating,
+      facts: item.facts,
+      quote: item.quote,
+      picture: item.picture,
+      links: item.links?.map((page) => ({
+        ...createLink(page, cleanTracking),
+        title: page.title,
+        snippet: page.snippet,
+        facts: page.facts,
+      })),
       engine: engines[0],
       engines,
     });

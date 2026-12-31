@@ -163,6 +163,16 @@ interface if none is set.
   is then only the site. Open `openUrl` on this server to get to the page. A
   response can also have a `correction`, the spelling that Google suggests, and
   `suggestions`, which are related searches.
+  With Google enabled, a web result can also have:
+
+  | Field     | Meaning                                                                                                                                                   |
+  | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | `rating`  | The `value` as Google writes it, for example "4.7" or "93%", and maybe the `count` of ratings. `about` tells what was rated if it is not the page itself. |
+  | `facts`   | Short texts, for example a price, "30-day returns", "2 hr 45 min", "12 comments" or "PDF".                                                                |
+  | `quote`   | The best answer to a question in a forum.                                                                                                                 |
+  | `picture` | A small picture as a `data:` URL, or its address on this app. For a video, `duration` is its length.                                                      |
+  | `links`   | Other pages of the site or parts of the page, each with a `title`, a `url` or `openUrl`, and maybe a `snippet` and `facts`.                               |
+
 - **Images** use `imageUrl` for the image and `url` for the source page.
   Several photos can come from one page. Brave returns a single batch.
 - **Videos** link to individual videos.

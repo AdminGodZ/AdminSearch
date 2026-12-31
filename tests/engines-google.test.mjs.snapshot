@@ -17,6 +17,9 @@ exports[`google: result pages > web-de-month.html 1`] = `
       "title": "Mitteilungen zum Verfahren für die Bundesratswahlen ...",
       "url": "https://www.parlament.ch/_layouts/DocIdRedir",
       "snippet": "09.12.2026 — 1 ParlG). 2. Ersatzwahl in den Bundesrat. Bei der Wahl der Nachfolge von Herrn Bundesrat Guy Parmelin vom 9. Dezember 2026 handelt es sich um eine Ersatzwahl ...",
+      "facts": [
+        "PDF"
+      ],
       "hiddenLength": 87
     },
     {
@@ -29,6 +32,10 @@ exports[`google: result pages > web-de-month.html 1`] = `
       "title": "️4. Dezember 2026, Sitzung des Bundesrates: Der ...",
       "url": "https://www.instagram.com/",
       "snippet": "4. Dezember 2026, Sitzung des Bundesrates: Der Bundesrat hat unter anderem Entscheide gefällt zu einem besseren Schutz der wesentlichen Infrastrukturen ...",
+      "facts": [
+        "gov.ch",
+        "Ca. 200 „Gefällt mir“-Angaben"
+      ],
       "hiddenLength": 40
     },
     {
@@ -110,6 +117,10 @@ exports[`google: result pages > web-direct-links.html 1`] = `
       "title": "Part III: Graph-based spam/fraud detection algorithms and ...",
       "url": "https://www.andrew.cmu.edu/lakoglu/wsdm13",
       "snippet": "Applications: fraud and spam detection ❑ Online auction fraud ❑ Accounting fraud ❑ Fake review spam. Spam and fraud detection",
+      "facts": [
+        "PDF",
+        "66 pages"
+      ],
       "hiddenLength": 80
     },
     {
@@ -121,7 +132,13 @@ exports[`google: result pages > web-direct-links.html 1`] = `
     {
       "title": "How Does Graph Analytics Detect Financial Crime and Reduce ...",
       "url": "https://www.youtube.com/",
-      "snippet": "4 views · 1 day ago",
+      "snippet": "Graph analytics for AML: how to clear false positives in seconds and catch real laundering networks that transaction rules will never flag.",
+      "facts": [
+        "TigerGraph",
+        "4 views",
+        "1 day ago"
+      ],
+      "duration": "2:13",
       "hiddenLength": 40
     }
   ],
@@ -144,12 +161,76 @@ exports[`google: result pages > web-misspelled.html 1`] = `
     {
       "title": "Entropy",
       "url": "https://en.wikipedia.org/wiki/Entropy",
-      "snippet": "Entropy is a thermodynamic state variable that quantifies the probabilistic distribution of accessible microstates in a system."
+      "snippet": "Entropy is a thermodynamic state variable that quantifies the probabilistic distribution of accessible microstates in a system.",
+      "links": [
+        {
+          "url": "https://en.wikipedia.org/",
+          "hidden": {
+            "link": "https://www.google.com/goto?url=CAESaBnp82fxlH8neC4D7ZrPLXlbWTOgqPpbe1b5iXgdIeN6EtTMg4K0WgR-Hi0Twah55N-fau89szqV1uf4Rgsy8Qh0-4KP3cC_m01HlFWyFKd9shvwfF1iES3SrwjBeg-MUqzdf5_MuxVU&gsessionid=wLwq5Di8-nQc8IsjuP43BjGe-ZjcGAsFgQgCgrFFYHGXHh8TMeo7Bw",
+            "length": 45
+          },
+          "title": "History"
+        },
+        {
+          "url": "https://en.wikipedia.org/",
+          "hidden": {
+            "link": "https://www.google.com/goto?url=CAESfc1_scfj563cy2XTLysEAv2T-KxwMFDjpTcltYo21yCRE-SsZ0nj07Qzb26wIZuy0SUj8EGJ9jj-9jGJWr787NSvoaP9weVDCl0170b8lSonJ81_kCav_tR-hYVUmjo5cbDgjglylIcDC0Wd9BzACfkT_4JLXHSvGheDbf1q&gsessionid=aRUhlI3CZDtynzpP6jgO0cTuMA_yvsm0mnyIao6JiPycE0rFTacZLA",
+            "length": 66
+          },
+          "title": "Definitions and descriptions"
+        },
+        {
+          "url": "https://en.wikipedia.org/",
+          "hidden": {
+            "link": "https://www.google.com/goto?url=CAESbVvcY56iBwG2KSrL7OpZJ8W_hpekTMM9ZC2Nk4ig9QOzYafsGcP3KJB-LLvC22nzYA0wayL2TdIPxS0l5-OnzUUxW4V2JJpsXMbyt2M_09qgbkVzP4lPcfVaT-wCLoEc3d4WQ283b8eLhs6GSGE&gsessionid=YvnqC7BDX_5ESBTkBOWQMbQhwm5PIrtj2d-PHJrxRbbwVdmXekgoaA",
+            "length": 50
+          },
+          "title": "Applications"
+        },
+        {
+          "url": "https://en.wikipedia.org/",
+          "hidden": {
+            "link": "https://www.google.com/goto?url=CAEShAFmmfG0VU2PNtAcH7wIOgi3lSiiMBwuCP8SWlpjO8HvUY_uJKhk9FqbtPT6BDZIjD6JMbXSNWn_Mkb295e8RNQoQhnFirvylP09-DuVNmkW1rimPzO1E8uEcawD7MixU2GK4jpkE3klPpaHZ6sQbZ9VAe1ajfQjp2ZSfj55HzeOmMmougA&gsessionid=8d5_SPx0WDCtMI6PpnoEnT5m6wi-bLgB8p4aWFpSOu4-rri-HABByw",
+            "length": 73
+          },
+          "title": "Approaches to understanding..."
+        }
+      ]
     },
     {
       "title": "What is entropy really? - thermodynamics",
       "url": "https://physics.stackexchange.com/questions",
       "snippet": "Aug 15, 2014 — On this site, change in entropy is defined as the amount of energy dispersed divided by the absolute temperature. But I want to know: What is the definition ...",
+      "facts": [
+        "15 answers"
+      ],
+      "quote": "There are two definitions of entropy, which physicists believe to be the same (modulo ...",
+      "links": [
+        {
+          "url": "https://physics.stackexchange.com/",
+          "hidden": {
+            "link": "https://www.google.com/goto?url=CAESnAFJmdxZXX6w5L578MZxVGXe0jdwQscg8USXfM_qoueszmvX_Lw7ROXQEjUfjgzUIVLJ1dd4NjqtNmHvtVNhuPWAEqJwOEEoGYHKH-tMAmyxWJmRafvAjzLUTQTiKaxbGZriEOh9uawTeCnWOY1ghVZaE8KxhFM_UOd1hS1p1uL1Bt5aC-Idaue4POR3ZGXhwUK1YgRfSMoACb7ACT4&gsessionid=GXKBE4UCQLaXWqIAGNZdU4qinyVU2WaQknEGWr_n6NGMaWCSYCTFcQ",
+            "length": 97
+          },
+          "title": "Clear up confusion about the meaning of entropy",
+          "facts": [
+            "3 answers",
+            "May 31, 2013"
+          ]
+        },
+        {
+          "url": "https://physics.stackexchange.com/",
+          "hidden": {
+            "link": "https://www.google.com/goto?url=CAESoQGuqcd8Ok3LTsAccPwmAwKJNpY3bgG2Xz1yKqzsTGjzRX0BEkyQtHsOsueU-qiPp3S0W0AxBWuyRTo4PALKNAL9yABfqaR2epoBFmCSGOFMmDQAsTpHJ9T1pKfDGqSNJ-ZqPOhEPsOd2DiuHVOkdG1PhQT673sg0vpde-sJFo59-J8j1GpO9vtL5jAkGG1zy37Mt5RwNKWF6qiDDTcsuDPBkA&gsessionid=7rqz6kI2Wtu36eAkBjqnSZO_OzH_iYunOApqSFRuo5xOhvYTLCpo1Q",
+            "length": 102
+          },
+          "title": "Intuitive understanding of the definition of entropy",
+          "facts": [
+            "4 answers",
+            "Oct 23, 2013"
+          ]
+        }
+      ],
       "hiddenLength": 73
     },
     {
@@ -173,6 +254,11 @@ exports[`google: result pages > web-misspelled.html 1`] = `
       "title": "Can somebody easily explain to me what entropy is?",
       "url": "https://www.reddit.com/",
       "snippet": "Entropy is the tendency for A to take place in preference to B. Both are possible, but A is more likely. And this preference for A over B ...",
+      "facts": [
+        "r/Physics",
+        "150+ comments",
+        "16 years ago"
+      ],
       "hiddenLength": 98
     },
     {
@@ -292,12 +378,48 @@ exports[`google: result pages > web-rust-borrow-checker.html 1`] = `
       "title": "Rust's Borrow Checker: The Complete Guide | by yemuel",
       "url": "https://medium.com/",
       "snippet": "An immutable reference ( &T ) borrows data without copying it. The borrow checker tracks the reference's lifetime and ensures the original data ...",
+      "facts": [
+        "yemuel",
+        "4 likes",
+        "8 months ago"
+      ],
       "hiddenLength": 90
     },
     {
       "title": "About the borrow checker... : r/rust",
       "url": "https://www.reddit.com/",
       "snippet": "The borrow checker is the part of the compiler that validates the borrowing variables don't outlive the owner of the value. If it can't prove ...",
+      "facts": [
+        "r/rust",
+        "10+ comments",
+        "2 years ago"
+      ],
+      "links": [
+        {
+          "url": "https://www.reddit.com/",
+          "hidden": {
+            "link": "https://www.google.com/goto?url=CAESnQE01ztb-hnSBibNz4G01d46YakHqLr2M6tBnU9Q6J61MxdGdJoin4k93clHbQKDL7GPYeo9Vj4NdEEjbHni6YgLhCSTxXUvWp4KV8vcCXCV9pj2_qUOaShy4K_xjuZSQMVpQyQOLKnHQc7I1CdryQ4Lrx3irC1IpaqQi_scq68yuyfXq7dc1QMVh86PrYvXamdS13SRKuUmpQyOWjcK&gsessionid=0IZn6gMFZhKZ0hEOMMZGrPl9eiU_kqSW6CnijwdJJUtmdV1vDmmxPA",
+            "length": 98
+          },
+          "title": "Is the Rust Borrow Checker Really That Challenging?",
+          "facts": [
+            "103 posts",
+            "8 Aug 2023"
+          ]
+        },
+        {
+          "url": "https://www.reddit.com/",
+          "hidden": {
+            "link": "https://www.google.com/goto?url=CAESnwGpgVaw0GQBQf1NvA0cAEpy_a4T5q79Lq6vvqprOdp5P1I1lKDzrBkcFVKctVterVVN1OUDzWkye22QT_6wj2aWQG_-4EH-AP0LK4axIbcpnr_SFHjC5JzM512Xn9p31GnLPg01_8-RiK5IeXNKiMWilOK_ibyZA-_k01QM3z-KT46ZHeCgnWK9cWpdbQWdEDp74n6a87lzJg2upNxr0m8&gsessionid=ny2cNFWujRTuu3cyDIDdQeE1GZu3SkTIXovXdWwpZmqh6lSFuzR09A",
+            "length": 100
+          },
+          "title": "What do you guys do about the borrow checker?",
+          "facts": [
+            "21 posts",
+            "1 Mar 2025"
+          ]
+        }
+      ],
       "hiddenLength": 72
     },
     {
@@ -321,7 +443,13 @@ exports[`google: result pages > web-rust-borrow-checker.html 1`] = `
     {
       "title": "Understand Rust's Borrow Checker in 5 Minutes",
       "url": "https://www.youtube.com/",
-      "snippet": "31,8K+ views · 5 years ago",
+      "snippet": "The borrow checker is probably the hardest thing about Rust to understand, which is why I'm explaining it early on.",
+      "facts": [
+        "notgull",
+        "31,8K+ views",
+        "5 years ago"
+      ],
+      "duration": "4:44",
       "hiddenLength": 40
     },
     {

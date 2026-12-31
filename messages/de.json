@@ -240,7 +240,10 @@
     },
     "mediaComment": "Beliebter Kommentar",
     "imagesTitle": "Bilder",
-    "imagesMore": "Weitere Bilder"
+    "imagesMore": "Weitere Bilder",
+    "resultRating": "Bewertung",
+    "resultQuote": "Beste Antwort",
+    "resultLinks": "Mehr auf dieser Website"
   },
   "Open": {
     "waitingTitle": "Google hält diesen Link kurz zurück",

@@ -1,6 +1,10 @@
-import type { SearchResponse } from "@/features/search/types";
+import type {
+  ResultLink,
+  SearchResponse,
+  SearchResult,
+} from "@/features/search/types";
 import { isAiAnswer } from "./ai-answer.ts";
-import { isAnswerCard, isInfoBox } from "./extras.ts";
+import { isAnswerCard, isInfoBox, isPictureSource } from "./extras.ts";
 import { normalizeWebUrl } from "./safe-url.ts";
 
 type ResultReuseMode = "cache" | "fresh";
@@ -87,6 +91,30 @@ function isExpired(entry: SearchCacheEntry, now: number, ttlMs: number) {
   );
 }
 
+function isLink({ openUrl, title, url }: ResultLink) {
+  return (
+    typeof title === "string" &&
+    !!normalizeWebUrl(url) &&
+    (openUrl === undefined ||
+      (typeof openUrl === "string" && /^\/api\/open\?/u.test(openUrl)))
+  );
+}
+
+/** What else is shown of a result: texts, a picture of ours, and links. */
+function hasValidDetails({ facts, links, picture, rating }: SearchResult) {
+  return (
+    (rating === undefined || typeof rating?.value === "string") &&
+    [facts, ...(links ?? []).map((link) => link?.facts)].every(
+      (list) =>
+        list === undefined ||
+        (Array.isArray(list) && list.every((fact) => typeof fact === "string")),
+    ) &&
+    (picture === undefined || isPictureSource(picture)) &&
+    (links === undefined ||
+      (Array.isArray(links) && links.every((link) => link && isLink(link))))
+  );
+}
+
 function isValidCacheEntry(value: unknown): value is SearchCacheEntry {
   if (!value || typeof value !== "object") {
     return false;
@@ -105,11 +133,8 @@ function isValidCacheEntry(value: unknown): value is SearchCacheEntry {
       (result) =>
         result &&
         typeof result.id === "string" &&
-        typeof result.title === "string" &&
-        !!normalizeWebUrl(result.url) &&
-        (result.openUrl === undefined ||
-          (typeof result.openUrl === "string" &&
-            /^\/api\/open\?/u.test(result.openUrl))) &&
+        isLink(result) &&
+        hasValidDetails(result) &&
         (!result.thumbnailUrl || !!normalizeWebUrl(result.thumbnailUrl)) &&
         (!result.imageUrl || !!normalizeWebUrl(result.imageUrl)) &&
         (result.engine === undefined || typeof result.engine === "string") &&

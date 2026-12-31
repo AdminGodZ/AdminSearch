@@ -52,7 +52,7 @@ function isPage(page: SitePage) {
 }
 
 /** The picture itself, or its address on this app. */
-function isPictureSource(address: unknown) {
+export function isPictureSource(address: unknown) {
   return PICTURE.test(String(address)) || isPictureAddress(String(address));
 }
 

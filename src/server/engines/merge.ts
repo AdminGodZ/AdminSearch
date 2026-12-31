@@ -89,6 +89,11 @@ export function mergeRankedLists(
       existing.duration ??= result.duration;
       existing.source ??= result.source;
       existing.views ??= result.views;
+      existing.rating ??= result.rating;
+      existing.facts ??= result.facts;
+      existing.quote ??= result.quote;
+      existing.picture ??= result.picture;
+      existing.links ??= result.links;
 
       // Title and snippet come from the engine that ranked the page highest;
       // a missing snippet is filled from any engine.
