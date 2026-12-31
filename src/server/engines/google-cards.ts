@@ -11,6 +11,7 @@ import type {
 } from "../../features/search/types.ts";
 import { clampText } from "./fields.ts";
 import { readGoogleExchange, readGooglePrice } from "./google-prices.ts";
+import { readGoogleSports } from "./google-sports.ts";
 import { readGoogleWeather } from "./google-weather.ts";
 import {
   type Document,
@@ -227,5 +228,6 @@ export function readGoogleCards(
     readTranslation(document, selectors),
     readGoogleWeather(document, html, extra),
     readGooglePrice(document, extra) ?? readGoogleExchange(document, extra),
+    readGoogleSports(document, html, extra),
   ].filter((card) => card !== undefined);
 }

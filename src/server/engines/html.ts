@@ -41,7 +41,7 @@ function selectOne(
  * Limits for one page. The parser and the selectors take time proportional
  * to elements times depth, on the thread that serves every request: without
  * limits a 100 KB page of nested result blocks blocked it for 20 seconds.
- * Real result pages have up to about 2,200 elements, 57 levels deep (Google).
+ * Real result pages have up to about 4,400 elements, 75 levels deep (Google).
  */
 export const MAX_ELEMENTS = 10_000;
 export const MAX_DEPTH = 192;
@@ -156,6 +156,23 @@ export function queryOne(
 /** Normalized text without `<style>` and `<script>`, which pages inline. */
 export function elementText(node: AnyNode | null | undefined) {
   return node ? normalizeText(innerText(node)) : undefined;
+}
+
+/** The text of an element without the parts of it that match `hidden`. */
+export function textWithout(
+  element: Element | null | undefined,
+  hidden: string,
+) {
+  let text = "";
+  const visit = (node: AnyNode) => {
+    if (isText(node)) text += node.data;
+    else if (isTag(node) && !is(node, hidden)) {
+      node.children.forEach(visit);
+      text += " ";
+    }
+  };
+  element?.children.forEach(visit);
+  return normalizeText(text);
 }
 
 export function elementAttr(node: Element | null | undefined, name: string) {

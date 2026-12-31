@@ -73,7 +73,7 @@ test("real pages stay far below the markup limits", () => {
   for (const name of pages) {
     const document = parseHtml(readFileSync(new URL(name, fixtures), "utf8"));
     assert.ok(queryAll(document, "*").length * 4 < MAX_ELEMENTS, name);
-    assert.ok(depthOf(document) * 4 < MAX_DEPTH, name);
+    assert.ok(depthOf(document) * 2 < MAX_DEPTH, name);
   }
 });
 

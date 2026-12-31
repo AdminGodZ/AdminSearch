@@ -5,6 +5,7 @@ import { useLocale } from "next-intl";
 import { ClockCardPanel } from "@/features/search/components/cards/clock-card";
 import { ExchangeCardPanel } from "@/features/search/components/cards/exchange-card";
 import { PriceCardPanel } from "@/features/search/components/cards/price-card";
+import { SportsCardPanel } from "@/features/search/components/cards/sports-card";
 import { TranslationCardPanel } from "@/features/search/components/cards/translation-card";
 import { WeatherCardPanel } from "@/features/search/components/cards/weather-card";
 import { ShortAnswer } from "@/features/search/components/search-answers";
@@ -24,6 +25,8 @@ function Card({ card, units }: Options & { card: AnswerCard }) {
       return <Fact card={card} />;
     case "price":
       return <PriceCardPanel card={card} />;
+    case "sports":
+      return <SportsCardPanel card={card} />;
     case "translation":
       return <TranslationCardPanel card={card} />;
     case "weather":

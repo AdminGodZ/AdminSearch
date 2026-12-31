@@ -1,0 +1,2966 @@
+exports[`google: sports > club 1`] = `
+{
+  "kind": "sports",
+  "title": "BSC Young Boys",
+  "subtitle": "1. in der Schweizer Super League",
+  "badge": 11,
+  "pictures": [
+    "any",
+    "any",
+    "any",
+    "dark",
+    "any",
+    "any",
+    "any",
+    "any",
+    "any",
+    "any",
+    "any",
+    "any"
+  ],
+  "sections": [
+    {
+      "kind": "matches",
+      "matches": [
+        {
+          "teams": [
+            {
+              "name": "Dynamo",
+              "badge": 0,
+              "scores": []
+            },
+            {
+              "name": "Young Boys",
+              "badge": 1,
+              "scores": []
+            }
+          ],
+          "start": "2027-01-09T11:30:00.000Z",
+          "stage": "Freundschaftsspiele"
+        },
+        {
+          "teams": [
+            {
+              "name": "Servette",
+              "badge": 2,
+              "scores": [
+                "1"
+              ]
+            },
+            {
+              "name": "Young Boys",
+              "badge": 1,
+              "scores": [
+                "2"
+              ],
+              "isWinner": true
+            }
+          ],
+          "start": "2026-12-20T15:30:00.000Z",
+          "status": "Endstand",
+          "stage": "Schweizer Super League · Gruppenphase · Spieltag 18 von 33"
+        },
+        {
+          "teams": [
+            {
+              "name": "Young Boys",
+              "badge": 1,
+              "scores": [
+                "5"
+              ],
+              "isWinner": true
+            },
+            {
+              "name": "Lausanne-Sport",
+              "badge": 3,
+              "scores": [
+                "1"
+              ]
+            }
+          ],
+          "start": "2026-12-12T19:30:00.000Z",
+          "status": "Endstand",
+          "stage": "Schweizer Super League · Gruppenphase · Spieltag 17 von 33"
+        },
+        {
+          "teams": [
+            {
+              "name": "FC Vaduz",
+              "badge": 4,
+              "scores": [
+                "0"
+              ]
+            },
+            {
+              "name": "Young Boys",
+              "badge": 1,
+              "scores": [
+                "1"
+              ],
+              "isWinner": true
+            }
+          ],
+          "start": "2026-12-05T17:00:00.000Z",
+          "status": "Endstand",
+          "stage": "Schweizer Super League · Gruppenphase · Spieltag 16 von 33"
+        },
+        {
+          "teams": [
+            {
+              "name": "Young Boys",
+              "badge": 1,
+              "scores": [
+                "4"
+              ],
+              "isWinner": true
+            },
+            {
+              "name": "FCB",
+              "badge": 5,
+              "scores": [
+                "0"
+              ]
+            }
+          ],
+          "start": "2026-12-02T19:30:00.000Z",
+          "status": "Endstand",
+          "stage": "Schweizer Cup · Achtelfinale"
+        },
+        {
+          "teams": [
+            {
+              "name": "FC Sion",
+              "badge": 6,
+              "scores": [
+                "0"
+              ]
+            },
+            {
+              "name": "Young Boys",
+              "badge": 1,
+              "scores": [
+                "1"
+              ],
+              "isWinner": true
+            }
+          ],
+          "start": "2026-11-29T15:30:00.000Z",
+          "status": "Endstand",
+          "stage": "Schweizer Super League · Gruppenphase · Spieltag 15 von 33"
+        }
+      ]
+    },
+    {
+      "kind": "table",
+      "label": "Verein",
+      "columns": [
+        {
+          "label": "Sp",
+          "name": "Gespielte Spiele"
+        },
+        {
+          "label": "S",
+          "name": "Siege"
+        },
+        {
+          "label": "U",
+          "name": "Unentschieden"
+        },
+        {
+          "label": "N",
+          "name": "Niederlagen"
+        },
+        {
+          "label": "TD",
+          "name": "Tordifferenz"
+        },
+        {
+          "label": "Pkte",
+          "name": "Punkte",
+          "isMain": true
+        }
+      ],
+      "rows": [
+        {
+          "rank": "1",
+          "name": "Young Boys",
+          "badge": 7,
+          "isMarked": true,
+          "cells": [
+            "18",
+            "13",
+            "4",
+            "1",
+            "24",
+            "43"
+          ]
+        },
+        {
+          "rank": "2",
+          "name": "Lugano",
+          "badge": 8,
+          "cells": [
+            "18",
+            "13",
+            "4",
+            "1",
+            "23",
+            "43"
+          ]
+        },
+        {
+          "rank": "3",
+          "name": "FC Sion",
+          "badge": 9,
+          "cells": [
+            "18",
+            "11",
+            "3",
+            "4",
+            "14",
+            "36"
+          ]
+        },
+        {
+          "rank": "4",
+          "name": "St. Gallen",
+          "badge": 10,
+          "cells": [
+            "18",
+            "8",
+            "3",
+            "7",
+            "1",
+            "27"
+          ]
+        }
+      ]
+    }
+  ]
+}
+`;
+
+exports[`google: sports > cricket 1`] = `
+{
+  "kind": "sports",
+  "title": "ICC",
+  "badge": 7,
+  "pictures": [
+    "any",
+    "any",
+    "any",
+    "any",
+    "any",
+    "any",
+    "any",
+    "any"
+  ],
+  "sections": [
+    {
+      "kind": "matches",
+      "matches": [
+        {
+          "teams": [
+            {
+              "name": "Australia",
+              "badge": 0,
+              "scores": [
+                "228 & 346"
+              ]
+            },
+            {
+              "name": "New Zealand",
+              "badge": 1,
+              "scores": [
+                "374 & 27/1"
+              ],
+              "detail": "Target 201"
+            }
+          ],
+          "when": "26–30 Dec",
+          "stage": "Test 3 of 4 (NZ leads 1-0) · Day 5 · Session 3",
+          "note": "Match drawn"
+        },
+        {
+          "teams": [
+            {
+              "name": "South Africa",
+              "badge": 2,
+              "scores": [
+                "247 & 428"
+              ],
+              "isWinner": true
+            },
+            {
+              "name": "England",
+              "badge": 3,
+              "scores": [
+                "267 & 217"
+              ],
+              "detail": "Target 409"
+            }
+          ],
+          "when": "26–29 Dec",
+          "stage": "Test 2 of 3 (Tied 1-1) · Day 4 · Session 2",
+          "note": "SA won by 191 runs"
+        },
+        {
+          "teams": [
+            {
+              "name": "India",
+              "badge": 4,
+              "scores": [
+                "259/6 (20)"
+              ],
+              "isWinner": true
+            },
+            {
+              "name": "Sri Lanka",
+              "badge": 5,
+              "scores": [
+                "242 (19.4)"
+              ]
+            }
+          ],
+          "start": "2026-12-27T13:30:00.000Z",
+          "stage": "T20 3 of 3 (IND wins 3-0)",
+          "note": "IND won by 17 runs"
+        },
+        {
+          "teams": [
+            {
+              "name": "Uzbekistan",
+              "scores": [
+                "130/3 (20)"
+              ]
+            },
+            {
+              "name": "Thailand",
+              "badge": 6,
+              "scores": [
+                "133/5 (14.2)"
+              ],
+              "isWinner": true
+            }
+          ],
+          "start": "2026-12-25T06:30:00.000Z",
+          "stage": "T20 4 of 4 (THA wins 4-0)",
+          "note": "THA won by 5 wickets (34 balls left)"
+        },
+        {
+          "teams": [
+            {
+              "name": "Thailand",
+              "badge": 6,
+              "scores": [
+                "138/7 (20)"
+              ],
+              "isWinner": true
+            },
+            {
+              "name": "Uzbekistan",
+              "scores": [
+                "61 (16.5)"
+              ]
+            }
+          ],
+          "start": "2026-12-25T02:30:00.000Z",
+          "stage": "T20 3 of 4 (THA leads 3-0)",
+          "note": "THA won by 77 runs"
+        },
+        {
+          "teams": [
+            {
+              "name": "India",
+              "badge": 4,
+              "scores": [
+                "191/8 (20)"
+              ],
+              "isWinner": true
+            },
+            {
+              "name": "Sri Lanka",
+              "badge": 5,
+              "scores": [
+                "161/7 (20)"
+              ]
+            }
+          ],
+          "start": "2026-12-24T13:30:00.000Z",
+          "stage": "T20 2 of 3 (IND leads 2-0)",
+          "note": "IND won by 30 runs"
+        }
+      ]
+    }
+  ]
+}
+`;
+
+exports[`google: sports > drivers 1`] = `
+{
+  "kind": "sports",
+  "title": "Formula 1",
+  "subtitle": "2026 Season",
+  "badge": 10,
+  "pictures": [
+    "any",
+    "any",
+    "any",
+    "any",
+    "any",
+    "any",
+    "any",
+    "any",
+    "any",
+    "any",
+    "any"
+  ],
+  "sections": [
+    {
+      "kind": "table",
+      "title": "Driver standings",
+      "label": "Driver",
+      "columns": [
+        {
+          "label": "Points"
+        },
+        {
+          "label": "Wins"
+        },
+        {
+          "label": "Podiums"
+        }
+      ],
+      "rows": [
+        {
+          "rank": "1",
+          "name": "Andrea Kimi Antonelli",
+          "detail": "Mercedes · #12",
+          "badge": 0,
+          "cells": [
+            "442",
+            "10",
+            "18"
+          ]
+        },
+        {
+          "rank": "2",
+          "name": "Max Verstappen",
+          "detail": "Red Bull · #3",
+          "badge": 1,
+          "cells": [
+            "341",
+            "5",
+            "14"
+          ]
+        },
+        {
+          "rank": "3",
+          "name": "George Russell",
+          "detail": "Mercedes · #63",
+          "badge": 2,
+          "cells": [
+            "294",
+            "3",
+            "9"
+          ]
+        },
+        {
+          "rank": "4",
+          "name": "Lando Norris",
+          "detail": "McLaren · #1",
+          "badge": 3,
+          "cells": [
+            "284",
+            "3",
+            "7"
+          ]
+        },
+        {
+          "rank": "5",
+          "name": "Lewis Hamilton",
+          "detail": "Ferrari · #44",
+          "badge": 4,
+          "cells": [
+            "283",
+            "1",
+            "7"
+          ]
+        },
+        {
+          "rank": "6",
+          "name": "Charles Leclerc",
+          "detail": "Ferrari · #16",
+          "badge": 5,
+          "cells": [
+            "262",
+            "1",
+            "6"
+          ]
+        },
+        {
+          "rank": "7",
+          "name": "Oscar Piastri",
+          "detail": "McLaren · #81",
+          "badge": 6,
+          "cells": [
+            "200",
+            "0",
+            "5"
+          ]
+        },
+        {
+          "rank": "8",
+          "name": "Isack Hadjar",
+          "detail": "Red Bull · #6",
+          "badge": 7,
+          "cells": [
+            "130",
+            "0",
+            "3"
+          ]
+        },
+        {
+          "rank": "9",
+          "name": "Liam Lawson",
+          "detail": "RB · #30",
+          "badge": 8,
+          "cells": [
+            "91",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "rank": "10",
+          "name": "Pierre Gasly",
+          "detail": "Alpine · #10",
+          "badge": 9,
+          "cells": [
+            "54",
+            "0",
+            "0"
+          ]
+        }
+      ]
+    }
+  ]
+}
+`;
+
+exports[`google: sports > fights 1`] = `
+{
+  "kind": "sports",
+  "title": "Ultimate Fighting Championship",
+  "badge": 6,
+  "pictures": [
+    "any",
+    "any",
+    "any",
+    "any",
+    "any",
+    "any",
+    "light"
+  ],
+  "sections": [
+    {
+      "kind": "matches",
+      "matches": [
+        {
+          "teams": [
+            {
+              "name": "Charles Oliveira",
+              "badge": 0,
+              "scores": [],
+              "detail": "37–12–0, 1NC"
+            },
+            {
+              "name": "Diego Lopes",
+              "badge": 1,
+              "scores": [],
+              "detail": "29–8–0",
+              "isWinner": true
+            }
+          ],
+          "start": "2026-12-13T02:00:00.000Z",
+          "status": "Final",
+          "stage": "Lightweight · Main event",
+          "note": "KO/TKO · R1 0:58"
+        },
+        {
+          "teams": [
+            {
+              "name": "Alex Pereira",
+              "badge": 2,
+              "scores": [],
+              "detail": "14–4–0",
+              "isWinner": true
+            },
+            {
+              "name": "Sergei Pavlovich",
+              "badge": 3,
+              "scores": [],
+              "detail": "21–4–0"
+            }
+          ],
+          "start": "2026-12-13T02:00:00.000Z",
+          "status": "Final",
+          "stage": "Heavyweight · Co-main",
+          "note": "KO/TKO · R2 2:28"
+        },
+        {
+          "teams": [
+            {
+              "name": "Brandon Moreno",
+              "badge": 4,
+              "scores": [],
+              "detail": "25–10–2",
+              "isWinner": true
+            },
+            {
+              "name": "Charles Johnson",
+              "badge": 5,
+              "scores": [],
+              "detail": "20–10–0"
+            }
+          ],
+          "start": "2026-12-13T02:00:00.000Z",
+          "status": "Final",
+          "stage": "Flyweight",
+          "note": "Decision · R3 5:00"
+        }
+      ],
+      "title": "UFC 335 · Main Card"
+    }
+  ]
+}
+`;
+
+exports[`google: sports > final 1`] = `
+{
+  "kind": "sports",
+  "title": "FIFA World Cup 2026™",
+  "subtitle": "Jun 11, 2026 – Jul 19, 2026",
+  "pictures": [
+    "any",
+    "any",
+    "any",
+    "any",
+    "any",
+    "any",
+    "any",
+    "any",
+    "any"
+  ],
+  "sections": [
+    {
+      "kind": "matches",
+      "matches": [],
+      "lead": {
+        "teams": [
+          {
+            "name": "Spain",
+            "badge": 0,
+            "scores": [
+              "1"
+            ],
+            "isWinner": true
+          },
+          {
+            "name": "Argentina",
+            "badge": 1,
+            "scores": [
+              "0"
+            ]
+          }
+        ],
+        "when": "Jul 19, ’26",
+        "status": "After extra time",
+        "stage": "FIFA World Cup 2026™ · Final",
+        "events": [
+          {
+            "kind": "goal",
+            "team": 0,
+            "text": "Ferran Torres 106'"
+          },
+          {
+            "kind": "redCard",
+            "team": 1,
+            "text": "Enzo Fernández 90+3'"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "table",
+      "title": "Group A",
+      "label": "Team",
+      "columns": [
+        {
+          "label": "MP",
+          "name": "Matches played"
+        },
+        {
+          "label": "W",
+          "name": "Wins"
+        },
+        {
+          "label": "D",
+          "name": "Draws"
+        },
+        {
+          "label": "L",
+          "name": "Losses"
+        },
+        {
+          "label": "GF",
+          "name": "Goals scored"
+        },
+        {
+          "label": "GA",
+          "name": "Goals against"
+        },
+        {
+          "label": "GD",
+          "name": "Goal difference"
+        },
+        {
+          "label": "Pts",
+          "name": "Points",
+          "isMain": true
+        }
+      ],
+      "rows": [
+        {
+          "rank": "1",
+          "name": "Mexico",
+          "badge": 2,
+          "cells": [
+            "3",
+            "3",
+            "0",
+            "0",
+            "6",
+            "0",
+            "6",
+            "9"
+          ],
+          "form": [
+            "win",
+            "win",
+            "win",
+            "none",
+            "none"
+          ]
+        },
+        {
+          "rank": "2",
+          "name": "South Africa",
+          "badge": 3,
+          "cells": [
+            "3",
+            "1",
+            "1",
+            "1",
+            "2",
+            "3",
+            "-1",
+            "4"
+          ],
+          "form": [
+            "loss",
+            "draw",
+            "win",
+            "none",
+            "none"
+          ]
+        },
+        {
+          "rank": "3",
+          "name": "South Korea",
+          "badge": 4,
+          "cells": [
+            "3",
+            "1",
+            "0",
+            "2",
+            "2",
+            "3",
+            "-1",
+            "3"
+          ],
+          "form": [
+            "win",
+            "loss",
+            "loss",
+            "none",
+            "none"
+          ]
+        },
+        {
+          "rank": "4",
+          "name": "Czechia",
+          "badge": 5,
+          "cells": [
+            "3",
+            "0",
+            "1",
+            "2",
+            "2",
+            "6",
+            "-4",
+            "1"
+          ],
+          "form": [
+            "loss",
+            "draw",
+            "loss",
+            "none",
+            "none"
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "table",
+      "title": "Goals",
+      "label": "Player",
+      "columns": [
+        {
+          "label": "Goals"
+        }
+      ],
+      "rows": [
+        {
+          "rank": "1",
+          "name": "Kylian Mbappé",
+          "detail": "France",
+          "badge": 6,
+          "cells": [
+            "10"
+          ]
+        },
+        {
+          "rank": "2",
+          "name": "Lionel Messi",
+          "detail": "Argentina",
+          "badge": 7,
+          "cells": [
+            "8"
+          ]
+        },
+        {
+          "rank": "3",
+          "name": "Erling Haaland",
+          "detail": "Norway",
+          "badge": 8,
+          "cells": [
+            "7"
+          ]
+        }
+      ]
+    }
+  ]
+}
+`;
+
+exports[`google: sports > finished 1`] = `
+{
+  "kind": "sports",
+  "title": "Vancouver Canucks",
+  "subtitle": "8th in Pacific Division",
+  "badge": 2,
+  "pictures": [
+    "any",
+    "any",
+    "any"
+  ],
+  "sections": [
+    {
+      "kind": "matches",
+      "matches": [],
+      "lead": {
+        "teams": [
+          {
+            "name": "Seattle Kraken",
+            "badge": 0,
+            "scores": [
+              "1"
+            ],
+            "detail": "16–14–7"
+          },
+          {
+            "name": "Vancouver Canucks",
+            "badge": 1,
+            "scores": [
+              "2"
+            ],
+            "detail": "8–31–2"
+          }
+        ],
+        "status": "P3 · 08:23",
+        "isLive": true,
+        "stage": "NHL",
+        "parts": {
+          "names": [
+            "1",
+            "2",
+            "3",
+            "T"
+          ],
+          "scores": [
+            [
+              "0",
+              "1",
+              "0",
+              "1"
+            ],
+            [
+              "2",
+              "0",
+              "0",
+              "2"
+            ]
+          ]
+        }
+      }
+    }
+  ],
+  "asOf": "2026-12-31T05:00:00.000Z"
+}
+`;
+
+exports[`google: sports > leaderboard 1`] = `
+{
+  "kind": "sports",
+  "title": "PGA TOUR",
+  "badge": 3,
+  "pictures": [
+    "any",
+    "any",
+    "any",
+    "any"
+  ],
+  "sections": [
+    {
+      "kind": "table",
+      "title": "World ranking",
+      "label": "Player",
+      "columns": [
+        {
+          "label": "Avg. Points"
+        }
+      ],
+      "rows": [
+        {
+          "rank": "1",
+          "name": "S. Scheffler",
+          "badge": 0,
+          "cells": [
+            "14.630 (42)"
+          ]
+        },
+        {
+          "rank": "2",
+          "name": "R. McIlroy",
+          "badge": 1,
+          "cells": [
+            "6.980 (44)"
+          ]
+        },
+        {
+          "rank": "3",
+          "name": "C. Young",
+          "badge": 0,
+          "cells": [
+            "6.400 (47)"
+          ]
+        },
+        {
+          "rank": "4",
+          "name": "M. Fitzpatrick",
+          "badge": 2,
+          "cells": [
+            "6.130 (50)"
+          ]
+        },
+        {
+          "rank": "5",
+          "name": "W. Clark",
+          "badge": 0,
+          "cells": [
+            "5.450 (50)"
+          ]
+        }
+      ]
+    }
+  ]
+}
+`;
+
+exports[`google: sports > league-de 1`] = `
+{
+  "kind": "sports",
+  "title": "Schweizer Super League",
+  "subtitle": "Gruppenphase · Spieltag 18 von 33",
+  "badge": 8,
+  "pictures": [
+    "any",
+    "any",
+    "any",
+    "any",
+    "any",
+    "any",
+    "any",
+    "any",
+    "light"
+  ],
+  "sections": [
+    {
+      "kind": "table",
+      "label": "Verein",
+      "columns": [
+        {
+          "label": "Sp",
+          "name": "Gespielte Spiele"
+        },
+        {
+          "label": "S",
+          "name": "Siege"
+        },
+        {
+          "label": "U",
+          "name": "Unentschieden"
+        },
+        {
+          "label": "N",
+          "name": "Niederlagen"
+        },
+        {
+          "label": "T",
+          "name": "Erzielte Tore"
+        },
+        {
+          "label": "GT",
+          "name": "Gegentore"
+        },
+        {
+          "label": "TD",
+          "name": "Tordifferenz"
+        },
+        {
+          "label": "Pkte",
+          "name": "Punkte",
+          "isMain": true
+        }
+      ],
+      "rows": [
+        {
+          "rank": "1",
+          "name": "Young Boys",
+          "badge": 0,
+          "cells": [
+            "18",
+            "13",
+            "4",
+            "1",
+            "53",
+            "29",
+            "24",
+            "43"
+          ],
+          "form": [
+            "win",
+            "win",
+            "win",
+            "win",
+            "win"
+          ]
+        },
+        {
+          "rank": "2",
+          "name": "Lugano",
+          "badge": 1,
+          "cells": [
+            "18",
+            "13",
+            "4",
+            "1",
+            "45",
+            "22",
+            "23",
+            "43"
+          ],
+          "form": [
+            "win",
+            "draw",
+            "draw",
+            "win",
+            "draw"
+          ]
+        },
+        {
+          "rank": "3",
+          "name": "FC Sion",
+          "badge": 2,
+          "cells": [
+            "18",
+            "11",
+            "3",
+            "4",
+            "37",
+            "23",
+            "14",
+            "36"
+          ],
+          "form": [
+            "win",
+            "loss",
+            "draw",
+            "win",
+            "win"
+          ]
+        },
+        {
+          "rank": "4",
+          "name": "St. Gallen",
+          "badge": 3,
+          "cells": [
+            "18",
+            "8",
+            "3",
+            "7",
+            "32",
+            "31",
+            "1",
+            "27"
+          ],
+          "form": [
+            "draw",
+            "loss",
+            "win",
+            "loss",
+            "draw"
+          ]
+        },
+        {
+          "rank": "5",
+          "name": "Zürich",
+          "badge": 4,
+          "cells": [
+            "17",
+            "6",
+            "7",
+            "4",
+            "32",
+            "33",
+            "-1",
+            "25"
+          ],
+          "form": [
+            "draw",
+            "draw",
+            "draw",
+            "draw",
+            "draw"
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "table",
+      "title": "Tore",
+      "label": "Spieler",
+      "columns": [
+        {
+          "label": "Tore"
+        }
+      ],
+      "rows": [
+        {
+          "rank": "1",
+          "name": "Samuel Essende",
+          "detail": "Young Boys",
+          "badge": 5,
+          "cells": [
+            "22"
+          ]
+        },
+        {
+          "rank": "2",
+          "name": "Rilind Nivokazi",
+          "detail": "FC Sion",
+          "badge": 6,
+          "cells": [
+            "9"
+          ]
+        },
+        {
+          "rank": "2",
+          "name": "Žan Celar",
+          "detail": "FCB",
+          "badge": 7,
+          "cells": [
+            "9"
+          ]
+        }
+      ]
+    }
+  ]
+}
+`;
+
+exports[`google: sports > live 1`] = `
+{
+  "kind": "sports",
+  "title": "Rockets vs Warriors",
+  "pictures": [
+    "any",
+    "any"
+  ],
+  "sections": [
+    {
+      "kind": "matches",
+      "matches": [
+        {
+          "teams": [
+            {
+              "name": "Warriors",
+              "badge": 1,
+              "scores": []
+            },
+            {
+              "name": "Rockets",
+              "badge": 0,
+              "scores": []
+            }
+          ],
+          "start": "2027-03-02T01:30:00.000Z"
+        },
+        {
+          "teams": [
+            {
+              "name": "Rockets",
+              "badge": 0,
+              "scores": []
+            },
+            {
+              "name": "Warriors",
+              "badge": 1,
+              "scores": []
+            }
+          ],
+          "start": "2027-03-08T03:00:00.000Z"
+        }
+      ],
+      "lead": {
+        "teams": [
+          {
+            "name": "Houston Rockets",
+            "badge": 0,
+            "scores": [
+              "79"
+            ],
+            "detail": "22–10"
+          },
+          {
+            "name": "Golden State Warriors",
+            "badge": 1,
+            "scores": [
+              "75"
+            ],
+            "detail": "16–17"
+          }
+        ],
+        "status": "Q3 · 03:22",
+        "isLive": true,
+        "stage": "NBA",
+        "parts": {
+          "names": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "T"
+          ],
+          "scores": [
+            [
+              "30",
+              "24",
+              "25",
+              "-",
+              "79"
+            ],
+            [
+              "30",
+              "27",
+              "18",
+              "-",
+              "75"
+            ]
+          ]
+        }
+      }
+    }
+  ],
+  "asOf": "2026-12-31T05:00:00.000Z"
+}
+`;
+
+exports[`google: sports > matches 1`] = `
+{
+  "kind": "sports",
+  "title": "NBA",
+  "badge": 12,
+  "pictures": [
+    "any",
+    "any",
+    "any",
+    "any",
+    "any",
+    "any",
+    "any",
+    "any",
+    "any",
+    "any",
+    "any",
+    "any",
+    "any"
+  ],
+  "sections": [
+    {
+      "kind": "matches",
+      "matches": [
+        {
+          "teams": [
+            {
+              "name": "Knicks",
+              "badge": 0,
+              "scores": [
+                "109"
+              ]
+            },
+            {
+              "name": "Jazz",
+              "badge": 1,
+              "scores": [
+                "105"
+              ]
+            }
+          ],
+          "start": "2026-12-31T02:00:00.000Z",
+          "status": "Q4 · 01:27",
+          "isLive": true
+        },
+        {
+          "teams": [
+            {
+              "name": "Rockets",
+              "badge": 2,
+              "scores": [
+                "76"
+              ]
+            },
+            {
+              "name": "Warriors",
+              "badge": 3,
+              "scores": [
+                "73"
+              ]
+            }
+          ],
+          "start": "2026-12-31T03:00:00.000Z",
+          "status": "Q3 · 03:44",
+          "isLive": true
+        },
+        {
+          "teams": [
+            {
+              "name": "76ers",
+              "badge": 4,
+              "scores": [
+                "117"
+              ]
+            },
+            {
+              "name": "Suns",
+              "badge": 5,
+              "scores": [
+                "123"
+              ],
+              "isWinner": true
+            }
+          ],
+          "start": "2026-12-31T02:00:00.000Z",
+          "status": "Final"
+        },
+        {
+          "teams": [
+            {
+              "name": "Celtics",
+              "badge": 6,
+              "scores": [
+                "115"
+              ],
+              "isWinner": true
+            },
+            {
+              "name": "Bulls",
+              "badge": 7,
+              "scores": [
+                "100"
+              ]
+            }
+          ],
+          "start": "2026-12-31T01:00:00.000Z",
+          "status": "Final"
+        },
+        {
+          "teams": [
+            {
+              "name": "Wizards",
+              "badge": 8,
+              "scores": [
+                "100"
+              ]
+            },
+            {
+              "name": "Raptors",
+              "badge": 9,
+              "scores": [
+                "113"
+              ],
+              "isWinner": true
+            }
+          ],
+          "start": "2026-12-31T00:30:00.000Z",
+          "status": "Final"
+        },
+        {
+          "teams": [
+            {
+              "name": "Pelicans",
+              "badge": 10,
+              "scores": [
+                "97"
+              ]
+            },
+            {
+              "name": "Pistons",
+              "badge": 11,
+              "scores": [
+                "115"
+              ],
+              "isWinner": true
+            }
+          ],
+          "start": "2026-12-31T00:00:00.000Z",
+          "status": "Final"
+        }
+      ]
+    }
+  ],
+  "asOf": "2026-12-31T05:00:00.000Z"
+}
+`;
+
+exports[`google: sports > next-match 1`] = `
+{
+  "kind": "sports",
+  "title": "Arsenal F.C.",
+  "subtitle": "1st in Premier League",
+  "badge": 9,
+  "pictures": [
+    "any",
+    "any",
+    "any",
+    "any",
+    "any",
+    "any",
+    "any",
+    "dark",
+    "any",
+    "any"
+  ],
+  "sections": [
+    {
+      "kind": "matches",
+      "matches": [
+        {
+          "teams": [
+            {
+              "name": "Arsenal",
+              "badge": 2,
+              "scores": []
+            },
+            {
+              "name": "Brentford",
+              "badge": 3,
+              "scores": []
+            }
+          ],
+          "start": "2027-01-05T19:30:00.000Z"
+        },
+        {
+          "teams": [
+            {
+              "name": "Bradford City",
+              "badge": 4,
+              "scores": []
+            },
+            {
+              "name": "Arsenal",
+              "badge": 2,
+              "scores": []
+            }
+          ],
+          "start": "2027-01-08T19:45:00.000Z",
+          "stage": "FA Cup · 3rd Round"
+        }
+      ],
+      "lead": {
+        "teams": [
+          {
+            "name": "Arsenal",
+            "badge": 0,
+            "scores": []
+          },
+          {
+            "name": "Ipswich Town",
+            "badge": 1,
+            "scores": []
+          }
+        ],
+        "start": "2027-01-02T15:00:00.000Z",
+        "stage": "Premier League"
+      }
+    },
+    {
+      "kind": "table",
+      "label": "Club",
+      "columns": [
+        {
+          "label": "MP",
+          "name": "Matches played"
+        },
+        {
+          "label": "W",
+          "name": "Wins"
+        },
+        {
+          "label": "D",
+          "name": "Draws"
+        },
+        {
+          "label": "L",
+          "name": "Losses"
+        },
+        {
+          "label": "GF",
+          "name": "Goals scored"
+        },
+        {
+          "label": "GA",
+          "name": "Goals against"
+        },
+        {
+          "label": "GD",
+          "name": "Goal difference"
+        },
+        {
+          "label": "Pts",
+          "name": "Points",
+          "isMain": true
+        }
+      ],
+      "rows": [
+        {
+          "rank": "1",
+          "name": "Arsenal",
+          "badge": 2,
+          "isMarked": true,
+          "cells": [
+            "18",
+            "12",
+            "5",
+            "1",
+            "31",
+            "16",
+            "15",
+            "41"
+          ],
+          "form": [
+            "draw",
+            "win",
+            "win",
+            "draw",
+            "win"
+          ]
+        },
+        {
+          "rank": "2",
+          "name": "Man City",
+          "badge": 5,
+          "cells": [
+            "18",
+            "10",
+            "5",
+            "3",
+            "34",
+            "22",
+            "12",
+            "35"
+          ],
+          "form": [
+            "draw",
+            "draw",
+            "win",
+            "win",
+            "draw"
+          ]
+        },
+        {
+          "rank": "3",
+          "name": "Brighton",
+          "badge": 6,
+          "cells": [
+            "18",
+            "10",
+            "4",
+            "4",
+            "37",
+            "12",
+            "25",
+            "34"
+          ],
+          "form": [
+            "draw",
+            "win",
+            "win",
+            "win",
+            "draw"
+          ]
+        },
+        {
+          "rank": "4",
+          "name": "Liverpool",
+          "badge": 7,
+          "cells": [
+            "18",
+            "9",
+            "6",
+            "3",
+            "29",
+            "19",
+            "10",
+            "33"
+          ],
+          "form": [
+            "loss",
+            "draw",
+            "win",
+            "draw",
+            "win"
+          ]
+        },
+        {
+          "rank": "5",
+          "name": "Leeds",
+          "badge": 8,
+          "cells": [
+            "18",
+            "8",
+            "6",
+            "4",
+            "27",
+            "14",
+            "13",
+            "30"
+          ],
+          "form": [
+            "win",
+            "draw",
+            "win",
+            "loss",
+            "win"
+          ]
+        }
+      ]
+    }
+  ]
+}
+`;
+
+exports[`google: sports > player 1`] = `
+{
+  "kind": "sports",
+  "title": "Lionel Messi",
+  "subtitle": "Argentine soccer player",
+  "badge": 0,
+  "pictures": [
+    "any"
+  ],
+  "sections": [
+    {
+      "kind": "table",
+      "title": "MLS",
+      "label": "Year",
+      "columns": [
+        {
+          "label": "Matches",
+          "name": "Matches played"
+        },
+        {
+          "label": "Goals"
+        },
+        {
+          "label": "Assists"
+        },
+        {
+          "label": "",
+          "name": "Yellow cards",
+          "card": "yellow"
+        },
+        {
+          "label": "",
+          "name": "Red cards",
+          "card": "red"
+        }
+      ],
+      "rows": [
+        {
+          "name": "2026",
+          "cells": [
+            "33",
+            "26",
+            "13",
+            "6",
+            "0"
+          ]
+        },
+        {
+          "name": "2025",
+          "cells": [
+            "33",
+            "35",
+            "24",
+            "3",
+            "0"
+          ]
+        },
+        {
+          "name": "2024",
+          "cells": [
+            "22",
+            "21",
+            "11",
+            "2",
+            "0"
+          ]
+        },
+        {
+          "name": "2023",
+          "cells": [
+            "6",
+            "1",
+            "2",
+            "0",
+            "0"
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "table",
+      "title": "Concacaf Champions Cup",
+      "label": "Year",
+      "columns": [
+        {
+          "label": "Matches",
+          "name": "Matches played"
+        },
+        {
+          "label": "Goals"
+        },
+        {
+          "label": "Assists"
+        },
+        {
+          "label": "",
+          "name": "Yellow cards",
+          "card": "yellow"
+        },
+        {
+          "label": "",
+          "name": "Red cards",
+          "card": "red"
+        }
+      ],
+      "rows": [
+        {
+          "name": "2026",
+          "cells": [
+            "2",
+            "1",
+            "0",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "name": "2025",
+          "cells": [
+            "7",
+            "5",
+            "1",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "name": "2024",
+          "cells": [
+            "3",
+            "2",
+            "2",
+            "0",
+            "0"
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "table",
+      "title": "World Cup",
+      "label": "Year",
+      "columns": [
+        {
+          "label": "Matches",
+          "name": "Matches played"
+        },
+        {
+          "label": "Goals"
+        },
+        {
+          "label": "Assists"
+        },
+        {
+          "label": "",
+          "name": "Yellow cards",
+          "card": "yellow"
+        },
+        {
+          "label": "",
+          "name": "Red cards",
+          "card": "red"
+        }
+      ],
+      "rows": [
+        {
+          "name": "2026",
+          "cells": [
+            "8",
+            "8",
+            "4",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "name": "2022",
+          "cells": [
+            "7",
+            "7",
+            "3",
+            "1",
+            "0"
+          ]
+        },
+        {
+          "name": "2018",
+          "cells": [
+            "4",
+            "1",
+            "2",
+            "1",
+            "0"
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "table",
+      "title": "World Cup Qualifiers",
+      "label": "Year",
+      "columns": [
+        {
+          "label": "Matches",
+          "name": "Matches played"
+        },
+        {
+          "label": "Goals"
+        },
+        {
+          "label": "Assists"
+        },
+        {
+          "label": "",
+          "name": "Yellow cards",
+          "card": "yellow"
+        },
+        {
+          "label": "",
+          "name": "Red cards",
+          "card": "red"
+        }
+      ],
+      "rows": [
+        {
+          "name": "2023-25",
+          "cells": [
+            "11",
+            "7",
+            "3",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "name": "2020-22",
+          "cells": [
+            "0",
+            "7",
+            "0",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "name": "2015-17",
+          "cells": [
+            "0",
+            "7",
+            "0",
+            "0",
+            "0"
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "table",
+      "title": "Copa América",
+      "label": "Year",
+      "columns": [
+        {
+          "label": "Matches",
+          "name": "Matches played"
+        },
+        {
+          "label": "Goals"
+        },
+        {
+          "label": "Assists"
+        },
+        {
+          "label": "",
+          "name": "Yellow cards",
+          "card": "yellow"
+        },
+        {
+          "label": "",
+          "name": "Red cards",
+          "card": "red"
+        }
+      ],
+      "rows": [
+        {
+          "name": "2024",
+          "cells": [
+            "5",
+            "1",
+            "1",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "name": "2021",
+          "cells": [
+            "7",
+            "4",
+            "5",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "name": "2019",
+          "cells": [
+            "6",
+            "1",
+            "1",
+            "0",
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "table",
+      "title": "Trophée des Champions",
+      "label": "Year",
+      "columns": [
+        {
+          "label": "Matches",
+          "name": "Matches played"
+        },
+        {
+          "label": "Goals"
+        },
+        {
+          "label": "Assists"
+        },
+        {
+          "label": "",
+          "name": "Yellow cards",
+          "card": "yellow"
+        },
+        {
+          "label": "",
+          "name": "Red cards",
+          "card": "red"
+        }
+      ],
+      "rows": [
+        {
+          "name": "2022",
+          "cells": [
+            "1",
+            "1",
+            "0",
+            "0",
+            "0"
+          ]
+        }
+      ]
+    }
+  ]
+}
+`;
+
+exports[`google: sports > player-games 1`] = `
+{
+  "kind": "sports",
+  "title": "LeBron James",
+  "subtitle": "Philadelphia 76ers small forward",
+  "badge": 0,
+  "pictures": [
+    "any"
+  ],
+  "sections": [
+    {
+      "kind": "table",
+      "title": "Game stats",
+      "label": "Game",
+      "columns": [
+        {
+          "label": "MIN",
+          "name": "Minutes played"
+        },
+        {
+          "label": "PTS",
+          "name": "Points scored"
+        },
+        {
+          "label": "FG",
+          "name": "Field goals"
+        },
+        {
+          "label": "3PT",
+          "name": "3 pointers"
+        },
+        {
+          "label": "FT",
+          "name": "Free throws"
+        },
+        {
+          "label": "REB",
+          "name": "Rebounds"
+        },
+        {
+          "label": "AST",
+          "name": "Assists"
+        },
+        {
+          "label": "STL",
+          "name": "Steals"
+        },
+        {
+          "label": "BLK",
+          "name": "Blocked shots"
+        },
+        {
+          "label": "TO",
+          "name": "Turnovers"
+        },
+        {
+          "label": "PF",
+          "name": "Personal fouls"
+        },
+        {
+          "label": "+/-",
+          "name": "Plus/minus"
+        }
+      ],
+      "rows": [
+        {
+          "name": "Dec 30 @ Suns",
+          "cells": [
+            "0",
+            "0",
+            "0-0",
+            "0-0",
+            "0-0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "-"
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "table",
+      "title": "Career stats",
+      "label": "Year Team",
+      "columns": [
+        {
+          "label": "GP",
+          "name": "Games played"
+        },
+        {
+          "label": "MIN",
+          "name": "Minutes per game"
+        },
+        {
+          "label": "PTS",
+          "name": "Points per game"
+        },
+        {
+          "label": "FG%",
+          "name": "Field goal percentage"
+        },
+        {
+          "label": "3PT%",
+          "name": "3 point percentage"
+        },
+        {
+          "label": "FT%",
+          "name": "Free throws percentage"
+        },
+        {
+          "label": "REB",
+          "name": "Rebounds per game"
+        },
+        {
+          "label": "AST",
+          "name": "Assists per game"
+        },
+        {
+          "label": "STL",
+          "name": "Steals per game"
+        },
+        {
+          "label": "BLK",
+          "name": "Blocks per game"
+        },
+        {
+          "label": "TO",
+          "name": "Turnovers per game"
+        },
+        {
+          "label": "PF",
+          "name": "Personal fouls"
+        },
+        {
+          "label": "+/-",
+          "name": "Plus/minus"
+        }
+      ],
+      "rows": [
+        {
+          "name": "2026-27 76ers",
+          "cells": [
+            "25",
+            "32.5",
+            "18.0",
+            "51.7",
+            "42.3",
+            "71.4",
+            "6.8",
+            "6.7",
+            "1.1",
+            "0.5",
+            "2.4",
+            "1.7",
+            "+1.7"
+          ]
+        }
+      ]
+    }
+  ]
+}
+`;
+
+exports[`google: sports > race 1`] = `
+{
+  "kind": "sports",
+  "title": "2026 Abu Dhabi GP",
+  "subtitle": "Yas Marina Circuit · Dec 4 – 6",
+  "badge": 5,
+  "pictures": [
+    "any",
+    "any",
+    "any",
+    "any",
+    "any",
+    "any"
+  ],
+  "sections": [
+    {
+      "kind": "table",
+      "title": "Race",
+      "label": "Driver",
+      "columns": [
+        {
+          "label": "Time"
+        },
+        {
+          "label": "Pts",
+          "name": "Points"
+        }
+      ],
+      "rows": [
+        {
+          "rank": "1",
+          "name": "Max Verstappen",
+          "detail": "Red Bull · #3",
+          "badge": 0,
+          "cells": [
+            "1:27:36.635",
+            "25"
+          ]
+        },
+        {
+          "rank": "2",
+          "name": "Oscar Piastri",
+          "detail": "McLaren · #81",
+          "badge": 1,
+          "cells": [
+            "+1.672s",
+            "18"
+          ]
+        },
+        {
+          "rank": "3",
+          "name": "Andrea Kimi Antonelli",
+          "detail": "Mercedes · #12",
+          "badge": 2,
+          "cells": [
+            "+2.315s",
+            "15"
+          ]
+        },
+        {
+          "rank": "4",
+          "name": "George Russell",
+          "detail": "Mercedes · #63",
+          "badge": 3,
+          "cells": [
+            "+9.533s",
+            "12"
+          ]
+        },
+        {
+          "rank": "5",
+          "name": "Lando Norris",
+          "detail": "McLaren · #1",
+          "badge": 4,
+          "cells": [
+            "+8.790s",
+            "10"
+          ]
+        }
+      ]
+    }
+  ]
+}
+`;
+
+exports[`google: sports > races 1`] = `
+{
+  "kind": "sports",
+  "title": "Formula 1",
+  "subtitle": "2026 Season",
+  "badge": 3,
+  "pictures": [
+    "any",
+    "any",
+    "any",
+    "any"
+  ],
+  "sections": [
+    {
+      "kind": "races",
+      "races": [
+        {
+          "name": "Abu Dhabi GP",
+          "badge": 0,
+          "when": "Dec 6, 8:00 AM",
+          "stage": "Race",
+          "place": "Yas Marina Circuit",
+          "podium": [
+            {
+              "rank": "1",
+              "name": "Max Verstappen",
+              "cells": [
+                "1:27:36.635",
+                "25 pts"
+              ]
+            },
+            {
+              "rank": "2",
+              "name": "Oscar Piastri",
+              "cells": [
+                "+1.672s",
+                "18 pts"
+              ]
+            },
+            {
+              "rank": "3",
+              "name": "Andrea Kimi Antonelli",
+              "cells": [
+                "+2.315s",
+                "15 pts"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Qatar GP",
+          "badge": 1,
+          "when": "Nov 29, 11:00 AM",
+          "stage": "Race",
+          "place": "Lusail Circuit",
+          "podium": [
+            {
+              "rank": "1",
+              "name": "Andrea Kimi Antonelli",
+              "cells": [
+                "1:23:58.209",
+                "25 pts"
+              ]
+            },
+            {
+              "rank": "2",
+              "name": "George Russell",
+              "cells": [
+                "+31.476s",
+                "18 pts"
+              ]
+            },
+            {
+              "rank": "3",
+              "name": "Oscar Piastri",
+              "cells": [
+                "+33.017s",
+                "15 pts"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Las Vegas GP",
+          "badge": 2,
+          "when": "Nov 21, 11:00 PM",
+          "stage": "Race",
+          "place": "Las Vegas Street Circuit",
+          "podium": [
+            {
+              "rank": "1",
+              "name": "Max Verstappen",
+              "cells": [
+                "1:27:39.624",
+                "25 pts"
+              ]
+            },
+            {
+              "rank": "2",
+              "name": "Lando Norris",
+              "cells": [
+                "+0.639s",
+                "18 pts"
+              ]
+            },
+            {
+              "rank": "3",
+              "name": "Oscar Piastri",
+              "cells": [
+                "+1.529s",
+                "15 pts"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "zone": "All times are in Eastern Time"
+}
+`;
+
+exports[`google: sports > riders 1`] = `
+{
+  "kind": "sports",
+  "title": "MotoGP",
+  "subtitle": "2026 Standings",
+  "badge": 3,
+  "pictures": [
+    "any",
+    "any",
+    "any",
+    "light"
+  ],
+  "sections": [
+    {
+      "kind": "table",
+      "title": "Riders",
+      "label": "Rider",
+      "columns": [
+        {
+          "label": "Points"
+        },
+        {
+          "label": "Wins"
+        },
+        {
+          "label": "Podiums"
+        }
+      ],
+      "rows": [
+        {
+          "rank": "1",
+          "name": "M. Márquez",
+          "detail": "Ducati",
+          "badge": 0,
+          "cells": [
+            "459",
+            "7",
+            "9"
+          ]
+        },
+        {
+          "rank": "2",
+          "name": "M. Bezzecchi",
+          "detail": "Aprilia",
+          "badge": 1,
+          "cells": [
+            "419",
+            "7",
+            "13"
+          ]
+        },
+        {
+          "rank": "3",
+          "name": "J. Martín",
+          "detail": "Aprilia",
+          "badge": 0,
+          "cells": [
+            "416",
+            "1",
+            "10"
+          ]
+        },
+        {
+          "rank": "4",
+          "name": "P. Acosta",
+          "detail": "Red Bull KTM Factory Racing",
+          "badge": 0,
+          "cells": [
+            "334",
+            "1",
+            "8"
+          ]
+        },
+        {
+          "rank": "5",
+          "name": "A. Ogura",
+          "detail": "Trackhouse",
+          "badge": 2,
+          "cells": [
+            "325",
+            "1",
+            "4"
+          ]
+        }
+      ]
+    }
+  ]
+}
+`;
+
+exports[`google: sports > rivals 1`] = `
+{
+  "kind": "sports",
+  "title": "Barcelona vs Real Madrid",
+  "pictures": [
+    "/api/badge?id=paYnEE8hcrP96neHRNofhQ",
+    "/api/badge?id=Th4fAVAZeCJWRcKoLW7koA"
+  ],
+  "sections": [
+    {
+      "kind": "matches",
+      "matches": [
+        {
+          "teams": [
+            {
+              "name": "Barcelona",
+              "badge": 0,
+              "scores": [
+                "1"
+              ]
+            },
+            {
+              "name": "Real Madrid",
+              "badge": 1,
+              "scores": [
+                "2"
+              ],
+              "isWinner": true
+            }
+          ],
+          "start": "2026-10-25T20:00:00.000Z",
+          "status": "FT"
+        },
+        {
+          "teams": [
+            {
+              "name": "Barcelona",
+              "badge": 0,
+              "scores": [
+                "3"
+              ],
+              "isWinner": true,
+              "redCards": 1
+            },
+            {
+              "name": "Real Madrid",
+              "badge": 1,
+              "scores": [
+                "2"
+              ]
+            }
+          ],
+          "start": "2026-01-11T19:00:00.000Z",
+          "status": "FT",
+          "stage": "Supercopa de España · Final"
+        },
+        {
+          "teams": [
+            {
+              "name": "Real Madrid",
+              "badge": 1,
+              "scores": []
+            },
+            {
+              "name": "Barcelona",
+              "badge": 0,
+              "scores": []
+            }
+          ],
+          "start": "2027-05-09T19:00:00.000Z",
+          "isDayOnly": true
+        }
+      ]
+    }
+  ]
+}
+`;
+
+exports[`google: sports > standings 1`] = `
+{
+  "kind": "sports",
+  "title": "NBA standings",
+  "badge": 5,
+  "pictures": [
+    "any",
+    "any",
+    "any",
+    "any",
+    "any",
+    "any"
+  ],
+  "sections": [
+    {
+      "kind": "table",
+      "title": "Western Conference",
+      "label": "Team",
+      "columns": [
+        {
+          "label": "W",
+          "name": "Wins"
+        },
+        {
+          "label": "L",
+          "name": "Losses"
+        },
+        {
+          "label": "Pct",
+          "name": "Win percentage",
+          "isMain": true
+        },
+        {
+          "label": "GB",
+          "name": "Games behind"
+        },
+        {
+          "label": "Conf",
+          "name": "Conference record"
+        },
+        {
+          "label": "Home",
+          "name": "Home record"
+        },
+        {
+          "label": "Away",
+          "name": "Away record"
+        },
+        {
+          "label": "L10",
+          "name": "Last 10 games"
+        },
+        {
+          "label": "Strk",
+          "name": "Streak"
+        }
+      ],
+      "rows": [
+        {
+          "rank": "1",
+          "name": "Spurs",
+          "badge": 0,
+          "cells": [
+            "29",
+            "6",
+            ".829",
+            "-",
+            "20-3",
+            "13-4",
+            "16-2",
+            "9-1",
+            "W6"
+          ]
+        },
+        {
+          "rank": "2",
+          "name": "Lakers",
+          "badge": 1,
+          "cells": [
+            "25",
+            "8",
+            ".758",
+            "3.0",
+            "18-7",
+            "12-5",
+            "13-3",
+            "7-3",
+            "W2"
+          ]
+        },
+        {
+          "rank": "3",
+          "name": "Rockets",
+          "badge": 2,
+          "cells": [
+            "22",
+            "10",
+            ".688",
+            "5.5",
+            "12-6",
+            "14-3",
+            "8-7",
+            "5-5",
+            "L2"
+          ]
+        },
+        {
+          "rank": "4",
+          "name": "Timberwolves",
+          "badge": 3,
+          "cells": [
+            "22",
+            "12",
+            ".647",
+            "6.5",
+            "16-9",
+            "10-8",
+            "12-4",
+            "4-6",
+            "W1"
+          ]
+        },
+        {
+          "rank": "5",
+          "name": "Mavericks",
+          "badge": 4,
+          "cells": [
+            "20",
+            "11",
+            ".645",
+            "7.0",
+            "12-6",
+            "12-5",
+            "8-6",
+            "8-2",
+            "W5"
+          ]
+        }
+      ]
+    }
+  ]
+}
+`;
+
+exports[`google: sports > superbowl 1`] = `
+{
+  "kind": "sports",
+  "title": "Super Bowl LX",
+  "pictures": [
+    "any",
+    "any"
+  ],
+  "sections": [
+    {
+      "kind": "matches",
+      "matches": [],
+      "lead": {
+        "teams": [
+          {
+            "name": "Seattle Seahawks",
+            "badge": 0,
+            "scores": [
+              "29"
+            ],
+            "detail": "3–0",
+            "isWinner": true
+          },
+          {
+            "name": "New England Patriots",
+            "badge": 1,
+            "scores": [
+              "13"
+            ],
+            "detail": "3–1"
+          }
+        ],
+        "when": "Feb 8, ’26",
+        "status": "Final",
+        "stage": "NFL · Super Bowl",
+        "parts": {
+          "names": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "T"
+          ],
+          "scores": [
+            [
+              "3",
+              "6",
+              "3",
+              "17",
+              "29"
+            ],
+            [
+              "0",
+              "0",
+              "0",
+              "13",
+              "13"
+            ]
+          ]
+        }
+      }
+    }
+  ]
+}
+`;
+
+exports[`google: sports > team-de 1`] = `
+{
+  "kind": "sports",
+  "title": "FC Bayern München",
+  "subtitle": "4. Platz Bundesliga",
+  "badge": 0,
+  "pictures": [
+    "any",
+    "any",
+    "any",
+    "any",
+    "any",
+    "any",
+    "any"
+  ],
+  "sections": [
+    {
+      "kind": "matches",
+      "matches": [
+        {
+          "teams": [
+            {
+              "name": "Bayern",
+              "badge": 0,
+              "scores": []
+            },
+            {
+              "name": "Ajax",
+              "badge": 1,
+              "scores": []
+            }
+          ],
+          "start": "2027-01-05T17:15:00.000Z",
+          "stage": "Freundschaftsspiele"
+        },
+        {
+          "teams": [
+            {
+              "name": "Mönchengladbach",
+              "badge": 2,
+              "scores": []
+            },
+            {
+              "name": "Bayern",
+              "badge": 0,
+              "scores": []
+            }
+          ],
+          "start": "2027-01-09T17:30:00.000Z"
+        },
+        {
+          "teams": [
+            {
+              "name": "Bayern",
+              "badge": 0,
+              "scores": []
+            },
+            {
+              "name": "Leverkusen",
+              "badge": 3,
+              "scores": []
+            }
+          ],
+          "start": "2027-01-13T19:30:00.000Z"
+        },
+        {
+          "teams": [
+            {
+              "name": "Eintracht Frankfurt",
+              "badge": 4,
+              "scores": []
+            },
+            {
+              "name": "Bayern",
+              "badge": 0,
+              "scores": []
+            }
+          ],
+          "start": "2027-01-16T17:30:00.000Z"
+        },
+        {
+          "teams": [
+            {
+              "name": "ManUnited",
+              "badge": 5,
+              "scores": []
+            },
+            {
+              "name": "Bayern",
+              "badge": 0,
+              "scores": []
+            }
+          ],
+          "start": "2027-01-20T20:00:00.000Z"
+        },
+        {
+          "teams": [
+            {
+              "name": "VfB Stuttgart",
+              "badge": 6,
+              "scores": []
+            },
+            {
+              "name": "Bayern",
+              "badge": 0,
+              "scores": []
+            }
+          ],
+          "start": "2027-01-23T14:30:00.000Z"
+        }
+      ]
+    }
+  ]
+}
+`;
+
+exports[`google: sports > tennis 1`] = `
+{
+  "kind": "sports",
+  "title": "Wimbledon",
+  "subtitle": "Jun 22–Jul 12, 2026",
+  "badge": 1,
+  "pictures": [
+    "any",
+    "any"
+  ],
+  "sections": [
+    {
+      "kind": "matches",
+      "matches": [
+        {
+          "teams": [
+            {
+              "name": "K. Muchová",
+              "badge": 0,
+              "scores": [
+                "2",
+                "7",
+                "3"
+              ],
+              "detail": "10"
+            },
+            {
+              "name": "L. Noskova",
+              "badge": 0,
+              "scores": [
+                "6",
+                "5",
+                "6"
+              ],
+              "detail": "9",
+              "isWinner": true
+            }
+          ],
+          "status": "Completed",
+          "stage": "Final · Center Court"
+        }
+      ],
+      "title": "Women's Singles · Sat Jul 11"
+    }
+  ]
+}
+`;
