@@ -184,7 +184,11 @@ export async function fetchNativeResults(
       request.page === 1 ? consumed.firstPayload?.correction : undefined,
     infoboxes:
       request.page === 1
-        ? shareInfoBox(consumed.firstPayload?.infoBox, cleanTracking)
+        ? shareInfoBox(
+            // An engine that was late may have it by now.
+            consumed.firstPayload?.infoBox ?? liveAnswer?.readInfoBox(),
+            cleanTracking,
+          )
         : [],
     aiAnswer: shareAiAnswer(liveAnswer, cleanTracking),
     providerFailures: mergeProviderFailures(consumed.providerFailures),

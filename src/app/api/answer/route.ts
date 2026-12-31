@@ -24,13 +24,19 @@ export async function GET(request: Request) {
     return new Response(null, { status: 429, headers });
   }
 
-  const answer = findAiAnswer(new URL(request.url).searchParams.get("id"));
+  const { searchParams } = new URL(request.url);
+  const answer = findAiAnswer(searchParams.get("id"));
 
   if (!answer) return new Response(null, { status: 404, headers });
 
   const { settings } = await getPersistedPreferences();
 
-  return new Response(streamAiAnswer(answer, settings.trackerCleaner), {
+  const stream = streamAiAnswer(answer, {
+    cleanTracking: settings.trackerCleaner,
+    withInfoBox: searchParams.get("infobox") === "1",
+  });
+
+  return new Response(stream, {
     headers: {
       ...headers,
       "content-type": "application/x-ndjson; charset=utf-8",

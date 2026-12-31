@@ -1,7 +1,9 @@
 import type {
   AiAnswer,
+  AiAnswerUpdate,
   AnswerBlock,
   AnswerSpan,
+  InfoBox,
 } from "@/features/search/types";
 import { normalizeWebUrl } from "./safe-url.ts";
 
@@ -45,16 +47,25 @@ export function isAiAnswer(value: unknown): value is AiAnswer {
   );
 }
 
+type FollowOptions = {
+  onChange: (answer: AiAnswer) => void;
+  /** Without it, the info box is not asked for. */
+  onInfoBox?: (infoBox: InfoBox) => void;
+  signal: AbortSignal;
+};
+
 /**
  * Reports every state of an answer that is still being written, until the
  * last one. Resolves early when the connection ends before that.
  */
 export async function followAiAnswer(
   id: string,
-  onChange: (answer: AiAnswer) => void,
-  signal: AbortSignal,
+  { onChange, onInfoBox, signal }: FollowOptions,
 ) {
-  const response = await fetch(`/api/answer?id=${encodeURIComponent(id)}`, {
+  const params = new URLSearchParams({ id });
+  if (onInfoBox) params.set("infobox", "1");
+
+  const response = await fetch(`/api/answer?${params}`, {
     signal,
     cache: "no-store",
   });
@@ -68,8 +79,15 @@ export async function followAiAnswer(
     const lines = unread.split("\n");
     unread = lines.pop() ?? "";
     // Each line is the whole answer, so only the latest one counts.
-    const latest = lines.findLast(Boolean);
-    if (latest) onChange(JSON.parse(latest) as AiAnswer);
+    let latest: AiAnswer | undefined;
+
+    for (const line of lines.filter(Boolean)) {
+      const { infoBox, ...answer } = JSON.parse(line) as AiAnswerUpdate;
+      if (infoBox) onInfoBox?.(infoBox);
+      latest = answer;
+    }
+
+    if (latest) onChange(latest);
   }
 }
 

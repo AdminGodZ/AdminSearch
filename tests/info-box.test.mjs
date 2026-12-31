@@ -322,6 +322,7 @@ describe("info box: on its way to the browser", () => {
   test("a search passes on the box of whichever engine has one", async () => {
     const engine = (id, infoBox) => ({
       id,
+      ...(id === "google" ? { readAnswer: () => null } : {}),
       displayName: id,
       weight: 1,
       createSession: () => null,
@@ -334,21 +335,47 @@ describe("info box: on its way to the browser", () => {
         infoBox,
       }),
     });
-    const search = (engines) =>
+    const query = { query: "x", page: 1, safeSearch: 1, answer: true };
+    const slow = Promise.withResolvers();
+    const create = (engines, isSlow) =>
       new MetaSearch({
         engines,
-        fetch: async () => ({
-          status: 200,
-          url: "https://a.test/",
-          headers: new Headers(),
-          body: "",
-        }),
+        fetch: async (id) => {
+          if (isSlow && id === "google") await slow.promise;
+          return {
+            status: 200,
+            url: "https://a.test/",
+            headers: new Headers(),
+            body: "",
+          };
+        },
         selectors: () => selectors,
         log: () => {},
-      }).search({ query: "x", page: 1, safeSearch: 1 });
+      });
+    const search = (engines) => create(engines).search(query);
 
     const found = await search([engine("bing"), engine("google", infoBox)]);
     assert.equal(found.infoBox.title, "Kunsthaus Zürich");
     assert.equal((await search([engine("bing")])).infoBox, undefined);
+
+    // Nobody waits for a slow engine. Its box can be had from the answer.
+    const metasearch = create(
+      [
+        engine("bing"),
+        engine("brave"),
+        engine("duckduckgo"),
+        engine("google", infoBox),
+      ],
+      true,
+    );
+    const early = await metasearch.search(query, { settle: true });
+    assert.equal(early.infoBox, undefined);
+    assert.equal(early.answer.readInfoBox(), undefined);
+    slow.resolve();
+    while (!early.answer.isFinal) await early.answer.changed();
+    assert.equal(early.answer.readInfoBox().title, "Kunsthaus Zürich");
+    const again = await metasearch.search(query, { settle: true });
+    assert.equal(again.cache, "fresh");
+    assert.equal(again.answer.readInfoBox().title, "Kunsthaus Zürich");
   });
 });

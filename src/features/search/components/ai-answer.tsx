@@ -13,7 +13,10 @@ import {
   SourceList,
 } from "@/features/search/components/ai-answer-blocks";
 import { CopyButton } from "@/features/search/components/copy-button";
-import { useAiAnswer } from "@/features/search/components/use-ai-answer";
+import {
+  type AiAnswerHandlers,
+  useAiAnswer,
+} from "@/features/search/components/use-ai-answer";
 import {
   answerToText,
   estimateLines,
@@ -32,22 +35,23 @@ const TOLERANCE = 48;
 const LINES = Math.floor((COLLAPSED_HEIGHT + TOLERANCE) / 25);
 const CLOSE_MS = 200;
 
-type AiAnswerPanelProps = Omit<AnswerLinks, "sources" | "copyCodeLabel"> & {
-  answer: AiAnswer;
-  onEnd: (answer: AiAnswer) => void;
-};
+type AiAnswerPanelProps = AiAnswerHandlers &
+  Omit<AnswerLinks, "sources" | "copyCodeLabel"> & {
+    answer: AiAnswer;
+  };
 
 /** What Google's AI writes about the search, above the results. */
 export function AiAnswerPanel({
   answer: initial,
   faviconResolver,
   onEnd,
+  onInfoBox,
   openInNewTab,
   showFavicons,
 }: AiAnswerPanelProps) {
   const t = useTranslations("Search");
   const id = useId();
-  const answer = useAiAnswer(initial, onEnd);
+  const answer = useAiAnswer(initial, { onEnd, onInfoBox });
   const { blocks, sources, state } = answer;
   const isWriting = !isFinalAnswer(answer);
   const contentRef = useRef<HTMLDivElement>(null);

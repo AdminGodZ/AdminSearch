@@ -76,6 +76,10 @@ With Google enabled, page one of a web search can have one entry in
 Every field but `title`, `facts` and `profiles` can be missing. Links can have
 an `openUrl`, as results do.
 
+If the search was faster than Google, `infoboxes` is empty but there is an
+`aiAnswer` to follow. With `/api/answer?id=<id>&infobox=1`, one of the lines then
+also has the box, as `infoBox`.
+
 ## Result types
 
 - **Web** results can have an `openUrl`. Google hides some addresses, and `url`

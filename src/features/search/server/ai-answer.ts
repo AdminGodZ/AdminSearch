@@ -6,7 +6,8 @@ import { setTimeout as delay } from "node:timers/promises";
 import { LRUCache } from "lru-cache";
 
 import type { LiveAnswer } from "../../../server/engines/live-answer.ts";
-import type { AiAnswer, AnswerSource } from "../types.ts";
+import type { AiAnswer, AiAnswerUpdate, AnswerSource } from "../types.ts";
+import { shareInfoBox } from "./info-box.ts";
 import { createLink } from "./open-link.ts";
 
 /** Pieces arrive every few milliseconds; nobody can read that fast. */
@@ -52,11 +53,30 @@ function describeAnswer(answer: LiveAnswer, cleanTracking: boolean): AiAnswer {
   };
 }
 
-async function* describeProgress(answer: LiveAnswer, cleanTracking: boolean) {
+type StreamOptions = {
+  cleanTracking: boolean;
+  /** Whether the info box is wanted too, because the search was without. */
+  withInfoBox?: boolean;
+};
+
+async function* describeProgress(
+  answer: LiveAnswer,
+  { cleanTracking, withInfoBox }: StreamOptions,
+) {
+  let needsInfoBox = withInfoBox;
+
   for (;;) {
     const changed = answer.changed();
     const { isFinal } = answer;
-    yield `${JSON.stringify(describeAnswer(answer, cleanTracking))}\n`;
+    const update: AiAnswerUpdate = describeAnswer(answer, cleanTracking);
+
+    // Once is enough: its picture is larger than most answers.
+    if (needsInfoBox) {
+      [update.infoBox] = shareInfoBox(answer.readInfoBox(), cleanTracking);
+      needsInfoBox = !update.infoBox;
+    }
+
+    yield `${JSON.stringify(update)}\n`;
 
     if (isFinal) return;
 
@@ -66,8 +86,8 @@ async function* describeProgress(answer: LiveAnswer, cleanTracking: boolean) {
 }
 
 /** The answer as it grows, one line of JSON for each state of it. */
-export function streamAiAnswer(answer: LiveAnswer, cleanTracking: boolean) {
-  const states = describeProgress(answer, cleanTracking);
+export function streamAiAnswer(answer: LiveAnswer, options: StreamOptions) {
+  const states = describeProgress(answer, options);
   const encoder = new TextEncoder();
 
   return new ReadableStream<Uint8Array>(

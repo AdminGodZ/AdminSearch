@@ -125,6 +125,12 @@ export type InfoBox = {
   profiles: InfoBoxPage[];
 };
 
+/** A line of /api/answer. */
+export type AiAnswerUpdate = AiAnswer & {
+  /** In one line at most, if the search was too early for it. */
+  infoBox?: InfoBox;
+};
+
 export type SearchProviderFailure = {
   engine: string;
   reason: string;

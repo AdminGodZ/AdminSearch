@@ -802,6 +802,7 @@ export class MetaSearch {
       const latencyMs = Math.round(performance.now() - started);
 
       this.health.recordSuccess(id, latencyMs, ticket);
+      answer?.addInfoBox(page.infoBox);
 
       const versions = answer && engine.readAnswer?.(response, ctx);
 

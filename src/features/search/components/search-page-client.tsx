@@ -3,7 +3,14 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
-import { type ReactNode, Suspense, use, useEffect, useMemo } from "react";
+import {
+  type ReactNode,
+  Suspense,
+  use,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 
 import { DashRing } from "@/components/loading-ui/dash-ring";
 import { Button } from "@/components/ui/button";
@@ -29,7 +36,11 @@ import {
   getSearchPageState,
   type SearchPageState,
 } from "@/features/search/lib/url-state";
-import type { InitialSearchResult, SearchTab } from "@/features/search/types";
+import type {
+  InfoBox,
+  InitialSearchResult,
+  SearchTab,
+} from "@/features/search/types";
 import {
   getAutocompleteScope,
   getEngineGroupForTab,
@@ -97,6 +108,8 @@ function SearchResultsSection({
     state,
   } = searchResults;
 
+  const [lateBox, setLateBox] = useState<{ answerId: string; box: InfoBox }>();
+
   if (!currentQuery) {
     return (
       <Notice title={t("readyTitle")}>
@@ -119,7 +132,7 @@ function SearchResultsSection({
     aiAnswer,
     answers,
     correction,
-    infoboxes: [infoBox],
+    infoboxes: [readyBox],
     noEngines,
     providerFailures,
     results,
@@ -177,6 +190,11 @@ function SearchResultsSection({
           key={aiAnswer.id}
           answer={aiAnswer}
           onEnd={keepAiAnswer}
+          onInfoBox={
+            readyBox
+              ? undefined
+              : (box) => setLateBox({ answerId: aiAnswer.id, box })
+          }
           faviconResolver={interfacePreferences.faviconResolver}
           openInNewTab={interfacePreferences.openInNewTab}
           showFavicons={interfacePreferences.showFavicons}
@@ -273,6 +291,8 @@ function SearchResultsSection({
   );
 
   const hasRelated = suggestions.length > 0;
+  const isLate = Boolean(aiAnswer) && lateBox?.answerId === aiAnswer?.id;
+  const infoBox = readyBox ?? (isLate ? lateBox?.box : undefined);
 
   return currentTab === "all" && (infoBox || hasRelated) ? (
     <div
@@ -288,7 +308,11 @@ function SearchResultsSection({
           openInNewTab={interfacePreferences.openInNewTab}
           showFavicons={interfacePreferences.showFavicons}
           showPicture={interfacePreferences.showThumbnails}
-          className="appear max-xl:order-first max-xl:-mb-5 md:max-xl:-mx-5 xl:max-w-[360px]"
+          className={cn(
+            "appear md:max-xl:-mx-5 xl:max-w-[360px]",
+            // Above the results, a late one would push them away.
+            !isLate && "max-xl:order-first max-xl:-mb-5",
+          )}
           {...suggestionNavigation}
         />
       ) : null}
