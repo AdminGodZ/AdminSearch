@@ -25,7 +25,7 @@ function DropdownMenuContent({
         data-slot="dropdown-menu-content"
         sideOffset={6}
         className={cn(
-          "z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-52 origin-(--radix-dropdown-menu-content-transform-origin) overflow-y-auto rounded-2xl bg-popover p-1.5 text-popover-foreground shadow-pop duration-120 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-97 data-closed:animate-out data-closed:fade-out-0",
+          "z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-52 origin-(--radix-dropdown-menu-content-transform-origin) overflow-y-auto rounded-menu bg-popover p-1.5 text-popover-foreground shadow-pop duration-120 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-97 data-closed:animate-out data-closed:fade-out-0",
           className,
         )}
         {...props}
@@ -42,7 +42,7 @@ function DropdownMenuItem({
     <DropdownMenuPrimitive.Item
       data-slot="dropdown-menu-item"
       className={cn(
-        "flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm outline-hidden select-none focus:bg-hover",
+        "flex cursor-pointer items-center gap-3 rounded-full px-3 py-2 text-sm outline-hidden select-none focus:bg-hover",
         className,
       )}
       {...props}
@@ -59,7 +59,7 @@ function DropdownMenuRadioItem({
     <DropdownMenuPrimitive.RadioItem
       data-slot="dropdown-menu-radio-item"
       className={cn(
-        "relative flex cursor-pointer items-center rounded-lg py-2 pr-9 pl-3 text-sm outline-hidden select-none focus:bg-hover",
+        "relative flex cursor-pointer items-center rounded-full py-2 pr-10 pl-3.5 text-sm outline-hidden select-none focus:bg-hover",
         className,
       )}
       {...props}

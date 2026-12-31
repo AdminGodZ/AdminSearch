@@ -148,7 +148,7 @@ function Trip({
             ) : null}
           </span>
           {tag ? (
-            <span className="rounded-md bg-rise/12 px-1.5 text-xs leading-5 text-rise">
+            <span className="rounded-full bg-rise/12 px-1.5 text-xs leading-5 text-rise">
               {tag}
             </span>
           ) : null}

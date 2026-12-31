@@ -29,18 +29,18 @@ export function Segmented({
       orientation="horizontal"
       value={value}
       onValueChange={onValueChange}
-      className="flex w-fit rounded-xl bg-raised p-1 transition-colors has-key-focus:bg-focus"
+      className="flex w-fit rounded-full bg-raised p-1 transition-colors has-key-focus:bg-focus"
     >
       {options.map((option) => (
         <RadioGroup.Item
           key={option.value}
           value={option.value}
-          className="relative h-8 cursor-pointer rounded-lg px-3.5 text-[13px] font-medium text-muted-foreground transition-colors [--focus-fill:transparent] hover:text-foreground data-[state=checked]:text-selected-foreground"
+          className="relative h-8 cursor-pointer rounded-full px-3.5 text-[13px] font-medium text-muted-foreground transition-colors [--focus-fill:transparent] hover:text-foreground data-[state=checked]:text-selected-foreground"
         >
           {option.value === value ? (
             <span
               data-marker=""
-              className="absolute inset-y-0 left-0 w-full rounded-lg bg-selected"
+              className="absolute inset-y-0 left-0 w-full rounded-full bg-selected"
             />
           ) : null}
           <span className="relative">{option.label}</span>

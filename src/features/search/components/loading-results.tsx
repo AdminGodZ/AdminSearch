@@ -6,10 +6,19 @@ const imageRatios = [
 ];
 const resultKeys = ["first", "second", "third", "fourth", "fifth"];
 
+/**
+ * Marks that results are on their way. The placeholder and the light in the
+ * search field show up for as long as one of these is on the page, so they
+ * keep running when the page takes over from its loading state.
+ */
+export function ResultsPending() {
+  return <span hidden data-loading-results="" />;
+}
+
 export function LoadingResults({ tab }: { tab: SearchTab }) {
   if (tab === "images") {
     return (
-      <div className="appear-late flex flex-wrap gap-x-3 gap-y-5 [--row-height:120px] sm:gap-x-4 sm:gap-y-6 sm:[--row-height:180px]">
+      <div className="while-loading appear-late flex flex-wrap gap-x-3 gap-y-5 [--row-height:120px] sm:gap-x-4 sm:gap-y-6 sm:[--row-height:180px]">
         {imageRatios.map((ratio, index) => (
           <div
             // biome-ignore lint/suspicious/noArrayIndexKey: The placeholders never change.
@@ -31,7 +40,7 @@ export function LoadingResults({ tab }: { tab: SearchTab }) {
   }
 
   return (
-    <div className="appear-late space-y-9">
+    <div className="while-loading appear-late space-y-9">
       {resultKeys.map((key) => (
         <div key={key} className="flex gap-5">
           {tab === "videos" ? (

@@ -11,7 +11,6 @@ import {
   ViewTransition,
 } from "react";
 
-import { DashRing } from "@/components/loading-ui/dash-ring";
 import { SearchSuggestions } from "@/features/search/components/search-suggestions";
 import { useAutocomplete } from "@/features/search/components/use-autocomplete";
 import { normalizeAutocompleteQuery } from "@/features/search/lib/autocomplete-client";
@@ -26,45 +25,54 @@ type SearchInputProps = {
   size?: "hero" | "compact";
   /** Ready to type at once, unless that would open an on-screen keyboard. */
   focusOnLoad?: boolean;
+  /** Shown in the field: a search is running. */
+  isBusy?: boolean;
   pending?: boolean;
 };
 
 const sizeClasses = {
   hero: {
-    box: "rounded-3xl",
-    height: "h-15",
-    input: "pr-28 pl-6 text-[17px]",
+    box: "rounded-hero",
+    height: "h-16",
+    input: "pr-30 pl-6 text-[17px]",
     actions: "right-2",
-    button: "size-11",
+    button: "size-12",
   },
   // The text starts on the same line as the tabs and results below it.
   compact: {
-    box: "rounded-2xl",
-    height: "h-12 md:h-11",
+    box: "rounded-field",
+    height: "h-12",
     input: "pr-22 pl-5 text-base",
-    actions: "right-1.5 md:right-1",
+    actions: "right-1.5",
     button: "size-9",
   },
 } as const;
 
 const actionClassName =
-  "inline-flex shrink-0 cursor-pointer items-center justify-center rounded-xl transition-[background-color,color,scale] duration-150 ease-out active:scale-[0.92]";
+  "inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full transition-[background-color,color,scale] duration-150 ease-out active:scale-[0.92]";
 
-/** "/" jumps to the search field from anywhere outside of a text field. */
-function useSlashShortcut(focusInput: () => void) {
+/**
+ * "/" jumps to the search field from anywhere outside of a text field. With
+ * `anyLetter`, so does what is typed, and it lands in the field.
+ */
+function useTypingShortcut(focusInput: () => void, anyLetter: boolean) {
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key !== "/" || !isPageShortcut(event)) {
+      if (!isPageShortcut(event)) {
         return;
       }
 
-      event.preventDefault();
-      focusInput();
+      if (event.key === "/") {
+        event.preventDefault();
+        focusInput();
+      } else if (anyLetter && /^[\p{L}\p{N}]$/u.test(event.key)) {
+        focusInput();
+      }
     }
 
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [focusInput]);
+  }, [focusInput, anyLetter]);
 }
 
 export function SearchInput({
@@ -73,6 +81,7 @@ export function SearchInput({
   placeholder,
   size = "compact",
   focusOnLoad = false,
+  isBusy = false,
   pending = false,
 }: SearchInputProps) {
   const t = useTranslations("SearchInput");
@@ -174,7 +183,7 @@ export function SearchInput({
     moveCaretToEnd();
     window.requestAnimationFrame(moveCaretToEnd);
   }, []);
-  useSlashShortcut(focusAtEnd);
+  useTypingShortcut(focusAtEnd, focusOnLoad);
 
   const applySuggestion = useCallback(
     (suggestion: string) => {
@@ -215,9 +224,11 @@ export function SearchInput({
   const isSuggestionsOpen = isOpen && hasSuggestions;
   const shownValue =
     isSuggestionsOpen && isPreviewing ? suggestions[highlightedIndex] : value;
-  // The button turns solid once pressing it would search for something new.
+  // The button turns solid once pressing it would search for something new. On
+  // the home page it always is: there is nothing else to do.
   const isReady =
-    shownValue.trim() !== "" && shownValue.trim() !== defaultValue.trim();
+    size === "hero" ||
+    (shownValue.trim() !== "" && shownValue.trim() !== defaultValue.trim());
   const classes = sizeClasses[size];
 
   return (
@@ -251,7 +262,9 @@ export function SearchInput({
                 suggestions={suggestions}
               />
             </>
-          ) : null}
+          ) : (
+            <span className="sweep" data-busy={isBusy ? "" : undefined} />
+          )}
         </div>
 
         {/* biome-ignore lint/a11y/useAriaPropsSupportedByRole: The combobox attributes are only set together with the role. */}
@@ -409,17 +422,16 @@ export function SearchInput({
             className={cn(
               actionClassName,
               classes.button,
-              isReady && !pending
+              isReady
                 ? "bg-brand text-brand-foreground [--focus-fill:var(--primary)] hover:bg-brand/88"
                 : "text-muted-foreground hover:bg-hover hover:text-foreground",
             )}
             aria-label={t("submit")}
           >
-            {pending ? (
-              <DashRing className="size-5" />
-            ) : (
-              <Search className="size-[18px]" strokeWidth={2} />
-            )}
+            <Search
+              className={size === "hero" ? "size-5" : "size-[18px]"}
+              strokeWidth={2}
+            />
           </button>
         </div>
       </div>

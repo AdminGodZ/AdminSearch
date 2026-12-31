@@ -40,7 +40,7 @@ async function resolveLocalImport(specifier) {
   return undefined;
 }
 
-async function collectClientTranslationNamespaces(entryPath) {
+async function collectClientTranslationNamespaces(...entryPaths) {
   const namespaces = new Set();
   const visited = new Set();
 
@@ -68,7 +68,9 @@ async function collectClientTranslationNamespaces(entryPath) {
     await Promise.all(importedPaths.map(visit));
   }
 
-  await visit(resolve(projectRoot, entryPath));
+  await Promise.all(
+    entryPaths.map((entryPath) => visit(resolve(projectRoot, entryPath))),
+  );
   return [...namespaces].sort();
 }
 
@@ -83,7 +85,11 @@ test("route scopes cover every client translation consumer", async () => {
   const [home, privacy, search, settings] = await Promise.all([
     collectClientTranslationNamespaces("src/app/page.tsx"),
     collectClientTranslationNamespaces("src/app/privacy/page.tsx"),
-    collectClientTranslationNamespaces("src/app/search/page.tsx"),
+    collectClientTranslationNamespaces(
+      "src/app/search/layout.tsx",
+      "src/app/search/loading.tsx",
+      "src/app/search/page.tsx",
+    ),
     collectClientTranslationNamespaces("src/app/settings/page.tsx"),
   ]);
 
@@ -136,7 +142,7 @@ test("each locale provides exactly the selected namespaces", async () => {
 
 test("each route mounts only its scoped provider", async () => {
   const routeSources = await Promise.all(
-    ["page.tsx", "search/page.tsx", "settings/page.tsx"].map((routePath) =>
+    ["page.tsx", "search/layout.tsx", "settings/page.tsx"].map((routePath) =>
       readFile(resolve(sourceRoot, "app", routePath), "utf8"),
     ),
   );

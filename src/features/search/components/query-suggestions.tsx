@@ -92,7 +92,7 @@ export function RelatedSearches({
             <QueryLink
               {...navigation}
               query={suggestion}
-              className="flex min-h-10 items-center gap-2.5 rounded-xl bg-muted px-3 py-2 text-sm leading-5 transition-colors hover:bg-accent xl:bg-transparent xl:hover:bg-hover"
+              className="flex min-h-10 items-center gap-2.5 rounded-bar bg-muted px-3.5 py-2 text-sm leading-5 transition-colors hover:bg-accent xl:bg-transparent xl:hover:bg-hover"
             >
               <Search
                 aria-hidden="true"

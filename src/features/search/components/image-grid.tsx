@@ -184,7 +184,7 @@ function ImagePreviewDialog({
             href={result.url}
             target={openInNewTab ? "_blank" : undefined}
             rel={openInNewTab ? "noreferrer noopener" : undefined}
-            className="mt-4 flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-medium text-primary-foreground [--focus-fill:var(--brand)] transition-[background-color,scale] duration-150 ease-out hover:bg-primary/88 active:scale-[0.98]"
+            className="mt-4 flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground [--focus-fill:var(--brand)] transition-[background-color,scale] duration-150 ease-out hover:bg-primary/88 active:scale-[0.98]"
           >
             <span className="truncate">
               {t("openImageSource", { host: getSourceHost(result.url) })}

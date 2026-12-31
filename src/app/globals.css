@@ -48,6 +48,12 @@
   --radius-xl: var(--corner-xl);
   --radius-2xl: var(--corner-2xl);
   --radius-3xl: var(--corner-3xl);
+  /* Half of a control's height. Unlike a full radius it stays the same when
+     the control grows: suggestions open below the field, a text wraps. */
+  --radius-hero: 32px;
+  --radius-field: 24px;
+  --radius-menu: 24px;
+  --radius-bar: 20px;
   --color-hover: var(--hover);
   --color-rise: var(--rise);
   --color-fall: var(--fall);
@@ -63,9 +69,10 @@
 }
 
 /*
- * The colors of a kestrel: slate blue for the surfaces and everything that can
- * be used. Rust is rare: the bird, the button that starts a search, and the
- * control that the keyboard is on.
+ * The colors of a kestrel: slate blue for everything that can be used, in the
+ * light also for the surfaces. In the dark the page is black and the surfaces
+ * are plain grays. Rust is rare: the bird, the button that starts a search, a
+ * search that is running, and the control that the keyboard is on.
  */
 :root {
   color-scheme: light;
@@ -104,6 +111,7 @@
   --input: #8b9ca9;
   --header-scrolled: #ffffff;
   --header-shadow: 0 2px 20px rgb(20 45 65 / 0.1);
+  --header-fade: transparent;
   --raised-shadow: 0 1px 3px rgb(20 45 65 / 0.12);
   --pop-shadow:
     0 6px 16px rgb(20 45 65 / 0.08), 0 20px 48px -8px rgb(20 45 65 / 0.18);
@@ -119,44 +127,45 @@
 
 :root.dark {
   color-scheme: dark;
-  --background: #0f161c;
-  --foreground: #e6ecf0;
-  --popover: #202c35;
-  --popover-foreground: #e6ecf0;
-  --primary: #a9cbe2;
-  --primary-foreground: #0d2a3d;
-  --selected: #23465e;
-  --selected-foreground: #d8e9f4;
-  --brand: #ef7a3c;
-  --brand-foreground: #2a1206;
-  --muted: #172027;
-  --muted-foreground: #97a6b2;
-  --accent: #25313b;
-  --accent-foreground: #e6ecf0;
-  --raised: #2a3742;
-  --field: #1c262e;
-  --field-hover: #232f39;
-  --focus: #52301c;
-  --body: #bac6cf;
-  --hover: rgb(190 220 240 / 0.09);
-  --link: #8cc0e6;
-  --visited: #cfa3d8;
+  --background: #000000;
+  --foreground: #f4f4f4;
+  --popover: #1c1c1c;
+  --popover-foreground: #f4f4f4;
+  --primary: #b5d5ea;
+  --primary-foreground: #0b1f2d;
+  --selected: #303030;
+  --selected-foreground: #ffffff;
+  --brand: #f47c3c;
+  --brand-foreground: #230d02;
+  --muted: #121212;
+  --muted-foreground: #969696;
+  --accent: #242424;
+  --accent-foreground: #f4f4f4;
+  --raised: #262626;
+  --field: #1c1c1c;
+  --field-hover: #242424;
+  --focus: #4d2a13;
+  --body: #c4c4c4;
+  --hover: rgb(255 255 255 / 0.09);
+  --link: #8fc7ef;
+  --visited: #d0a6dc;
   --rise: #38b28f;
   --fall: #ef7f72;
-  --warmth: #cc8a33;
-  --rain: #4f96cc;
-  --sun: #f0b04a;
-  --cloud: #7890a1;
+  --warmth: #d8913a;
+  --rain: #4f9ad3;
+  --sun: #f5b54c;
+  --cloud: #8e989f;
   --destructive: #ff8f85;
-  --border: #25313b;
-  --input: #5d6e7c;
-  --header-scrolled: #172027;
-  --header-shadow: 0 2px 20px rgb(0 0 0 / 0.4);
+  --border: #242424;
+  --input: #5e5e5e;
+  --header-scrolled: #000000;
+  --header-shadow: 0 0 0 0 transparent;
+  --header-fade: #000000;
   --raised-shadow: 0 0 0 0 transparent;
-  --pop-shadow: 0 8px 16px -4px rgb(0 0 0 / 0.5), 0 24px 32px -8px rgb(0 0 0);
-  --selection: #a9cbe255;
-  --scrollbar-thumb: #35434f;
-  --scrollbar-thumb-hover: #536473;
+  --pop-shadow: 0 8px 16px -4px rgb(0 0 0 / 0.6), 0 24px 40px rgb(0 0 0);
+  --selection: #b5d5ea4d;
+  --scrollbar-thumb: #333333;
+  --scrollbar-thumb-hover: #595959;
 }
 
 /* Smooth corners start earlier along the side, so they need larger numbers. */
@@ -173,7 +182,11 @@
     corner-shape: squircle;
   }
 
-  .rounded-full {
+  .rounded-full,
+  .rounded-hero,
+  .rounded-field,
+  .rounded-menu,
+  .rounded-bar {
     corner-shape: round;
   }
 }
@@ -241,14 +254,40 @@
   box-shadow: 0 0 0 var(--focus-pad, 0px) var(--fill);
 }
 
-/* The search bar lifts off the page once results scroll beneath it. */
+/*
+ * The search bar lifts off the page once results scroll beneath it. On black
+ * there is no shadow, so they fade out below it.
+ */
 @utility scroll-edge {
+  &::after {
+    position: absolute;
+    inset: 100% 0 auto;
+    height: 28px;
+    background: linear-gradient(var(--header-fade), transparent);
+    content: "";
+    opacity: 0;
+    pointer-events: none;
+    animation: scroll-fade linear both;
+    animation-timeline: scroll();
+    animation-range: 40px 100px;
+  }
+
   animation: scroll-edge linear both;
   animation-timeline: scroll();
   animation-range: 40px 100px;
 
   @supports not (animation-timeline: scroll()) {
     animation: none;
+
+    &::after {
+      animation: none;
+    }
+  }
+}
+
+@keyframes scroll-fade {
+  to {
+    opacity: 1;
   }
 }
 
@@ -321,7 +360,64 @@
   }
 }
 
-/* A coin that is thrown up, and dice in a hand. */
+/* What stands in for results that are still on their way. */
+@utility while-loading {
+  :root:not(:has([data-loading-results])) & {
+    display: none;
+  }
+}
+
+/*
+ * A light that runs through what is busy: the search field for as long as
+ * results are missing, or a button with data-busy. A quick answer never lights
+ * it up.
+ */
+@utility sweep {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  corner-shape: inherit;
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+
+  &::before {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      90deg,
+      transparent 20%,
+      color-mix(in srgb, var(--brand) 28%, transparent) 50%,
+      transparent 80%
+    );
+    content: "";
+  }
+
+  &[data-busy],
+  :root:has([data-loading-results]) & {
+    opacity: 1;
+    transition-delay: 120ms;
+
+    &::before {
+      animation: sweep 1.1s ease-in-out infinite;
+
+      @media (prefers-reduced-motion: reduce) {
+        animation: none;
+      }
+    }
+  }
+}
+
+@keyframes sweep {
+  from {
+    translate: -100%;
+  }
+
+  to {
+    translate: 100%;
+  }
+}
+
 /* The time after a click that cost some of it. */
 @keyframes miss {
   from {
@@ -335,6 +431,7 @@
   }
 }
 
+/* A coin that is thrown up, a dreidel, and dice in a hand. */
 @keyframes coin-hop {
   45% {
     transform: translateY(-18%) scale(1.12);
@@ -369,7 +466,7 @@
  */
 ::view-transition-old(root),
 ::view-transition-new(root) {
-  animation-duration: 200ms;
+  animation-duration: 160ms;
 }
 
 :root[data-theme-change] *,
@@ -378,19 +475,22 @@
   transition: none;
 }
 
-/* The logo and the search field travel between the home page and the results. */
+/*
+ * A search starts: the field and its tabs move up from the middle of the home
+ * page. Nothing else moves, the logo has the same place on every page.
+ */
 ::view-transition {
   pointer-events: none;
 }
 
 ::view-transition-group(.travel) {
-  animation-duration: 380ms;
-  animation-timing-function: cubic-bezier(0.3, 0.9, 0.25, 1);
+  animation-duration: 220ms;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 ::view-transition-old(.travel),
 ::view-transition-new(.travel) {
-  animation-duration: 180ms;
+  animation-duration: 120ms;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -179,7 +179,7 @@ function FareCalendar({
         <button
           type="button"
           onClick={() => setChosen(cheapest)}
-          className="flex shrink-0 cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13px] leading-5 text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+          className="flex shrink-0 cursor-pointer items-center gap-2 rounded-full px-2.5 py-1.5 text-[13px] leading-5 text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
         >
           <span className="h-3 w-1.5 rounded-t-[3px] bg-rise" />
           {t("faresCheapest", { price: days[cheapest]?.label ?? "" })}

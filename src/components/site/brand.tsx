@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { ViewTransition } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -19,23 +18,13 @@ export function Kestrel({ className }: { className: string }) {
   );
 }
 
-/**
- * The bird and the name, sized by the font size. Every page shows it once, so
- * it can travel from its place on one page to its place on the next.
- */
-export function Brand({ className }: { className?: string }) {
+/** The bird and the name. */
+export function Brand() {
   return (
-    <ViewTransition name="brand" share="travel" default="none">
-      <span
-        className={cn(
-          "inline-flex items-center gap-[0.32em] leading-none font-semibold tracking-[-0.035em] whitespace-nowrap select-none",
-          className,
-        )}
-      >
-        <Kestrel className="size-[1.4em] text-brand" />
-        AdminSearch
-      </span>
-    </ViewTransition>
+    <span className="inline-flex items-center gap-[0.32em] text-[19px] leading-none font-semibold tracking-[-0.035em] whitespace-nowrap select-none">
+      <Kestrel className="size-[1.4em] text-brand" />
+      AdminSearch
+    </span>
   );
 }
 
@@ -43,12 +32,13 @@ export function BrandLink({ className }: { className?: string }) {
   return (
     <Link
       href="/"
+      prefetch
       className={cn(
-        "inline-flex h-8 items-center rounded-lg [--focus-pad:8px]",
+        "inline-flex h-8 items-center rounded-full [--focus-pad:8px]",
         className,
       )}
     >
-      <Brand className="text-[19px]" />
+      <Brand />
     </Link>
   );
 }

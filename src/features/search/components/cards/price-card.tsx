@@ -179,7 +179,7 @@ function Change({ change: { percent, trend } }: { change: PriceChange }) {
   return (
     <span
       className={cn(
-        "flex h-7 items-center gap-1 rounded-lg px-2 font-medium",
+        "flex h-7 items-center gap-1 rounded-full px-2 font-medium",
         trend === "up"
           ? "bg-rise/12 text-rise"
           : trend === "down"

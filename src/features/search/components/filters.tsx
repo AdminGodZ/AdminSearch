@@ -110,7 +110,7 @@ export function Filters({
             onClick={() => onChange({ timeRange: "any", language: "auto" })}
             aria-label={t("clear")}
             title={t("clear")}
-            className="mr-0.5 flex size-8 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
+            className="mr-0.5 flex size-8 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-hover hover:text-foreground"
           >
             <X className="size-4" />
           </button>
@@ -125,7 +125,7 @@ export function Filters({
               <DropdownMenuTrigger
                 aria-label={`${group.label}: ${selected}`}
                 className={cn(
-                  "group/filter flex h-8 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-[13px] whitespace-nowrap transition-colors hover:bg-hover hover:text-foreground data-[state=open]:bg-hover data-[state=open]:text-foreground",
+                  "group/filter flex h-8 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[13px] whitespace-nowrap transition-colors hover:bg-hover hover:text-foreground data-[state=open]:bg-hover data-[state=open]:text-foreground",
                   group.isActive
                     ? "bg-selected font-medium text-selected-foreground hover:text-selected-foreground"
                     : "text-muted-foreground",

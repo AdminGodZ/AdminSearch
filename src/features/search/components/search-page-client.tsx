@@ -3,23 +3,15 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
-import {
-  type ReactNode,
-  Suspense,
-  use,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+import { type ReactNode, Suspense, use, useState, useTransition } from "react";
 
-import { DashRing } from "@/components/loading-ui/dash-ring";
 import { Button } from "@/components/ui/button";
 import { AiAnswerPanel } from "@/features/search/components/ai-answer";
 import { AnswerCards } from "@/features/search/components/answer-cards";
 import { ImagePreviewRoot } from "@/features/search/components/image-grid";
 import { ImageSuggestionStrip } from "@/features/search/components/image-suggestion-strip";
 import { InfoBoxPanel } from "@/features/search/components/info-box";
-import { LoadingResults } from "@/features/search/components/loading-results";
+import { ResultsPending } from "@/features/search/components/loading-results";
 import {
   QueryCorrection,
   RelatedSearches,
@@ -27,10 +19,8 @@ import {
 } from "@/features/search/components/query-suggestions";
 import { ResultList } from "@/features/search/components/result-list";
 import { SearchAnswers } from "@/features/search/components/search-answers";
-import { SearchPageHeader } from "@/features/search/components/search-page-header";
 import { SearchPlace } from "@/features/search/components/search-place";
-import { useResultKeys } from "@/features/search/components/use-result-keys";
-import { useSearchNavigation } from "@/features/search/components/use-search-navigation";
+import { useSearchShell } from "@/features/search/components/search-shell";
 import { useSearchResults } from "@/features/search/components/use-search-results";
 import {
   isBetweenResults,
@@ -40,7 +30,6 @@ import { formatEngineName } from "@/features/search/lib/result-engines";
 import { isAreaInQuery } from "@/features/search/lib/search-area";
 import {
   buildHref,
-  getSearchPageState,
   type SearchPageState,
 } from "@/features/search/lib/url-state";
 import type {
@@ -49,26 +38,10 @@ import type {
   SearchTab,
 } from "@/features/search/types";
 import {
-  getAutocompleteScope,
   getEngineGroupForTab,
-  getSearchInterfacePreferences,
-  type PersistedPreferences,
   type SearchInterfacePreferences,
 } from "@/features/settings/lib/preferences";
-import { useSyncedPreferences } from "@/features/settings/lib/preferences-client";
-import { ToolPanel } from "@/features/tools/components/tool-panel";
-import { findTool } from "@/features/tools/lib/find-tool";
 import { cn } from "@/lib/utils";
-
-/**
- * Images use the full width. Everything else starts below the query, and only
- * what is marked as wide goes beyond a comfortable line length.
- */
-function getColumnClassName(tab: SearchTab) {
-  return tab === "images"
-    ? "px-4 md:px-6"
-    : "px-4 md:pr-6 md:pl-[204px] [&>:not([data-wide])]:max-w-[652px]";
-}
 
 /** A message in place of results: what happened and what to do about it. */
 function Notice({
@@ -121,6 +94,16 @@ function SearchResultsSection({
   } = searchResults;
 
   const [late, setLate] = useState<SearchExtras & { answerId: string }>();
+  const [isRetrying, startRetry] = useTransition();
+  const { startSearch, target } = suggestionNavigation;
+  const retryButton = (
+    <Button
+      type="button"
+      onClick={() => startRetry(() => startSearch(new URLSearchParams(target)))}
+    >
+      {t("retry")}
+    </Button>
+  );
 
   if (!currentQuery) {
     return (
@@ -130,13 +113,18 @@ function SearchResultsSection({
     );
   }
 
+  if (isRetrying) {
+    return <ResultsPending />;
+  }
+
   if (!activeData) {
     return state.status === "error" ? (
       <Notice role="alert" title={t("errorTitle")}>
         <p>{state.message}</p>
+        <div className="pt-2">{retryButton}</div>
       </Notice>
     ) : (
-      <LoadingResults tab={currentTab} />
+      <ResultsPending />
     );
   }
 
@@ -297,13 +285,16 @@ function SearchResultsSection({
             </p>
           ) : null}
           {reason === "noResults" ? null : (
-            <Button asChild className="mt-2">
-              <Link
-                href={`/settings?engines=${getEngineGroupForTab(currentTab)}`}
-              >
-                {t("chooseEngines")}
-              </Link>
-            </Button>
+            <div className="flex flex-wrap gap-2 pt-2">
+              {reason === "providersUnavailable" ? retryButton : null}
+              <Button asChild>
+                <Link
+                  href={`/settings?engines=${getEngineGroupForTab(currentTab)}`}
+                >
+                  {t("chooseEngines")}
+                </Link>
+              </Button>
+            </div>
           )}
         </Notice>
       ) : null}
@@ -336,12 +327,14 @@ function SearchResultsSection({
         <div ref={infiniteScrollSentinelRef} className="pt-3">
           <Button
             type="button"
-            className="h-12 w-full"
+            className="relative isolate h-12 w-full"
             onClick={handleLoadMore}
             // A disabled button would drop the keyboard focus.
             aria-disabled={isLoadingMore}
           >
-            {isLoadingMore ? <DashRing className="size-5" /> : null}
+            {isLoadingMore ? (
+              <span className="sweep -z-1" data-busy="" />
+            ) : null}
             {t("loadMore")}
           </Button>
         </div>
@@ -448,63 +441,17 @@ function SearchPageResults({
   );
 }
 
+/** Everything below the header, which stays where it is during a search. */
 export function SearchPageClient({
-  initialPreferences,
   initialSearchPromise,
 }: {
-  initialPreferences: PersistedPreferences;
   initialSearchPromise?: Promise<InitialSearchResult>;
 }) {
-  const metadataT = useTranslations("Metadata");
-  const searchParams = useSearchParams();
-  const preferences = useSyncedPreferences(initialPreferences);
-  const route = useMemo(
-    () => getSearchPageState(searchParams, preferences),
-    [searchParams, preferences],
-  );
-  const { currentQuery, currentTab, requestKey } = route;
-  const { target, startSearch, changeSearch } = useSearchNavigation();
-  useResultKeys();
-  const targetRoute = useMemo(
-    () => getSearchPageState(target, preferences),
-    [target, preferences],
-  );
-  const interfacePreferences = useMemo<SearchInterfacePreferences>(
-    () => getSearchInterfacePreferences(preferences.settings),
-    [preferences.settings],
-  );
-
-  useEffect(() => {
-    if (!interfacePreferences.queryInTitle || !currentQuery) {
-      document.title = `AdminSearch - ${metadataT("searchTitle")}`;
-      return;
-    }
-
-    document.title = `AdminSearch - ${currentQuery}`;
-  }, [currentQuery, interfacePreferences.queryInTitle, metadataT]);
-
-  const { calculator, tools, uiLanguage, unitConverter } = preferences.settings;
-  const tool = useMemo(() => {
-    const found =
-      tools && currentTab === "all"
-        ? findTool(currentQuery, uiLanguage)
-        : undefined;
-    const isOff =
-      (found?.id === "calculator" && !calculator) ||
-      (found?.id === "converter" && !unitConverter);
-    return isOff ? undefined : found;
-  }, [calculator, currentQuery, currentTab, tools, uiLanguage, unitConverter]);
-  const hasCalculated = tool?.id === "calculator" || tool?.id === "converter";
-
+  const { hasCalculated, interfacePreferences, route, target, startSearch } =
+    useSearchShell();
+  const { currentTab, requestKey } = route;
   const results = (
-    <Suspense
-      key={requestKey}
-      fallback={
-        <div aria-busy="true">
-          <LoadingResults tab={currentTab} />
-        </div>
-      }
-    >
+    <Suspense key={requestKey} fallback={<ResultsPending />}>
       <SearchPageResults
         hasCalculated={hasCalculated}
         route={route}
@@ -515,43 +462,14 @@ export function SearchPageClient({
     </Suspense>
   );
 
-  return (
-    <>
-      <SearchPageHeader
-        {...targetRoute}
-        autocompleteScope={getAutocompleteScope(preferences.settings)}
-        startSearch={startSearch}
-        changeSearch={changeSearch}
-      />
-      <main
-        className={cn(
-          "flex-1 pt-4 pb-14 transition-opacity duration-150",
-          getColumnClassName(currentTab),
-          // The results on screen are not the ones that were just asked for.
-          target !== searchParams.toString() && "opacity-40",
-        )}
-      >
-        {/* It needs no search engine, so it does not wait for one. */}
-        {tool ? (
-          <div className="mb-5">
-            <ToolPanel
-              key={currentQuery}
-              tool={tool}
-              navigation={{ target, startSearch }}
-            />
-          </div>
-        ) : null}
-        {currentTab === "images" ? (
-          <ImagePreviewRoot
-            key={requestKey}
-            openInNewTab={interfacePreferences.openInNewTab}
-          >
-            {results}
-          </ImagePreviewRoot>
-        ) : (
-          results
-        )}
-      </main>
-    </>
+  return currentTab === "images" ? (
+    <ImagePreviewRoot
+      key={requestKey}
+      openInNewTab={interfacePreferences.openInNewTab}
+    >
+      {results}
+    </ImagePreviewRoot>
+  ) : (
+    results
   );
 }

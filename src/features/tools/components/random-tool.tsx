@@ -29,7 +29,7 @@ function LimitField({
   value: string;
 }) {
   return (
-    <label className="flex h-10 min-w-0 items-center gap-2 rounded-xl bg-muted pr-1 pl-3.5 text-sm max-sm:flex-1 transition-colors focus-within:bg-focus hover:bg-accent focus-within:hover:bg-focus">
+    <label className="flex h-10 min-w-0 items-center gap-2 rounded-full bg-muted pr-1 pl-3.5 text-sm max-sm:flex-1 transition-colors focus-within:bg-focus hover:bg-accent focus-within:hover:bg-focus">
       <span className="text-muted-foreground">{label}</span>
       <input
         inputMode="numeric"

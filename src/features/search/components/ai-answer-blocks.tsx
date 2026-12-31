@@ -103,7 +103,7 @@ export function SourceList() {
 }
 
 const citationClassName =
-  "relative mx-0.5 inline-flex h-5 max-w-44 cursor-pointer items-center rounded-md bg-accent px-1.5 align-[0.08em] text-[11px] leading-5 text-muted-foreground transition-colors before:absolute before:-inset-x-0.5 before:-inset-y-2 hover:bg-selected hover:text-selected-foreground data-open:bg-selected data-open:text-selected-foreground";
+  "relative mx-0.5 inline-flex h-5 max-w-44 cursor-pointer items-center rounded-full bg-accent px-1.5 align-[0.08em] text-[11px] leading-5 text-muted-foreground transition-colors before:absolute before:-inset-x-0.5 before:-inset-y-2 hover:bg-selected hover:text-selected-foreground data-open:bg-selected data-open:text-selected-foreground";
 
 /** The sources of a statement, right behind it. */
 function Citation({ cites }: { cites: number[] }) {

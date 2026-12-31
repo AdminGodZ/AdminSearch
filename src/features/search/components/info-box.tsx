@@ -249,7 +249,7 @@ export function InfoBoxPanel({
                   <a
                     href={page.openUrl ?? page.url}
                     {...external}
-                    className="flex h-10 items-center gap-2 rounded-xl px-1.5 text-[13px] text-foreground transition-colors hover:bg-hover"
+                    className="flex h-10 items-center gap-2 rounded-full px-1.5 text-[13px] text-foreground transition-colors hover:bg-hover"
                   >
                     {showFavicons ? (
                       <SiteFavicon
@@ -386,7 +386,7 @@ function Score({
 /** The site that wrote the description, right behind it. */
 function Source({ external, page }: { external: External; page: SitePage }) {
   const className =
-    "relative inline-flex h-5 items-center rounded-md bg-accent px-1.5 align-[0.08em] text-[11px] leading-5 text-muted-foreground";
+    "relative inline-flex h-5 items-center rounded-full bg-accent px-1.5 align-[0.08em] text-[11px] leading-5 text-muted-foreground";
 
   return page.url ? (
     <a

@@ -173,7 +173,7 @@ export function OfferList({
   );
 }
 
-const buttonClassName = "h-8 gap-1.5 rounded-lg px-3 text-[13px]";
+const buttonClassName = "h-8 gap-1.5 rounded-full px-3 text-[13px]";
 
 /** A button that lists the sites, or leads to the only one. */
 export function OfferButton({

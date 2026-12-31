@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { LanguageSelect } from "@/components/site/language-select";
 
 const linkClassName =
-  "rounded-lg px-3 py-2 transition-colors hover:text-foreground";
+  "rounded-full px-3 py-2 transition-colors hover:text-foreground";
 
 export function Footer() {
   const t = useTranslations("Footer");

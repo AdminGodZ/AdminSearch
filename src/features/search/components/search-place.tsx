@@ -67,7 +67,7 @@ function PlaceForm({ isUnknown, onClose, place }: PlaceFormProps) {
           placeholder={common("place.example")}
           aria-describedby={`${id}-text`}
           onFocus={(event) => event.currentTarget.select()}
-          className="h-10 min-w-0 basis-full rounded-xl bg-raised px-4 text-base sm:flex-1 sm:text-[15px] outline-hidden transition-colors placeholder:text-muted-foreground focus:bg-focus"
+          className="h-10 min-w-0 basis-full rounded-full bg-raised px-4 text-base sm:flex-1 sm:text-[15px] outline-hidden transition-colors placeholder:text-muted-foreground focus:bg-focus"
         />
         <Button type="submit" variant="solid">
           {t("placeSave")}
@@ -119,7 +119,7 @@ export function SearchPlace({
               area.name ? t("placeChange", { place: area.name }) : undefined
             }
             onClick={() => setIsOpen(!isOpen)}
-            className="-mx-1.5 -my-1 flex min-w-0 cursor-pointer items-center gap-1 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-hover hover:text-foreground"
+            className="-mx-1.5 -my-1 flex min-w-0 cursor-pointer items-center gap-1 rounded-full px-1.5 py-1 text-left transition-colors hover:bg-hover hover:text-foreground"
           >
             <MapPin
               aria-hidden="true"
