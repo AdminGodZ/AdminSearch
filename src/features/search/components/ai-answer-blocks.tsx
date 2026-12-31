@@ -7,6 +7,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { CopyButton } from "@/features/search/components/copy-button";
+import { ListenButton } from "@/features/search/components/listen-button";
 import { getFaviconUrl } from "@/features/search/components/result-source";
 import { SiteFavicon } from "@/features/search/components/site-favicon";
 import { getSiteLabel } from "@/features/search/lib/site-label";
@@ -290,6 +291,30 @@ function Table({ block }: { block: Extract<AnswerBlock, { type: "table" }> }) {
   );
 }
 
+/** The word that is explained, to read and to hear. */
+function Word({
+  block: { phonetic, sound, text },
+}: {
+  block: Extract<AnswerBlock, { type: "word" }>;
+}) {
+  return (
+    <div className="appear flex items-center gap-3 pb-1">
+      {sound ? <ListenButton sound={sound} word={text} /> : null}
+      <p className="min-w-0 wrap-break-word">
+        <span className="block text-xl leading-7 font-medium tracking-[-0.01em] text-foreground">
+          {text}
+        </span>
+        {phonetic ? (
+          // The app's own font has no phonetic signs.
+          <span className="block font-[system-ui] text-sm leading-5 text-muted-foreground">
+            {phonetic}
+          </span>
+        ) : null}
+      </p>
+    </div>
+  );
+}
+
 function Block({ block }: { block: AnswerBlock }) {
   switch (block.type) {
     case "heading": {
@@ -327,6 +352,8 @@ function Block({ block }: { block: AnswerBlock }) {
       return <Table block={block} />;
     case "code":
       return <Program language={block.language} text={block.text} />;
+    case "word":
+      return <Word block={block} />;
     default:
       return (
         <p className="appear">

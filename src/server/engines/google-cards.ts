@@ -22,6 +22,7 @@ import { readGoogleExchange, readGooglePrice } from "./google-prices.ts";
 import { readGoogleQuakes } from "./google-quakes.ts";
 import { readGoogleQuestions } from "./google-questions.ts";
 import { readGoogleRoute, readGoogleTrains } from "./google-routes.ts";
+import { readGoogleAnimals, readGooglePronunciation } from "./google-sounds.ts";
 import { readGoogleSports } from "./google-sports.ts";
 import { readGoogleEpisodes, readGoogleWatch } from "./google-watch.ts";
 import { readGoogleWeather } from "./google-weather.ts";
@@ -278,6 +279,8 @@ export function readGoogleCards(
     readDate(document, selectors),
     readOpening(document, selectors),
     readTranslation(document, selectors),
+    readGooglePronunciation(document, html, extra),
+    readGoogleAnimals(document, html, extra),
     readGoogleWeather(document, html, extra),
     readGooglePrice(document, extra) ?? readGoogleExchange(document, extra),
     readGoogleSports(document, html, extra),

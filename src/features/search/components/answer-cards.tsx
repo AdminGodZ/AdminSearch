@@ -2,6 +2,7 @@
 
 import { useLocale } from "next-intl";
 
+import { AnimalsCardPanel } from "@/features/search/components/cards/animals-card";
 import { ClockCardPanel } from "@/features/search/components/cards/clock-card";
 import { EpisodesCardPanel } from "@/features/search/components/cards/episodes-card";
 import { EventsCardPanel } from "@/features/search/components/cards/events-card";
@@ -14,6 +15,7 @@ import { ListingCardPanel } from "@/features/search/components/cards/listing-car
 import { MediaCardPanel } from "@/features/search/components/cards/media-card";
 import { PlacesCardPanel } from "@/features/search/components/cards/places-card";
 import { PriceCardPanel } from "@/features/search/components/cards/price-card";
+import { PronunciationCardPanel } from "@/features/search/components/cards/pronunciation-card";
 import { QuakesCardPanel } from "@/features/search/components/cards/quakes-card";
 import { QuestionsCardPanel } from "@/features/search/components/cards/questions-card";
 import { RouteCardPanel } from "@/features/search/components/cards/route-card";
@@ -45,6 +47,8 @@ export type AnswerCardsProps = Options & {
 
 function Card({ card, units, ...options }: Options & { card: AnswerCard }) {
   switch (card.kind) {
+    case "animals":
+      return <AnimalsCardPanel card={card} {...options} />;
     case "clock":
       return <ClockCardPanel card={card} />;
     case "episodes":
@@ -76,6 +80,8 @@ function Card({ card, units, ...options }: Options & { card: AnswerCard }) {
       return <PlacesCardPanel card={card} {...options} />;
     case "price":
       return <PriceCardPanel card={card} />;
+    case "pronunciation":
+      return <PronunciationCardPanel card={card} {...options} />;
     case "quakes":
       return <QuakesCardPanel card={card} />;
     case "questions":

@@ -60,6 +60,11 @@ describe("pictures that Google only gives the address of", () => {
       `https://lh3.googleusercontent.com/${photo}`,
     ],
     [
+      "//www.google.com/logos/fnbx/animal_sounds/guinea-pig.png",
+      "animal=guinea-pig",
+      "https://www.google.com/logos/fnbx/animal_sounds/guinea-pig.png",
+    ],
+    [
       `//www.google.com/maps/vt/data=${map}`,
       `map=${map}`,
       `https://www.google.com/maps/vt/data=${map}`,

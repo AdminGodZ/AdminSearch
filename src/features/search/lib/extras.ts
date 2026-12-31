@@ -10,8 +10,10 @@ import type {
 import { isPictureAddress } from "./picture-address.ts";
 import { normalizeWebUrl } from "./safe-url.ts";
 import { mapCardPages, mapInfoBoxPages } from "./site-pages.ts";
+import { isSoundAddress } from "./sound-address.ts";
 
 const CARD_KINDS: AnswerCard["kind"][] = [
+  "animals",
   "clips",
   "clock",
   "episodes",
@@ -27,6 +29,7 @@ const CARD_KINDS: AnswerCard["kind"][] = [
   "posts",
   "price",
   "products",
+  "pronunciation",
   "quakes",
   "questions",
   "recipes",
@@ -112,6 +115,17 @@ function picturesOf(card: AnswerCard): (string | undefined)[] | undefined {
         : undefined;
     case "gallery":
       return card.items?.map((item) => item?.picture);
+    case "animals":
+      return card.items?.every(({ sound }) => isSoundAddress(sound))
+        ? card.items.map(({ picture }) => picture)
+        : undefined;
+    case "pronunciation":
+      return card.ways?.every(
+        ({ sound, syllables }) =>
+          isSoundAddress(sound) && Array.isArray(syllables),
+      )
+        ? [card.picture]
+        : undefined;
     case "events":
       return card.events?.flatMap((event) => [
         event?.picture,

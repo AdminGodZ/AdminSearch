@@ -89,7 +89,9 @@ export type AnswerBlock =
   | { type: "heading"; level: 3 | 4; content: AnswerSpan[] }
   | { type: "list"; ordered: boolean; items: AnswerBlock[][] }
   | { type: "table"; head: AnswerSpan[][]; rows: AnswerSpan[][][] }
-  | { type: "code"; language?: string; text: string };
+  | { type: "code"; language?: string; text: string }
+  /** The word that is explained, and how it is spoken. */
+  | { type: "word"; text: string; phonetic?: string; sound?: string };
 
 export type AnswerSource = Pick<SearchResult, "title" | "url" | "openUrl"> & {
   /** What the site calls itself, for example "NASA Space Place". */
@@ -686,6 +688,39 @@ export type GalleryCard = {
   items: { name: string; note?: string; picture?: string; query: string }[];
 };
 
+/** One part of a spoken word. */
+export type Syllable = {
+  text: string;
+  /** When it is spoken, in milliseconds from the start of the sound. */
+  start: number;
+  end: number;
+  isStressed?: boolean;
+};
+
+/** How a word is spoken, for example in one country. */
+export type Pronunciation = {
+  /** For example "British pronunciation". */
+  label?: string;
+  sound: string;
+  /** Empty if only the sound is known. */
+  syllables: Syllable[];
+};
+
+export type PronunciationCard = {
+  kind: "pronunciation";
+  word: string;
+  /** Which one is meant, for example "Ceremonial county in England". */
+  note?: string;
+  picture?: string;
+  ways: Pronunciation[];
+};
+
+/** Animals and what they sound like. */
+export type AnimalsCard = {
+  kind: "animals";
+  items: { name: string; picture?: string; sound: string }[];
+};
+
 /** Something else that people ask about the subject of the search. */
 export type Question = {
   text: string;
@@ -836,6 +871,8 @@ export type AnswerCard<Page = SitePage> = (
   | ShowtimesCard
   | EventsCard<Page>
   | GalleryCard
+  | PronunciationCard
+  | AnimalsCard
   | PlacesCard<Page>
   | QuestionsCard
   | MediaCard<Page>

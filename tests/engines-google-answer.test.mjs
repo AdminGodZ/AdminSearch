@@ -326,6 +326,33 @@ if a:
     );
   });
 
+  test("a word comes with its sound, if there is one", async () => {
+    const word = (sound) =>
+      `<div class="ZZKfne"><div><audio preload="auto">${sound}</audio><button aria-label="Listen"><span role="tooltip">Listen</span></button></div><div class="NX85qc"><div class="st0Ipe">ubiquitous</div><div class="ohUzqc">/yo\u035Eoˈbikwədəs/</div></div></div><p>It is an adjective.</p>`;
+    const spoken = {
+      type: "word",
+      text: "ubiquitous",
+      phonetic: "/yo\u035Eoˈbikwədəs/",
+    };
+    const after = paragraph({ text: "It is an adjective." });
+    assert.deepEqual(
+      await blocksOf(
+        word(
+          '<source src="//ssl.gstatic.com/dictionary/static/sounds/20250617/ubiquitous--_us_2.mp3">',
+        ),
+      ),
+      [
+        { ...spoken, sound: "/api/sound?word=20250617%2Fubiquitous--_us_2" },
+        after,
+      ],
+    );
+    assert.deepEqual(await blocksOf(word("")), [spoken, after]);
+    assert.deepEqual(
+      await blocksOf(word('<source src="https://example.com/a.mp3">')),
+      [spoken, after],
+    );
+  });
+
   test("an endless answer is cut off", async () => {
     const many = await blocksOf("<p>word</p>".repeat(5_000));
     assert.equal(many.length, 200);

@@ -329,6 +329,12 @@
   }
 }
 
+@keyframes sound-wave {
+  to {
+    transform: scaleY(0.35);
+  }
+}
+
 @keyframes coin-hop {
   45% {
     transform: translateY(-18%) scale(1.12);

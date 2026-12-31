@@ -2,20 +2,11 @@
 // preview picture in the page itself, or only its address. The browser of the
 // reader never asks Google, so /api/picture gets those.
 
-type Source = {
-  /** On which host, if it is not one of the usual ones. */
-  host?: RegExp;
-  /** Where Google keeps such pictures there. */
-  path: string;
-  /** Finds the name of a picture in the rest of its address. */
-  name: RegExp;
-  /** What a name may consist of. */
-  valid: RegExp;
-  /** Where the picture with this name is. */
-  locate: (name: string) => string;
-};
+import { createFileAddresses, type FileSource } from "./file-address.ts";
 
-const SOURCES: Record<string, Source> = {
+const HOST = /^(?:ssl|www|encrypted-tbn\d)\.gstatic\.com$/u;
+
+const SOURCES: Record<string, FileSource> = {
   badge: {
     path: "/onebox/media/sports/logos/",
     name: /^(?:\w+\/)?([\w-]{22})_\d+x\d+\.png$/u,
@@ -57,6 +48,15 @@ const SOURCES: Record<string, Source> = {
     valid: /^[a-z\d-]{1,16}\/[\w-]{20,400}=[a-z\d-]{2,40}$/u,
     locate: (name) => `https://lh3.googleusercontent.com/${name}`,
   },
+  /** An animal whose sound can be played. */
+  animal: {
+    host: /^www\.google\.com$/u,
+    path: "/logos/fnbx/animal_sounds/",
+    name: /^([a-z\d-]{1,40})\.png$/u,
+    valid: /^[a-z\d-]{1,40}$/u,
+    locate: (name) =>
+      `https://www.google.com/logos/fnbx/animal_sounds/${name}.png`,
+  },
   /** A map with places on it. */
   map: {
     host: /^www\.google\.com$/u,
@@ -67,39 +67,13 @@ const SOURCES: Record<string, Source> = {
   },
 };
 
-const HOST = /^(?:ssl|www|encrypted-tbn\d)\.gstatic\.com$/u;
+const pictures = createFileAddresses("/api/picture", SOURCES, HOST);
 
 /**
  * The address on this app for a picture of Google, for example
  * "https://www.gstatic.com/kpui/watch/hulu_40x40.png".
  */
-export function toPictureAddress(source: string | undefined) {
-  const url = source ? URL.parse(source, "https://ssl.gstatic.com/") : null;
-  if (!url) return undefined;
-
-  for (const [kind, { host = HOST, name, path }] of Object.entries(SOURCES)) {
-    if (!host.test(url.hostname) || !url.pathname.startsWith(path)) continue;
-    const found = name.exec(url.pathname.slice(path.length) + url.search)?.[1];
-    if (found) return `/api/picture?${kind}=${encodeURIComponent(found)}`;
-  }
-
-  return undefined;
-}
-
+export const toPictureAddress = pictures.toAddress;
 /** Where Google has the picture; nothing but a valid name gets through. */
-export function getPictureSource(params: URLSearchParams) {
-  const [entry, ...others] = params;
-  if (!entry || others.length) return undefined;
-
-  const [kind, name] = entry;
-  const source = Object.hasOwn(SOURCES, kind) ? SOURCES[kind] : undefined;
-  return source?.valid.test(name) ? new URL(source.locate(name)) : undefined;
-}
-
-export function isPictureAddress(address: string) {
-  const [path, query] = address.split("?");
-  return (
-    path === "/api/picture" &&
-    getPictureSource(new URLSearchParams(query)) !== undefined
-  );
-}
+export const getPictureSource = pictures.getSource;
+export const isPictureAddress = pictures.isAddress;
