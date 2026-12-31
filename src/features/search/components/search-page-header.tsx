@@ -12,8 +12,6 @@ import type { SearchPageState } from "@/features/search/lib/url-state";
 
 type SearchPageHeaderProps = SearchPageState & {
   autocompleteScope: string | null;
-  /** Another search was asked for, and its page is on the way. */
-  isBusy: boolean;
 } & Pick<
     ReturnType<typeof useSearchNavigation>,
     "startSearch" | "changeSearch"
@@ -26,7 +24,6 @@ export function SearchPageHeader({
   currentLanguage,
   currentTimeRange,
   currentSafeSearch,
-  isBusy,
   startSearch,
   changeSearch,
 }: SearchPageHeaderProps) {
@@ -50,14 +47,13 @@ export function SearchPageHeader({
             timeRange={currentTimeRange}
             safeSearch={currentSafeSearch}
             size="compact"
-            isBusy={isBusy}
             placeholder={t("searchPlaceholder")}
             onSearch={startSearch}
           />
         </div>
       </header>
 
-      <div className="@container/tools px-4 pt-1 pb-1 md:pr-6 md:pl-[204px]">
+      <div className="px-4 pt-1 pb-1 md:pr-6 md:pl-[204px]">
         <div className="max-w-[652px]">
           <SearchTabs
             tab={currentTab}

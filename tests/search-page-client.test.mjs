@@ -107,14 +107,14 @@ test("the results page is ready before a search starts", async () => {
   assert.doesNotMatch(page, /await loadInitialSearch/u);
 });
 
-test("the placeholder and the light in the field share one sign", async () => {
+test("only the placeholder says that results are on their way", async () => {
   const [css, loading, results] = await Promise.all([
     read("app/globals.css"),
     component("loading-results.tsx"),
     component("search-page-client.tsx"),
   ]);
 
-  assert.equal(css.match(/:has\(\[data-loading-results\]\)/gu)?.length, 2);
+  assert.equal(css.match(/:has\(\[data-loading-results\]\)/gu)?.length, 1);
   assert.match(loading, /<span hidden data-loading-results="" \/>/u);
   assert.match(results, /fallback=\{<ResultsPending \/>\}/u);
 });

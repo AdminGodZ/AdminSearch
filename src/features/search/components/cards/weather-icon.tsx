@@ -83,7 +83,7 @@ function Light({
   transform?: string;
 }) {
   return (
-    <g transform={transform} className="fill-sun stroke-sun">
+    <g transform={transform} className="fill-foreground stroke-foreground">
       {light === "moon" ? (
         <path
           stroke="none"
@@ -123,7 +123,7 @@ function Falls({
         <path
           key={x}
           d="M17.4 20.2 12.8 26h3l-1 4.6 5-6.2h-3.2l1.8-4.2Z"
-          className="fill-sun"
+          className="fill-foreground"
         />
       );
     }

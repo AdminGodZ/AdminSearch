@@ -47,23 +47,23 @@ const LOOK_MS = 900;
 const END_MS = 700;
 
 const PICTURES = {
-  bird: { Icon: Bird, color: "text-brand" },
-  tree: { Icon: TreePine, color: "text-rise" },
-  fish: { Icon: Fish, color: "text-rain" },
-  sun: { Icon: Sun, color: "text-sun" },
-  cat: { Icon: Cat, color: "text-visited" },
-  mountain: { Icon: Mountain, color: "text-primary" },
-  cherry: { Icon: Cherry, color: "text-fall" },
-  turtle: { Icon: Turtle, color: "text-rise" },
-  feather: { Icon: Feather, color: "text-rain" },
-  egg: { Icon: Egg, color: "text-warmth" },
-  rabbit: { Icon: Rabbit, color: "text-primary" },
-  flower: { Icon: Flower2, color: "text-visited" },
-  bug: { Icon: Bug, color: "text-fall" },
-  snail: { Icon: Snail, color: "text-warmth" },
-  squirrel: { Icon: Squirrel, color: "text-brand" },
-  moon: { Icon: Moon, color: "text-primary" },
-} satisfies Record<string, { Icon: LucideIcon; color: string }>;
+  bird: Bird,
+  tree: TreePine,
+  fish: Fish,
+  sun: Sun,
+  cat: Cat,
+  mountain: Mountain,
+  cherry: Cherry,
+  turtle: Turtle,
+  feather: Feather,
+  egg: Egg,
+  rabbit: Rabbit,
+  flower: Flower2,
+  bug: Bug,
+  snail: Snail,
+  squirrel: Squirrel,
+  moon: Moon,
+} satisfies Record<string, LucideIcon>;
 type Picture = keyof typeof PICTURES;
 const NAMES = Object.keys(PICTURES) as Picture[];
 
@@ -154,7 +154,7 @@ export default function MemoryGame() {
       <ToolStage>
         <ul ref={grid} className={cn("grid gap-1.5", SIZES[level].grid)}>
           {cards.map((picture, index) => {
-            const { color, Icon } = PICTURES[picture];
+            const Icon = PICTURES[picture];
             const isFound = found.includes(index);
             const isOpen = isFound || open.includes(index);
             return (
@@ -193,10 +193,7 @@ export default function MemoryGame() {
                       )}
                     >
                       {isOpen ? (
-                        <Icon
-                          className={cn("size-[52%]", color)}
-                          strokeWidth={1.75}
-                        />
+                        <Icon className="size-[52%]" strokeWidth={1.75} />
                       ) : null}
                     </span>
                   </span>

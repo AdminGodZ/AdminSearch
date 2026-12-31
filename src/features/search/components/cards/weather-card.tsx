@@ -280,7 +280,7 @@ function Timeline({
         ) : (
           <>
             <span className="flex items-center gap-1.5">
-              <span className="h-0.5 w-3 rounded-full bg-warmth" />
+              <span className="h-0.5 w-3 rounded-full bg-foreground" />
               {t("weatherTemperature")}
             </span>
             <span className="flex items-center gap-1.5">
@@ -331,7 +331,7 @@ function Timeline({
             >
               <path
                 d={curve}
-                className="fill-none stroke-warmth"
+                className="fill-none stroke-foreground"
                 strokeWidth={2}
                 strokeLinecap="round"
               />

@@ -95,7 +95,7 @@ export function SportsTableView({
                       aria-hidden="true"
                       className={cn(
                         "inline-block h-3 w-2 rounded-[2px] align-[-1px]",
-                        card === "red" ? "bg-fall" : "bg-sun",
+                        card === "red" ? "bg-fall" : "bg-caution",
                       )}
                     />
                   ) : null}

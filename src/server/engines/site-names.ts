@@ -92,7 +92,7 @@ const NAMED_SITES: Record<string, string> = {
   ticketcorner: "www.ticketcorner.ch",
   ticketmaster: "www.ticketmaster.com",
   viagogo: "www.viagogo.com",
-  "vivid seats": "www.vividseats.com",
+  "mid seats": "www.vividseats.com",
 
   // Music, books and games.
   "amazon music": "music.amazon.com",

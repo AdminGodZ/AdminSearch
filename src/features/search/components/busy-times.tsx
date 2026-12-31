@@ -80,7 +80,7 @@ export function BusyTimesChart({
           <>
             <span
               aria-hidden="true"
-              className="mr-1.5 inline-block size-2 rounded-full bg-brand"
+              className="mr-1.5 inline-block size-2 rounded-full bg-primary"
             />
             <span className="font-medium">{t("busyNow")}</span>
             {" · "}
@@ -129,7 +129,7 @@ export function BusyTimesChart({
                     <Bar
                       level={now.level}
                       className={cn(
-                        "w-[calc(100%-6px)] max-w-5 bg-brand",
+                        "w-[calc(100%-6px)] max-w-5 bg-primary",
                         chosen && chosen.hour !== hour && "opacity-45",
                       )}
                     />

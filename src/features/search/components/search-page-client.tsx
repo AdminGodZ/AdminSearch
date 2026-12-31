@@ -289,7 +289,7 @@ function SearchResultsSection({
               {reason === "providersUnavailable" ? retryButton : null}
               <Button asChild>
                 <Link
-                  href={`/settings?engines=${getEngineGroupForTab(currentTab)}`}
+                  href={`/settings?engines=${getEngineGroupForTab(currentTab)}#engines`}
                 >
                   {t("chooseEngines")}
                 </Link>
@@ -327,14 +327,14 @@ function SearchResultsSection({
         <div ref={infiniteScrollSentinelRef} className="pt-3">
           <Button
             type="button"
-            className="relative isolate h-12 w-full"
+            className={cn(
+              "h-12 w-full",
+              isLoadingMore && "motion-safe:animate-pulse",
+            )}
             onClick={handleLoadMore}
             // A disabled button would drop the keyboard focus.
             aria-disabled={isLoadingMore}
           >
-            {isLoadingMore ? (
-              <span className="sweep -z-1" data-busy="" />
-            ) : null}
             {t("loadMore")}
           </Button>
         </div>

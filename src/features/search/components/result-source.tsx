@@ -32,7 +32,7 @@ function readable(part: string) {
 }
 
 export function getResultMeta(
-  result: SearchResult,
+  result: Pick<SearchResult, "displayUrl" | "source" | "url">,
   faviconResolver: string,
 ): ResultMeta {
   try {

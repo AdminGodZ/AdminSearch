@@ -23,8 +23,8 @@ import {
 } from "@/features/tools/lib/color";
 import { cn } from "@/lib/utils";
 
-/** The orange of the bird in the logo. */
-const DEFAULT_COLOR: Hsv = [19.1, 0.904, 0.776];
+/** The green of rising prices. */
+const DEFAULT_COLOR: Hsv = [162.1, 0.936, 0.49];
 
 declare global {
   interface Window {

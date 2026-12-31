@@ -129,7 +129,7 @@ export function PlaceQuotes({
               <span aria-hidden="true">{stars}</span>
               <Star
                 aria-hidden="true"
-                className="size-3 fill-brand text-brand"
+                className="size-3 fill-foreground text-foreground"
               />
             </span>
             <q className="min-w-0 text-pretty wrap-break-word">{text}</q>
@@ -172,7 +172,7 @@ export function PlacePosts({
                   <a
                     href={hrefOf(link.page)}
                     {...external(openInNewTab)}
-                    className="text-link decoration-1 underline-offset-3 hover:underline"
+                    className="inline-link"
                   >
                     {link.label}
                   </a>

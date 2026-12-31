@@ -27,7 +27,7 @@ export function Brand({ className }: { className?: string }) {
         className,
       )}
     >
-      <Kestrel className="size-[1.4em] text-brand" />
+      <Kestrel className="size-[1.4em]" />
       AdminSearch
     </span>
   );

@@ -59,11 +59,7 @@ export function QueryCorrection({
       {t.rich("didYouMean", {
         query: correction,
         link: (text) => (
-          <QueryLink
-            {...navigation}
-            query={correction}
-            className="text-link decoration-1 underline-offset-3 hover:underline"
-          >
+          <QueryLink {...navigation} query={correction} className="inline-link">
             {text}
           </QueryLink>
         ),

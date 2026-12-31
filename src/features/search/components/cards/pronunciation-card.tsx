@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils";
 
 const SLOW = 0.5;
 
-/** One way to say it. The part that is heard lights up. */
+/** One way to say it. The parts that are not heard step back. */
 function Way({
   isSlow,
   way: { label, sound, syllables },
@@ -61,7 +61,9 @@ function Way({
                   className={cn(
                     "transition-colors duration-75",
                     isStressed && "font-semibold",
-                    index === spoken && "text-brand",
+                    state === "playing" &&
+                      index !== spoken &&
+                      "text-muted-foreground/60",
                   )}
                 >
                   {text}

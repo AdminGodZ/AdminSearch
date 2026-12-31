@@ -10,7 +10,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         solid:
-          "bg-primary text-primary-foreground [--focus-fill:var(--brand)] hover:bg-primary/88",
+          "bg-primary text-primary-foreground [--focus-fill:var(--mid)] hover:bg-primary/88",
         quiet: "bg-muted text-foreground hover:bg-accent",
         ghost: "text-muted-foreground hover:bg-hover hover:text-foreground",
       },

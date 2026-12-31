@@ -118,7 +118,6 @@ export function SearchShell({
       <SearchPageHeader
         {...targetRoute}
         autocompleteScope={getAutocompleteScope(preferences.settings)}
-        isBusy={isChanging}
         startSearch={startSearch}
         changeSearch={changeSearch}
       />

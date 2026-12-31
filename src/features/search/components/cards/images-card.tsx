@@ -75,7 +75,7 @@ export function ImagesCardPanel({
         <QueryLink
           {...navigation}
           tab="images"
-          className="shrink-0 text-[13px] leading-6 text-link decoration-1 underline-offset-3 hover:underline"
+          className="shrink-0 text-[13px] leading-6 inline-link"
         >
           {t("imagesMore")}
         </QueryLink>

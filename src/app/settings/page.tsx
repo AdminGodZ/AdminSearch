@@ -43,7 +43,6 @@ export default async function SettingsPage({
           )}
         >
           <SettingsPageClient
-            key={initialEngineGroup ?? "settings"}
             initialEngineGroup={initialEngineGroup}
             initialPreferences={preferences}
           />

@@ -71,12 +71,12 @@ ${retrySeconds ? `<meta http-equiv="refresh" content="${retrySeconds}">` : ""}
 <title>AdminSearch</title>
 <style>
 :root { color-scheme: light dark; }
-body { margin: 0; min-height: 100vh; display: grid; place-content: center; font: 16px/1.6 system-ui, sans-serif; background: light-dark(#fff, #0f161c); color: light-dark(#14212c, #e6ecf0); }
+body { margin: 0; min-height: 100vh; display: grid; place-content: center; font: 16px/1.6 system-ui, sans-serif; background: light-dark(#fff, #000); color: light-dark(#111, #f4f4f4); }
 main { max-width: 32rem; padding: 2rem; }
 h1 { font-size: 1.4rem; font-weight: 500; margin: 0 0 .5rem; }
 p { margin: 0 0 1rem; }
-a { color: light-dark(#165a8c, #8cc0e6); }
-.result { color: light-dark(#556471, #97a6b2); }
+a { color: inherit; }
+.result { color: light-dark(#555, #a8a8a8); }
 </style>
 </head>
 <body><main>${lines.join("\n")}</main></body>

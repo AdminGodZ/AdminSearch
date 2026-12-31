@@ -196,18 +196,11 @@ function TextSpan({ span }: { span: Extract<AnswerSpan, { text: string }> }) {
     );
   }
   if (span.mark) {
-    content = (
-      <mark className="bg-transparent bg-linear-to-b from-transparent from-[62%] to-selected to-[62%] text-foreground">
-        {content}
-      </mark>
-    );
+    content = <mark className="bg-transparent text-foreground">{content}</mark>;
   }
   if (source) {
     content = (
-      <SourceLink
-        source={source}
-        className="text-link decoration-1 underline-offset-3 hover:underline"
-      >
+      <SourceLink source={source} className="inline-link">
         {content}
       </SourceLink>
     );

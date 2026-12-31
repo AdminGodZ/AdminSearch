@@ -13,6 +13,8 @@ test("the homepage and home links use one theme-aware inline mark", async () => 
   assert.doesNotMatch(brand, /next\/image|next-themes|<img\b/u);
   assert.match(brand, /href="\/"/u);
   assert.match(brand, /<Kestrel\b/u);
+  // Black or white like the published logo, never a color of its own.
+  assert.doesNotMatch(brand, /\btext-(?!\[\d)/u);
 
   assert.match(await read("src/app/page.tsx"), /<h1>\s*<Brand\b/u);
 
@@ -53,5 +55,18 @@ test("the app and published artwork share the Kestrel silhouette", async () => {
       await read(`public/${file}`, null),
       await read(`assets/logo/${file}`, null),
     );
+  }
+});
+
+test("the design is black, white and gray", async () => {
+  const css = await read("src/app/globals.css");
+  // Prices that go up and down, errors and the cards of a referee.
+  const colored = new Set(["rise", "fall", "destructive", "caution"]);
+  const tokens = [...css.matchAll(/^ {2}--([\w-]+): #(\w{6})/gmu)];
+  assert.ok(tokens.length > 50);
+
+  for (const [, name, hex] of tokens) {
+    if (colored.has(name)) continue;
+    assert.equal(new Set(hex.match(/../gu)).size, 1, `--${name}: #${hex}`);
   }
 });

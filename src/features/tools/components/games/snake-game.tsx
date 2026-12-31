@@ -198,7 +198,7 @@ export default function SnakeGame() {
                 strokeLinecap="round"
                 className="stroke-rise"
               />
-              <circle cy="0.06" r="0.34" className="fill-brand" />
+              <circle cy="0.06" r="0.34" className="fill-fall" />
             </g>
             <path
               ref={line}
@@ -260,7 +260,7 @@ export default function SnakeGame() {
       <GameBar onRestart={() => start()}>
         <LevelSelect levels={LEVELS} value={level} onChange={reset} />
         <GameFact
-          icon={<span className="size-3 rounded-full bg-brand" />}
+          icon={<span className="size-3 rounded-full bg-fall" />}
           label={t("games.scoreLabel")}
         >
           {score}

@@ -45,8 +45,7 @@ const THUMBNAIL_HEIGHT = 144;
 /** Anything smaller would look blurred across the whole box. */
 const WIDE_PICTURE = 300;
 
-const linkClassName =
-  "text-link decoration-1 underline-offset-3 hover:underline";
+const linkClassName = "inline-link";
 
 type InfoBoxPanelProps = SuggestionNavigation &
   SiteOptions & {
@@ -131,7 +130,7 @@ export function InfoBoxPanel({
               </span>
               <Star
                 aria-hidden="true"
-                className="size-3.5 fill-brand text-brand"
+                className="size-3.5 fill-foreground text-foreground"
               />
               {t("infoBoxReviews", { count: rating.count })}
             </p>

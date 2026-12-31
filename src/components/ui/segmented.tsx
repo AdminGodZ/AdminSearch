@@ -4,8 +4,10 @@ import { RadioGroup } from "radix-ui";
 import { useRef } from "react";
 
 import { useSlidingMarker } from "@/components/ui/use-sliding-marker";
+import { cn } from "@/lib/utils";
 
 type SegmentedProps = {
+  className?: string;
   label: string;
   onValueChange: (value: string) => void;
   options: Array<{ label: string; value: string }>;
@@ -14,6 +16,7 @@ type SegmentedProps = {
 
 /** A choice between a few short options that are all visible at once. */
 export function Segmented({
+  className,
   label,
   onValueChange,
   options,
@@ -29,7 +32,10 @@ export function Segmented({
       orientation="horizontal"
       value={value}
       onValueChange={onValueChange}
-      className="flex w-fit rounded-full bg-raised p-1 transition-colors has-key-focus:bg-focus"
+      className={cn(
+        "flex w-fit rounded-full bg-raised p-1 transition-colors has-key-focus:bg-focus",
+        className,
+      )}
     >
       {options.map((option) => (
         <RadioGroup.Item
@@ -40,7 +46,7 @@ export function Segmented({
           {option.value === value ? (
             <span
               data-marker=""
-              className="absolute inset-y-0 left-0 w-full rounded-full bg-selected"
+              className="absolute inset-y-0 left-0 w-full rounded-full bg-selected dark:bg-white/20"
             />
           ) : null}
           <span className="relative">{option.label}</span>

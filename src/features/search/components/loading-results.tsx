@@ -7,9 +7,9 @@ const imageRatios = [
 const resultKeys = ["first", "second", "third", "fourth", "fifth"];
 
 /**
- * Marks that results are on their way. The placeholder and the light in the
- * search field show up for as long as one of these is on the page, so they
- * keep running when the page takes over from its loading state.
+ * Marks that results are on their way. The placeholder shows up for as long as
+ * one of these is on the page, so it stays the same when the page takes over
+ * from its loading state.
  */
 export function ResultsPending() {
   return <span hidden data-loading-results="" />;

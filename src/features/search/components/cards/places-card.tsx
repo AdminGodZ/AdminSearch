@@ -35,8 +35,7 @@ type Options = SiteOptions & {
 };
 
 // Lies above the link that covers the whole row.
-const linkClassName =
-  "relative text-link decoration-1 underline-offset-3 hover:underline";
+const linkClassName = "relative inline-link";
 
 /** Texts in one line, with a dot between them. */
 function Line({
@@ -78,7 +77,7 @@ function Rating({ count, value }: NonNullable<PlaceItem["rating"]>) {
       ) : (
         <Star
           aria-hidden="true"
-          className="mr-1 ml-0.5 inline size-3 fill-brand align-[-0.05em] text-brand"
+          className="mr-1 ml-0.5 inline size-3 fill-foreground align-[-0.05em] text-foreground"
         />
       )}
       {count ? (

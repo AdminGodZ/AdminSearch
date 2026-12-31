@@ -13,7 +13,7 @@ export function SiteFavicon({ src }: SiteFaviconProps) {
 
   return (
     // Many icons are drawn for a white tab, so they keep one in dark mode.
-    <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-[#edf2f5] text-[#556471] dark:bg-white">
+    <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-[#f0f0f0] text-[#555555] dark:bg-white">
       {!src || failed ? (
         <Globe className="size-4" strokeWidth={1.75} />
       ) : (

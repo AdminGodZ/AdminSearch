@@ -24,7 +24,7 @@ function Face({
   return (
     <span
       className={cn(
-        "absolute inset-0 flex items-center justify-center rounded-full bg-brand text-brand-foreground backface-hidden",
+        "absolute inset-0 flex items-center justify-center rounded-full bg-primary text-primary-foreground backface-hidden",
         isBack && "transform-[rotateX(180deg)]",
       )}
     >
