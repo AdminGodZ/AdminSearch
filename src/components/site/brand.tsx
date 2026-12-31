@@ -18,10 +18,15 @@ export function Kestrel({ className }: { className: string }) {
   );
 }
 
-/** The bird and the name. */
-export function Brand() {
+/** The bird and the name, sized by the font size. */
+export function Brand({ className }: { className?: string }) {
   return (
-    <span className="inline-flex items-center gap-[0.32em] text-[19px] leading-none font-semibold tracking-[-0.035em] whitespace-nowrap select-none">
+    <span
+      className={cn(
+        "inline-flex items-center gap-[0.32em] text-[19px] leading-none font-semibold tracking-[-0.035em] whitespace-nowrap select-none",
+        className,
+      )}
+    >
       <Kestrel className="size-[1.4em] text-brand" />
       AdminSearch
     </span>

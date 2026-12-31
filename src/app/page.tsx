@@ -4,6 +4,7 @@ import { after } from "next/server";
 import { getMessages } from "next-intl/server";
 
 import { ScopedIntlClientProvider } from "@/components/providers/scoped-intl-client-provider";
+import { Brand } from "@/components/site/brand";
 import { Footer } from "@/components/site/footer";
 import { PageHeader } from "@/components/site/page-header";
 import { HomeSearchFormClient } from "@/features/search/components/home-search-form-client";
@@ -42,7 +43,10 @@ export default async function Home() {
 
       {/* The space above and below keeps the field a little over the middle. */}
       <main className="flex flex-1 flex-col items-center px-4 pb-6 before:flex-[2] after:flex-[3]">
-        <div className="w-full max-w-[692px]">
+        <h1>
+          <Brand className="text-[38px] sm:text-[52px]" />
+        </h1>
+        <div className="mt-8 w-full max-w-[692px] sm:mt-10">
           <ScopedIntlClientProvider
             messages={pickClientMessages(
               messages,
