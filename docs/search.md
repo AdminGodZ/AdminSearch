@@ -71,9 +71,11 @@ With Google enabled, page one of a web search can have one entry in
 | `description` | A short text. `source` is the `site` it is from, with a link if known.                                     |
 | `picture`     | `data` is the picture itself as a `data:` URL, `url` the page that shows it.                               |
 | `facts`       | Each has a `label` and a `value` in pieces: `text`, and maybe a `query` to search for or a `phone` number. |
+| `scores`      | For films: the `value` that another site gives it, and the `page` there.                                   |
+| `services`    | Where to watch it, as in the card `watch`.                                                                 |
 | `profiles`    | Its pages in social networks: `site` and `url`.                                                            |
 
-Every field but `title`, `facts` and `profiles` can be missing. Links can have
+Every field but `title` and the lists can be missing. Links can have
 an `openUrl`, as results do.
 
 If the search was faster than Google, `infoboxes` and `cards` are empty but there
@@ -85,20 +87,25 @@ then also has both.
 `cards` on page one of a web search are finished answers. All but some of the
 clocks are from Google. Their `kind` tells what is in them:
 
-| Kind          | Example         | What is in it                                                                                                      |
-| ------------- | --------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `weather`     | weather zurich  | `now`, the next `days`, all `hours` until then and official `warnings`. Temperatures and wind are in both systems. |
-| `price`       | apple stock     | The `price` of a share, an index or a coin as Google writes it, its `change`, `facts` and a `chart`.               |
-| `exchange`    | 100 usd to chf  | The `amount`, the `rate` between `from` and `to`, and a `chart`.                                                   |
-| `clock`       | time in tokyo   | The `place` and its time `zone`, for example `Asia/Tokyo`.                                                         |
-| `translation` | hello in french | The text in both languages, how to say it, and `words` from a dictionary.                                          |
-| `fact`        | easter 2027     | A short `value` such as a date, the time of a sunset or the result of a calculation.                               |
-| `sports`      | premier league  | `sections` with matches, tables or races, and the `pictures` of the teams.                                         |
-| `flight`      | LX15            | The `legs` of a flight on one day, or the last flights between two places.                                         |
-| `fares`       | zurich to rome  | What flights cost: a `calendar` with a price for each day, and the `offers` of airlines.                           |
-| `trains`      | trains to milan | The `trips` of one day with times, changes and prices, and some `facts` about all of them.                         |
-| `route`       | zurich to bern  | The `ways` to get from one place to another, how long each takes, and a `map`.                                     |
-| `quakes`      | earthquakes     | The last earthquakes and, if there was a strong one, the `lead` with a map.                                        |
+| Kind          | Example           | What is in it                                                                                                      |
+| ------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `weather`     | weather zurich    | `now`, the next `days`, all `hours` until then and official `warnings`. Temperatures and wind are in both systems. |
+| `price`       | apple stock       | The `price` of a share, an index or a coin as Google writes it, its `change`, `facts` and a `chart`.               |
+| `exchange`    | 100 usd to chf    | The `amount`, the `rate` between `from` and `to`, and a `chart`.                                                   |
+| `clock`       | time in tokyo     | The `place` and its time `zone`, for example `Asia/Tokyo`.                                                         |
+| `translation` | hello in french   | The text in both languages, how to say it, and `words` from a dictionary.                                          |
+| `fact`        | easter 2027       | A short `value` such as a date, the time of a sunset or the result of a calculation.                               |
+| `sports`      | premier league    | `sections` with matches, tables or races, and the `pictures` of the teams.                                         |
+| `flight`      | LX15              | The `legs` of a flight on one day, or the last flights between two places.                                         |
+| `fares`       | zurich to rome    | What flights cost: a `calendar` with a price for each day, and the `offers` of airlines.                           |
+| `trains`      | trains to milan   | The `trips` of one day with times, changes and prices, and some `facts` about all of them.                         |
+| `route`       | zurich to bern    | The `ways` to get from one place to another, how long each takes, and a `map`.                                     |
+| `quakes`      | earthquakes       | The last earthquakes and, if there was a strong one, the `lead` with a map.                                        |
+| `watch`       | watch inception   | The `services` that have a film, each with a `page`, its `terms` and a `logo`.                                     |
+| `episodes`    | the pitt season 2 | The `episodes` of a season with their `services`, and the other `seasons`.                                         |
+| `showtimes`   | dune 3 cinema     | The next `days` with the `cinemas` nearby and their times.                                                         |
+| `events`      | bruno mars tour   | The dates of a tour with `tickets`, or what is on in a city.                                                       |
+| `gallery`     | cast of friends   | People or things with a picture each.                                                                              |
 
 The lines of a `chart` are points: where they are on the time axis, from 0 to 1,
 and the price there. `span` tells what the axis covers, in minutes after midnight
@@ -116,6 +123,12 @@ Their times are the local ones; `oldTime` and `oldDate` are what was planned.
 when that was. In a `calendar`, `from` and `to` are the days of a trip, and
 `selected` is the position of the one that the `offers` are for. A `route` only
 has the ways that Google knows the duration of right away.
+
+A card with `after` belongs between the results, after so many of them. The others
+stand above. A `page` on another site has a `site`, its name, and links as results
+do. If only the name is known, there is just an `openUrl`, or no link at all.
+A `query` is what to search for to learn more. For a `season` that is on show,
+and for episodes that are all there, there is none.
 
 Names, times and conditions are in the language of the search, or in that of the
 interface if none is set.

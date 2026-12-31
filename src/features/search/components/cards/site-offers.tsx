@@ -1,0 +1,203 @@
+"use client";
+
+import { ChevronDown } from "lucide-react";
+import Image from "next/image";
+import { type ReactNode, useState } from "react";
+
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { ShowAllButton } from "@/features/search/components/cards/card-shell";
+import {
+  getFaviconUrl,
+  hostOf,
+} from "@/features/search/components/result-source";
+import type { SiteOffer, SitePage } from "@/features/search/types";
+import { cn } from "@/lib/utils";
+
+/** How links to other sites look and open. */
+export type SiteOptions = {
+  faviconResolver: string;
+  openInNewTab: boolean;
+  showFavicons: boolean;
+};
+
+const hrefOf = ({ openUrl, url }: SitePage) => openUrl ?? url;
+
+const external = (openInNewTab: boolean) =>
+  openInNewTab ? { target: "_blank", rel: "noreferrer noopener" } : {};
+
+/** The logo of a service, else the icon of its site, else its first letter. */
+function SiteLogo({
+  className,
+  faviconResolver,
+  offer: { logo, page },
+  showFavicons,
+}: SiteOptions & { className?: string; offer: SiteOffer }) {
+  const [isMissing, setIsMissing] = useState(false);
+  const source =
+    logo ??
+    (showFavicons && page.url
+      ? getFaviconUrl(hostOf(page.url), faviconResolver)
+      : undefined);
+
+  return source && !isMissing ? (
+    <Image
+      src={source}
+      alt=""
+      width={40}
+      height={40}
+      unoptimized
+      referrerPolicy="no-referrer"
+      // Many of them are made for white only.
+      className={cn(
+        "size-8 shrink-0 rounded-lg bg-white object-contain",
+        !logo && "p-1",
+        className,
+      )}
+      onError={() => setIsMissing(true)}
+    />
+  ) : (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "grid size-8 shrink-0 place-items-center rounded-lg bg-accent text-[13px] font-medium text-muted-foreground",
+        className,
+      )}
+    >
+      {page.site.charAt(0)}
+    </span>
+  );
+}
+
+/** Where something can be watched, one site below the other. */
+export function OfferList({
+  className,
+  first,
+  label,
+  offers,
+  ...options
+}: SiteOptions & {
+  className?: string;
+  /** The others open on request. */
+  first: number;
+  label: string;
+  offers: SiteOffer[];
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  // One more line instead of a button that opens one line.
+  const isLong = offers.length > first + 1;
+
+  return (
+    <>
+      <ul aria-label={label} className={className}>
+        {(isLong && !isOpen ? offers.slice(0, first) : offers).map((offer) => {
+          const { page, terms } = offer;
+          return (
+            <li key={page.site} className="min-w-0">
+              <a
+                href={hrefOf(page)}
+                {...external(options.openInNewTab)}
+                className="flex min-h-12 items-center gap-3 rounded-xl px-2.5 py-1.5 transition-colors hover:bg-hover"
+              >
+                <SiteLogo offer={offer} {...options} />
+                <span className="min-w-0">
+                  <span className="block truncate text-sm leading-5 text-foreground">
+                    {page.site}
+                  </span>
+                  {terms ? (
+                    <span className="block text-xs leading-4 text-pretty text-muted-foreground">
+                      {terms}
+                    </span>
+                  ) : null}
+                </span>
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+      {isLong ? (
+        <ShowAllButton
+          count={offers.length}
+          isOpen={isOpen}
+          onToggle={() => setIsOpen(!isOpen)}
+        />
+      ) : null}
+    </>
+  );
+}
+
+const buttonClassName = "h-8 gap-1.5 rounded-lg px-3 text-[13px]";
+
+/** A button that lists the sites, or leads to the only one. */
+export function OfferButton({
+  children,
+  label,
+  offers,
+  ...options
+}: SiteOptions & {
+  /** What a button with several sites behind it is called. */
+  children: ReactNode;
+  /** The same with what it is about, for example "Watch: Pilot". */
+  label: string;
+  offers: SiteOffer[];
+}) {
+  const [only, ...others] = offers;
+  if (!only) return null;
+
+  if (!others.length) {
+    return (
+      <Button asChild className={buttonClassName}>
+        <a
+          href={hrefOf(only.page)}
+          {...external(options.openInNewTab)}
+          aria-label={`${label}: ${only.page.site}`}
+        >
+          {only.page.site}
+        </a>
+      </Button>
+    );
+  }
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button aria-label={label} className={cn(buttonClassName, "pr-2")}>
+          {children}
+          <ChevronDown
+            aria-hidden="true"
+            className="size-3.5 text-muted-foreground"
+            strokeWidth={2}
+          />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="max-w-72">
+        {offers.map((offer) => (
+          <DropdownMenuItem key={offer.page.site} asChild>
+            <a href={hrefOf(offer.page)} {...external(options.openInNewTab)}>
+              <SiteLogo
+                offer={offer}
+                {...options}
+                className="size-6 rounded-md"
+              />
+              <span className="min-w-0">
+                <span className="block truncate leading-5">
+                  {offer.page.site}
+                </span>
+                {offer.terms ? (
+                  <span className="block text-xs leading-4 text-muted-foreground">
+                    {offer.terms}
+                  </span>
+                ) : null}
+              </span>
+            </a>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}

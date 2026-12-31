@@ -2,7 +2,7 @@
 // that were and will be, one match in detail, tables, a calendar of races.
 // All of it ends up in one card, in the order of the page.
 
-import { toBadgeAddress } from "../../features/search/lib/badge-address.ts";
+import { toPictureAddress } from "../../features/search/lib/picture-address.ts";
 import type {
   SportsCard,
   SportsMatch,
@@ -157,7 +157,7 @@ function createPictures(
 
   const add = (image: Element | null): { badge?: number } => {
     const data = readPagePicture(html, image?.attribs.id)?.data;
-    const address = data ?? toBadgeAddress(image?.attribs.src);
+    const address = data ?? toPictureAddress(image?.attribs.src);
     if (!address) return {};
     const known = pictures.findIndex((picture) => picture.address === address);
     if (known >= 0) return { badge: known };

@@ -27,10 +27,6 @@ const { parseHtml } = await import("../src/server/engines/html.ts");
 const { getBundledEngineSelectors } = await import(
   "../src/server/engines/selectors.ts"
 );
-const { getBadgeSource, isBadgeAddress, toBadgeAddress } = await import(
-  "../src/features/search/lib/badge-address.ts"
-);
-const { GET } = await import("../src/app/api/badge/route.ts");
 const { isAnswerCard } = await import("../src/features/search/lib/extras.ts");
 const { describeStart, useStart } = await import(
   "../src/features/search/lib/match-time.ts"
@@ -240,48 +236,18 @@ describe("the start of a match for the reader", () => {
 describe("badges", () => {
   const id = "Th4fAVAZeCJWRcKoLW7koA";
 
-  test("the reader's browser never asks Google for one", () => {
-    const address = `/api/badge?id=${id}`;
-    for (const source of [
-      `//ssl.gstatic.com/onebox/media/sports/logos/optimized/${id}_48x48.png`,
-      `https://ssl.gstatic.com/onebox/media/sports/logos/${id}_72x72.png`,
-    ]) {
-      assert.equal(toBadgeAddress(source), address);
-    }
-    assert.ok(isBadgeAddress(address));
-    assert.equal(
-      getBadgeSource(id).href,
-      `https://ssl.gstatic.com/onebox/media/sports/logos/optimized/${id}_96x96.png`,
-    );
-  });
-
-  test("nothing else can be asked for", () => {
-    for (const source of [
-      undefined,
-      "",
-      `https://example.com/onebox/media/sports/logos/${id}_48x48.png`,
-      `//ssl.gstatic.com/onebox/media/sports/logos/../../../${id}_48x48.png`,
-      `//ssl.gstatic.com/onebox/media/sports/logos/${id}_48x48.svg`,
-    ]) {
-      assert.equal(toBadgeAddress(source), undefined, source);
-    }
-    for (const value of [null, "", "../x", `${id}/`, `${id}x`, `${id}\n`]) {
-      assert.equal(getBadgeSource(value), undefined, String(value));
-    }
-  });
-
   test("a stored card with another address is not used", () => {
     const card = (address) => ({
       kind: "sports",
       sections: [],
       pictures: [{ address }],
     });
-    assert.ok(isAnswerCard(card(`/api/badge?id=${id}`)));
+    assert.ok(isAnswerCard(card(`/api/picture?badge=${id}`)));
     assert.ok(isAnswerCard(card("data:image/png;base64,AAAA")));
     for (const address of [
       "https://example.com/a.png",
       "data:image/svg+xml;base64,AAAA",
-      `/api/badge?id=${id}&x`,
+      `/api/picture?badge=${id}&x`,
       undefined,
     ]) {
       assert.equal(isAnswerCard(card(address)), false, address);
@@ -291,46 +257,6 @@ describe("badges", () => {
       isAnswerCard({ kind: "sports", sections: [], pictures: [null] }),
       false,
     );
-  });
-});
-
-describe("/api/badge", () => {
-  const ask = (id) =>
-    GET(new Request(`http://localhost/api/badge?id=${encodeURIComponent(id)}`));
-  const answer = (t, respond) =>
-    t.mock.method(globalThis, "fetch", async () => respond());
-
-  test("gets a badge once and passes it on", async (t) => {
-    const { mock } = answer(
-      t,
-      () => new Response("badge", { headers: { "content-type": "image/png" } }),
-    );
-    for (let count = 0; count < 2; count += 1) {
-      const response = await ask("A".repeat(22));
-      assert.equal(response.status, 200);
-      assert.equal(response.headers.get("content-type"), "image/png");
-      assert.match(response.headers.get("cache-control"), /max-age=86400/u);
-      assert.equal(await response.text(), "badge");
-    }
-    assert.equal(mock.callCount(), 1);
-    const [url, init] = mock.calls[0].arguments;
-    assert.equal(url.hostname, "ssl.gstatic.com");
-    assert.equal(init.redirect, "error");
-  });
-
-  test("does not ask for anything but a badge", async (t) => {
-    const { mock } = answer(t, () => new Response("page"));
-    assert.equal((await ask("../../../search?q=x")).status, 400);
-    assert.equal(mock.callCount(), 0);
-    // A page instead of a picture.
-    assert.equal((await ask("B".repeat(22))).status, 404);
-  });
-
-  test("a badge that cannot be had is missing", async (t) => {
-    answer(t, () => Promise.reject(new Error("no way")));
-    const response = await ask("C".repeat(22));
-    assert.equal(response.status, 404);
-    assert.match(response.headers.get("cache-control"), /max-age=300/u);
   });
 });
 

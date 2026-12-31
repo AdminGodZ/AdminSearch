@@ -120,7 +120,7 @@ export type EngineHttpResponse = {
 
 /**
  * A result whose engine does not tell its address. `url` is then only what
- * the engine shows of it, for display.
+ * the engine shows of it, for display; "" if it only names the site.
  */
 export type HiddenLink = {
   /** What the engine wants to be asked for the address (see google.ts). */
@@ -153,17 +153,16 @@ export type EngineAnswer = {
   sources: EngineResult[];
 };
 
-/** A page an info box refers to; `result` is missing if nobody knows where. */
-export type EngineInfoBoxPage = { site: string; result?: EngineResult };
+/** A page on another site; `result` is missing if nobody knows where. */
+export type EngineSitePage = { site: string; result?: EngineResult };
 
 /** What the engine knows about the person, place or thing searched for. */
-export type EngineInfoBox = Omit<InfoBox, "source" | "profiles"> & {
-  source?: EngineInfoBoxPage;
-  profiles: EngineInfoBoxPage[];
-};
+export type EngineInfoBox = InfoBox<EngineSitePage>;
+
+export type EngineCard = AnswerCard<EngineSitePage>;
 
 /** What the engine shows besides its results. */
-export type EngineExtras = { infoBox?: EngineInfoBox; cards: AnswerCard[] };
+export type EngineExtras = { infoBox?: EngineInfoBox; cards: EngineCard[] };
 
 export type ParsedEnginePage = {
   results: EngineResult[];

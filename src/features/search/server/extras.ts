@@ -1,9 +1,9 @@
 import type {
   EngineExtras,
-  EngineInfoBox,
-  EngineInfoBoxPage,
+  EngineSitePage,
 } from "../../../server/engines/types.ts";
-import type { InfoBox, InfoBoxPage, SearchExtras } from "../types.ts";
+import { mapCardPages, mapInfoBoxPages } from "../lib/site-pages.ts";
+import type { SearchExtras, SitePage } from "../types.ts";
 import { createLink } from "./open-link.ts";
 
 /** What the browser gets to see of what an engine shows besides results. */
@@ -11,23 +11,15 @@ export function shareExtras(
   extras: EngineExtras | undefined,
   cleanTracking: boolean,
 ): SearchExtras {
-  return {
-    cards: extras?.cards ?? [],
-    infoboxes: extras?.infoBox
-      ? [shareInfoBox(extras.infoBox, cleanTracking)]
-      : [],
+  const share = ({ site, result }: EngineSitePage): SitePage => {
+    if (!result) return { site };
+    const { openUrl, url } = createLink(result, cleanTracking);
+    // The engine may only name the site.
+    return { site, ...(result.url ? { url } : {}), openUrl };
   };
-}
-
-function shareInfoBox(box: EngineInfoBox, cleanTracking: boolean): InfoBox {
-  const share = ({ site, result }: EngineInfoBoxPage): InfoBoxPage => ({
-    site,
-    ...(result ? createLink(result, cleanTracking) : {}),
-  });
 
   return {
-    ...box,
-    source: box.source && share(box.source),
-    profiles: box.profiles.map(share),
+    cards: extras?.cards.map((card) => mapCardPages(card, share)) ?? [],
+    infoboxes: extras?.infoBox ? [mapInfoBoxPages(extras.infoBox, share)] : [],
   };
 }

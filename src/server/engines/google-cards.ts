@@ -4,17 +4,20 @@
 // nothing on every other page.
 
 import type {
-  AnswerCard,
   ClockCard,
   FactCard,
   TranslationCard,
 } from "../../features/search/types.ts";
 import { clampText } from "./fields.ts";
+import { readGoogleShowtimes } from "./google-cinemas.ts";
+import { readGoogleEvents } from "./google-events.ts";
 import { readGoogleFares, readGoogleFlight } from "./google-flights.ts";
+import { readGoogleGallery } from "./google-gallery.ts";
 import { readGoogleExchange, readGooglePrice } from "./google-prices.ts";
 import { readGoogleQuakes } from "./google-quakes.ts";
 import { readGoogleRoute, readGoogleTrains } from "./google-routes.ts";
 import { readGoogleSports } from "./google-sports.ts";
+import { readGoogleEpisodes, readGoogleWatch } from "./google-watch.ts";
 import { readGoogleWeather } from "./google-weather.ts";
 import {
   type Document,
@@ -25,6 +28,7 @@ import {
   queryAll,
   queryOne,
 } from "./html.ts";
+import type { EngineCard } from "./types.ts";
 
 /** Can be overridden in config/google.json. */
 const DEFAULTS = {
@@ -219,7 +223,7 @@ export function readGoogleCards(
   document: Document,
   html: string,
   extra: Record<string, string>,
-): AnswerCard[] {
+): EngineCard[] {
   const selectors: Selectors = { ...DEFAULTS, ...extra };
 
   return [
@@ -237,5 +241,10 @@ export function readGoogleCards(
     readGoogleFares(document, html, extra),
     readGoogleFlight(document, html, extra),
     readGoogleQuakes(document, html, extra),
+    readGoogleWatch(document, html, extra),
+    readGoogleShowtimes(document, html, extra),
+    readGoogleEpisodes(document, html, extra),
+    readGoogleEvents(document, html, extra),
+    readGoogleGallery(document, html, extra),
   ].filter((card) => card !== undefined);
 }

@@ -1,0 +1,136 @@
+import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
+import { describe, test } from "node:test";
+
+const root = new URL("../src/", import.meta.url);
+registerHooks({
+  resolve(specifier, context, next) {
+    return specifier.startsWith("@/")
+      ? next(new URL(`${specifier.slice(2)}.ts`, root).href, context)
+      : next(specifier, context);
+  },
+});
+
+const { getPictureSource, isPictureAddress, toPictureAddress } = await import(
+  "../src/features/search/lib/picture-address.ts"
+);
+const { GET } = await import("../src/app/api/picture/route.ts");
+
+const badge = "Th4fAVAZeCJWRcKoLW7koA";
+const preview = `ANd9Gc${"R-_8x".repeat(8)}`;
+const sourceOf = (query) => getPictureSource(new URLSearchParams(query))?.href;
+
+describe("pictures that Google only gives the address of", () => {
+  for (const [source, address, origin] of [
+    [
+      `//ssl.gstatic.com/onebox/media/sports/logos/optimized/${badge}_48x48.png`,
+      `badge=${badge}`,
+      `https://ssl.gstatic.com/onebox/media/sports/logos/optimized/${badge}_96x96.png`,
+    ],
+    [
+      `https://ssl.gstatic.com/onebox/media/sports/logos/${badge}_72x72.png`,
+      `badge=${badge}`,
+      `https://ssl.gstatic.com/onebox/media/sports/logos/optimized/${badge}_96x96.png`,
+    ],
+    [
+      "https://www.gstatic.com/kpui/watch/fandango_at_home_40x40.png",
+      "service=fandango_at_home",
+      "https://ssl.gstatic.com/kpui/watch/fandango_at_home_40x40.png",
+    ],
+    [
+      `https://encrypted-tbn2.gstatic.com/images?q=tbn:${preview}&s=10`,
+      `preview=${preview}`,
+      `https://encrypted-tbn0.gstatic.com/images?q=tbn:${preview}`,
+    ],
+    [
+      `https://encrypted-tbn0.gstatic.com/licensed-image?q=tbn:${preview}&s=19`,
+      `licensed=${preview}`,
+      `https://encrypted-tbn0.gstatic.com/licensed-image?q=tbn:${preview}&s=19`,
+    ],
+  ]) {
+    test(`come from this app: ${address.slice(0, 20)}`, () => {
+      assert.equal(toPictureAddress(source), `/api/picture?${address}`);
+      assert.ok(isPictureAddress(`/api/picture?${address}`));
+      assert.equal(sourceOf(address), origin);
+    });
+  }
+
+  test("nothing else can be asked for", () => {
+    for (const source of [
+      undefined,
+      "",
+      `https://example.com/onebox/media/sports/logos/${badge}_48x48.png`,
+      `https://gstatic.com.example.com/images?q=tbn:${preview}`,
+      `//ssl.gstatic.com/onebox/media/sports/logos/../../../${badge}_48x48.png`,
+      `//ssl.gstatic.com/onebox/media/sports/logos/${badge}_48x48.svg`,
+      "https://www.gstatic.com/kpui/watch/../secret_40x40.png",
+      "https://encrypted-tbn0.gstatic.com/images?q=other",
+    ]) {
+      assert.equal(toPictureAddress(source), undefined, source);
+    }
+
+    for (const query of [
+      "",
+      "badge=",
+      "badge=../x",
+      `badge=${badge}/`,
+      `badge=${badge}x`,
+      `badge=${badge}%0A`,
+      `badge=${badge}&x=1`,
+      `badge=${badge}&badge=${badge}`,
+      "service=Hulu",
+      "service=../hulu",
+      "preview=short",
+      `constructor=${badge}`,
+      `url=https://example.com/`,
+    ]) {
+      assert.equal(sourceOf(query), undefined, query);
+      assert.equal(isPictureAddress(`/api/picture?${query}`), false, query);
+    }
+    assert.equal(isPictureAddress(`/api/other?badge=${badge}`), false);
+    assert.equal(
+      isPictureAddress(`https://a.org/api/picture?badge=${badge}`),
+      false,
+    );
+  });
+});
+
+describe("/api/picture", () => {
+  const ask = (query) =>
+    GET(new Request(`http://localhost/api/picture?${query}`));
+  const answer = (t, respond) =>
+    t.mock.method(globalThis, "fetch", async () => respond());
+
+  test("gets a picture once and passes it on", async (t) => {
+    const { mock } = answer(
+      t,
+      () => new Response("logo", { headers: { "content-type": "image/png" } }),
+    );
+    for (let count = 0; count < 2; count += 1) {
+      const response = await ask("service=netflix");
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get("content-type"), "image/png");
+      assert.match(response.headers.get("cache-control"), /max-age=86400/u);
+      assert.equal(await response.text(), "logo");
+    }
+    assert.equal(mock.callCount(), 1);
+    const [url, init] = mock.calls[0].arguments;
+    assert.equal(url.hostname, "ssl.gstatic.com");
+    assert.equal(init.redirect, "error");
+  });
+
+  test("does not ask for anything but a picture", async (t) => {
+    const { mock } = answer(t, () => new Response("page"));
+    assert.equal((await ask("badge=../../../search?q=x")).status, 400);
+    assert.equal(mock.callCount(), 0);
+    // A page instead of a picture.
+    assert.equal((await ask(`badge=${"B".repeat(22)}`)).status, 404);
+  });
+
+  test("a picture that cannot be had is missing", async (t) => {
+    answer(t, () => Promise.reject(new Error("no way")));
+    const response = await ask(`badge=${"C".repeat(22)}`);
+    assert.equal(response.status, 404);
+    assert.match(response.headers.get("cache-control"), /max-age=300/u);
+  });
+});

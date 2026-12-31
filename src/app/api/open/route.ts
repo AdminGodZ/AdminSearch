@@ -50,7 +50,7 @@ async function createNotice(
   } = {},
 ) {
   const [t, locale] = await Promise.all([getTranslations("Open"), getLocale()]);
-  const site = result ? new URL(result.url) : undefined;
+  const site = URL.parse(result?.url ?? "");
   const lines = [
     `<h1>${escapeHtml(t(`${reason}Title`))}</h1>`,
     `<p>${escapeHtml(t(`${reason}Description`, { seconds: retrySeconds ?? 0 }))}</p>`,

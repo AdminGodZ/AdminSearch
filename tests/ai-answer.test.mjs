@@ -226,6 +226,8 @@ describe("an info box and cards that missed the search", () => {
   const infoBox = {
     title: "Rex",
     facts: [{ label: "Height", value: [{ text: "4 m" }] }],
+    scores: [],
+    services: [],
     profiles: [],
     source: {
       site: "Encyclopedia",
@@ -291,7 +293,9 @@ describe("an info box and cards that missed the search", () => {
     const state = { id: "a", state: "writing", blocks: [], sources: [] };
     const extras = {
       cards: [card],
-      infoboxes: [{ title: "Rex", facts: [], profiles: [] }],
+      infoboxes: [
+        { title: "Rex", facts: [], scores: [], services: [], profiles: [] },
+      ],
     };
     const asked = [];
     t.mock.method(globalThis, "fetch", async (url) => {

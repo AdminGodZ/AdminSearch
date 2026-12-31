@@ -6,23 +6,25 @@ import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { OfferList } from "@/features/search/components/cards/site-offers";
 import {
   QueryLink,
   type SuggestionNavigation,
 } from "@/features/search/components/query-suggestions";
-import { getFaviconUrl } from "@/features/search/components/result-source";
+import {
+  getFaviconUrl,
+  hostOf,
+} from "@/features/search/components/result-source";
 import { SiteFavicon } from "@/features/search/components/site-favicon";
-import type {
-  InfoBox,
-  InfoBoxPage,
-  InfoBoxText,
-} from "@/features/search/types";
+import type { InfoBox, InfoBoxText, SitePage } from "@/features/search/types";
 import { cn } from "@/lib/utils";
 
 /** Facts that a narrow screen shows before the box is opened. */
 const FIRST_FACTS = 3;
 /** Characters of the description that fit there. */
 const FIRST_TEXT = 130;
+/** The other services open on request. */
+const FIRST_SERVICES = 3;
 const THUMBNAIL_WIDTH = 112;
 const THUMBNAIL_HEIGHT = 144;
 /** Anything smaller would look blurred across the whole box. */
@@ -40,10 +42,6 @@ type InfoBoxPanelProps = SuggestionNavigation & {
   showPicture: boolean;
 };
 
-function hostOf(url: string) {
-  return URL.parse(url)?.hostname.replace(/^www\./u, "") ?? url;
-}
-
 /** What Google knows about the subject of the search. */
 export function InfoBoxPanel({
   box,
@@ -57,12 +55,23 @@ export function InfoBoxPanel({
   const t = useTranslations("Search");
   const id = useId();
   const [isOpen, setIsOpen] = useState(false);
-  const { description, facts, profiles, rating, source, subtitle, title } = box;
+  const {
+    description,
+    facts,
+    profiles,
+    rating,
+    scores,
+    services,
+    source,
+    subtitle,
+    title,
+  } = box;
   const picture = showPicture ? box.picture : undefined;
   const isWide = Boolean(picture && picture.width >= WIDE_PICTURE);
   const hasMore =
     facts.length > FIRST_FACTS ||
     profiles.length > 0 ||
+    services.length > 0 ||
     (description?.length ?? 0) > FIRST_TEXT;
   const external = openInNewTab
     ? { target: "_blank", rel: "noreferrer noopener" }
@@ -119,6 +128,16 @@ export function InfoBoxPanel({
         id={`${id}-more`}
         className="space-y-4 px-5 pt-4 pb-4 text-sm leading-[1.55] text-body xl:pb-5"
       >
+        {scores.length ? (
+          <ul className="flex flex-wrap gap-1.5 text-[13px] leading-8">
+            {scores.map(({ page, value }) => (
+              <li key={page.site}>
+                <Score page={page} value={value} external={external} />
+              </li>
+            ))}
+          </ul>
+        ) : null}
+
         {description ? (
           <p
             className={cn(
@@ -158,6 +177,21 @@ export function InfoBoxPanel({
               </div>
             ))}
           </dl>
+        ) : null}
+
+        {services.length ? (
+          <div className={cn(!isOpen && "max-xl:hidden")}>
+            <h3 className="text-muted-foreground">{t("watch")}</h3>
+            <OfferList
+              label={t("watch")}
+              offers={services}
+              first={FIRST_SERVICES}
+              faviconResolver={faviconResolver}
+              openInNewTab={openInNewTab}
+              showFavicons={showFavicons}
+              className="-mx-2.5 mt-1"
+            />
+          </div>
         ) : null}
 
         {profiles.length ? (
@@ -274,8 +308,39 @@ function Picture({
   );
 }
 
+/** What another site thinks of a film, for example "8.7/10" on IMDb. */
+function Score({
+  external,
+  page,
+  value,
+}: {
+  external: External;
+  page: SitePage;
+  value: string;
+}) {
+  const className = "block rounded-lg bg-raised px-2.5";
+  const content = (
+    <>
+      <span className="font-medium text-foreground tabular-nums">{value}</span>{" "}
+      <span className="text-muted-foreground">{page.site}</span>
+    </>
+  );
+
+  return page.openUrl || page.url ? (
+    <a
+      href={page.openUrl ?? page.url}
+      {...external}
+      className={cn(className, "transition-colors hover:bg-accent")}
+    >
+      {content}
+    </a>
+  ) : (
+    <span className={className}>{content}</span>
+  );
+}
+
 /** The site that wrote the description, right behind it. */
-function Source({ external, page }: { external: External; page: InfoBoxPage }) {
+function Source({ external, page }: { external: External; page: SitePage }) {
   const className =
     "relative inline-flex h-5 items-center rounded-md bg-accent px-1.5 align-[0.08em] text-[11px] leading-5 text-muted-foreground";
 

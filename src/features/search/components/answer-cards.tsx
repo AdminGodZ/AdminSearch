@@ -3,27 +3,49 @@
 import { useLocale } from "next-intl";
 
 import { ClockCardPanel } from "@/features/search/components/cards/clock-card";
+import { EpisodesCardPanel } from "@/features/search/components/cards/episodes-card";
+import { EventsCardPanel } from "@/features/search/components/cards/events-card";
 import { ExchangeCardPanel } from "@/features/search/components/cards/exchange-card";
 import { FaresCardPanel } from "@/features/search/components/cards/fares-card";
 import { FlightCardPanel } from "@/features/search/components/cards/flight-card";
+import { GalleryCardPanel } from "@/features/search/components/cards/gallery-card";
 import { PriceCardPanel } from "@/features/search/components/cards/price-card";
 import { QuakesCardPanel } from "@/features/search/components/cards/quakes-card";
 import { RouteCardPanel } from "@/features/search/components/cards/route-card";
+import { ShowtimesCardPanel } from "@/features/search/components/cards/showtimes-card";
+import type { SiteOptions } from "@/features/search/components/cards/site-offers";
 import { SportsCardPanel } from "@/features/search/components/cards/sports-card";
 import { TrainsCardPanel } from "@/features/search/components/cards/trains-card";
 import { TranslationCardPanel } from "@/features/search/components/cards/translation-card";
+import { WatchCardPanel } from "@/features/search/components/cards/watch-card";
 import { WeatherCardPanel } from "@/features/search/components/cards/weather-card";
+import type { SuggestionNavigation } from "@/features/search/components/query-suggestions";
 import { ShortAnswer } from "@/features/search/components/search-answers";
 import { localizeTimes } from "@/features/search/lib/time-zone";
 import type { AnswerCard, FactCard } from "@/features/search/types";
 import type { UnitSystem } from "@/features/settings/lib/preferences";
+import { cn } from "@/lib/utils";
 
-type Options = { units: UnitSystem };
+type Options = SiteOptions & {
+  navigation: SuggestionNavigation;
+  showThumbnails: boolean;
+  units: UnitSystem;
+};
 
-function Card({ card, units }: Options & { card: AnswerCard }) {
+export type AnswerCardsProps = Options & {
+  cards: AnswerCard[];
+  /** Whether the results are already being read. */
+  isLate: boolean;
+};
+
+function Card({ card, units, ...options }: Options & { card: AnswerCard }) {
   switch (card.kind) {
     case "clock":
       return <ClockCardPanel card={card} />;
+    case "episodes":
+      return <EpisodesCardPanel card={card} {...options} />;
+    case "events":
+      return <EventsCardPanel card={card} {...options} />;
     case "exchange":
       return <ExchangeCardPanel card={card} />;
     case "fact":
@@ -32,18 +54,24 @@ function Card({ card, units }: Options & { card: AnswerCard }) {
       return <FaresCardPanel card={card} />;
     case "flight":
       return <FlightCardPanel card={card} />;
+    case "gallery":
+      return <GalleryCardPanel card={card} {...options} />;
     case "price":
       return <PriceCardPanel card={card} />;
     case "quakes":
       return <QuakesCardPanel card={card} />;
     case "route":
       return <RouteCardPanel card={card} />;
+    case "showtimes":
+      return <ShowtimesCardPanel card={card} {...options} />;
     case "sports":
       return <SportsCardPanel card={card} />;
     case "trains":
       return <TrainsCardPanel card={card} />;
     case "translation":
       return <TranslationCardPanel card={card} />;
+    case "watch":
+      return <WatchCardPanel card={card} {...options} />;
     case "weather":
       return <WeatherCardPanel card={card} units={units} />;
   }
@@ -61,22 +89,25 @@ function Fact({ card: { notes, title, value } }: { card: FactCard }) {
   );
 }
 
-/** The finished answers that Google shows above the results of a search. */
+/** The finished answers that Google shows above the results or between them. */
 export function AnswerCards({
   cards,
+  className,
   isLate,
   ...options
-}: Options & {
-  cards: AnswerCard[];
-  /** Whether the results are already being read. */
-  isLate: boolean;
+}: AnswerCardsProps & {
+  /** Takes back the space above a late card until it opens. */
+  className?: string;
 }) {
   return cards.map((card) =>
     isLate ? (
       // They move down for it instead of jumping.
       <div
         key={card.kind}
-        className="appear grid grid-rows-[1fr] transition-[grid-template-rows,margin] duration-200 ease-out starting:-mt-5 starting:grid-rows-[0fr]"
+        className={cn(
+          "appear grid grid-rows-[1fr] transition-[grid-template-rows,margin] duration-200 ease-out starting:-mt-5 starting:grid-rows-[0fr]",
+          className,
+        )}
       >
         <div className="min-h-0 overflow-hidden md:-mx-5 md:px-5">
           <Card card={card} {...options} />

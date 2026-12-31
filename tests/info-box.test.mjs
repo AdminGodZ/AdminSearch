@@ -318,6 +318,11 @@ describe("info box: on its way to the browser", () => {
       { rating: "5" },
       { source: { site: "a", url: "javascript:alert(1)" } },
       { profiles: [{ site: "a", openUrl: "https://a.org" }] },
+      { scores: [{ value: "5/5", page: { site: "a", url: "//a.org" } }] },
+      { scores: [{ value: 5, page: { site: "a" } }] },
+      { services: [{ page: { site: "a", openUrl: "https://a.org" } }] },
+      { services: [{ page: { site: "a" }, logo: "https://a.org/a.png" }] },
+      { services: undefined },
       { picture: { ...picture, data: "https://a.org/tracker.png" } },
       { picture: { ...picture, url: "javascript:alert(1)" } },
     ])

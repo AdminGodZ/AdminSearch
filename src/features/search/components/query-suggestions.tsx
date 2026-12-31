@@ -3,7 +3,7 @@
 import { Search } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import type { ReactNode } from "react";
+import type { ComponentProps } from "react";
 
 import type { useSearchNavigation } from "@/features/search/components/use-search-navigation";
 import { mergeSearchParams } from "@/features/search/lib/url-state";
@@ -13,34 +13,30 @@ export type SuggestionNavigation = Pick<
   "target" | "startSearch"
 >;
 
-type QueryLinkProps = SuggestionNavigation & {
-  query: string;
-  className?: string;
-  children: ReactNode;
-};
+type QueryLinkProps = SuggestionNavigation &
+  Omit<ComponentProps<typeof Link>, "href" | "onNavigate" | "prefetch"> & {
+    query: string;
+  };
 
 /** Searches for `query` with the current tab and filters. */
 export function QueryLink({
   query,
   target,
   startSearch,
-  className,
-  children,
+  ...props
 }: QueryLinkProps) {
   const params = mergeSearchParams(target, { q: query, page: null });
 
   return (
     <Link
+      {...props}
       href={`/search?${params}`}
       prefetch={false}
       onNavigate={(event) => {
         event.preventDefault();
         startSearch(params);
       }}
-      className={className}
-    >
-      {children}
-    </Link>
+    />
   );
 }
 

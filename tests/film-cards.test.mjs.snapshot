@@ -1,0 +1,1152 @@
+exports[`google: films, series and events > cast 1`] = `
+{
+  "cards": [
+    {
+      "kind": "gallery",
+      "title": "Friends",
+      "items": [
+        {
+          "name": "Jennifer Aniston",
+          "note": "Rachel Green",
+          "picture": "data",
+          "query": "Jennifer Aniston"
+        },
+        {
+          "name": "Lisa Kudrow",
+          "note": "Phoebe Buffay, Ursula Buffay",
+          "picture": "data",
+          "query": "Lisa Kudrow"
+        },
+        {
+          "name": "David Schwimmer",
+          "note": "Ross Geller",
+          "picture": "data",
+          "query": "David Schwimmer"
+        },
+        {
+          "name": "Tom Selleck",
+          "note": "Richard Burke",
+          "picture": "/api/picture?preview=ANd9…",
+          "query": "Tom Selleck"
+        },
+        {
+          "name": "Maggie Wheeler",
+          "note": "Janice Hosenstein",
+          "picture": "/api/picture?preview=ANd9…",
+          "query": "Maggie Wheeler"
+        },
+        {
+          "name": "Cole Sprouse",
+          "note": "Ben Geller",
+          "picture": "/api/picture?licensed=ANd9…",
+          "query": "Cole Sprouse"
+        },
+        {
+          "name": "Jane Sibbett",
+          "note": "Carol Willick",
+          "picture": "/api/picture?preview=ANd9…",
+          "query": "Jane Sibbett"
+        },
+        {
+          "name": "Eddie Cahill",
+          "note": "Tag Jones",
+          "picture": "/api/picture?preview=ANd9…",
+          "query": "Eddie Cahill"
+        },
+        {
+          "name": "Bruce Willis",
+          "note": "Paul Stevens",
+          "picture": "/api/picture?preview=ANd9…",
+          "query": "Bruce Willis"
+        },
+        {
+          "name": "Christina Applegate",
+          "note": "Amy Green",
+          "picture": "/api/picture?preview=ANd9…",
+          "query": "Christina Applegate"
+        },
+        {
+          "name": "Alexandra Holden",
+          "note": "Elizabeth Stevens",
+          "picture": "/api/picture?preview=ANd9…",
+          "query": "Alexandra Holden"
+        },
+        {
+          "name": "Michael Rapaport",
+          "note": "Gary",
+          "picture": "/api/picture?licensed=ANd9…",
+          "query": "Michael Rapaport"
+        }
+      ]
+    }
+  ],
+  "scores": [
+    {
+      "value": "8.8/10",
+      "page": "IMDb: https://www.imdb.com/ (34 characters)"
+    },
+    {
+      "value": "78%",
+      "page": "Rotten Tomatoes: https://www.rottentomatoes.com/ (38 characters)"
+    }
+  ],
+  "services": [
+    {
+      "page": "HBO MAX: https://www.hbomax.com/ (90 characters)",
+      "terms": "Subscription",
+      "logo": "data"
+    },
+    {
+      "page": "Hulu: https://www.hulu.com/ (61 characters)",
+      "terms": "Subscription (Requires add-on)",
+      "logo": "data"
+    },
+    {
+      "page": "The Roku Channel: https://therokuchannel.roku.com/ (80 characters)",
+      "terms": "Subscription (Requires add-on)",
+      "logo": "data"
+    },
+    {
+      "page": "DIRECTV: https://www.directv.com/ (127 characters)",
+      "terms": "Subscription (Requires add-on)",
+      "logo": "data"
+    }
+  ]
+}
+`;
+
+exports[`google: films, series and events > cinemas 1`] = `
+{
+  "cards": [
+    {
+      "kind": "showtimes",
+      "title": "Dune: Part Three",
+      "place": "Near New York",
+      "days": [
+        {
+          "name": "Today, Dec 31",
+          "cinemas": [
+            {
+              "name": "Alamo Drafthouse Cinema Lower Manhattan",
+              "note": "0.4 mi · Suite SC301, 28 Liberty Street, New York, NY 10005",
+              "shows": [
+                {
+                  "notes": [],
+                  "times": [
+                    "10:30 AM",
+                    "11:45 AM",
+                    "2:15 PM",
+                    "3:30 PM",
+                    "6:00 PM",
+                    "7:15 PM"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Regal Battery Park",
+              "note": "0.6 mi · 102 North End Avenue, New York, NY 10282",
+              "shows": [
+                {
+                  "notes": [],
+                  "times": [
+                    "9:00 AM",
+                    "12:10 PM",
+                    "3:40 PM",
+                    "6:00 PM",
+                    "7:10 PM"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Alamo Drafthouse Cinema Brooklyn",
+              "note": "2.0 mi · 445 Albee Square West, Brooklyn, NY 11201",
+              "shows": [
+                {
+                  "notes": [],
+                  "times": [
+                    "10:00 AM",
+                    "1:45 PM",
+                    "5:30 PM"
+                  ]
+                },
+                {
+                  "notes": [
+                    "70mm"
+                  ],
+                  "times": [
+                    "8:00 AM",
+                    "11:30 AM",
+                    "3:15 PM",
+                    "7:00 PM"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "AMC Newport Centre 11",
+              "note": "2.0 mi · 30-300 Mall Drive West, Jersey City, NJ 07310",
+              "shows": [
+                {
+                  "notes": [],
+                  "times": [
+                    "8:30 AM",
+                    "12:05 PM",
+                    "3:30 PM",
+                    "6:00 PM",
+                    "7:00 PM",
+                    "9:20 PM"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Fri, Jan 1",
+          "cinemas": [
+            {
+              "name": "Alamo Drafthouse Cinema Lower Manhattan",
+              "note": "0.4 mi · Suite SC301, 28 Liberty Street, New York, NY 10005",
+              "shows": [
+                {
+                  "notes": [],
+                  "times": [
+                    "10:45 AM",
+                    "11:15 AM",
+                    "2:30 PM",
+                    "3:00 PM",
+                    "6:15 PM",
+                    "6:45 PM",
+                    "10:00 PM",
+                    "10:30 PM"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Regal Battery Park",
+              "note": "0.6 mi · 102 North End Avenue, New York, NY 10282",
+              "shows": [
+                {
+                  "notes": [],
+                  "times": [
+                    "12:40 PM",
+                    "3:50 PM",
+                    "7:10 PM",
+                    "10:20 PM"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Alamo Drafthouse Cinema Brooklyn",
+              "note": "2.0 mi · 445 Albee Square West, Brooklyn, NY 11201",
+              "shows": [
+                {
+                  "notes": [],
+                  "times": [
+                    "1:45 PM",
+                    "5:30 PM",
+                    "9:15 PM"
+                  ]
+                },
+                {
+                  "notes": [
+                    "70mm"
+                  ],
+                  "times": [
+                    "2:30 PM",
+                    "6:15 PM",
+                    "10:00 PM"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "AMC Newport Centre 11",
+              "note": "2.0 mi · 30-300 Mall Drive West, Jersey City, NJ 07310",
+              "shows": [
+                {
+                  "notes": [],
+                  "times": [
+                    "9:00 AM",
+                    "12:30 PM",
+                    "4:00 PM",
+                    "7:45 PM",
+                    "11:10 PM"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "scores": [
+    {
+      "value": "87%",
+      "page": "Fandango: https://www.fandango.com/ (64 characters)"
+    },
+    {
+      "value": "4.5/5",
+      "page": "Atom Tickets: https://www.atomtickets.com/ (54 characters)"
+    },
+    {
+      "value": "77%",
+      "page": "Rotten Tomatoes: https://www.rottentomatoes.com/ (45 characters)"
+    }
+  ],
+  "services": []
+}
+`;
+
+exports[`google: films, series and events > cinemas-de 1`] = `
+{
+  "cards": [
+    {
+      "kind": "showtimes",
+      "title": "Avengers: Doomsday",
+      "place": "In der Nähe von Zürich",
+      "days": [
+        {
+          "name": "Heute, 31. Dez.",
+          "cinemas": [
+            {
+              "name": "blue Cinema Metropol",
+              "note": "900 m · Badenerstrasse 16, 8004 Zürich",
+              "shows": [
+                {
+                  "notes": [
+                    "Mit Untertiteln in Deutsch und Französisch",
+                    "Synchronisiert in Englisch"
+                  ],
+                  "times": [
+                    "13:45",
+                    "16:15",
+                    "20:15"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "KINOKONI Zürich",
+              "note": "1.1 km · Lagerstrasse 104, 8004 Zürich",
+              "shows": [
+                {
+                  "notes": [
+                    "Mit Untertiteln in Deutsch und Französisch",
+                    "Synchronisiert in Englisch"
+                  ],
+                  "times": [
+                    "16:40"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Pathé Spreitenbach",
+              "note": "13.7 km · Sandäckerstrasse 4, 8957 Spreitenbach",
+              "shows": [
+                {
+                  "notes": [
+                    "Mit Untertiteln in Deutsch und Französisch",
+                    "Synchronisiert in Englisch"
+                  ],
+                  "times": [
+                    "09:15",
+                    "16:15"
+                  ]
+                },
+                {
+                  "notes": [
+                    "Synchronisiert in Deutsch"
+                  ],
+                  "times": [
+                    "10:00",
+                    "13:30",
+                    "16:30",
+                    "17:00",
+                    "17:05"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "blue Cinema Maxx Winterthur | Kino und Bowling",
+              "note": "19.1 km · Zürcherstrasse 1-3, 8400 Winterthur",
+              "shows": [
+                {
+                  "notes": [
+                    "Mit Untertiteln in Deutsch und Französisch",
+                    "Synchronisiert in Englisch"
+                  ],
+                  "times": [
+                    "20:40"
+                  ]
+                },
+                {
+                  "notes": [
+                    "Synchronisiert in Deutsch"
+                  ],
+                  "times": [
+                    "13:10",
+                    "16:45",
+                    "20:25"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Fr, 1. Jan.",
+          "cinemas": [
+            {
+              "name": "blue Cinema Metropol",
+              "note": "900 m · Badenerstrasse 16, 8004 Zürich",
+              "shows": [
+                {
+                  "notes": [
+                    "Mit Untertiteln in Deutsch und Französisch",
+                    "Synchronisiert in Englisch"
+                  ],
+                  "times": [
+                    "13:45",
+                    "16:15",
+                    "20:15"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "KINOKONI Zürich",
+              "note": "1.1 km · Lagerstrasse 104, 8004 Zürich",
+              "shows": [
+                {
+                  "notes": [
+                    "Mit Untertiteln in Deutsch und Französisch",
+                    "Synchronisiert in Englisch"
+                  ],
+                  "times": [
+                    "17:10",
+                    "20:00"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Pathé Spreitenbach",
+              "note": "13.7 km · Sandäckerstrasse 4, 8957 Spreitenbach",
+              "shows": [
+                {
+                  "notes": [
+                    "Mit Untertiteln in Deutsch und Französisch",
+                    "Synchronisiert in Englisch"
+                  ],
+                  "times": [
+                    "16:15",
+                    "20:15"
+                  ]
+                },
+                {
+                  "notes": [
+                    "Synchronisiert in Deutsch"
+                  ],
+                  "times": [
+                    "13:30",
+                    "15:30",
+                    "17:00",
+                    "17:15",
+                    "20:45",
+                    "22:45"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "blue Cinema Maxx Winterthur | Kino und Bowling",
+              "note": "19.1 km · Zürcherstrasse 1-3, 8400 Winterthur",
+              "shows": [
+                {
+                  "notes": [
+                    "Mit Untertiteln in Deutsch und Französisch",
+                    "Synchronisiert in Englisch"
+                  ],
+                  "times": [
+                    "20:40"
+                  ]
+                },
+                {
+                  "notes": [
+                    "Synchronisiert in Deutsch"
+                  ],
+                  "times": [
+                    "13:10",
+                    "16:45",
+                    "17:50",
+                    "20:25"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "scores": [
+    {
+      "value": "3.1/5",
+      "page": "Cineman: https://www.cineman.ch/ (59 characters)"
+    }
+  ],
+  "services": []
+}
+`;
+
+exports[`google: films, series and events > episodes 1`] = `
+{
+  "cards": [
+    {
+      "kind": "episodes",
+      "title": "Game of Thrones",
+      "notes": [
+        "Apr 17-Jun 19, 2011",
+        "10 episodes"
+      ],
+      "seasons": [
+        {
+          "name": "Season 1"
+        },
+        {
+          "name": "Season 2",
+          "query": "Game of Thrones Season 2"
+        },
+        {
+          "name": "Season 3",
+          "query": "Game of Thrones Season 3"
+        },
+        {
+          "name": "Season 4",
+          "query": "Game of Thrones Season 4"
+        },
+        {
+          "name": "Season 5",
+          "query": "Game of Thrones Season 5"
+        },
+        {
+          "name": "Season 6",
+          "query": "Game of Thrones Season 6"
+        },
+        {
+          "name": "Season 7",
+          "query": "Game of Thrones Season 7"
+        },
+        {
+          "name": "Season 8",
+          "query": "Game of Thrones Season 8"
+        }
+      ],
+      "episodes": [
+        {
+          "title": "S1 E1 · Winter Is Coming",
+          "note": "60 min · Apr 17, 2011",
+          "text": "A Night's Watch deserter is tracked down; Lord Eddard \\"Ned\\" Stark learns that his mentor has died; Viserys Targaryen plots to win back the throne; Robert arrives at Winterfell with his family; Ned prepares to leave for King's Landing.",
+          "picture": "data",
+          "services": [
+            {
+              "page": "HBO MAX: https://www.hbomax.com/ (97 characters)",
+              "terms": "Subscription",
+              "logo": "/api/picture?service=beam"
+            },
+            {
+              "page": "YouTube: https://www.youtube.com/ (265 characters)",
+              "terms": "Primetime subscription",
+              "logo": "/api/picture?service=youtube"
+            },
+            {
+              "page": "Hulu: https://www.hulu.com/ (60 characters)",
+              "terms": "Subscription (Requires add-on)",
+              "logo": "/api/picture?service=hulu"
+            }
+          ]
+        },
+        {
+          "title": "S1 E2 · The Kingsroad",
+          "note": "60 min · Apr 24, 2011",
+          "text": "FREE \\"The Kingsroad.\\" (Season One) The Lannisters plot to ensure Bran's silence; Ned faces a family crisis en route to King's Landing. Ends 09/04. Don't have HBO Max? Go to Channel 2495 and upgrade instantly.",
+          "picture": "data",
+          "services": [
+            {
+              "page": "HBO MAX: https://www.hbomax.com/ (97 characters)",
+              "terms": "Subscription",
+              "logo": "/api/picture?service=beam"
+            },
+            {
+              "page": "YouTube: https://www.youtube.com/ (265 characters)",
+              "terms": "Primetime subscription",
+              "logo": "/api/picture?service=youtube"
+            },
+            {
+              "page": "Hulu: https://www.hulu.com/ (60 characters)",
+              "terms": "Subscription (Requires add-on)",
+              "logo": "/api/picture?service=hulu"
+            }
+          ]
+        },
+        {
+          "title": "S1 E3 · Lord Snow",
+          "note": "60 min · May 1, 2011",
+          "text": "Lord Ned Stark arrives at King's Landing, and before he can shake off the dust of the road, his presence is requested by the Small Council. On his way through the Red Keep, Ned sees Sir Jaime Lannister standing by the Iron Throne. The two men exchange barbs, and then Jaime recounts the day that the Mad King Aerys murdered Ned's father and brother in the throne room.",
+          "picture": "data",
+          "services": [
+            {
+              "page": "HBO MAX: https://www.hbomax.com/ (97 characters)",
+              "terms": "Subscription",
+              "logo": "/api/picture?service=beam"
+            },
+            {
+              "page": "Hulu: https://www.hulu.com/ (60 characters)",
+              "terms": "Subscription (Requires add-on)",
+              "logo": "/api/picture?service=hulu"
+            },
+            {
+              "page": "The Roku Channel: https://therokuchannel.roku.com/ (70 characters)",
+              "terms": "Subscription (Requires add-on)",
+              "logo": "/api/picture?service=roku"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "scores": [
+    {
+      "value": "9.2/10",
+      "page": "IMDb: https://www.imdb.com/ (34 characters)"
+    },
+    {
+      "value": "89%",
+      "page": "Rotten Tomatoes: https://www.rottentomatoes.com/ (46 characters)"
+    }
+  ],
+  "services": [
+    {
+      "page": "HBO MAX: https://www.hbomax.com/ (90 characters)",
+      "terms": "Subscription",
+      "logo": "data"
+    },
+    {
+      "page": "Hulu: https://www.hulu.com/ (61 characters)",
+      "terms": "Subscription (Requires add-on)",
+      "logo": "data"
+    },
+    {
+      "page": "The Roku Channel: https://therokuchannel.roku.com/ (88 characters)",
+      "terms": "Subscription (Requires add-on)",
+      "logo": "data"
+    },
+    {
+      "page": "DIRECTV: https://www.directv.com/ (127 characters)",
+      "terms": "Subscription (Requires add-on)",
+      "logo": "data"
+    },
+    {
+      "page": "Sling TV: https://www.sling.com/ (95 characters)",
+      "terms": "Subscription (Requires add-on)",
+      "logo": "/api/picture?service=sling"
+    },
+    {
+      "page": "Amazon Prime Video: https://www.primevideo.com/ (116 characters)",
+      "terms": "Subscription (Requires add-on)",
+      "logo": "/api/picture?service=amazon_prime"
+    },
+    {
+      "page": "YouTube TV: https://tv.youtube.com/ (69 characters)",
+      "terms": "Subscription (Requires add-on)",
+      "logo": "/api/picture?service=yttv"
+    }
+  ]
+}
+`;
+
+exports[`google: films, series and events > episodes-de 1`] = `
+{
+  "cards": [
+    {
+      "kind": "episodes",
+      "title": "Stranger Things",
+      "notes": [],
+      "seasons": [],
+      "episodes": [
+        {
+          "title": "S05 F08 · Kapitel acht: Zurück auf der richtigen Seite",
+          "note": "31. Dez. 2025",
+          "text": "Als Vecna kurz davor steht, die Welt zu zerstören, muss die Gruppe alles aufs Spiel setzen, um ihn ein für alle Mal zu besiegen.",
+          "services": []
+        },
+        {
+          "title": "S05 F07 · Kapitel sieben: Die Brücke",
+          "note": "25. Dez. 2025",
+          "services": []
+        },
+        {
+          "title": "S05 F06 · Kapitel sechs: Die Flucht von Camazotz",
+          "note": "25. Dez. 2025",
+          "services": []
+        },
+        {
+          "title": "S05 F05 · Kapitel fünf: Der Stromschlag",
+          "note": "25. Dez. 2025",
+          "services": []
+        }
+      ],
+      "after": 1
+    }
+  ],
+  "scores": [],
+  "services": [
+    {
+      "page": "Netflix: https://www.netflix.com/ (45 characters)",
+      "terms": "Abo",
+      "logo": "data"
+    }
+  ]
+}
+`;
+
+exports[`google: films, series and events > episodes-few 1`] = `
+{
+  "cards": [
+    {
+      "kind": "episodes",
+      "title": "The Office",
+      "notes": [],
+      "seasons": [],
+      "episodes": [
+        {
+          "title": "S1 E1 · Pilot",
+          "note": "Mar 24, 2005",
+          "text": "When a documentary crew comes to Dunder Mifflin to learn about modern management, manager Michael Scott tries to paint a happy picture of his domain, but his jokes keep falling flat.",
+          "picture": "data",
+          "services": [
+            {
+              "page": "Peacock: https://www.peacocktv.com/ (317 characters)",
+              "terms": "Subscription",
+              "logo": "/api/picture?service=peacock"
+            },
+            {
+              "page": "YouTube: https://www.youtube.com/ (265 characters)",
+              "terms": "Primetime subscription",
+              "logo": "/api/picture?service=youtube"
+            },
+            {
+              "page": "The Roku Channel: https://therokuchannel.roku.com/ (70 characters)",
+              "terms": "Subscription (Requires add-on)",
+              "logo": "/api/picture?service=roku"
+            }
+          ]
+        },
+        {
+          "title": "S1 E2 · Diversity Day",
+          "note": "Mar 29, 2005",
+          "text": "A special consultant is hired to teach racial tolerance and diversity at the office. Michael implies this was his idea, when in fact it was his behaviour that necessitated the training.",
+          "picture": "data",
+          "services": [
+            {
+              "page": "Peacock: https://www.peacocktv.com/ (325 characters)",
+              "terms": "Subscription",
+              "logo": "/api/picture?service=peacock"
+            },
+            {
+              "page": "YouTube: https://www.youtube.com/ (265 characters)",
+              "terms": "Primetime subscription",
+              "logo": "/api/picture?service=youtube"
+            },
+            {
+              "page": "The Roku Channel: https://therokuchannel.roku.com/ (70 characters)",
+              "terms": "Subscription (Requires add-on)",
+              "logo": "/api/picture?service=roku"
+            }
+          ]
+        },
+        {
+          "title": "S1 E4 · The Alliance",
+          "note": "20 min · Apr 12, 2005",
+          "text": "As downsizing rumours swirl, paranoia takes over the office. Dwight forms a 'Survivor'-esque alliance with Jim against other employees. Michael arranges a morale-boosting birthday party for Meredith, although her birthday is more than a month away.",
+          "picture": "data",
+          "services": [
+            {
+              "page": "Hulu: https://www.hulu.com/ (60 characters)",
+              "terms": "Subscription",
+              "logo": "/api/picture?service=hulu"
+            },
+            {
+              "page": "Peacock: https://www.peacocktv.com/ (324 characters)",
+              "terms": "Subscription",
+              "logo": "/api/picture?service=peacock"
+            },
+            {
+              "page": "YouTube: https://www.youtube.com/ (265 characters)",
+              "terms": "Primetime subscription",
+              "logo": "/api/picture?service=youtube"
+            }
+          ]
+        }
+      ],
+      "more": "the office episodes"
+    }
+  ],
+  "scores": [
+    {
+      "value": "9/10",
+      "page": "IMDb: https://www.imdb.com/ (34 characters)"
+    },
+    {
+      "value": "81%",
+      "page": "Rotten Tomatoes: https://www.rottentomatoes.com/ (41 characters)"
+    }
+  ],
+  "services": [
+    {
+      "page": "Peacock: https://www.peacocktv.com/ (245 characters)",
+      "terms": "Subscription",
+      "logo": "data"
+    },
+    {
+      "page": "Hulu: https://www.hulu.com/ (61 characters)",
+      "terms": "Subscription (Requires add-on)",
+      "logo": "/api/picture?service=hulu"
+    },
+    {
+      "page": "The Roku Channel: https://therokuchannel.roku.com/ (83 characters)",
+      "terms": "Subscription (Requires add-on)",
+      "logo": "/api/picture?service=roku"
+    }
+  ]
+}
+`;
+
+exports[`google: films, series and events > events 1`] = `
+{
+  "cards": [
+    {
+      "kind": "events",
+      "title": "Events",
+      "events": [
+        {
+          "title": "Paranormal Activity - New York",
+          "month": "Jan",
+          "day": "2",
+          "notes": [
+            "8:00 PM",
+            "August Wilson Theatre",
+            "New York, NY"
+          ],
+          "picture": "data",
+          "query": "Paranormal Activity - New York August Wilson Theatre New York, NY",
+          "tickets": []
+        },
+        {
+          "title": "Chris Botti",
+          "month": "Jan",
+          "day": "2",
+          "notes": [
+            "9:30 PM",
+            "Blue Note",
+            "New York, NY"
+          ],
+          "picture": "data",
+          "query": "Chris Botti Blue Note New York, NY",
+          "tickets": []
+        },
+        {
+          "title": "NYC Holiday Santa Cruise around the Statue of Liberty",
+          "month": "Jan",
+          "day": "2",
+          "notes": [
+            "11:00 AM",
+            "Pier 36 NYC",
+            "New York, NY"
+          ],
+          "picture": "data",
+          "query": "NYC Holiday Santa Cruise around the Statue of Liberty Pier 36 NYC New York, NY",
+          "tickets": []
+        },
+        {
+          "title": "Steve Aoki",
+          "month": "Jan",
+          "day": "1",
+          "notes": [
+            "12:01 AM",
+            "Marquee New York",
+            "New York, NY"
+          ],
+          "picture": "data",
+          "query": "Steve Aoki Marquee New York New York, NY",
+          "tickets": []
+        }
+      ]
+    }
+  ],
+  "scores": [],
+  "services": []
+}
+`;
+
+exports[`google: films, series and events > film 1`] = `
+{
+  "cards": [],
+  "scores": [
+    {
+      "value": "8.7/10",
+      "page": "IMDb: https://www.imdb.com/ (34 characters)"
+    },
+    {
+      "value": "73%",
+      "page": "Rotten Tomatoes: https://www.rottentomatoes.com/ (47 characters)"
+    },
+    {
+      "value": "4.5/5",
+      "page": "Letterboxd: https://letterboxd.com/ (38 characters)"
+    }
+  ],
+  "services": [
+    {
+      "page": "Apple TV: https://tv.apple.com/ (73 characters)",
+      "terms": "Subscription",
+      "logo": "data"
+    },
+    {
+      "page": "Paramount+: https://www.paramountplus.com/ (148 characters)",
+      "terms": "Subscription",
+      "logo": "/api/picture?service=paramount_plus"
+    },
+    {
+      "page": "YouTube: https://www.youtube.com/ (265 characters)",
+      "terms": "Primetime subscription",
+      "logo": "/api/picture?service=youtube"
+    }
+  ]
+}
+`;
+
+exports[`google: films, series and events > tour 1`] = `
+{
+  "cards": [
+    {
+      "kind": "events",
+      "title": "Events",
+      "events": [
+        {
+          "title": "Nagoya, Japan",
+          "month": "Jan",
+          "day": "4",
+          "year": "2027",
+          "notes": [
+            "Mon 7:00 PM",
+            "Vantelin Dome Nagoya"
+          ],
+          "tickets": [
+            {
+              "page": "JamBase: https://www.jambase.com/ (100 characters)"
+            }
+          ]
+        },
+        {
+          "title": "Nagoya, Japan",
+          "month": "Jan",
+          "day": "5",
+          "year": "2027",
+          "notes": [
+            "Tue 7:00 PM",
+            "Vantelin Dome Nagoya"
+          ],
+          "tickets": [
+            {
+              "page": "JamBase: https://www.jambase.com/ (100 characters)"
+            }
+          ]
+        },
+        {
+          "title": "Sapporo, Japan",
+          "month": "Jan",
+          "day": "11",
+          "year": "2027",
+          "notes": [
+            "Mon 4:00 PM",
+            "Daiwa House Premist Dome"
+          ],
+          "tickets": [
+            {
+              "page": "JamBase: https://www.jambase.com/ (113 characters)"
+            }
+          ]
+        },
+        {
+          "title": "Tokorozawa, Japan",
+          "month": "Jan",
+          "day": "15",
+          "year": "2027",
+          "notes": [
+            "Fri 6:30 PM",
+            "Belluna Dome"
+          ],
+          "tickets": [
+            {
+              "page": "JamBase: https://www.jambase.com/ (101 characters)"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "scores": [],
+  "services": []
+}
+`;
+
+exports[`google: films, series and events > tour-between 1`] = `
+{
+  "cards": [
+    {
+      "kind": "events",
+      "title": "Events",
+      "events": [
+        {
+          "title": "Portsmouth, VA",
+          "month": "Jan",
+          "day": "9",
+          "year": "2027",
+          "notes": [
+            "Sat 8:30 PM",
+            "St. John's Episcopal Church"
+          ],
+          "price": "from $52",
+          "tickets": [
+            {
+              "page": "Fever: https://feverup.com/ (169 characters)",
+              "terms": "from $52 · Official seller"
+            },
+            {
+              "page": "AnyTicket: https://www.anyticket.com/ (174 characters)"
+            }
+          ]
+        }
+      ],
+      "after": 1
+    }
+  ],
+  "scores": [],
+  "services": []
+}
+`;
+
+exports[`google: films, series and events > watch 1`] = `
+{
+  "cards": [
+    {
+      "kind": "watch",
+      "title": "Oppenheimer",
+      "services": [
+        {
+          "page": "Peacock: https://www.peacocktv.com/ (267 characters)",
+          "terms": "Subscription",
+          "logo": "data"
+        },
+        {
+          "page": "YouTube: https://www.youtube.com/ (265 characters)",
+          "terms": "Primetime subscription",
+          "logo": "data"
+        },
+        {
+          "page": "Hulu: https://www.hulu.com/ (60 characters)",
+          "terms": "Subscription (Requires add-on)",
+          "logo": "data"
+        },
+        {
+          "page": "The Roku Channel: https://therokuchannel.roku.com/ (70 characters)",
+          "terms": "Subscription (Requires add-on)",
+          "logo": "data"
+        }
+      ]
+    }
+  ],
+  "scores": [
+    {
+      "value": "4.5/5",
+      "page": "Vudu - Fandango: https://athome.fandango.com/ (67 characters)"
+    },
+    {
+      "value": "8.2/10",
+      "page": "IMDb: https://www.imdb.com/ (35 characters)"
+    },
+    {
+      "value": "90%",
+      "page": "Metacritic: https://www.metacritic.com/ (57 characters)"
+    }
+  ],
+  "services": []
+}
+`;
+
+exports[`google: films, series and events > watch-de 1`] = `
+{
+  "cards": [
+    {
+      "kind": "watch",
+      "title": "Inception",
+      "services": [
+        {
+          "page": "HBO MAX: https://www.hbomax.com/ (91 characters)",
+          "terms": "Abo",
+          "logo": "data"
+        },
+        {
+          "page": "Amazon Prime Video: https://www.primevideo.com/ (107 characters)",
+          "terms": "Abo",
+          "logo": "data"
+        },
+        {
+          "page": "Netflix: https://www.netflix.com/ (45 characters)",
+          "terms": "Abo",
+          "logo": "data"
+        },
+        {
+          "page": "YouTube: https://www.youtube.com/ (265 characters)",
+          "terms": "Ab CHF 4.50",
+          "logo": "data"
+        },
+        {
+          "page": "Google Play Filme & Serien: https://play.google.com/store/movies/details?id=itCnSqx_7FU.P",
+          "terms": "Ab CHF 4.50",
+          "logo": "data"
+        },
+        {
+          "page": "Apple TV: https://tv.apple.com/ (70 characters)",
+          "terms": "Ab CHF 4.50",
+          "logo": "data"
+        }
+      ]
+    }
+  ],
+  "scores": [
+    {
+      "value": "4.5/5",
+      "page": "Wer streamt es?: https://www.werstreamt.es/ (51 characters)"
+    },
+    {
+      "value": "8.8/10",
+      "page": "Prime Video: https://www.primevideo.com/ (62 characters)"
+    },
+    {
+      "value": "8.2/10",
+      "page": "Moviepilot: https://www.moviepilot.de/ (46 characters)"
+    }
+  ],
+  "services": []
+}
+`;

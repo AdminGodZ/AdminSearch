@@ -11,6 +11,11 @@ export function getFaviconUrl(hostname: string, faviconResolver: string) {
   return `/api/favicon?${params.toString()}`;
 }
 
+/** The site of an address, as people write it. */
+export function hostOf(url: string) {
+  return URL.parse(url)?.hostname.replace(/^www\./u, "") ?? url;
+}
+
 export type ResultMeta = {
   faviconUrl?: string;
   host: string;
