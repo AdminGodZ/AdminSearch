@@ -1,17 +1,27 @@
-// DuckDuckGo via its no-JS HTML endpoint (html.duckduckgo.com/html/).
+// DuckDuckGo via its two pages without JavaScript: lite.duckduckgo.com/lite/
+// and, when that one refuses, html.duckduckgo.com/html/.
 //
-// The HTML frontend is chosen over lite.duckduckgo.com because it carries
-// snippets with structured classes (result__a, result__snippet), marks ads
-// with result--ad, and exposes the next-page form with all pagination fields.
+// Both have the same results; only the second one tells their dates. From the
+// address of a data center each refuses some searches with an image puzzle,
+// and does so again when they are repeated. How many depends on the browser
+// and the page (2026-12-31, new questions at a calm pace): the HTML page
+// refused about 8 of 10 as Chrome and 1 to 2 of 10 as Safari, the lite page
+// 4 of 4 as Chrome and 1 of about 30 as Safari, though six of them had just
+// been refused by the HTML page. Searches therefore go out as Safari
+// (safari.ts). With quotation marks or `site:`, both pages mostly refuse.
 //
-// Requests are POSTs, exactly like the site's own search form. Page 2+ must
+// Requests are POSTs, exactly like the site's own search forms. Page 2+ must
 // repeat the hidden fields of the previous page's "Next" form (s, dc, vqd,
 // ...). Those are cached in the session; without them we fall back to a cold
-// request with computed offsets and, when known, the query's vqd token.
+// request with computed offsets and, when known, the query's vqd token. The
+// fields are the same on both pages.
 
+import { appendChild } from "domutils";
 import { LRUCache } from "lru-cache";
 
 import {
+  type Document,
+  type Element,
   elementAttr,
   extractResultBlocks,
   finalizeResults,
@@ -34,10 +44,15 @@ import type {
 } from "./types.ts";
 import { EngineBlockedError, EngineParseError } from "./types.ts";
 
-const ENDPOINT = "https://html.duckduckgo.com/html/";
-const ORIGIN = "https://html.duckduckgo.com";
+const LITE_PAGE = "https://lite.duckduckgo.com/lite/";
+const HTML_PAGE = "https://html.duckduckgo.com/html/";
 const ANY_REGION = "wt-wt";
 const SESSION_TTL_MS = 30 * 60 * 1000;
+/**
+ * DuckDuckGo refuses single searches: another one right after is usually
+ * answered (2026-12-31). The first pause is therefore short.
+ */
+const CHALLENGE_PAUSE_MS = 60_000;
 const DEFAULT_NEXT_PAGE_FIELDS = "input[type=hidden][name]";
 // Markup of the anomaly (image puzzle) challenge. Only elements and
 // attributes count, never page text: a results page echoes the query, so a
@@ -263,7 +278,7 @@ export function unwrapResultUrl(href: string): string | undefined {
   let url: URL;
 
   try {
-    url = new URL(href, ENDPOINT);
+    url = new URL(href, HTML_PAGE);
   } catch {
     return undefined;
   }
@@ -333,14 +348,73 @@ function readNextPageForm(
   return fields.q === undefined ? undefined : fields;
 }
 
-function baseHeaders(query: EngineQuery): Record<string, string> {
+/** A search as the form of one of the two pages sends it. */
+function searchRequest(
+  address: string,
+  query: EngineQuery,
+  session: DuckDuckGoSession,
+): EngineHttpRequest {
+  const page = Math.max(1, Math.trunc(query.page) || 1);
+  const { origin } = new URL(address);
+  let form: Record<string, string>;
+
+  if (page === 1) {
+    form = { q: quoteBangs(query.query) };
+    if (address === HTML_PAGE) form.b = "";
+  } else {
+    const cached = session.pageForms.get(pageKey(query, page));
+
+    if (cached) {
+      form = { ...cached };
+    } else {
+      form = {
+        q: quoteBangs(query.query),
+        ...coldOffset(page),
+        nextParams: "",
+        v: "l",
+        o: "json",
+        api: "d.js",
+      };
+      const vqd = session.vqd.get(vqdKey(query));
+
+      if (vqd) {
+        form.vqd = vqd;
+      }
+    }
+  }
+
+  form.kl = regionFor(query.language);
+  form.df = query.timeRange ? TIME_RANGES[query.timeRange] : "";
+
   return {
-    "accept-language": acceptLanguageFor(query.language),
-    cookie: `kp=${SAFE_SEARCH[query.safeSearch]}`,
-    origin: ORIGIN,
-    referer: `${ORIGIN}/`,
-    "sec-fetch-site": "same-origin",
+    url: address,
+    method: "POST",
+    headers: {
+      "accept-language": acceptLanguageFor(query.language),
+      cookie: `kp=${SAFE_SEARCH[query.safeSearch]}`,
+      origin,
+      referer: `${origin}/`,
+      "sec-fetch-site": "same-origin",
+    },
+    form,
+    safari: { http2: true },
   };
+}
+
+/**
+ * The lite page spreads a result over several rows of one table. Moves them
+ * into the first one, which has the title, so that each result is one element.
+ */
+function groupLiteRows(document: Document) {
+  let result: Element | undefined;
+
+  for (const row of queryAll(document, "table:has(.result-link) tr")) {
+    if (queryOne(row, ".result-link")) {
+      result = row;
+    } else if (result) {
+      for (const cell of queryAll(row, "td")) appendChild(result, cell);
+    }
+  }
 }
 
 /** True when the page carries the anomaly challenge's own markup. */
@@ -417,12 +491,20 @@ export const duckduckgoEngine: Engine<DuckDuckGoSession> = {
     }
 
     const first = { ...query, page: 1 };
-    const request = duckduckgoEngine.buildRequest(first, ctx);
-    const response = await fetchPage(request);
-    const block = duckduckgoEngine.detectBlock(response, {
-      selectors: ctx.selectors,
-      request,
-    });
+    const load = async (address: string) => {
+      const request = searchRequest(address, first, ctx.session);
+      const response = await fetchPage(request);
+      const block = duckduckgoEngine.detectBlock(response, {
+        selectors: ctx.selectors,
+        request,
+      });
+      return { response, block };
+    };
+    let { response, block } = await load(LITE_PAGE);
+
+    if (block?.kind === "captcha") {
+      ({ response, block } = await load(HTML_PAGE));
+    }
 
     if (block) {
       throw new EngineBlockedError("duckduckgo", block);
@@ -431,49 +513,18 @@ export const duckduckgoEngine: Engine<DuckDuckGoSession> = {
     duckduckgoEngine.updateSession?.(response, first, ctx);
   },
 
-  buildRequest(query, { session }): EngineHttpRequest {
-    const region = regionFor(query.language);
-    const page = Math.max(1, Math.trunc(query.page) || 1);
-    const df = query.timeRange ? TIME_RANGES[query.timeRange] : "";
-    let form: Record<string, string>;
+  buildRequest: (query, { session }) =>
+    searchRequest(LITE_PAGE, query, session),
 
-    if (page === 1) {
-      form = { q: quoteBangs(query.query), b: "" };
-    } else {
-      const cached = session.pageForms.get(pageKey(query, page));
-
-      if (cached) {
-        form = { ...cached };
-      } else {
-        form = {
-          q: quoteBangs(query.query),
-          ...coldOffset(page),
-          nextParams: "",
-          v: "l",
-          o: "json",
-          api: "d.js",
-        };
-        const vqd = session.vqd.get(vqdKey(query));
-
-        if (vqd) {
-          form.vqd = vqd;
-        }
-      }
-    }
-
-    form.kl = region;
-    form.df = df;
-
-    return {
-      url: ENDPOINT,
-      method: "POST",
-      headers: baseHeaders(query),
-      form,
-    };
-  },
+  buildFallbackRequest: (query, { session }) =>
+    searchRequest(HTML_PAGE, query, session),
 
   detectBlock(response, ctx): BlockSignal | null {
     const { status, body } = response;
+    // The feeds of the other tabs refuse for good what they refuse once.
+    const pauseMs = [LITE_PAGE, HTML_PAGE].includes(ctx?.request?.url ?? "")
+      ? CHALLENGE_PAUSE_MS
+      : undefined;
 
     if (status === 429) {
       return { kind: "rate-limited", detail: "HTTP 429" };
@@ -485,11 +536,15 @@ export const duckduckgoEngine: Engine<DuckDuckGoSession> = {
 
     // DDG answers suspected bots with HTTP 202 and an image challenge.
     if (hasAnomalyChallenge(body, ctx?.selectors)) {
-      return { kind: "captcha", detail: `anomaly challenge (HTTP ${status})` };
+      return {
+        kind: "captcha",
+        detail: `anomaly challenge (HTTP ${status})`,
+        pauseMs,
+      };
     }
 
     if (status === 202) {
-      return { kind: "captcha", detail: "HTTP 202 without results" };
+      return { kind: "captcha", detail: "HTTP 202 without results", pauseMs };
     }
 
     if (status >= 400) {
@@ -505,6 +560,7 @@ export const duckduckgoEngine: Engine<DuckDuckGoSession> = {
     { selectors, parseHtml: parse = parseHtml },
   ): ParsedEnginePage {
     const document = parse(html);
+    groupLiteRows(document);
     const results: EngineResult[] = [];
     const blocks = extractResultBlocks(document, selectors);
 

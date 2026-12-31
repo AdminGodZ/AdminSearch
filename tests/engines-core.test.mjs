@@ -576,6 +576,44 @@ test("MetaSearch retries once after an engine clears a challenge", async () => {
   assert.equal(calls.length, 2);
 });
 
+test("MetaSearch asks the other page of an engine once after a challenge", async () => {
+  for (const refused of [["first"], ["first", "second"]]) {
+    const engine = fakeEngine("duckduckgo", ({ url }) =>
+      refused.some((name) => url.endsWith(name))
+        ? { status: 202, url, headers: new Headers(), body: "" }
+        : page([{ url: "https://ok.test/", title: "OK" }]),
+    );
+    engine.buildRequest = () => ({
+      method: "GET",
+      url: "https://a.test/first",
+    });
+    engine.buildFallbackRequest = () => ({
+      method: "GET",
+      url: "https://a.test/second",
+    });
+    engine.detectBlock = ({ status }) =>
+      status === 202
+        ? { kind: "captcha", detail: "puzzle", pauseMs: 60_000 }
+        : null;
+    const { calls, metasearch } = createMetaSearch([engine]);
+    const started = Date.now();
+    const result = await metasearch.search(query);
+    const { bannedUntil } = metasearch.health.snapshot("duckduckgo");
+
+    assert.equal(calls.length, 2);
+
+    if (refused.length === 1) {
+      assert.equal(result.engines[0].status, "ok");
+      assert.equal(bannedUntil, undefined);
+    } else {
+      // The engine's own, short pause instead of the usual ten minutes.
+      const pause = Date.parse(bannedUntil) - started;
+      assert.equal(result.engines[0].status, "blocked");
+      assert.ok(pause >= 60_000 && pause < 70_000, String(pause));
+    }
+  }
+});
+
 test("MetaSearch lets an engine resolve pages with follow-up requests", async () => {
   const engine = fakeEngine("brave", (request) =>
     request.url.includes("/go/")

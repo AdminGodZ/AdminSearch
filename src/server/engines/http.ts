@@ -1,7 +1,7 @@
 // Upstream HTTP for engines. Engine requests go through impit, which
-// reproduces a real Chrome TLS and HTTP/2 fingerprint, or as Safari over
-// HTTP/3 where an engine asks for it (safari.ts). Plain Node fetch is never
-// used for engine traffic: it is trivially fingerprinted.
+// reproduces a real Chrome TLS and HTTP/2 fingerprint, or as Safari where an
+// engine asks for it (safari.ts). Plain Node fetch is never used for engine
+// traffic: it is trivially fingerprinted.
 //
 // One fixed browser profile for the whole process (no user-agent rotation),
 // one impit client per engine so each engine keeps its own cookie jar and
@@ -166,7 +166,7 @@ type HopRequest = {
   /** Cookies of this request, on top of the jar. */
   cookies: string;
   body?: string;
-  until?: string;
+  safari?: EngineHttpRequest["safari"];
   timeoutMs: number;
   signal?: AbortSignal;
 };
@@ -204,13 +204,14 @@ async function sendWithImpit(
 async function sendAsSafari(
   config: SafariConfig,
   { jar }: EngineClient,
-  { url, headers, cookies, until, timeoutMs, signal }: HopRequest,
+  { url, headers, cookies, body, safari, timeoutMs, signal }: HopRequest,
 ): Promise<OpenResponse> {
   const response = await safariFetch(config, {
     url,
     headers,
     cookies: mergeCookieHeader(await jar.getCookieString(url), cookies),
-    until,
+    body,
+    ...safari,
     timeoutMs,
     maxBytes: MAX_BODY_BYTES,
     signal,
@@ -261,8 +262,7 @@ export async function engineFetch(
           : "cross-site";
   }
 
-  const safari =
-    request.safari && request.method === "GET" ? safariConfig() : undefined;
+  const safari = request.safari ? safariConfig() : undefined;
   let url = request.url;
   let method = request.method;
   let body: string | undefined;
@@ -294,7 +294,7 @@ export async function engineFetch(
       headers,
       cookies: new URL(url).host === originHost ? requestCookies : "",
       body,
-      until: request.safari?.until,
+      safari: request.safari,
       timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
       signal: options.signal,
     };

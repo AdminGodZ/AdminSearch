@@ -8,8 +8,11 @@
 //   omelette recipe" listed Roblox pages). Repeating the request does not
 //   help. Two things avoid it: requests go out as Safari over HTTP/3
 //   (safari.ts), and their URLs look like the ones Bing's own pages lead to
-//   (bingSearchUrl). What still comes back unrelated is a parse failure
-//   (relevance.ts).
+//   (bingSearchUrl). Which ones Bing likes changes: `form=QBLH` was fine on
+//   2026-12-30 and got the stand-in for all but popular searches a day
+//   later, in a real Chrome too. An unrelated first page (relevance.ts) is
+//   therefore asked for with the other values of WEB_FORMS as well, and the
+//   session keeps the one that worked. If none does, it is a parse failure.
 // - The market travels in Bing's own `_EDGE_S` cookie (bingWebCookies).
 // - Result links are wrapped as `/ck/a?...&u=a1<base64url>`; the target is
 //   decoded locally (bing-shared.ts), never by following the wrapper.
@@ -97,6 +100,11 @@ const DEFAULT_RESULTS_COUNT = "#b_tween_searchResults .sb_count, .sb_count";
 const DEFAULT_CURRENT_PAGE = ".b_pag a.sb_pagS";
 const DEFAULT_PAGE_LINK = '.b_pag a[href*="first="]';
 const DEFAULT_SNIPPET_TRIM = "a.b_algoReadMore";
+/**
+ * Values of the `form` parameter to search with, best first: the search box
+ * above the results, no `form` at all, and the box of the home page.
+ */
+export const WEB_FORMS = ["QBRE", "", "QBLH"] as const;
 /** Follows the results and the page links. The rest can take seconds. */
 const RESULTS_END = 'id="b_context"';
 
@@ -121,22 +129,24 @@ export function bingTimeFilter(range: TimeRange, now: number = Date.now()) {
 
 /**
  * Search URL for a query; `first` is the 1-based offset of the page, `token`
- * the one of the page links. Parameters and their order are the ones of
- * Bing's own search box and page links: an `adlt` without the box's `form`,
- * for example, is enough to be taken for an automated client.
+ * the one of the page links and `form` one of WEB_FORMS. Parameters and their
+ * order are the ones of Bing's own search box and page links: an `adlt`
+ * without the box's `form`, for example, is enough to be taken for an
+ * automated client.
  */
 export function bingSearchUrl(
   query: EngineQuery,
   first = bingOffsetFor(undefined, query, BING_WEB_PAGE_SIZE),
   now: number = Date.now(),
   token?: string,
+  form: string = WEB_FORMS[0],
 ): string {
   const params = new URLSearchParams({ q: query.query });
   const page = normalizePage(query.page);
   const adultFilter = bingAdultFilter(query.safeSearch);
 
-  if (page === 1) {
-    params.set("form", "QBLH");
+  if (page === 1 && form) {
+    params.set("form", form);
   }
 
   // Moderate is what Bing does without being told.
@@ -168,6 +178,9 @@ export function parseTotalResults(text: string | undefined) {
   const total = last ? Number(last) : Number.NaN;
   return Number.isSafeInteger(total) ? total : undefined;
 }
+
+/** Results that have nothing to do with the query. */
+class UnrelatedPageError extends EngineParseError {}
 
 type BingWebPage = {
   page: ParsedEnginePage;
@@ -292,7 +305,7 @@ export function parseBingWebPage(
     isUnrelatedPage(query.query, finalized) &&
     !matchesAny(document, selectors.extra.correction ?? DEFAULT_CORRECTION)
   ) {
-    throw new EngineParseError(
+    throw new UnrelatedPageError(
       "bing",
       `${finalized.length} results that have nothing to do with the query`,
     );
@@ -352,6 +365,57 @@ function rememberPagination(
 
 type FetchPage = (request: EngineHttpRequest) => Promise<EngineHttpResponse>;
 
+async function loadPage(
+  query: EngineQuery,
+  ctx: EngineContext<BingSession>,
+  fetchPage: FetchPage,
+) {
+  const response = await fetchPage(bingEngine.buildRequest(query, ctx));
+  const block = detectBingBlock(response, ctx);
+
+  if (block) {
+    throw new EngineBlockedError("bing", block);
+  }
+
+  return parseBingWebPage(response.body, query, ctx);
+}
+
+/**
+ * Parses page 1. One that has nothing to do with the query is loaded again
+ * with the other forms, until one gets real results.
+ */
+async function parseFirstPage(
+  html: string,
+  query: EngineQuery,
+  ctx: EngineContext<BingSession>,
+  fetchPage: FetchPage,
+) {
+  const { session } = ctx;
+  const used = session.webForm ?? WEB_FORMS[0];
+
+  try {
+    return parseBingWebPage(html, query, ctx);
+  } catch (error) {
+    if (!(error instanceof UnrelatedPageError)) throw error;
+
+    for (const webForm of WEB_FORMS.filter((form) => form !== used)) {
+      try {
+        const parsed = await loadPage(
+          query,
+          { ...ctx, session: { ...session, webForm } },
+          fetchPage,
+        );
+        session.webForm = webForm;
+        return parsed;
+      } catch (next) {
+        if (!(next instanceof UnrelatedPageError)) throw next;
+      }
+    }
+
+    throw error;
+  }
+}
+
 export const bingEngine: Engine<BingSession> = {
   id: "bing",
   displayName: "Bing",
@@ -376,7 +440,7 @@ export const bingEngine: Engine<BingSession> = {
     rememberPagination(
       ctx.session,
       query,
-      parseBingWebPage(response.body, firstPage, ctx),
+      await parseFirstPage(response.body, firstPage, ctx, fetchPage),
     );
   },
 
@@ -387,6 +451,7 @@ export const bingEngine: Engine<BingSession> = {
         bingOffsetFor(session, query, BING_WEB_PAGE_SIZE),
         Date.now(),
         bingPageToken(session, query),
+        session?.webForm,
       ),
       method: "GET",
       cookies: bingWebCookies(query),
@@ -406,19 +471,14 @@ export const bingEngine: Engine<BingSession> = {
     ctx: EngineContext<BingSession>,
     fetchPage: FetchPage,
   ): Promise<ParsedEnginePage> {
-    let parsed = parseBingWebPage(html, query, ctx);
+    let parsed =
+      normalizePage(query.page) === 1
+        ? await parseFirstPage(html, query, ctx, fetchPage)
+        : parseBingWebPage(html, query, ctx);
 
     if (needsConfirmation(parsed, query)) {
       // Same request once more, now with the cookies Bing just set.
-      const request = bingEngine.buildRequest(query, ctx);
-      const response = await fetchPage(request);
-      const block = detectBingBlock(response, ctx);
-
-      if (block) {
-        throw new EngineBlockedError("bing", block);
-      }
-
-      parsed = parseBingWebPage(response.body, query, ctx);
+      parsed = await loadPage(query, ctx, fetchPage);
 
       // Still another page: the requested one does not exist. Its results
       // would repeat a page the caller already has.

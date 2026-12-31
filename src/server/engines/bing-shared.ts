@@ -167,6 +167,8 @@ export type BingSession = {
    * later page with the one it gave out for the same search.
    */
   pageTokens: LRUCache<string, string>;
+  /** The `form` of web searches that last got real results. */
+  webForm?: string;
 };
 
 const SESSION_LIMITS = { max: 200, ttl: 30 * 60_000 };

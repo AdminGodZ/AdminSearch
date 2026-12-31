@@ -79,6 +79,19 @@ test("safari requests keep address, cookies and settings to themselves", async (
   );
 });
 
+test("safari requests can send a form, and over HTTP/2", async () => {
+  const response = await request("/echo", {
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: "q=caf%C3%A9&b=",
+    http2: true,
+  });
+  const { args, config: input } = JSON.parse(response.body.toString());
+
+  assert.ok(!args.includes("--http3-only"));
+  assert.doesNotMatch(args.join(" "), /caf/u);
+  assert.match(input, /^data-raw = "q=caf%C3%A9&b="$/mu);
+});
+
 test("safari requests refuse values that would add another option", () => {
   assert.throws(
     () => request("/echo", { cookies: 'a=1"\noutput = "/tmp/x' }),
@@ -148,4 +161,29 @@ test("engine requests as Safari share the engine's cookies", async (t) => {
   assert.equal(url, `${ORIGIN}/echo`);
   assert.match(input, /^header = "accept-language: en-US,en;q=0\.9"$/mu);
   assert.match(input, /^cookie = "a=1; b=own"$/mu);
+});
+
+test("engine forms are sent as Safari, without them after a redirect", async (t) => {
+  process.env.ENGINE_CURL_PATH = executable;
+  t.after(() => {
+    delete process.env.ENGINE_CURL_PATH;
+  });
+  const post = async (path) => {
+    const { body } = await engineFetch("engine-safari-form", {
+      method: "POST",
+      url: ORIGIN + path,
+      form: { q: "a b" },
+      safari: { http2: true },
+    });
+    return JSON.parse(body).config;
+  };
+  const input = await post("/echo");
+
+  assert.match(input, /^data-raw = "q=a\+b"$/mu);
+  assert.match(
+    input,
+    /^header = "content-type: application\/x-www-form-urlencoded"$/mu,
+  );
+  // As in a browser, a redirect is then opened without the form.
+  assert.doesNotMatch(await post("/redirect"), /data-raw|content-type/u);
 });

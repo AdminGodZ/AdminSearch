@@ -730,6 +730,7 @@ export class MetaSearch {
         onLateBlock: (block: BlockSignal) =>
           this.#recordFailure(id, ticket, "blocked", block.detail, {
             kind: block.kind,
+            pauseMs: block.pauseMs,
           }),
         onCheck: (outcome: string) =>
           this.#log(
@@ -751,23 +752,28 @@ export class MetaSearch {
       });
 
       // An engine may clear an owner-approved automated challenge (never a
-      // human CAPTCHA) and get exactly one retry.
-      if (
-        block?.kind === "captcha" &&
-        engine.clearChallenge &&
-        (await raceSignal(
-          engine.clearChallenge(response, ctx, sharedFetchPage, request),
-          signal,
-        ))
-      ) {
-        request = engine.buildRequest(query, ctx);
-        response = await fetchPage(request);
-        unread = response.more;
-        block = engine.detectBlock(response, {
-          selectors: ctx.selectors,
-          parseHtml: ctx.parseHtml,
-          request,
-        });
+      // human CAPTCHA) or have another page to ask, and gets exactly one retry.
+      if (block?.kind === "captcha") {
+        const cleared =
+          engine.clearChallenge &&
+          (await raceSignal(
+            engine.clearChallenge(response, ctx, sharedFetchPage, request),
+            signal,
+          ));
+        const retry = cleared
+          ? engine.buildRequest(query, ctx)
+          : engine.buildFallbackRequest?.(query, ctx);
+
+        if (retry) {
+          request = retry;
+          response = await fetchPage(request);
+          unread = response.more;
+          block = engine.detectBlock(response, {
+            selectors: ctx.selectors,
+            parseHtml: ctx.parseHtml,
+            request,
+          });
+        }
       }
 
       if (block) {
@@ -812,6 +818,7 @@ export class MetaSearch {
       if (error instanceof EngineBlockedError) {
         this.#recordFailure(id, ticket, "blocked", error.message, {
           kind: error.signal.kind,
+          pauseMs: error.signal.pauseMs,
           status: blockedStatus,
         });
         return {
@@ -859,9 +866,18 @@ export class MetaSearch {
     ticket: AdmissionTicket,
     kind: FailureKind,
     message: string,
-    block?: { kind: BlockKind; status?: number },
+    block?: { kind: BlockKind; pauseMs?: number; status?: number },
   ) {
-    if (!this.health.recordFailure(id, ticket, kind, message, block?.kind))
+    if (
+      !this.health.recordFailure(
+        id,
+        ticket,
+        kind,
+        message,
+        block?.kind,
+        block?.pauseMs,
+      )
+    )
       return;
     const until = Date.parse(this.health.snapshot(id).bannedUntil ?? "");
     const reason = block ? describeBlock(block.kind, block.status) : kind;

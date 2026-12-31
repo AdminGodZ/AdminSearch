@@ -2,20 +2,24 @@
   "engine": "duckduckgo",
   "version": 1,
   "result": {
-    "container": "#links .result",
+    "container": "#links .result, tr:has(.result-link)",
     "exclude": [
       ".result--no-result",
       ".result--ad",
       ".badge--ad",
+      ".result-sponsored",
       "a[href*='duckduckgo.com/y.js']"
     ],
-    "title": { "selector": "h2.result__title a.result__a" },
-    "url": { "selector": "h2.result__title a.result__a", "attr": "href" },
-    "snippet": { "selector": ".result__snippet" },
+    "title": { "selector": "h2.result__title a.result__a, a.result-link" },
+    "url": {
+      "selector": "h2.result__title a.result__a, a.result-link",
+      "attr": "href"
+    },
+    "snippet": { "selector": ".result__snippet, .result-snippet" },
     "date": { "selector": ".result__extras__url > span:not(.result__icon)" }
   },
   "noResults": ".no-results",
-  "nextPage": ".nav-link form:has(input[type=submit][value=Next])",
+  "nextPage": ".nav-link form:has(input[type=submit][value=Next]), form.next_form",
   "extra": {
     "nextPageFields": "input[type=hidden][name]"
   }

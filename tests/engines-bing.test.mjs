@@ -480,7 +480,7 @@ test("bing buildRequest page 1", () => {
   assert.equal(url.origin + url.pathname, "https://www.bing.com/search");
   assert.equal(url.searchParams.get("q"), "rust programming language");
   // What Bing's search box sends, and nothing else.
-  assert.equal(url.search, "?q=rust+programming+language&form=QBLH");
+  assert.equal(url.search, "?q=rust+programming+language&form=QBRE");
   assert.equal(url.searchParams.has("first"), false);
   assert.equal(url.searchParams.has("FORM"), false);
   assert.equal(url.searchParams.has("filters"), false);
@@ -1186,11 +1186,43 @@ test("bing keeps a page it searched under a corrected spelling", () => {
   assert.throws(() => parse("web-rust-page1.html", typo), EngineParseError);
 });
 
-test("bing through MetaSearch: an unrelated page is not asked for again", async () => {
-  const { calls, search } = metasearch([fixture("web-rust-page1.html")]);
+const formsOf = (calls) =>
+  calls.map(({ request }) => new URL(request.url).searchParams.get("form"));
+
+test("bing through MetaSearch: an unrelated page is asked for in other ways", async () => {
+  const { calls, search } = metasearch(
+    [1, 2, 3].map(() => fixture("web-rust-page1.html")),
+  );
   const result = await search.search(query({ query: "potato omelette" }));
 
   assert.equal(result.engines[0].status, "parse-error");
   assert.deepEqual(result.results, []);
-  assert.equal(calls.length, 1);
+  // Each form once, never a loop.
+  assert.deepEqual(formsOf(calls), ["QBRE", null, "QBLH"]);
+});
+
+test("bing through MetaSearch: the form that worked is kept", async () => {
+  const unrelated = fixture("web-rust-page1.html");
+  const related = unrelated.replaceAll("Rust", "Potato omelette");
+  const { calls, search } = metasearch([unrelated, related, related]);
+  const asked = { query: "potato omelette" };
+  const first = await search.search(query(asked));
+  const second = await search.search(query({ ...asked, timeRange: "year" }));
+
+  assert.equal(first.engines[0].status, "ok");
+  assert.equal(first.requestCount, 2);
+  assert.equal(first.results.length, 10);
+  assert.equal(second.requestCount, 1);
+  assert.deepEqual(formsOf(calls), ["QBRE", null, null]);
+});
+
+test("bing through MetaSearch: other ways are not tried after a block", async () => {
+  const { calls, search } = metasearch([
+    fixture("web-rust-page1.html"),
+    response("", 429),
+  ]);
+  const result = await search.search(query({ query: "potato omelette" }));
+
+  assert.equal(result.engines[0].reason, "blocked (rate-limited)");
+  assert.equal(calls.length, 2);
 });

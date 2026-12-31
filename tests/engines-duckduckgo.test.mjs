@@ -69,6 +69,21 @@ const resultFixtures = [
     query: query({ query: "rust release", timeRange: "week" }),
     minResults: 5,
   },
+  {
+    file: "lite-page1-rust-programming-language.html",
+    query: query(),
+    minResults: 10,
+  },
+  {
+    file: "lite-page2-rust-programming-language.html",
+    query: query({ page: 2 }),
+    minResults: 15,
+  },
+  {
+    file: "lite-ads-mortgage-broker.html",
+    query: query({ query: "what is a mortgage broker" }),
+    minResults: 10,
+  },
 ];
 
 for (const { file, query: q } of [
@@ -112,8 +127,12 @@ for (const { file, query: q, minResults } of resultFixtures) {
     assert.ok(withSnippet.length >= page.results.length * 0.8);
 
     // The captured pages contain a Bing text ad; it must not leak through.
-    if (html.includes("result--ad")) {
-      assert.ok(!page.results.some((result) => /udemy\.com/.test(result.url)));
+    if (/result--ad|result-sponsored/u.test(html)) {
+      assert.ok(
+        !page.results.some((result) =>
+          /udemy\.com|forbes\.com/.test(result.url),
+        ),
+      );
     }
   });
 }
@@ -127,6 +146,20 @@ test("duckduckgo parse: no-results page returns [] without throwing", () => {
 
   assert.deepEqual(page.results, []);
   assert.equal(page.hasMore, false);
+});
+
+test("duckduckgo parse: the lite page says where its results end", () => {
+  const html = fixture("lite-end-of-results.html");
+  const parse = (text) => duckduckgoEngine.parse(text, query(), context());
+  const last = parse(html);
+
+  assert.equal(last.results.length, 1);
+  assert.equal(last.hasMore, false);
+  // Without a single result, the same note makes it an honest empty page.
+  assert.deepEqual(
+    parse(html.replace(/<a [^>]*class='result-link'.*?<\/a>/u, "")).results,
+    [],
+  );
 });
 
 test("duckduckgo parse: junk and challenge pages throw EngineParseError", () => {
@@ -248,15 +281,57 @@ test("duckduckgo buildRequest: page 1 is a POST of the search form", () => {
   const request = duckduckgoEngine.buildRequest(query(), context());
 
   assert.equal(request.method, "POST");
-  assert.equal(request.url, "https://html.duckduckgo.com/html/");
+  assert.equal(request.url, "https://lite.duckduckgo.com/lite/");
   assert.deepEqual(request.form, {
+    q: "rust programming language",
+    kl: "wt-wt",
+    df: "",
+  });
+  assert.equal(request.headers?.referer, "https://lite.duckduckgo.com/");
+  assert.equal(request.headers?.origin, "https://lite.duckduckgo.com");
+  assert.deepEqual(request.safari, { http2: true });
+});
+
+test("duckduckgo buildFallbackRequest: the same search on the other page", () => {
+  const ctx = context();
+  const first = duckduckgoEngine.buildFallbackRequest(query(), ctx);
+
+  assert.equal(first.url, "https://html.duckduckgo.com/html/");
+  assert.deepEqual(first.form, {
     q: "rust programming language",
     b: "",
     kl: "wt-wt",
     df: "",
   });
-  assert.equal(request.headers?.referer, "https://html.duckduckgo.com/");
-  assert.equal(request.headers?.origin, "https://html.duckduckgo.com");
+  assert.equal(first.headers?.referer, "https://html.duckduckgo.com/");
+  assert.equal(first.headers?.origin, "https://html.duckduckgo.com");
+  assert.deepEqual(first.safari, { http2: true });
+
+  // The form of the next page works on both, whichever it came from.
+  duckduckgoEngine.updateSession(
+    response(fixture("lite-page1-rust-programming-language.html")),
+    query(),
+    ctx,
+  );
+  const next = query({ page: 2 });
+  const { form } = duckduckgoEngine.buildRequest(next, ctx);
+
+  assert.equal(form.s, "10");
+  assert.equal(form.dc, "11");
+  assert.equal(form.vqd, "4-158586583572741123919148402875221583823");
+  assert.deepEqual(duckduckgoEngine.buildFallbackRequest(next, ctx).form, form);
+});
+
+test("duckduckgo pauses briefly after a refused web search", () => {
+  const block = (url) =>
+    duckduckgoEngine.detectBlock(response("", 202), {
+      selectors,
+      request: { url, method: "POST" },
+    });
+
+  assert.equal(block("https://lite.duckduckgo.com/lite/").pauseMs, 60_000);
+  assert.equal(block("https://html.duckduckgo.com/html/").pauseMs, 60_000);
+  assert.equal(block("https://duckduckgo.com/i.js?q=x").pauseMs, undefined);
 });
 
 test("duckduckgo buildRequest: page 2 replays the cached next-page form", () => {
@@ -439,7 +514,7 @@ test("duckduckgo prepare: fetches page 1 once for a cold page N", async () => {
 
   await duckduckgoEngine.prepare(query({ page: 3 }), ctx, fetchPage);
   assert.equal(requests.length, 1);
-  assert.equal(requests[0].form.b, "");
+  assert.equal(requests[0].form.q, "rust programming language");
   assert.equal(requests[0].form.s, undefined);
 
   const page3 = duckduckgoEngine.buildRequest(query({ page: 3 }), ctx);
@@ -452,12 +527,33 @@ test("duckduckgo prepare: fetches page 1 once for a cold page N", async () => {
   assert.equal(requests.length, 1);
 });
 
-test("duckduckgo prepare: a challenge on the warm-up request is a block", async () => {
+test("duckduckgo prepare: a challenge on both pages is a block", async () => {
+  const urls = [];
+
   await assert.rejects(
-    duckduckgoEngine.prepare(query({ page: 2 }), context(), async () =>
-      response(fixture("challenge-202.html"), 202),
-    ),
+    duckduckgoEngine.prepare(query({ page: 2 }), context(), async (request) => {
+      urls.push(request.url);
+      return response(fixture("challenge-202.html"), 202);
+    }),
     EngineBlockedError,
+  );
+  assert.deepEqual(urls, [
+    "https://lite.duckduckgo.com/lite/",
+    "https://html.duckduckgo.com/html/",
+  ]);
+});
+
+test("duckduckgo prepare: the other page can stand in for the refused one", async () => {
+  const ctx = context();
+
+  await duckduckgoEngine.prepare(query({ page: 2 }), ctx, async ({ url }) =>
+    url.includes("lite")
+      ? response(fixture("challenge-202.html"), 202)
+      : response(fixture("page1-rust-programming-language.html")),
+  );
+  assert.equal(
+    duckduckgoEngine.buildRequest(query({ page: 2 }), ctx).form.vqd,
+    "4-158710070488281876474429934415852240751",
   );
 });
 

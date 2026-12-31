@@ -53,11 +53,12 @@ export type EngineHttpRequest = {
   /** Return a redirect as the response; its cookies are kept. */
   keepRedirect?: boolean;
   /**
-   * Send this GET request as a current Safari over HTTP/3 (see safari.ts)
-   * where that is installed, else like any other. Reading stops at the text
-   * `until`, for pages that are kept open long after the part that matters.
+   * Send this request as a current Safari (see safari.ts) where that is
+   * installed, else like any other. It goes over HTTP/3 unless `http2` is
+   * set. Reading stops at the text `until`, for pages that are kept open
+   * long after the part that matters.
    */
-  safari?: { until?: string };
+  safari?: { http2?: boolean; until?: string };
   /**
    * Load `url` in the real-browser lane (see browser.ts) instead of fetching
    * it. The response handed to the engine is the one the page itself gets
@@ -158,6 +159,8 @@ export type BlockSignal = {
   kind: BlockKind;
   /** Free-form, for diagnostics only: may contain the query. Never log it. */
   detail: string;
+  /** First pause of the engine, where the usual one for `kind` is too long. */
+  pauseMs?: number;
 };
 
 export type PageContext = {
@@ -245,6 +248,14 @@ export type Engine<Session = unknown> = {
     /** The request that got `response`. */
     request: EngineHttpRequest,
   ): Promise<boolean>;
+  /**
+   * Optional: the same search on another page of the engine. Sent once when
+   * the request of `buildRequest` got a challenge that was not cleared.
+   */
+  buildFallbackRequest?(
+    query: EngineQuery,
+    ctx: EngineContext<Session>,
+  ): EngineHttpRequest;
   /**
    * Optional replacement for `parse` when a results page needs follow-up
    * requests before it is usable (for example Brave's cloaked result links).

@@ -57,6 +57,208 @@ exports[`duckduckgo parse snapshot: de-schroedinger-katze.html 1`] = `
 }
 `;
 
+exports[`duckduckgo parse snapshot: lite-ads-mortgage-broker.html 1`] = `
+{
+  "results": [
+    {
+      "url": "https://www.investopedia.com/terms/m/mortgagebroker.asp",
+      "title": "What Is a Mortgage Broker? Roles and Benefits for Borrowers",
+      "snippet": "Discover what a mortgage broker is and understand how they connect borrowers with lenders to find the best mortgage terms, all without using their own funds."
+    },
+    {
+      "url": "https://www.zillow.com/learn/what-is-a-mortgage-broker/",
+      "title": "What Is a Mortgage Broker and What Do They Do? - Zillow",
+      "snippet": "A mortgage broker's services are also optional. While homebuyers can find a lender and reasonable mortgage rates on their own, mortgage brokers are beneficial to the process thanks to their lender relationships, knowledge and expertise. Mortgage lenders A mortgage lender is a financial institution, such as a commercial bank or a credit union."
+    },
+    {
+      "url": "https://www.tembomoney.com/learn/difference-between-brokers-and-lenders-tembo-blog",
+      "title": "What's A Broker? Broker vs Lender, What's The Difference?",
+      "snippet": "Brokers provide impartial advice and help navigate complex financial situations or unique borrowing needs. Costs: Some brokers charge a fee for their service, while going direct to a lender typically avoids this specific cost but may result in a higher interest rate. What is a mortgage broker?"
+    },
+    {
+      "url": "https://en.wikipedia.org/wiki/Mortgage_broker",
+      "title": "Mortgage broker - Wikipedia",
+      "snippet": "Mortgage broker A mortgage broker acts as an intermediary who brokers mortgage loans on behalf of individuals or businesses. Traditionally, banks and other lending institutions have sold their own products. As markets for mortgages have become more competitive, however, the role of the mortgage broker has become more popular."
+    },
+    {
+      "url": "https://www.homelight.com/blog/buyer-what-is-a-mortgage-broker/",
+      "title": "What Is a Mortgage Broker? - HomeLight",
+      "snippet": "So, what is a mortgage broker? A mortgage broker, either a company or a licensed individual loan officer, specializes in connecting homebuyers with multiple lenders. Those lenders will underwrite and fund your loan, and your mortgage broker will earn a mortgage broker origination fee for their broker services."
+    },
+    {
+      "url": "https://finance.yahoo.com/personal-finance/mortgages/article/mortgage-broker-225329640.html",
+      "title": "What is a mortgage broker? What they do, what they cost, and how to ...",
+      "snippet": "A mortgage broker helps you shop for the best mortgage lender and type of loan. Learn whether a mortgage loan broker is best for your situation."
+    },
+    {
+      "url": "https://money.usnews.com/loans/mortgages/articles/should-i-work-with-a-mortgage-broker",
+      "title": "Mortgage Brokers: What Are They and Should You Use One?",
+      "snippet": "Mortgage brokers compare loan options from multiple lenders and may help borrowers find competitive rates or programs. A broker fee is usually 1% to 2% of the loan amount, but the lender may pay ..."
+    },
+    {
+      "url": "https://www.bankrate.com/mortgages/mortgage-broker/",
+      "title": "Mortgage brokers: What they do and how they help homebuyers",
+      "snippet": "A mortgage broker acts on your behalf to help you find the best deal. They facilitate the loan application process and serve as experts to ensure the loan closes on time."
+    },
+    {
+      "url": "https://www.businessinsider.com/personal-finance/mortgages/mortgage-broker?op=1",
+      "title": "What Is a Mortgage Broker: Everything You Need to Know",
+      "snippet": "A mortgage broker is a middleman who helps you find and compare loan products from different lenders. Learn what a mortgage broker does, how they get paid, and how to find the right one for your needs."
+    },
+    {
+      "url": "https://www.wsj.com/buyside/personal-finance/mortgage/what-is-a-mortgage-broker",
+      "title": "What Is a Mortgage Broker and How Do They Work?",
+      "snippet": "What Is a Mortgage Broker? Mortgage brokers could help you secure better rates and terms on your loan, but they won't be the best option for everyone."
+    }
+  ],
+  "suggestions": [],
+  "hasMore": true
+}
+`;
+
+exports[`duckduckgo parse snapshot: lite-page1-rust-programming-language.html 1`] = `
+{
+  "results": [
+    {
+      "url": "https://rust-lang.org/",
+      "title": "Rust Programming Language",
+      "snippet": "Rust is a fast, reliable, and productive programming language that can run on embedded devices, web services, and more. Learn how to get started, why Rust is different, and what companies are using it in production."
+    },
+    {
+      "url": "https://rust-lang.org/learn/get-started/",
+      "title": "Getting started - Rust Programming Language",
+      "snippet": "Learn how to install Rust, use Cargo, and write a small app with a dependency. Find out more about Rust, its features, and its community."
+    },
+    {
+      "url": "https://en.wikipedia.org/wiki/Rust_(programming_language)",
+      "title": "Rust (programming language) - Wikipedia",
+      "snippet": "Rust (programming language) ... Rust is a general-purpose programming language that emphasizes performance, type safety, concurrency, and memory safety. Rust supports multiple programming paradigms. It was influenced by ideas from functional programming, including immutability, higher-order functions, algebraic data types, and pattern matching."
+    },
+    {
+      "url": "https://doc.rust-lang.org/book/",
+      "title": "The Rust Programming Language",
+      "snippet": "The Rust Programming Language by Steve Klabnik, Carol Nichols, and Chris Krycho, with contributions from the Rust Community This version of the text assumes you're using Rust 1.99.1 (released 2026-10-15) or later with edition = \\"2024\\" in the Cargo.toml file of all projects to configure them to use Rust 2024 Edition idioms."
+    },
+    {
+      "url": "https://www.w3schools.com/rust/",
+      "title": "Rust Tutorial - W3Schools",
+      "snippet": "Rust is a popular programming language used to build everything from web servers to game engines."
+    },
+    {
+      "url": "https://www.geeksforgeeks.org/rust/introduction-to-rust-programming-language/",
+      "title": "Introduction to Rust Programming Language - GeeksforGeeks",
+      "snippet": "Rust is using Rust which means that all the standard compiler libraries are written in rust; there is a bit of use of the C programming language but most of it is Rust. The big project of Rust is \\"servo\\", It is a project to write out the totally parallel layout engine like Gecko in Firefox or WebKit in Safari."
+    },
+    {
+      "url": "https://code.visualstudio.com/docs/languages/rust",
+      "title": "Rust in Visual Studio Code",
+      "snippet": "Rust is a powerful programming language, often used for systems programming where performance and correctness are high priorities. If you are new to Rust and want to learn more, The Rust Programming Language online book is a great place to start. This topic goes into detail about setting up and using Rust within Visual Studio Code, with the rust-analyzer extension."
+    },
+    {
+      "url": "https://github.com/rust-lang/rust",
+      "title": "rust-lang / rust: Empowering everyone to build reliable and ... - GitHub",
+      "snippet": "The Rust Foundation owns and protects the Rust and Cargo trademarks and logos (the \\"Rust Trademarks\\"). If you want to use these names or brands, please read the Rust language trademark policy."
+    },
+    {
+      "url": "https://www.scs.stanford.edu/~zyedidia/docs/rust/rust_book.pdf",
+      "title": "PDF The Rust Programming Language - Stanford University",
+      "snippet": "Learn how to write faster, more reliable software with Rust, a language that balances low-level control and high-level ergonomics. This book is an introductory guide for developers, students, and anyone interested in systems concepts."
+    },
+    {
+      "url": "https://en.wikipedia.org/wiki/Outline_of_the_Rust_programming_language",
+      "title": "Outline of the Rust programming language - Wikipedia",
+      "snippet": "Rust is a multi-paradigm programming language emphasizing performance, memory safety, and concurrency. Rust was initially developed by Graydon Hoare starting in 2006, later sponsored and maintained by Mozilla Research starting in 2009, and first publicly released in 2010, with version 1.0 released in 2015."
+    }
+  ],
+  "suggestions": [],
+  "hasMore": true
+}
+`;
+
+exports[`duckduckgo parse snapshot: lite-page2-rust-programming-language.html 1`] = `
+{
+  "results": [
+    {
+      "url": "https://rust-lang.org/learn/",
+      "title": "Learn Rust - Rust Programming Language",
+      "snippet": "Learn Rust Get started with Rust Affectionately nicknamed \\"the book,\\" The Rust Programming Language will give you an overview of the language from first principles. You'll build a few projects along the way, and by the end, you'll have a solid grasp of the language. Read the Book!"
+    },
+    {
+      "url": "https://doc.rust-lang.org/book/ch00-00-introduction.html",
+      "title": "Introduction - The Rust Programming Language",
+      "snippet": "Introduction Note: This edition of the book is the same as The Rust Programming Language available in print and ebook format from No Starch Press. Welcome to The Rust Programming Language, an introductory book about Rust. The Rust programming language helps you write faster, more reliable software. High-level ergonomics and low-level control are often at odds in programming language design ..."
+    },
+    {
+      "url": "https://rust-lang.org/en-US/",
+      "title": "Rust Programming Language",
+      "snippet": "Performance Rust is blazingly fast and memory-efficient: with no runtime or garbage collector, it can power performance-critical services, run on embedded devices, and easily integrate with other languages. Reliability Rust's rich type system and ownership model guarantee memory-safety and thread-safety — enabling you to eliminate many classes of bugs at compile-time. Productivity Rust has ..."
+    },
+    {
+      "url": "https://doc.rust-lang.org/stable/book/",
+      "title": "The Rust Programming Language",
+      "snippet": "The Rust Programming Language by Steve Klabnik, Carol Nichols, and Chris Krycho, with contributions from the Rust Community This version of the text assumes you're using Rust 1.99.1 (released 2026-10-15) or later with edition = \\"2024\\" in the Cargo.toml file of all projects to configure them to use Rust 2024 Edition idioms."
+    },
+    {
+      "url": "https://www.howtogeek.com/what-is-the-rust-programming-language-and-how-to-get-started/",
+      "title": "What is Rust, and how do you get started programming with it?",
+      "snippet": "Rust is a fast, safe programming language First created in 2006 by a Mozilla employee, Rust is a programming language that emphasizes speed and safety. I didn't know what that meant at first, so I'll explain. By safety, I'm referring to its handling of memory and its code enforcement."
+    },
+    {
+      "url": "https://doc.rust-lang.org/stable/book/ch00-00-introduction.html",
+      "title": "Introduction - The Rust Programming Language",
+      "snippet": "Introduction Note: This edition of the book is the same as The Rust Programming Language available in print and ebook format from No Starch Press. Welcome to The Rust Programming Language, an introductory book about Rust. The Rust programming language helps you write faster, more reliable software. High-level ergonomics and low-level control are often at odds in programming language design ..."
+    },
+    {
+      "url": "https://doc.rust-lang.org/stable/book/title-page.html",
+      "title": "The Rust Programming Language",
+      "snippet": "The Rust Programming Language by Steve Klabnik, Carol Nichols, and Chris Krycho, with contributions from the Rust Community This version of the text assumes you're using Rust 1.98.0 (released 2026-08-20) or later with edition = \\"2024\\" in the Cargo.toml file of all projects to configure them to use Rust 2024 Edition idioms."
+    },
+    {
+      "url": "https://doc.rust-lang.org/book/index.html",
+      "title": "The Rust Programming Language",
+      "snippet": "The Rust Programming Language by Steve Klabnik, Carol Nichols, and Chris Krycho, with contributions from the Rust Community This version of the text assumes you're using Rust 1.99.1 (released 2026-10-15) or later with edition = \\"2024\\" in the Cargo.toml file of all projects to configure them to use Rust 2024 Edition idioms."
+    },
+    {
+      "url": "https://www.scs.stanford.edu/~zyedidia/docs/rust/rust_book.pdf",
+      "title": "PDF The Rust Programming Language - Stanford University",
+      "snippet": "The Rust programming language helps you write faster, more reliable software. High-level ergonomics and low-level control are often at odds in programming language design; Rust challenges that conflict."
+    },
+    {
+      "url": "https://www.coursera.org/articles/rust-programming-language",
+      "title": "Rust Programming Language: What It Is, How It Works, and Why Learn It ...",
+      "snippet": "Understand how the Rust programming language works, its main features, what you might use it for, and how it differs from other programming languages like C++, Python, and Go. Discover use cases and comparison to other languages."
+    },
+    {
+      "url": "https://doc.rust-lang.org/stable/book/index.html",
+      "title": "The Rust Programming Language",
+      "snippet": "The Rust Programming Language by Steve Klabnik, Carol Nichols, and Chris Krycho, with contributions from the Rust Community This version of the text assumes you're using Rust 1.98.0 (released 2026-08-20) or later with edition = \\"2024\\" in the Cargo.toml file of all projects to configure them to use Rust 2024 Edition idioms."
+    },
+    {
+      "url": "https://www.w3schools.com/rust/rust_intro.php",
+      "title": "Introduction to Rust - W3Schools",
+      "snippet": "What is Rust? Rust is a modern programming language. It is designed for performance, reliability, and safety - especially safe handling of memory. Rust started as a personal project by Graydon Hoare, and was later supported by Mozilla. The first stable version, Rust 1.0, was released in 2015."
+    },
+    {
+      "url": "https://doc.rust-lang.org/rust-by-example/",
+      "title": "Introduction - Rust By Example",
+      "snippet": "Rust by Example Rust is a modern systems programming language focusing on safety, speed, and concurrency. It accomplishes these goals by being memory safe without using garbage collection. Rust by Example (RBE) is a collection of runnable examples that illustrate various Rust concepts and standard libraries."
+    },
+    {
+      "url": "https://blog.rust-lang.org/",
+      "title": "The Rust Programming Language Blog",
+      "snippet": "Empowering everyone to build reliable and efficient software."
+    },
+    {
+      "url": "https://stackoverflow.blog/2020/01/20/what-is-rust-and-why-is-it-so-popular/",
+      "title": "What is Rust and why is it so popular? - Stack Overflow",
+      "snippet": "Come and join us! Regardless of which programming languages you love now, there's bound to be something that excites or intrigues you about Rust. These are some of the reasons why I and others love Rust so much, and there's many more."
+    }
+  ],
+  "suggestions": [],
+  "hasMore": true
+}
+`;
+
 exports[`duckduckgo parse snapshot: no-results.html 1`] = `
 {
   "results": [],
