@@ -252,19 +252,19 @@
   }
 }
 
-/* Switching between light and dark. */
-@keyframes theme-fade-out {
-  to {
-    opacity: 0;
-  }
-}
-
-::view-transition-old(root) {
-  animation: theme-fade-out 180ms ease-in both;
-}
-
+/*
+ * Switching between light and dark. The browser's own cross-fade keeps what is
+ * the same in both steady, so only its length is set.
+ */
+::view-transition-old(root),
 ::view-transition-new(root) {
-  animation: appear 220ms ease-out both;
+  animation-duration: 200ms;
+}
+
+:root[data-theme-change] *,
+:root[data-theme-change] ::before,
+:root[data-theme-change] ::after {
+  transition: none;
 }
 
 /* The logo and the search field travel between the home page and the results. */

@@ -382,13 +382,7 @@ export function SearchInput({
             classes.actions,
           )}
         >
-          {/* At rest, a mouse user sees the shortcut instead of the button. */}
-          <span
-            aria-hidden="true"
-            className="pointer-events-none mr-1.5 hidden size-5.5 items-center justify-center rounded-md bg-raised font-sans text-xs text-muted-foreground pointer-fine:flex group-focus-within/field:hidden group-hover/field:hidden"
-          >
-            /
-          </span>
+          {/* With a mouse, only shown once it could be used. */}
           {shownValue ? (
             <button
               type="button"
