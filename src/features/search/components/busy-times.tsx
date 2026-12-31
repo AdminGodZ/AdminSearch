@@ -61,7 +61,7 @@ export function BusyTimesChart({
               aria-label={name}
               aria-pressed={selected === index}
               onClick={() => setSelected(index)}
-              className="h-8 min-w-8 cursor-pointer rounded-lg px-1.5 text-muted-foreground transition-colors hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground"
+              className="h-8 min-w-8 cursor-pointer rounded-full px-1.5 text-muted-foreground transition-colors hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground"
             >
               {short}
             </button>

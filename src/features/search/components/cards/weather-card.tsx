@@ -159,7 +159,7 @@ function UnitSwitch({ units }: { units: UnitSystem }) {
           type="button"
           aria-pressed={units === value}
           onClick={() => updateStoredSettings({ units: value })}
-          className="h-8 min-w-9 cursor-pointer rounded-lg px-2 text-muted-foreground transition-colors hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground"
+          className="h-8 min-w-9 cursor-pointer rounded-full px-2 text-muted-foreground transition-colors hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground"
         >
           {value === "metric" ? "°C" : "°F"}
         </button>

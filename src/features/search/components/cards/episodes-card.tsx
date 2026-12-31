@@ -46,7 +46,7 @@ function Seasons({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button className="-mr-2 h-8 gap-1.5 rounded-lg bg-raised pr-2 pl-3 text-[13px]">
+        <Button className="-mr-2 h-8 gap-1.5 rounded-full bg-raised pr-2 pl-3 text-[13px]">
           {current?.name ?? t("seasons")}
           <ChevronDown
             aria-hidden="true"

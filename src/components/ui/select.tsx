@@ -17,7 +17,7 @@ function SelectTrigger({
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
       className={cn(
-        "flex h-10 w-fit cursor-pointer items-center justify-between gap-2 rounded-xl bg-raised pr-3 pl-4 text-sm font-medium whitespace-nowrap transition-colors select-none hover:bg-accent data-[state=open]:bg-accent",
+        "flex h-10 w-fit cursor-pointer items-center justify-between gap-2 rounded-full bg-raised pr-3 pl-4 text-sm font-medium whitespace-nowrap transition-colors select-none hover:bg-accent data-[state=open]:bg-accent",
         className,
       )}
       {...props}
@@ -42,7 +42,7 @@ function SelectContent({
         position="popper"
         sideOffset={6}
         className={cn(
-          "z-50 max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) origin-(--radix-select-content-transform-origin) overflow-y-auto rounded-2xl bg-popover p-1.5 text-popover-foreground shadow-pop duration-120 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-97 data-closed:animate-out data-closed:fade-out-0",
+          "z-50 max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) origin-(--radix-select-content-transform-origin) overflow-y-auto rounded-menu bg-popover p-1.5 text-popover-foreground shadow-pop duration-120 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-97 data-closed:animate-out data-closed:fade-out-0",
           className,
         )}
         {...props}
@@ -62,7 +62,7 @@ function SelectItem({
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        "relative flex w-full cursor-pointer items-center rounded-lg py-2 pr-9 pl-3 text-sm outline-hidden select-none focus:bg-hover",
+        "relative flex w-full cursor-pointer items-center rounded-full py-2 pr-10 pl-3.5 text-sm outline-hidden select-none focus:bg-hover",
         className,
       )}
       {...props}

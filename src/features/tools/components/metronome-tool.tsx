@@ -168,7 +168,7 @@ export default function MetronomeTool({ bpm: start }: { bpm?: number }) {
             <span
               key={beat}
               className={cn(
-                "h-8 flex-1 rounded-lg",
+                "h-8 flex-1 rounded-full",
                 index === current
                   ? index
                     ? "bg-primary"

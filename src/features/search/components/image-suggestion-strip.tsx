@@ -29,7 +29,7 @@ function ScrollButton({
       onClick={onClick}
       aria-label={t(direction < 0 ? "previousSuggestions" : "nextSuggestions")}
       className={cn(
-        "appear absolute top-1/2 z-10 hidden size-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-xl bg-popover text-foreground shadow-pop pointer-fine:flex",
+        "appear absolute top-1/2 z-10 hidden size-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-popover text-foreground shadow-pop pointer-fine:flex",
         direction < 0 ? "left-0" : "right-0",
       )}
     >
@@ -102,9 +102,9 @@ export function ImageSuggestionStrip({
             {...navigation}
             key={suggestion}
             query={suggestion}
-            className="flex h-10 max-w-[240px] shrink-0 items-center gap-2 rounded-xl bg-muted pr-4 pl-1 text-[13px] font-medium transition-colors hover:bg-accent"
+            className="flex h-10 max-w-[240px] shrink-0 items-center gap-2 rounded-full bg-muted pr-4 pl-1 text-[13px] font-medium transition-colors hover:bg-accent"
           >
-            <span className="size-8 shrink-0 overflow-hidden rounded-lg bg-accent">
+            <span className="size-8 shrink-0 overflow-hidden rounded-full bg-accent">
               <ResultImage
                 alt=""
                 className="h-full w-full object-cover"

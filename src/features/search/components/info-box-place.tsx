@@ -46,7 +46,7 @@ export function PlaceLinks({
             ) : hrefOf(first.page) ? (
               <Button
                 asChild
-                className="h-8 rounded-lg bg-raised px-3 text-[13px]"
+                className="h-8 rounded-full bg-raised px-3 text-[13px]"
               >
                 <a
                   href={hrefOf(first.page)}

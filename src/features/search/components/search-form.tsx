@@ -14,6 +14,7 @@ type SearchFormProps = {
   safeSearch?: 0 | 1 | 2;
   size?: "hero" | "compact";
   focusOnLoad?: boolean;
+  isBusy?: boolean;
   placeholder: string;
   onSearch: (params: URLSearchParams) => void;
 };
@@ -27,6 +28,7 @@ export function SearchForm({
   safeSearch,
   size = "compact",
   focusOnLoad,
+  isBusy = false,
   placeholder,
   onSearch,
 }: SearchFormProps) {
@@ -76,6 +78,7 @@ export function SearchForm({
         placeholder={placeholder}
         size={size}
         focusOnLoad={focusOnLoad}
+        isBusy={isBusy || isPending}
         pending={isPending}
       />
     </form>

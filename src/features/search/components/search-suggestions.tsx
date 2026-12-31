@@ -117,7 +117,7 @@ export function SearchSuggestions({
         id={id}
         role="listbox"
         aria-label={t("suggestions")}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 pb-1.5"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-2"
         onMouseLeave={() => onHighlight(-1)}
       >
         {suggestions.map((suggestion, index) => (
@@ -132,7 +132,7 @@ export function SearchSuggestions({
             aria-selected={highlightedIndex === index}
             tabIndex={-1}
             className={cn(
-              "flex h-11 cursor-pointer items-center gap-3 rounded-xl pl-3.5 text-[15px] md:h-10",
+              "flex h-11 cursor-pointer items-center gap-3 rounded-full pr-1 pl-4 text-[15px] md:h-10",
               highlightedIndex === index && "bg-hover",
             )}
             // Not mouseenter: that also fires when the list opens or scrolls

@@ -155,7 +155,7 @@ function PlaceRow({ save, settings }: SectionProps) {
           setDraft(event.target.value);
           save({ place: event.target.value });
         }}
-        className="h-10 w-full rounded-xl bg-raised px-4 text-base font-medium outline-hidden sm:text-sm transition-colors placeholder:font-normal placeholder:text-muted-foreground hover:bg-accent focus:bg-focus sm:w-48"
+        className="h-10 w-full rounded-full bg-raised px-4 text-base font-medium outline-hidden sm:text-sm transition-colors placeholder:font-normal placeholder:text-muted-foreground hover:bg-accent focus:bg-focus sm:w-48"
       />
     </SettingRow>
   );
@@ -557,7 +557,7 @@ export function SettingsPageClient({
             aria-current={section === activeSection ? "true" : undefined}
             onClick={() => setActiveSection(section)}
             className={cn(
-              "h-9 shrink-0 cursor-pointer rounded-xl px-3 text-left text-sm font-medium transition-colors",
+              "h-9 shrink-0 cursor-pointer rounded-full px-3 text-left text-sm font-medium transition-colors",
               section === activeSection
                 ? "bg-selected text-selected-foreground"
                 : "text-muted-foreground hover:text-foreground",

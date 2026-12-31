@@ -75,7 +75,7 @@ function Legend({
           aria-pressed={chosen === kind}
           onClick={() => onChoose(chosen === kind ? undefined : kind)}
           style={hueOf(kind)}
-          className="flex h-7 cursor-pointer items-center gap-1.5 rounded-lg px-1.5 text-xs whitespace-nowrap text-muted-foreground transition-colors hover:bg-hover hover:text-foreground aria-pressed:bg-selected aria-pressed:text-selected-foreground"
+          className="flex h-7 cursor-pointer items-center gap-1.5 rounded-full px-1.5 text-xs whitespace-nowrap text-muted-foreground transition-colors hover:bg-hover hover:text-foreground aria-pressed:bg-selected aria-pressed:text-selected-foreground"
         >
           <span className="size-2.5 rounded-[3px] bg-[oklch(0.75_0.12_var(--hue))] dark:bg-[oklch(0.65_0.11_var(--hue))]" />
           {t(`elements.kinds.${kind}`)}
@@ -221,7 +221,7 @@ function Details({
       <QueryLink
         {...navigation}
         query={t("elements.query", { name })}
-        className="mt-3 -ml-2 inline-flex h-8 items-center rounded-xl px-2 text-[13px] font-medium text-link transition-colors hover:bg-hover"
+        className="mt-3 -ml-2 inline-flex h-8 items-center rounded-full px-2 text-[13px] font-medium text-link transition-colors hover:bg-hover"
       >
         {t("elements.more", { name })}
       </QueryLink>
@@ -262,7 +262,7 @@ export default function ElementsTool({
   return (
     <>
       <ToolStage className="p-2">
-        <label className="flex h-9 items-center gap-2 rounded-xl bg-field px-3 text-muted-foreground transition-colors focus-within:bg-field-hover hover:bg-field-hover sm:max-w-64">
+        <label className="flex h-9 items-center gap-2 rounded-full bg-field px-3 text-muted-foreground transition-colors focus-within:bg-field-hover hover:bg-field-hover sm:max-w-64">
           <Search className="size-4 shrink-0" strokeWidth={1.75} />
           <input
             type="text"

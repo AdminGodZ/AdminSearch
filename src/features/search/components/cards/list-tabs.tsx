@@ -50,12 +50,12 @@ export function ListTabs({
               // biome-ignore lint/suspicious/noArrayIndexKey: The lists of a card never change.
               key={index}
               value={String(index)}
-              className="group relative flex h-9 cursor-pointer items-center rounded-lg px-2.5 text-[13px] font-medium whitespace-nowrap text-muted-foreground transition-colors [--focus-fill:transparent] hover:text-foreground data-[state=active]:text-selected-foreground"
+              className="group relative flex h-9 cursor-pointer items-center rounded-full px-2.5 text-[13px] font-medium whitespace-nowrap text-muted-foreground transition-colors [--focus-fill:transparent] hover:text-foreground data-[state=active]:text-selected-foreground"
             >
               {selected === String(index) ? (
                 <span
                   data-marker=""
-                  className="absolute inset-y-0 left-0 w-full rounded-lg bg-selected transition-colors group-key-focus:bg-focus"
+                  className="absolute inset-y-0 left-0 w-full rounded-full bg-selected transition-colors group-key-focus:bg-focus"
                 />
               ) : null}
               <span className="relative flex items-center gap-2">

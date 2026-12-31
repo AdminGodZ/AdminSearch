@@ -55,7 +55,7 @@ function CinemaRow({
             {times.map((time) => (
               <li
                 key={time}
-                className="rounded-lg bg-muted px-2.5 text-[13px] leading-7 tabular-nums"
+                className="rounded-full bg-muted px-2.5 text-[13px] leading-7 tabular-nums"
               >
                 {localizeTimes(time, locale)}
               </li>
@@ -100,7 +100,7 @@ export function ShowtimesCardPanel({
                 type="button"
                 aria-pressed={index === selected}
                 onClick={() => setSelected(index)}
-                className="h-9 cursor-pointer rounded-xl px-3 text-[13px] whitespace-nowrap text-muted-foreground transition-colors hover:bg-hover hover:text-foreground aria-pressed:bg-accent aria-pressed:font-medium aria-pressed:text-foreground"
+                className="h-9 cursor-pointer rounded-full px-3 text-[13px] whitespace-nowrap text-muted-foreground transition-colors hover:bg-hover hover:text-foreground aria-pressed:bg-accent aria-pressed:font-medium aria-pressed:text-foreground"
               >
                 {name}
               </button>

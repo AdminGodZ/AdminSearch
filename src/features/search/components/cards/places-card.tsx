@@ -291,7 +291,7 @@ function PlacesMap({
       {picture}
       <span
         aria-hidden="true"
-        className="absolute top-2 right-2 grid size-8 place-items-center rounded-lg bg-popover text-foreground shadow-raised transition-colors group-hover:bg-accent"
+        className="absolute top-2 right-2 grid size-8 place-items-center rounded-full bg-popover text-foreground shadow-raised transition-colors group-hover:bg-accent"
       >
         {isOpen ? (
           <Minimize2 className="size-4" strokeWidth={1.75} />

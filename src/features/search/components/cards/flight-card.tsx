@@ -91,7 +91,7 @@ function Status({ leg: { isLate, status } }: { leg: FlightLeg }) {
   return status ? (
     <span
       className={cn(
-        "shrink-0 rounded-lg px-2 py-0.5 text-[13px] leading-5 font-medium",
+        "shrink-0 rounded-full px-2 py-0.5 text-[13px] leading-5 font-medium",
         isLate ? "bg-fall/12 text-fall" : "bg-rise/12 text-rise",
       )}
     >

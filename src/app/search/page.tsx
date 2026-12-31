@@ -1,17 +1,11 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { getMessages, getTranslations } from "next-intl/server";
+import { getTranslations } from "next-intl/server";
 
-import { ScopedIntlClientProvider } from "@/components/providers/scoped-intl-client-provider";
-import { Footer } from "@/components/site/footer";
 import { SearchPageClient } from "@/features/search/components/search-page-client";
 import { getSearchPageState } from "@/features/search/lib/url-state";
 import { loadInitialSearch } from "@/features/search/server/initial-search";
 import { getPersistedPreferences } from "@/features/settings/server/preferences";
-import {
-  pickClientMessages,
-  ROUTE_CLIENT_MESSAGE_NAMESPACES,
-} from "@/i18n/client-messages";
 
 export const dynamic = "force-dynamic";
 
@@ -61,17 +55,12 @@ export async function generateMetadata({
 }
 
 export default async function SearchPage({ searchParams }: SearchPageProps) {
-  const [resolvedSearchParams, requestHeaders, messages, preferences] =
-    await Promise.all([
-      searchParams,
-      headers(),
-      getMessages(),
-      getPersistedPreferences(),
-    ]);
+  const [resolvedSearchParams, requestHeaders, preferences] = await Promise.all(
+    [searchParams, headers(), getPersistedPreferences()],
+  );
   const { currentQuery, requestedPage, queryStringWithoutPage, requestKey } =
     getSearchPageState(toUrlSearchParams(resolvedSearchParams), preferences);
-  // Not awaited: the header shows up at once, and the search field can move
-  // into it from the home page while the engines are still answering.
+  // Not awaited: the page is there while the engines are still answering.
   const initialSearchPromise = currentQuery
     ? loadInitialSearch({
         queryStringWithoutPage,
@@ -82,20 +71,5 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
       })
     : undefined;
 
-  return (
-    <div className="flex min-h-dvh flex-col">
-      <ScopedIntlClientProvider
-        messages={pickClientMessages(
-          messages,
-          ROUTE_CLIENT_MESSAGE_NAMESPACES.search,
-        )}
-      >
-        <SearchPageClient
-          initialPreferences={preferences}
-          initialSearchPromise={initialSearchPromise}
-        />
-      </ScopedIntlClientProvider>
-      <Footer />
-    </div>
-  );
+  return <SearchPageClient initialSearchPromise={initialSearchPromise} />;
 }

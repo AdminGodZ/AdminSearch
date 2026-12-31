@@ -9,9 +9,9 @@ const read = (path) =>
 const component = (name) => read(`features/search/components/${name}`);
 
 test("search, tabs and filters all build on the pending URL", async () => {
-  const [navigation, page, ...controls] = await Promise.all([
+  const [navigation, shell, ...controls] = await Promise.all([
     component("use-search-navigation.ts"),
-    component("search-page-client.tsx"),
+    component("search-shell.tsx"),
     component("search-tabs.tsx"),
     component("filters.tsx"),
     component("search-form.tsx"),
@@ -19,7 +19,7 @@ test("search, tabs and filters all build on the pending URL", async () => {
 
   assert.match(navigation, /useOptimistic\(committed\)/u);
   assert.match(navigation, /mergeSearchParams\(target,/u);
-  assert.match(page, /getSearchPageState\(target, preferences\)/u);
+  assert.match(shell, /getSearchPageState\(target, preferences\)/u);
 
   for (const source of controls) {
     assert.doesNotMatch(source, /useSearchParams|useRouter|window\.location/u);
@@ -74,17 +74,47 @@ test("the tab list contains only tabs", async () => {
 });
 
 test("the query title is set on the server as well as in the browser", async () => {
-  const [route, page] = await Promise.all([
+  const [route, shell] = await Promise.all([
     read("app/search/page.tsx"),
-    component("search-page-client.tsx"),
+    component("search-shell.tsx"),
   ]);
 
   assert.match(route, /absolute: `AdminSearch - \$\{currentQuery\}`/u);
-  assert.match(page, /document\.title = `AdminSearch - \$\{currentQuery\}`/u);
+  assert.match(shell, /document\.title = `AdminSearch - \$\{currentQuery\}`/u);
 });
 
 test("a news result without a snippet still shows its date", async () => {
   const card = await component("result-card.tsx");
 
   assert.match(card, /\{result\.snippet \|\| publishedAt \? \(/u);
+});
+
+test("the results page is ready before a search starts", async () => {
+  const [home, layout, loading, page] = await Promise.all([
+    component("home-search-form-client.tsx"),
+    read("app/search/layout.tsx"),
+    read("app/search/loading.tsx"),
+    read("app/search/page.tsx"),
+  ]);
+
+  // The router reuses this page for any query only if it was loaded without
+  // one, and only up to its loading state.
+  assert.match(home, /router\.prefetch\("\/search", \{ onInvalidate:/u);
+  assert.match(loading, /<ResultsPending \/>/u);
+  assert.match(layout, /<SearchShell\b/u);
+  // So nothing in the frame may depend on the query.
+  assert.doesNotMatch(layout, /searchParams|loadInitialSearch/u);
+  assert.doesNotMatch(page, /await loadInitialSearch/u);
+});
+
+test("the placeholder and the light in the field share one sign", async () => {
+  const [css, loading, results] = await Promise.all([
+    read("app/globals.css"),
+    component("loading-results.tsx"),
+    component("search-page-client.tsx"),
+  ]);
+
+  assert.equal(css.match(/:has\(\[data-loading-results\]\)/gu)?.length, 2);
+  assert.match(loading, /<span hidden data-loading-results="" \/>/u);
+  assert.match(results, /fallback=\{<ResultsPending \/>\}/u);
 });
