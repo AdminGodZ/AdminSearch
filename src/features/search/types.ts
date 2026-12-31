@@ -988,6 +988,9 @@ export type SearchProviderFailure = {
   reason: string;
 };
 
+/** Without a name, the search engine does not know where the visitor is. */
+export type SearchArea = { name?: string };
+
 export type SearchResponse = {
   query: string;
   tab: SearchTab;
@@ -1003,6 +1006,8 @@ export type SearchResponse = {
   correction?: string;
   answers: string[];
   aiAnswer?: AiAnswer;
+  /** Where the results are for, if that matters. */
+  area?: SearchArea;
   /** Only on the first page, like the info boxes. */
   cards: AnswerCard[];
   /** At most one so far. */
@@ -1013,7 +1018,7 @@ export type SearchResponse = {
 };
 
 /** What an engine shows besides its results. */
-export type SearchExtras = Pick<SearchResponse, "cards" | "infoboxes">;
+export type SearchExtras = Pick<SearchResponse, "area" | "cards" | "infoboxes">;
 
 export type InitialSearchResult =
   | {

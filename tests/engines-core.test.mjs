@@ -697,6 +697,16 @@ test("MetaSearch keeps internal whitespace in the cache key", async () => {
   assert.equal(calls.length, 2);
 });
 
+test("MetaSearch keeps the results for two places apart", async () => {
+  const { calls, metasearch } = createMetaSearch([
+    fakeEngine("google", () => page([{ url: "https://a.test/", title: "A" }])),
+  ]);
+
+  for (const place of ["Bern", "Basel", "Bern", undefined])
+    await metasearch.search({ ...query, query: "dentist", place });
+  assert.equal(calls.length, 3);
+});
+
 test("MetaSearch counts real upstream requests and skips engines past maxPage", async () => {
   const brave = fakeEngine("brave", (request) =>
     request.url.includes("/go/")

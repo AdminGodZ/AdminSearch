@@ -25,11 +25,15 @@ const {
   faviconResolvers,
   getEngineGroupForTab,
   getAutocompleteScope,
+  normalizePlace,
   parsePreferencesCookie,
   preferencesCookieNeedsMigration,
   samePreferences,
   serializePreferencesCookie,
 } = await import("../src/features/settings/lib/preferences.ts");
+const { createSearchRuntimeKey } = await import(
+  "../src/features/search/lib/request-key.ts"
+);
 
 function encodeCookie(payload) {
   return encodeURIComponent(JSON.stringify(payload));
@@ -123,6 +127,36 @@ test("invalid preference values fall back to defaults", () => {
     parsePreferencesCookie(encodeCookie({ version: 99 })),
     parsePreferencesCookie(),
   );
+});
+
+test("a place is kept as typed, on one line and not too long", () => {
+  for (const [typed, kept] of [
+    ["  8400 \n Winterthur ", "8400 Winterthur"],
+    ["Saint-Étienne, France", "Saint-Étienne, France"],
+    [`${"東".repeat(59)} 京都`, "東".repeat(59)],
+    ["Bern\ud800", "Bern"],
+    [{ name: "Bern" }, ""],
+    [undefined, ""],
+  ]) {
+    assert.equal(normalizePlace(typed), kept);
+    const preferences = parsePreferencesCookie(
+      encodeCookie({ version: 7, settings: { place: typed } }),
+    );
+    assert.equal(preferences.settings.place, kept);
+    assert.deepEqual(
+      parsePreferencesCookie(serializePreferencesCookie(preferences)),
+      preferences,
+    );
+  }
+
+  const runtime = (place, tab) => {
+    const preferences = parsePreferencesCookie();
+    preferences.settings.place = place;
+    return createSearchRuntimeKey(preferences, tab);
+  };
+  assert.notEqual(runtime("Bern"), runtime("Basel"));
+  // It only counts for the web.
+  assert.equal(runtime("Bern", "images"), runtime("Basel", "images"));
 });
 
 test("the AI answer is on until somebody turns it off", () => {

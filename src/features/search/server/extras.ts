@@ -19,6 +19,7 @@ export function shareExtras(
   };
 
   return {
+    area: extras?.area,
     cards: extras?.cards.map((card) => mapCardPages(card, share)) ?? [],
     infoboxes: extras?.infoBox ? [mapInfoBoxPages(extras.infoBox, share)] : [],
   };

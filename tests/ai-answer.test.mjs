@@ -254,7 +254,8 @@ describe("an info box and cards that missed the search", () => {
     await new Promise((resolve) => setImmediate(resolve));
     assert.equal(answer.readExtras(), undefined);
     answer.know([page]);
-    answer.addExtras({ infoBox, cards: [card] });
+    answer.addExtras({ area: {}, infoBox, cards: [card] });
+    assert.deepEqual(answer.readExtras().area, {});
     answer.follow(google);
     await google.write("One");
     await new Promise((resolve) => setTimeout(resolve, 250));
@@ -296,6 +297,7 @@ describe("an info box and cards that missed the search", () => {
   test("are told apart from the answer in the browser", async (t) => {
     const state = { id: "a", state: "writing", blocks: [], sources: [] };
     const extras = {
+      area: { name: "Bern" },
       cards: [card],
       infoboxes: [
         {

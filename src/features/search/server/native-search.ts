@@ -37,6 +37,8 @@ type NativeSearchOptions = {
   cleanTracking?: boolean;
   /** Language of the interface, for what the engines write themselves. */
   uiLanguage?: string;
+  /** Where the visitor is, if they have said so. */
+  place?: string;
   /** Whether the answer of an engine's own AI is wanted as well. */
   aiAnswer?: boolean;
   onEnginePage?: (page: MetaSearchResult) => void;
@@ -67,6 +69,7 @@ export async function fetchNativeResults(
     resultsPerPage,
     cleanTracking = false,
     uiLanguage,
+    place,
     aiAnswer = false,
     onEnginePage,
     signal,
@@ -82,6 +85,7 @@ export async function fetchNativeResults(
     query: request.q,
     language,
     interfaceLanguage: uiLanguage,
+    place: (request.tab === "all" && place) || undefined,
     safeSearch: request.safeSearch ?? 0,
     timeRange: request.timeRange,
   };

@@ -260,7 +260,12 @@ describe("google: short answers", () => {
 describe("cards on their way to the browser", () => {
   test("cards are passed on with the info box", () => {
     const cards = [read("clock")];
-    assert.deepEqual(shareExtras({ cards }, true), { cards, infoboxes: [] });
+    const area = { name: "Bern" };
+    assert.deepEqual(shareExtras({ area, cards }, true), {
+      area,
+      cards,
+      infoboxes: [],
+    });
     assert.deepEqual(JSON.parse(JSON.stringify(cards)), cards);
   });
 

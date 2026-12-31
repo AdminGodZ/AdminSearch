@@ -137,6 +137,7 @@ async function executeTimedSearch({
               resultsPerPage: getResultsPerPage(settings),
               cleanTracking: settings.trackerCleaner,
               uiLanguage: settings.uiLanguage,
+              place: settings.place,
               aiAnswer: settings.aiAnswer,
               onEnginePage: timing.recordEnginePage,
               signal,

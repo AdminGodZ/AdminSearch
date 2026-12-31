@@ -9,6 +9,7 @@ import type {
   AnswerCard,
   InfoBox,
   ResultRating,
+  SearchArea,
 } from "../../features/search/types.ts";
 import type { EngineId } from "../../lib/search-providers.ts";
 import type { parseHtml } from "./html.ts";
@@ -37,6 +38,8 @@ export type EngineQuery = {
   language?: string;
   /** Language of the words an engine adds itself, unless `language` is set. */
   interfaceLanguage?: string;
+  /** Where the visitor is, in their own words. Only Google is told. */
+  place?: string;
   safeSearch: SafeSearch;
   timeRange?: TimeRange;
   /** Whether the answer of an engine's own AI is wanted as well. */
@@ -172,7 +175,12 @@ export type EngineInfoBox = InfoBox<EngineSitePage>;
 export type EngineCard = AnswerCard<EngineSitePage>;
 
 /** What the engine shows besides its results. */
-export type EngineExtras = { infoBox?: EngineInfoBox; cards: EngineCard[] };
+export type EngineExtras = {
+  /** The place that the page is for, if it depends on one. */
+  area?: SearchArea;
+  cards: EngineCard[];
+  infoBox?: EngineInfoBox;
+};
 
 export type ParsedEnginePage = {
   results: EngineResult[];

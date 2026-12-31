@@ -19,6 +19,8 @@ const MIGRATABLE_SETTINGS_COOKIE_VERSIONS = new Set([1, 2, 3, 4, 5, 6]);
 
 export type SettingsState = {
   locale: string;
+  /** Where the visitor is, in their own words, or nothing. */
+  place: string;
   defaultTab: string;
   safeSearch: string;
   timeRange: string;
@@ -72,6 +74,7 @@ type StoredPreferencesPayload = {
 
 export const defaultSettingsState: SettingsState = {
   locale: "auto",
+  place: "",
   defaultTab: "all",
   safeSearch: "0",
   timeRange: "any",
@@ -136,6 +139,7 @@ export type SearchInterfacePreferences = Pick<
   | "faviconResolver"
   | "infiniteScroll"
   | "openInNewTab"
+  | "place"
   | "queryInTitle"
   | "showFavicons"
   | "showThumbnails"
@@ -170,11 +174,23 @@ const stringSettingOptions = {
   units: unitSystems,
   theme: appearanceModes,
 } satisfies Record<
-  {
-    [K in keyof SettingsState]: SettingsState[K] extends string ? K : never;
-  }[keyof SettingsState],
+  Exclude<
+    {
+      [K in keyof SettingsState]: SettingsState[K] extends string ? K : never;
+    }[keyof SettingsState],
+    "place"
+  >,
   readonly string[]
 >;
+
+export const MAX_PLACE_LENGTH = 60;
+
+/** A place as somebody typed it, on one line and not too long. */
+export function normalizePlace(value: unknown) {
+  if (typeof value !== "string") return "";
+  const text = value.replace(/[\p{Cc}\p{Cs}\s]+/gu, " ").trim();
+  return [...text].slice(0, MAX_PLACE_LENGTH).join("").trimEnd();
+}
 
 function cloneEngineState(source: EngineState): EngineState {
   return {
@@ -284,6 +300,11 @@ function sanitizeSettings(stored: Partial<Record<string, unknown>>) {
       if (typeof value === "boolean") {
         settings[key] = value;
       }
+      continue;
+    }
+
+    if (key === "place") {
+      settings.place = normalizePlace(value);
       continue;
     }
 
@@ -485,6 +506,7 @@ export function getSearchInterfacePreferences(
     faviconResolver: settings.faviconResolver,
     infiniteScroll: settings.infiniteScroll,
     openInNewTab: settings.openInNewTab,
+    place: settings.place,
     queryInTitle: settings.queryInTitle,
     resultReuseMode: normalizeResultReuseMode(settings.resultReuseMode),
     showFavicons: settings.showFavicons,

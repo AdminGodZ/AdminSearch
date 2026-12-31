@@ -132,9 +132,12 @@ Between the results are the questions that others ask about the subject. Google
 writes an answer to them only when somebody opens one, so that is another search on
 Google, for the question itself.
 
-Google takes the location of the server for that of the visitor. A search for
-"pharmacy" or "restaurants near me" shows places near the server, so add the name
-of a town. Links to a map open OpenStreetMap.
+For the weather, "pharmacy" or "restaurants near me", Google has to know where the
+visitor is. All it sees is the server, and it is often wrong about where that is.
+Everybody can set their own place in the settings or above the results of such a
+search: a town, a postcode or a part of a city. It is kept in the browser's cookie
+and goes to Google with each web search, and to no other engine. Links to a map
+open OpenStreetMap.
 
 The browser reaches Google over IPv6 whenever the server can. Docker's default
 network has no IPv6. That is fine on a home connection. To a hosting provider's

@@ -20,6 +20,8 @@ import {
   engineCatalog,
   engineGroupKeys,
   faviconResolvers,
+  MAX_PLACE_LENGTH,
+  normalizePlace,
   type PersistedPreferences,
   type SettingsState,
   searchLanguageOptions,
@@ -93,7 +95,7 @@ function ChoiceRow({
 }: SectionProps & {
   messageKey: string;
   options: Option[];
-  setting: KeysOf<string>;
+  setting: Exclude<KeysOf<string>, "place">;
 }) {
   const t = useTranslations("Settings");
   const label = t(`${messageKey}Label`);
@@ -127,6 +129,34 @@ function ChoiceRow({
           </SelectContent>
         </Select>
       )}
+    </SettingRow>
+  );
+}
+
+function PlaceRow({ save, settings }: SectionProps) {
+  const t = useTranslations("Common");
+  const [draft, setDraft] = useState(settings.place);
+  const label = t("place.label");
+
+  return (
+    <SettingRow stacked label={label} description={t("place.description")}>
+      <input
+        type="text"
+        aria-label={label}
+        autoComplete="off"
+        spellCheck={false}
+        maxLength={MAX_PLACE_LENGTH}
+        placeholder={t("place.example")}
+        // What is typed may end in a space that is not stored.
+        value={
+          normalizePlace(draft) === settings.place ? draft : settings.place
+        }
+        onChange={(event) => {
+          setDraft(event.target.value);
+          save({ place: event.target.value });
+        }}
+        className="h-10 w-full rounded-xl bg-raised px-4 text-base font-medium outline-hidden sm:text-sm transition-colors placeholder:font-normal placeholder:text-muted-foreground hover:bg-accent focus:bg-focus sm:w-48"
+      />
     </SettingRow>
   );
 }
@@ -170,6 +200,7 @@ function GeneralSection(props: SectionProps) {
           label: common(`languages.${value.replace("-", "")}`),
         }))}
       />
+      <PlaceRow {...props} />
       <ChoiceRow
         {...props}
         messageKey="general.defaultTab"

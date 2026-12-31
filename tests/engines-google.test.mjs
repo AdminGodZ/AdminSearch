@@ -3,7 +3,11 @@ import { createCipheriv, createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 
-import { googleEngine, googleLocale } from "../src/server/engines/google.ts";
+import {
+  encodePlace,
+  googleEngine,
+  googleLocale,
+} from "../src/server/engines/google.ts";
 import {
   createLinkUnlocker,
   openGoogleLink,
@@ -123,12 +127,32 @@ describe("google: result pages", () => {
     );
   });
 
+  test("the place of a page is known where it matters", () => {
+    const areaOf = (note, page = 1) =>
+      googleEngine.parse(
+        readFixture("web-rust-borrow-checker.html").replace(
+          '<div id="search">',
+          `<div id="oFNiHe"><div role="heading">${note}</div></div>$&`,
+        ),
+        { ...query, page },
+        ctx,
+      ).extras?.area;
+    const named = '<span class="BBwThe">Zürich, Switzerland</span>';
+    assert.deepEqual(areaOf(named), { name: "Zürich, Switzerland" });
+    assert.equal(areaOf(named, 2), undefined);
+    assert.deepEqual(
+      areaOf(`<span class="gm7Ysb">Can't determine location</span>`),
+      {},
+    );
+    assert.equal(areaOf("Including results for <b>rust</b>"), undefined);
+  });
+
   test("a page without results is honest, changed markup is an error", () => {
     assert.deepEqual(parse("web-no-results.html"), {
       results: [],
       suggestions: [],
       correction: undefined,
-      extras: { infoBox: undefined, cards: [] },
+      extras: { area: undefined, infoBox: undefined, cards: [] },
       hasMore: false,
     });
     assert.throws(
@@ -248,6 +272,19 @@ describe("google: requests", () => {
       },
     );
     assert.equal(params({ safeSearch: 0 }).safe, "off");
+  });
+
+  test("tell where the visitor is, in the way Google writes it", () => {
+    assert.equal(encodePlace("Brazil"), "w CAIQICIGQnJhemls");
+    assert.equal(params({ place: "Zürich" }).uule, "w CAIQICIHWsO8cmljaA==");
+    assert.equal(params({}).uule, undefined);
+    assert.equal(params({ place: "" }).uule, undefined);
+
+    // The length of a long name takes two bytes.
+    const long = "東".repeat(60);
+    const bytes = Buffer.from(encodePlace(long).slice(2), "base64");
+    assert.deepEqual([...bytes.subarray(4, 7)], [34, (180 & 127) | 128, 1]);
+    assert.equal(bytes.subarray(7).toString(), long);
   });
 
   test("the answer of its AI is only waited for when it is wanted", () => {
