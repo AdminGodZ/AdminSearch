@@ -113,6 +113,9 @@ anything anywhere. The search engines are asked as usual.
 | Snake         | snake game, play snake                             |
 | Minesweeper   | minesweeper                                        |
 | Memory        | memory game                                        |
+| Solitaire     | solitaire, klondike solitaire                      |
+| Block breaker | block breaker, brick breaker                       |
+| Color tiles   | color tiles game                                   |
 
 A timer with a time in the search starts by itself. Its sound needs one click on
 the page first, as browsers block it otherwise. The tuner only listens after a

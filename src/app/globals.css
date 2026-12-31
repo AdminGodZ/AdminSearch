@@ -322,6 +322,13 @@
 }
 
 /* A coin that is thrown up, and dice in a hand. */
+/* The time after a click that cost some of it. */
+@keyframes miss {
+  from {
+    color: var(--fall);
+  }
+}
+
 @keyframes coin-hop {
   45% {
     transform: translateY(-18%) scale(1.12);

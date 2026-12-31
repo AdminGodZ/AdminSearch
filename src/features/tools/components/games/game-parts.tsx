@@ -78,17 +78,22 @@ export function LevelSelect<Name extends AnyLevel>({
 /** A small picture and a number, such as a clock and the time. */
 export function GameFact({
   children,
+  className,
   icon,
   label,
 }: {
   children: ReactNode;
+  className?: string;
   icon: ReactNode;
   label: string;
 }) {
   return (
     <p
       title={label}
-      className="flex items-center gap-1.5 px-1.5 text-sm text-muted-foreground tabular-nums [&_svg]:size-4"
+      className={cn(
+        "flex items-center gap-1.5 px-1.5 text-sm text-muted-foreground tabular-nums [&_svg]:size-4",
+        className,
+      )}
     >
       {icon}
       <span className="sr-only">{label}:</span>

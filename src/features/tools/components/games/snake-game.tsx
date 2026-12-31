@@ -13,6 +13,7 @@ import {
   type Level,
   LevelSelect,
 } from "@/features/tools/components/games/game-parts";
+import { isTyping } from "@/features/tools/components/games/is-typing";
 import { useBest } from "@/features/tools/components/games/use-best";
 import { ToolStage } from "@/features/tools/components/tool-stage";
 import {
@@ -52,13 +53,6 @@ const SWIPE = 22;
 const MAX_FRAME_MS = 250;
 
 type Status = "ready" | "playing" | "paused" | "over";
-
-function isTyping(target: EventTarget | null) {
-  return (
-    target instanceof HTMLElement &&
-    target.closest("input, textarea, [contenteditable]") !== null
-  );
-}
 
 export default function SnakeGame() {
   const t = useTranslations("Tools");
