@@ -1,4 +1,5 @@
 import type { SearchResponse } from "@/features/search/types";
+import { isAiAnswer } from "./ai-answer.ts";
 import { normalizeWebUrl } from "./safe-url.ts";
 
 type ResultReuseMode = "cache" | "fresh";
@@ -121,6 +122,7 @@ function isValidCacheEntry(value: unknown): value is SearchCacheEntry {
       typeof entry.data.correction === "string") &&
     Array.isArray(entry.data.answers) &&
     entry.data.answers.every((item) => typeof item === "string") &&
+    (entry.data.aiAnswer === undefined || isAiAnswer(entry.data.aiAnswer)) &&
     Array.isArray(entry.data.infoboxes) &&
     Array.isArray(entry.data.providerFailures) &&
     entry.data.providerFailures.every(

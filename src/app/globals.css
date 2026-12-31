@@ -21,6 +21,8 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-madefor);
   --font-mono: var(--font-madefor);
+  /* Programs, whose columns have to line up. */
+  --font-code: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);

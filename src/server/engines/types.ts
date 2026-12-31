@@ -4,6 +4,7 @@
 // imports, relative imports with explicit `.ts` extensions, so the same code
 // runs inside the app, in `node --test`, and in the CLI.
 
+import type { AnswerBlock } from "../../features/search/types.ts";
 import type { EngineId } from "../../lib/search-providers.ts";
 import type { parseHtml } from "./html.ts";
 import type { EngineSelectors } from "./selectors.ts";
@@ -31,6 +32,8 @@ export type EngineQuery = {
   language?: string;
   safeSearch: SafeSearch;
   timeRange?: TimeRange;
+  /** Whether the answer of an engine's own AI is wanted as well. */
+  answer?: boolean;
 };
 
 export type EngineHttpRequest = {
@@ -71,6 +74,16 @@ export type EngineHttpRequest = {
     /** Text after which nothing on that page is needed any more. */
     until?: string;
     /**
+     * Read on after the page has been returned up to `until`, and hand that
+     * over as `EngineHttpResponse.more`.
+     */
+    more?: {
+      /** Text in a page whose rest is needed after all. */
+      rest: string;
+      /** Text in a page that is going to make a request of its own. */
+      later: { marker: string; path: string };
+    };
+    /**
      * Query parameters to change on the captured request; the page then
      * repeats it once and that answer is returned (paging, filters).
      */
@@ -89,6 +102,8 @@ export type EngineHttpResponse = {
   url: string;
   headers: Headers;
   body: string;
+  /** What arrives after `body`. Cancel it if it is not needed. */
+  more?: ReadableStream<string>;
 };
 
 /**
@@ -117,6 +132,13 @@ export type EngineResult = {
   views?: string;
   /** ISO 8601 date when the engine shows one. */
   publishedAt?: string;
+};
+
+/** An answer that the engine's own AI wrote. */
+export type EngineAnswer = {
+  blocks: AnswerBlock[];
+  /** `blocks` refers to these by their position. */
+  sources: EngineResult[];
 };
 
 export type ParsedEnginePage = {
@@ -235,6 +257,15 @@ export type Engine<Session = unknown> = {
     ctx: EngineContext<Session>,
     fetchPage: (request: EngineHttpRequest) => Promise<EngineHttpResponse>,
   ): Promise<ParsedEnginePage>;
+  /**
+   * Optional: the answer of the engine's own AI on a results page, if there
+   * is one. It yields the answer again whenever more of it has arrived, and
+   * throws if it breaks off.
+   */
+  readAnswer?(
+    response: EngineHttpResponse,
+    ctx: PageContext,
+  ): AsyncIterable<EngineAnswer> | undefined;
   /** Capture tokens and pagination state from a successful response. */
   updateSession?(
     response: EngineHttpResponse,

@@ -27,9 +27,16 @@
     "resultLink": "a[href]:has(h3)",
     "shownAddress": "cite",
     "siteName": ".VuuXrf",
+    "snippetLink": ".VwiC3b > a:last-child",
     "correction": "a[href*=\"spell=1\"]",
     "puzzleAttribute": "data-chal",
     "pageMarker": "id=\"cnt\"",
-    "pageEnd": "id=\"footcnt\""
+    "pageEnd": "id=\"footcnt\"",
+    "answerMarker": "data-subtree=\"aimc\"",
+    "answerBody": "[data-container-id=\"main-col\"]",
+    "answerCode": ".aiModeUiCodeBlock__Container",
+    "answerInvitation": ".AHmQrc",
+    "laterAnswerMarker": "data-async-type=\"folsrch\"",
+    "laterAnswerPath": "/async/folsrch"
   }
 }

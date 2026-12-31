@@ -200,6 +200,7 @@ function GeneralSection(props: SectionProps) {
           ...providers(autocompleteProviders),
         ]}
       />
+      <SwitchRow {...props} messageKey="general.aiAnswer" setting="aiAnswer" />
       <ChoiceRow
         {...props}
         messageKey="general.faviconResolver"

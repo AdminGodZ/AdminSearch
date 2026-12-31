@@ -6,6 +6,7 @@ import type { SearchRequest, SearchResponse } from "@/features/search/types";
 import { type EngineId, isEngineId } from "@/lib/search-providers";
 import { getSearchEngines, type MetaSearchResult } from "@/server/engines";
 import type { PageNumbers, PageOffsets } from "@/server/engines/types";
+import { shareAiAnswer } from "./ai-answer";
 import {
   createSearchContinuationFingerprint,
   loadSearchContinuation,
@@ -33,6 +34,8 @@ type NativeSearchOptions = {
   enabledEngines: string[];
   resultsPerPage: number;
   cleanTracking?: boolean;
+  /** Whether the answer of an engine's own AI is wanted as well. */
+  aiAnswer?: boolean;
   onEnginePage?: (page: MetaSearchResult) => void;
   signal?: AbortSignal;
 };
@@ -59,6 +62,7 @@ export async function fetchNativeResults(
     enabledEngines,
     resultsPerPage,
     cleanTracking = false,
+    aiAnswer = false,
     onEnginePage,
     signal,
   }: NativeSearchOptions,
@@ -95,6 +99,7 @@ export async function fetchNativeResults(
   // upstream page on a missing, expired or mismatched cursor.
   if (request.page > 1 && !continuation) throw new ExpiredContinuationError();
   const initialState = continuation?.pagination ?? createPaginationState();
+  let liveAnswer: MetaSearchResult["answer"];
 
   const fetchPage = async (
     page: number,
@@ -106,10 +111,11 @@ export async function fetchNativeResults(
       ? selected.filter((id) => active.includes(id))
       : selected;
     const result = await registry.search(
-      { ...query, page, offsets, pages },
+      { ...query, page, offsets, pages, answer: aiAnswer },
       { engines, signal, settle: true },
     );
     onEnginePage?.(result);
+    if (request.page === 1) liveAnswer ??= result.answer;
     // Only engines that were late on an earlier page were asked. If they
     // fail after all, the results already shown are complete.
     const onlyLate = engines.every((id) => (pages?.[id] ?? page) < page);
@@ -174,6 +180,7 @@ export async function fetchNativeResults(
       request.page === 1 ? (consumed.firstPayload?.suggestions ?? []) : [],
     correction:
       request.page === 1 ? consumed.firstPayload?.correction : undefined,
+    aiAnswer: shareAiAnswer(liveAnswer, cleanTracking),
     providerFailures: mergeProviderFailures(consumed.providerFailures),
     hasMore: Boolean(cursor),
     nextPageCursor: cursor,

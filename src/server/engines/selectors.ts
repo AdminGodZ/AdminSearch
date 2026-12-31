@@ -88,7 +88,16 @@ const extraSelectorKeys: Record<EngineId, string[]> = {
   bing: Object.keys(bingDefaults.extra),
   brave: ["goLinkTarget"],
   duckduckgo: ["nextPageFields", "challengeMarker"],
-  google: ["resultLink", "shownAddress", "siteName", "correction"],
+  google: [
+    "resultLink",
+    "shownAddress",
+    "siteName",
+    "snippetLink",
+    "correction",
+    "answerBody",
+    "answerCode",
+    "answerInvitation",
+  ],
   startpage: ["scInput", "anubisMarker", "captchaMarker"],
 };
 

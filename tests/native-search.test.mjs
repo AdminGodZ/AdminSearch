@@ -36,6 +36,7 @@ const { createSearchTiming } = await import(
 const { loadSearchContinuation } = await import(
   "../src/features/search/server/search-continuation-store.ts?second-route"
 );
+const { LiveAnswer } = await import("../src/server/engines/live-answer.ts");
 const registry = {};
 globalThis[Symbol.for("adminsearch.registries")] = { images: registry };
 const ids = ["duckduckgo", "brave", "startpage", "bing"];
@@ -275,4 +276,32 @@ test("engines that were only late end the list quietly when they fail", async ()
   assert.deepEqual(last.providerFailures, [
     { engine: "brave", reason: "timeout" },
   ]);
+});
+
+test("an AI answer comes with the first page of a search that wants it", async () => {
+  const answer = new LiveAnswer();
+  const wanted = [];
+  registry.search = async (q) => {
+    wanted.push(q.answer);
+    return { ...batch(29), answer: q.answer ? answer : undefined };
+  };
+  const asked = { ...request, q: "with an answer" };
+  const first = await fetchNativeResults(asked, { ...options, aiAnswer: true });
+  assert.deepEqual(first.aiAnswer, {
+    id: answer.id,
+    state: "waiting",
+    blocks: [],
+    sources: [],
+  });
+  const second = await fetchNativeResults(
+    { ...asked, page: 2, cursor: first.nextPageCursor },
+    { ...options, aiAnswer: true },
+  );
+  assert.equal(second.aiAnswer, undefined);
+  assert.equal(
+    (await fetchNativeResults(asked, options)).aiAnswer,
+    undefined,
+    "it can be turned off",
+  );
+  assert.deepEqual([wanted[0], wanted.at(-1)], [true, false]);
 });

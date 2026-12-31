@@ -1,0 +1,1866 @@
+exports[`google: AI answers > answer-later-code.txt 1`] = `
+{
+  "blocks": [
+    {
+      "type": "paragraph",
+      "content": [
+        {
+          "text": "A "
+        },
+        {
+          "text": "Python list comprehension",
+          "bold": true
+        },
+        {
+          "text": " is a concise way to create a new list by applying an expression to each item in an existing iterable (like a list, string, or "
+        },
+        {
+          "text": "range()",
+          "code": true
+        },
+        {
+          "text": ")."
+        },
+        {
+          "cites": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "content": [
+        {
+          "text": "Basic Syntax"
+        }
+      ]
+    },
+    {
+      "type": "code",
+      "text": "[expression for item in iterable if condition]",
+      "language": "python"
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "content": [
+        {
+          "text": "Common Examples"
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 4,
+      "content": [
+        {
+          "text": "1. Basic Transformation (Squaring Numbers)"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "content": [
+        {
+          "text": "Instead of writing a multi-line "
+        },
+        {
+          "text": "for",
+          "code": true
+        },
+        {
+          "text": " loop to populate a list, you can do it in one line:"
+        }
+      ]
+    },
+    {
+      "type": "code",
+      "text": "numbers = [1, 2, 3, 4, 5]\\nsquares = [n ** 2 for n in numbers]\\n# Output: [1, 4, 9, 16, 25]",
+      "language": "python"
+    },
+    {
+      "type": "heading",
+      "level": 4,
+      "content": [
+        {
+          "text": "2. Filtering with "
+        },
+        {
+          "text": "if",
+          "code": true
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "content": [
+        {
+          "text": "Add an "
+        },
+        {
+          "text": "if",
+          "code": true
+        },
+        {
+          "text": " condition at the end to include only items that evaluate to "
+        },
+        {
+          "text": "True",
+          "code": true
+        },
+        {
+          "text": ":"
+        },
+        {
+          "cites": [
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "type": "code",
+      "text": "numbers = [1, 2, 3, 4, 5, 6]\\nevens = [n for n in numbers if n % 2 == 0]\\n# Output: [2, 4, 6]",
+      "language": "python"
+    },
+    {
+      "type": "heading",
+      "level": 4,
+      "content": [
+        {
+          "text": "3. Conditional Values ("
+        },
+        {
+          "text": "if",
+          "code": true
+        },
+        {
+          "text": " / "
+        },
+        {
+          "text": "else",
+          "code": true
+        },
+        {
+          "text": ")"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "content": [
+        {
+          "text": "If you want to transform items differently based on a condition (rather than filtering them out), place the "
+        },
+        {
+          "text": "if/else",
+          "code": true
+        },
+        {
+          "text": " block before the "
+        },
+        {
+          "text": "for",
+          "code": true
+        },
+        {
+          "text": " loop:"
+        },
+        {
+          "cites": [
+            2,
+            3
+          ]
+        }
+      ]
+    },
+    {
+      "type": "code",
+      "text": "numbers = [1, 2, 3, 4]\\nlabels = [\\"Even\\" if n % 2 == 0 else \\"Odd\\" for n in numbers]\\n# Output: ['Odd', 'Even', 'Odd', 'Even']",
+      "language": "python"
+    },
+    {
+      "type": "heading",
+      "level": 4,
+      "content": [
+        {
+          "text": "4. Working with Strings"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "content": [
+        {
+          "text": "List comprehensions work on any iterable, including lists of strings:"
+        },
+        {
+          "cites": [
+            4,
+            5
+          ]
+        }
+      ]
+    },
+    {
+      "type": "code",
+      "text": "words = [\\"python\\", \\"list\\", \\"comprehension\\"]\\nupper_words = [word.upper() for word in words]\\n# Output: ['PYTHON', 'LIST', 'COMPREHENSION']",
+      "language": "python"
+    },
+    {
+      "type": "heading",
+      "level": 4,
+      "content": [
+        {
+          "text": "5. Flattening a Nested List (2D to 1D)"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "content": [
+        {
+          "text": "You can use multiple "
+        },
+        {
+          "text": "for",
+          "code": true
+        },
+        {
+          "text": " clauses to flatten a matrix into a single list:"
+        },
+        {
+          "cites": [
+            6
+          ]
+        }
+      ]
+    },
+    {
+      "type": "code",
+      "text": "matrix = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]\\nflat = [num for row in matrix for num in row]\\n# Output: [1, 2, 3, 4, 5, 6, 7, 8, 9]",
+      "language": "python"
+    },
+    {
+      "type": "paragraph",
+      "content": [
+        {
+          "text": "For interactive practice and deeper dives into nested loops, dictionary comprehensions, and performance profiling, check out the tutorials on "
+        },
+        {
+          "text": "Real Python",
+          "link": 7
+        },
+        {
+          "text": " and "
+        },
+        {
+          "text": "W3Schools",
+          "link": 1
+        },
+        {
+          "text": "."
+        },
+        {
+          "cites": [
+            7
+          ]
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "title": "List Comprehension in Python - GeeksforGeeks",
+      "url": "https://www.geeksforgeeks.org/",
+      "source": "GeeksforGeeks",
+      "hiddenLength": 60
+    },
+    {
+      "title": "Python - List Comprehension",
+      "url": "https://www.w3schools.com/",
+      "source": "W3Schools",
+      "hiddenLength": 60
+    },
+    {
+      "title": "Python List Comprehension (With Examples) - Programiz",
+      "url": "https://www.programiz.com/",
+      "source": "Programiz",
+      "hiddenLength": 60
+    },
+    {
+      "title": "Anatomy of a List Comprehension in Python",
+      "url": "https://python.plainenglish.io/",
+      "source": "Python in Plain English",
+      "hiddenLength": 82
+    },
+    {
+      "title": "Learn Python LIST COMPREHENSIONS in 10 minutes! 📃",
+      "url": "https://www.youtube.com/",
+      "source": "YouTube",
+      "hiddenLength": 46
+    },
+    {
+      "title": "How to Use List Comprehensions in Python",
+      "url": "https://www.youtube.com/",
+      "source": "YouTube",
+      "hiddenLength": 52
+    },
+    {
+      "title": "Let's Learn List Comprehension with a Lots of Examples",
+      "url": "https://medium.com/",
+      "source": "Medium",
+      "hiddenLength": 123
+    },
+    {
+      "title": "Python List Comprehension: Tutorial With Examples",
+      "url": "https://realpython.com/",
+      "source": "Real Python",
+      "hiddenLength": 46
+    }
+  ]
+}
+`;
+
+exports[`google: AI answers > answer-later-table.txt 1`] = `
+{
+  "blocks": [
+    {
+      "type": "paragraph",
+      "content": [
+        {
+          "text": "For most standard web servers and APIs, "
+        },
+        {
+          "text": "I would choose Go for its rapid development and built-in concurrency, while reserving Rust for CPU-bound workloads or strict latency requirements.",
+          "mark": true,
+          "bold": true
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "content": [
+        {
+          "text": "Both languages compile to single static binaries, have fast startup times, and outperform interpreted languages like Python or Node.js. However, they represent fundamentally different engineering trade-offs."
+        },
+        {
+          "cites": [
+            0,
+            1,
+            2,
+            3
+          ]
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "content": [
+        {
+          "text": "Side-by-Side Comparison"
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "head": [
+        [
+          {
+            "text": "Attribute"
+          }
+        ],
+        [
+          {
+            "text": "Go"
+          }
+        ],
+        [
+          {
+            "text": "Rust"
+          }
+        ]
+      ],
+      "rows": [
+        [
+          [
+            {
+              "text": "Memory Management",
+              "bold": true
+            }
+          ],
+          [
+            {
+              "text": "Garbage-collected (occasional micro-pauses)"
+            }
+          ],
+          [
+            {
+              "text": "Compile-time ownership & borrow checker (zero GC pauses)"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "text": "Concurrency Model",
+              "bold": true
+            }
+          ],
+          [
+            {
+              "text": "Goroutines & channels (effortless, synchronous-looking code)"
+            }
+          ],
+          [
+            {
+              "text": "async",
+              "code": true
+            },
+            {
+              "text": "/"
+            },
+            {
+              "text": "await",
+              "code": true
+            },
+            {
+              "text": " via third-party runtimes like Tokio"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "text": "Standard Library",
+              "bold": true
+            }
+          ],
+          [
+            {
+              "text": "\\"Batteries-included\\" ("
+            },
+            {
+              "text": "net/http",
+              "code": true
+            },
+            {
+              "text": " is production-ready)"
+            }
+          ],
+          [
+            {
+              "text": "Minimalist; relies on external crates (Axum, Actix-web)"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "text": "Development Speed",
+              "bold": true
+            }
+          ],
+          [
+            {
+              "text": "Fast; simple syntax and quick onboarding"
+            }
+          ],
+          [
+            {
+              "text": "Slower initially; steep learning curve and longer compile times"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "text": "Raw Performance",
+              "bold": true
+            }
+          ],
+          [
+            {
+              "text": "Very high; handles standard I/O effortlessly"
+            }
+          ],
+          [
+            {
+              "text": "Maximum throughput, lowest memory footprint, predictable tail latency"
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "content": [
+        {
+          "text": "Key Trade-offs for Web Servers"
+        }
+      ]
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "text": "Concurrency & Architecture.",
+                "bold": true
+              },
+              {
+                "text": " Go was built for networked servers from day one. You can spin up hundreds of thousands of lightweight goroutines while writing linear, easy-to-read code. Rust achieves superior raw concurrency using asynchronous frameworks like "
+              },
+              {
+                "text": "Tokio",
+                "link": 12
+              },
+              {
+                "text": ", but managing lifetimes and "
+              },
+              {
+                "text": "async",
+                "code": true
+              },
+              {
+                "text": " traits across threads adds significant mental overhead."
+              },
+              {
+                "cites": [
+                  1,
+                  6,
+                  7
+                ]
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "text": "Performance vs. Complexity.",
+                "bold": true
+              },
+              {
+                "text": " In CPU-heavy web services (like data processing, cryptography, or media manipulation), Rust consistently delivers higher throughput and lower p95/p99 latency than Go, as detailed in "
+              },
+              {
+                "text": "LogRocket's Go vs. Rust guide",
+                "link": 2
+              },
+              {
+                "text": ". For typical I/O-bound CRUD APIs waiting on a database, Go’s performance is more than fast enough, and the bottleneck will rarely be the language itself."
+              },
+              {
+                "cites": [
+                  2
+                ]
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "text": "Memory Footprint.",
+                "bold": true
+              },
+              {
+                "text": " Because Rust lacks a runtime and garbage collector, it maintains a tiny, predictable memory baseline. Several commenters on "
+              },
+              {
+                "text": "Reddit's r/golang",
+                "link": 4
+              },
+              {
+                "text": " noted that while Go can run low-volume services in roughly 20MB of RAM, matching Rust's extreme memory efficiency requires manually optimizing memory layouts to avoid heap allocations."
+              },
+              {
+                "cites": [
+                  4
+                ]
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "text": "Ecosystem & Maintenance.",
+                "bold": true
+              },
+              {
+                "text": " Go’s standard library covers HTTP routing, JSON parsing, and testing out of the box, keeping dependencies minimal. Rust requires assembling a stack (e.g., Axum + Tokio + Serde + SQLx). However, once a Rust service compiles, its strict type system and explicit error handling prevent entire classes of runtime bugs during long-term maintenance."
+              },
+              {
+                "cites": [
+                  5
+                ]
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "content": [
+        {
+          "text": "Which Should You Pick?"
+        }
+      ]
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "text": "Choose Go if:",
+                "bold": true
+              },
+              {
+                "text": " You are building microservices, REST/gRPC APIs, or BFFs (Backends for Frontends) where time-to-market, team onboarding, and maintainability matter most."
+              },
+              {
+                "cites": [
+                  8
+                ]
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "text": "Choose Rust if:",
+                "bold": true
+              },
+              {
+                "text": " You are building high-frequency API gateways, real-time streaming/WebSocket servers, or compute-heavy backends where shaving off milliseconds of tail latency and minimizing cloud server RAM costs directly impact your bottom line."
+              },
+              {
+                "cites": [
+                  3
+                ]
+              }
+            ]
+          }
+        ]
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "title": "Go vs. Rust: Web Service Performance | by Dmytro Misik | Medium",
+      "url": "https://medium.com/",
+      "source": "Medium",
+      "hiddenLength": 77
+    },
+    {
+      "title": "Rust vs Go: A Hands-On Comparison | Hacker News",
+      "url": "https://news.ycombinator.com/",
+      "source": "Hacker News",
+      "hiddenLength": 42
+    },
+    {
+      "title": "Go vs. Rust: When to use Rust and when to use Go - LogRocket Blog",
+      "url": "https://blog.logrocket.com/",
+      "source": "LogRocket Blog",
+      "hiddenLength": 61
+    },
+    {
+      "title": "Is Go really the best choice for web servers, or are ... - Quora",
+      "url": "https://www.quora.com/",
+      "source": "Quora",
+      "hiddenLength": 112
+    },
+    {
+      "title": "Go is better than Rust (for networked server side applications ...",
+      "url": "https://www.reddit.com/",
+      "source": "Reddit",
+      "hiddenLength": 95
+    },
+    {
+      "title": "Rust vs Go: Which Language Should You Choose in 2026?",
+      "url": "https://blog.jetbrains.com/",
+      "source": "The JetBrains Blog",
+      "hiddenLength": 51
+    },
+    {
+      "title": "Rust vs. Go (Golang): Performance 2025",
+      "url": "https://www.youtube.com/",
+      "source": "YouTube",
+      "hiddenLength": 40
+    },
+    {
+      "title": "Go vs Rust in the AI Era: Which One Saves You Money?",
+      "url": "https://www.youtube.com/",
+      "source": "YouTube",
+      "hiddenLength": 40
+    },
+    {
+      "title": "Rust vs Go — Programming is Fun",
+      "url": "https://bitfieldconsulting.com/",
+      "source": "bitfieldconsulting.com",
+      "hiddenLength": 44
+    },
+    {
+      "title": "Rust vs. Go: The benchmark - DEV Community",
+      "url": "https://dev.to/",
+      "source": "DEV Community",
+      "hiddenLength": 67
+    },
+    {
+      "title": "Rust vs. Go (Golang): Performance (Only Standard Library)",
+      "url": "https://www.youtube.com/",
+      "source": "YouTube",
+      "hiddenLength": 40
+    },
+    {
+      "title": "Rust vs. Go in 2026 | Article Review : r/golang",
+      "url": "https://www.reddit.com/",
+      "source": "Reddit",
+      "hiddenLength": 80
+    },
+    {
+      "title": "Tokio",
+      "url": "https://tokio.rs/",
+      "hiddenLength": 14
+    }
+  ]
+}
+`;
+
+exports[`google: AI answers > answer-page-formulas.html 1`] = `
+{
+  "blocks": [
+    {
+      "type": "paragraph",
+      "content": [
+        {
+          "text": "The "
+        },
+        {
+          "text": "quadratic formula",
+          "bold": true
+        },
+        {
+          "text": " finds the solutions (roots) of any quadratic equation written in standard form, "
+        },
+        {
+          "text": "ax² + bx + c = 0",
+          "mark": true
+        },
+        {
+          "text": " (where a ≠ 0):"
+        },
+        {
+          "cites": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "content": [
+        {
+          "math": [
+            [
+              "mrow",
+              {},
+              [
+                "mi",
+                {},
+                "x"
+              ],
+              [
+                "mo",
+                {},
+                "="
+              ],
+              [
+                "mfrac",
+                {},
+                [
+                  "mrow",
+                  {},
+                  [
+                    "mo",
+                    {
+                      "form": "prefix",
+                      "stretchy": "false",
+                      "lspace": "0em",
+                      "rspace": "0em"
+                    },
+                    "−"
+                  ],
+                  [
+                    "mi",
+                    {},
+                    "b"
+                  ],
+                  [
+                    "mo",
+                    {},
+                    "±"
+                  ],
+                  [
+                    "msqrt",
+                    {},
+                    [
+                      "mrow",
+                      {},
+                      [
+                        "msup",
+                        {},
+                        [
+                          "mi",
+                          {},
+                          "b"
+                        ],
+                        [
+                          "mn",
+                          {},
+                          "2"
+                        ]
+                      ],
+                      [
+                        "mo",
+                        {},
+                        "−"
+                      ],
+                      [
+                        "mn",
+                        {},
+                        "4"
+                      ],
+                      [
+                        "mi",
+                        {},
+                        "a"
+                      ],
+                      [
+                        "mi",
+                        {},
+                        "c"
+                      ]
+                    ]
+                  ]
+                ],
+                [
+                  "mrow",
+                  {},
+                  [
+                    "mn",
+                    {},
+                    "2"
+                  ],
+                  [
+                    "mi",
+                    {},
+                    "a"
+                  ]
+                ]
+              ]
+            ]
+          ],
+          "latex": "x=\\\\frac{-b\\\\pm \\\\sqrt{b^{2}-4ac}}{2a}",
+          "block": true
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "content": [
+        {
+          "text": "How to Use It"
+        }
+      ]
+    },
+    {
+      "type": "list",
+      "ordered": true,
+      "items": [
+        [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "text": "Rewrite in standard form.",
+                "bold": true
+              },
+              {
+                "text": " Set the equation equal to zero so it matches ax² + bx + c = 0."
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "text": "Identify the coefficients.",
+                "bold": true
+              },
+              {
+                "text": " Note the values of a, b, and c, making sure to keep negative signs attached to their numbers."
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "text": "Substitute and simplify.",
+                "bold": true
+              },
+              {
+                "text": " Plug a, b, and c into the formula and evaluate using the order of operations."
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "text": "Split the ± symbol.",
+                "bold": true
+              },
+              {
+                "text": " Solve once using addition and once using subtraction to get your two solutions."
+              },
+              {
+                "cites": [
+                  1
+                ]
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    {
+      "type": "paragraph",
+      "content": [
+        {
+          "text": "(For quick calculations, you can also use the step-by-step ",
+          "italic": true
+        },
+        {
+          "text": "CalculatorSoup Quadratic Formula Calculator",
+          "italic": true,
+          "link": 2
+        },
+        {
+          "text": " or review worked examples on ",
+          "italic": true
+        },
+        {
+          "text": "Khan Academy",
+          "italic": true,
+          "link": 5
+        },
+        {
+          "text": ".)",
+          "italic": true
+        },
+        {
+          "cites": [
+            2,
+            5
+          ]
+        }
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "content": [
+        {
+          "text": "Example: Solve x² - 4x - 5 = 0"
+        }
+      ]
+    },
+    {
+      "type": "list",
+      "ordered": true,
+      "items": [
+        [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "text": "Identify values.",
+                "bold": true
+              },
+              {
+                "text": " a = 1, b = -4, and c = -5."
+              },
+              {
+                "cites": [
+                  2
+                ]
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "text": "Plug into the formula.",
+                "bold": true
+              },
+              {
+                "text": " "
+              },
+              {
+                "math": [
+                  [
+                    "mrow",
+                    {},
+                    [
+                      "mi",
+                      {},
+                      "x"
+                    ],
+                    [
+                      "mo",
+                      {},
+                      "="
+                    ],
+                    [
+                      "mfrac",
+                      {},
+                      [
+                        "mrow",
+                        {},
+                        [
+                          "mo",
+                          {
+                            "form": "prefix",
+                            "stretchy": "false",
+                            "lspace": "0em",
+                            "rspace": "0em"
+                          },
+                          "−"
+                        ],
+                        [
+                          "mrow",
+                          {},
+                          [
+                            "mo",
+                            {
+                              "fence": "true",
+                              "form": "prefix",
+                              "stretchy": "false"
+                            },
+                            "("
+                          ],
+                          [
+                            "mo",
+                            {
+                              "form": "prefix",
+                              "stretchy": "false"
+                            },
+                            "−"
+                          ],
+                          [
+                            "mn",
+                            {},
+                            "4"
+                          ],
+                          [
+                            "mo",
+                            {
+                              "fence": "true",
+                              "form": "postfix",
+                              "stretchy": "false"
+                            },
+                            ")"
+                          ]
+                        ],
+                        [
+                          "mo",
+                          {},
+                          "±"
+                        ],
+                        [
+                          "msqrt",
+                          {},
+                          [
+                            "mrow",
+                            {},
+                            [
+                              "msup",
+                              {},
+                              [
+                                "mrow",
+                                {},
+                                [
+                                  "mo",
+                                  {
+                                    "fence": "true",
+                                    "form": "prefix",
+                                    "stretchy": "false"
+                                  },
+                                  "("
+                                ],
+                                [
+                                  "mo",
+                                  {
+                                    "form": "prefix",
+                                    "stretchy": "false"
+                                  },
+                                  "−"
+                                ],
+                                [
+                                  "mn",
+                                  {},
+                                  "4"
+                                ],
+                                [
+                                  "mo",
+                                  {
+                                    "fence": "true",
+                                    "form": "postfix",
+                                    "stretchy": "false"
+                                  },
+                                  ")"
+                                ]
+                              ],
+                              [
+                                "mn",
+                                {},
+                                "2"
+                              ]
+                            ],
+                            [
+                              "mo",
+                              {},
+                              "−"
+                            ],
+                            [
+                              "mn",
+                              {},
+                              "4"
+                            ],
+                            [
+                              "mrow",
+                              {},
+                              [
+                                "mo",
+                                {
+                                  "fence": "true",
+                                  "form": "prefix",
+                                  "stretchy": "false"
+                                },
+                                "("
+                              ],
+                              [
+                                "mn",
+                                {},
+                                "1"
+                              ],
+                              [
+                                "mo",
+                                {
+                                  "fence": "true",
+                                  "form": "postfix",
+                                  "stretchy": "false"
+                                },
+                                ")"
+                              ]
+                            ],
+                            [
+                              "mrow",
+                              {},
+                              [
+                                "mo",
+                                {
+                                  "fence": "true",
+                                  "form": "prefix",
+                                  "stretchy": "false"
+                                },
+                                "("
+                              ],
+                              [
+                                "mo",
+                                {
+                                  "form": "prefix",
+                                  "stretchy": "false"
+                                },
+                                "−"
+                              ],
+                              [
+                                "mn",
+                                {},
+                                "5"
+                              ],
+                              [
+                                "mo",
+                                {
+                                  "fence": "true",
+                                  "form": "postfix",
+                                  "stretchy": "false"
+                                },
+                                ")"
+                              ]
+                            ]
+                          ]
+                        ]
+                      ],
+                      [
+                        "mrow",
+                        {},
+                        [
+                          "mn",
+                          {},
+                          "2"
+                        ],
+                        [
+                          "mrow",
+                          {},
+                          [
+                            "mo",
+                            {
+                              "fence": "true",
+                              "form": "prefix",
+                              "stretchy": "false"
+                            },
+                            "("
+                          ],
+                          [
+                            "mn",
+                            {},
+                            "1"
+                          ],
+                          [
+                            "mo",
+                            {
+                              "fence": "true",
+                              "form": "postfix",
+                              "stretchy": "false"
+                            },
+                            ")"
+                          ]
+                        ]
+                      ]
+                    ]
+                  ]
+                ],
+                "latex": "x=\\\\frac{-(-4)\\\\pm \\\\sqrt{(-4)^{2}-4(1)(-5)}}{2(1)}",
+                "block": true
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "text": "Simplify inside the root.",
+                "bold": true
+              },
+              {
+                "text": " "
+              },
+              {
+                "math": [
+                  [
+                    "mrow",
+                    {},
+                    [
+                      "mi",
+                      {},
+                      "x"
+                    ],
+                    [
+                      "mo",
+                      {},
+                      "="
+                    ],
+                    [
+                      "mfrac",
+                      {},
+                      [
+                        "mrow",
+                        {},
+                        [
+                          "mn",
+                          {},
+                          "4"
+                        ],
+                        [
+                          "mo",
+                          {},
+                          "±"
+                        ],
+                        [
+                          "msqrt",
+                          {},
+                          [
+                            "mrow",
+                            {},
+                            [
+                              "mn",
+                              {},
+                              "16"
+                            ],
+                            [
+                              "mo",
+                              {},
+                              "+"
+                            ],
+                            [
+                              "mn",
+                              {},
+                              "20"
+                            ]
+                          ]
+                        ]
+                      ],
+                      [
+                        "mn",
+                        {},
+                        "2"
+                      ]
+                    ],
+                    [
+                      "mo",
+                      {},
+                      "="
+                    ],
+                    [
+                      "mfrac",
+                      {},
+                      [
+                        "mrow",
+                        {},
+                        [
+                          "mn",
+                          {},
+                          "4"
+                        ],
+                        [
+                          "mo",
+                          {},
+                          "±"
+                        ],
+                        [
+                          "msqrt",
+                          {},
+                          [
+                            "mn",
+                            {},
+                            "36"
+                          ]
+                        ]
+                      ],
+                      [
+                        "mn",
+                        {},
+                        "2"
+                      ]
+                    ],
+                    [
+                      "mo",
+                      {},
+                      "="
+                    ],
+                    [
+                      "mfrac",
+                      {},
+                      [
+                        "mrow",
+                        {},
+                        [
+                          "mn",
+                          {},
+                          "4"
+                        ],
+                        [
+                          "mo",
+                          {},
+                          "±"
+                        ],
+                        [
+                          "mn",
+                          {},
+                          "6"
+                        ]
+                      ],
+                      [
+                        "mn",
+                        {},
+                        "2"
+                      ]
+                    ]
+                  ]
+                ],
+                "latex": "x=\\\\frac{4\\\\pm \\\\sqrt{16+20}}{2}=\\\\frac{4\\\\pm \\\\sqrt{36}}{2}=\\\\frac{4\\\\pm 6}{2}",
+                "block": true
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "text": "Calculate both roots.",
+                "bold": true
+              }
+            ]
+          },
+          {
+            "type": "list",
+            "ordered": false,
+            "items": [
+              [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "math": [
+                        [
+                          "mrow",
+                          {},
+                          [
+                            "mi",
+                            {},
+                            "x"
+                          ],
+                          [
+                            "mo",
+                            {},
+                            "="
+                          ],
+                          [
+                            "mfrac",
+                            {},
+                            [
+                              "mrow",
+                              {},
+                              [
+                                "mn",
+                                {},
+                                "4"
+                              ],
+                              [
+                                "mo",
+                                {},
+                                "+"
+                              ],
+                              [
+                                "mn",
+                                {},
+                                "6"
+                              ]
+                            ],
+                            [
+                              "mn",
+                              {},
+                              "2"
+                            ]
+                          ],
+                          [
+                            "mo",
+                            {},
+                            "="
+                          ],
+                          [
+                            "mfrac",
+                            {},
+                            [
+                              "mn",
+                              {},
+                              "10"
+                            ],
+                            [
+                              "mn",
+                              {},
+                              "2"
+                            ]
+                          ],
+                          [
+                            "mo",
+                            {},
+                            "="
+                          ],
+                          [
+                            "mn",
+                            {},
+                            "5"
+                          ]
+                        ]
+                      ],
+                      "latex": "x = \\\\frac{4 + 6}{2} = \\\\frac{10}{2} = 5"
+                    }
+                  ]
+                }
+              ],
+              [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "math": [
+                        [
+                          "mrow",
+                          {},
+                          [
+                            "mi",
+                            {},
+                            "x"
+                          ],
+                          [
+                            "mo",
+                            {},
+                            "="
+                          ],
+                          [
+                            "mfrac",
+                            {},
+                            [
+                              "mrow",
+                              {},
+                              [
+                                "mn",
+                                {},
+                                "4"
+                              ],
+                              [
+                                "mo",
+                                {},
+                                "−"
+                              ],
+                              [
+                                "mn",
+                                {},
+                                "6"
+                              ]
+                            ],
+                            [
+                              "mn",
+                              {},
+                              "2"
+                            ]
+                          ],
+                          [
+                            "mo",
+                            {},
+                            "="
+                          ],
+                          [
+                            "mfrac",
+                            {},
+                            [
+                              "mrow",
+                              {},
+                              [
+                                "mo",
+                                {
+                                  "form": "prefix",
+                                  "stretchy": "false",
+                                  "lspace": "0em",
+                                  "rspace": "0em"
+                                },
+                                "−"
+                              ],
+                              [
+                                "mn",
+                                {},
+                                "2"
+                              ]
+                            ],
+                            [
+                              "mn",
+                              {},
+                              "2"
+                            ]
+                          ],
+                          [
+                            "mo",
+                            {},
+                            "="
+                          ],
+                          [
+                            "mo",
+                            {
+                              "form": "prefix",
+                              "stretchy": "false"
+                            },
+                            "−"
+                          ],
+                          [
+                            "mn",
+                            {},
+                            "1"
+                          ]
+                        ]
+                      ],
+                      "latex": "x = \\\\frac{4 - 6}{2} = \\\\frac{-2}{2} = -1"
+                    }
+                  ]
+                }
+              ]
+            ]
+          }
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "content": [
+        {
+          "text": "The Discriminant (b² - 4ac)"
+        }
+      ]
+    },
+    {
+      "type": "paragraph",
+      "content": [
+        {
+          "text": "The expression under the square root is called the "
+        },
+        {
+          "text": "discriminant",
+          "bold": true
+        },
+        {
+          "text": ". It tells you how many real solutions an equation has before you finish solving:"
+        },
+        {
+          "cites": [
+            3
+          ]
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "head": [
+        [
+          {
+            "text": "Discriminant Value"
+          }
+        ],
+        [
+          {
+            "text": "Number & Type of Solutions"
+          }
+        ],
+        [
+          {
+            "text": "Graph Behavior (Parabola)"
+          }
+        ]
+      ],
+      "rows": [
+        [
+          [
+            {
+              "text": "b² - 4ac > 0",
+              "bold": true
+            },
+            {
+              "text": " (Positive)"
+            }
+          ],
+          [
+            {
+              "text": "2 distinct real solutions",
+              "bold": true
+            }
+          ],
+          [
+            {
+              "text": "Crosses the x-axis at two points"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "text": "b² - 4ac = 0",
+              "bold": true
+            },
+            {
+              "text": " (Zero)"
+            }
+          ],
+          [
+            {
+              "text": "1 repeated real solution",
+              "bold": true
+            }
+          ],
+          [
+            {
+              "text": "Vertex touches the x-axis at one point"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "text": "b² - 4ac < 0",
+              "bold": true
+            },
+            {
+              "text": " (Negative)"
+            }
+          ],
+          [
+            {
+              "text": "2 complex solutions",
+              "bold": true
+            },
+            {
+              "text": " (no real solutions)"
+            }
+          ],
+          [
+            {
+              "text": "Never touches or crosses the x-axis"
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "content": [
+        {
+          "text": "Common Mistakes to Avoid"
+        }
+      ]
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "text": "Forgetting parentheses when squaring a negative b.",
+                "bold": true
+              },
+              {
+                "text": " Always write (-b)² so the result is positive (e.g., (-4)² = 16, not -16)."
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "text": "Dividing only part of the numerator by 2a.",
+                "bold": true
+              },
+              {
+                "text": " The fraction bar extends under the entire numerator—both -b and the square root must be divided by 2a."
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "type": "paragraph",
+            "content": [
+              {
+                "text": "Sign errors with -4ac.",
+                "bold": true
+              },
+              {
+                "text": " If either a or c is negative (but not both), -4ac becomes a positive number that you add to b²."
+              },
+              {
+                "cites": [
+                  4
+                ]
+              }
+            ]
+          }
+        ]
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "title": "Quadratic formula - Wikipedia",
+      "url": "https://en.wikipedia.org/",
+      "source": "Wikipedia",
+      "hiddenLength": 44
+    },
+    {
+      "title": "Learn The Quadratic Formula in 10 min",
+      "url": "https://www.youtube.com/",
+      "source": "YouTube",
+      "hiddenLength": 44
+    },
+    {
+      "title": "Quadratic Formula Calculator",
+      "url": "https://www.calculatorsoup.com/",
+      "source": "Calculator Soup",
+      "hiddenLength": 80
+    },
+    {
+      "title": "Quadratic Formula (full lesson) | math 10",
+      "url": "https://www.youtube.com/",
+      "source": "YouTube",
+      "hiddenLength": 47
+    },
+    {
+      "title": "The Quadratic Formula Explained | Purplemath",
+      "url": "https://www.purplemath.com/",
+      "source": "Purplemath",
+      "hiddenLength": 44
+    },
+    {
+      "title": "Quadratic formula explained (article) | Khan Academy",
+      "url": "https://www.khanacademy.org/",
+      "source": "Khan Academy",
+      "hiddenLength": 162
+    }
+  ]
+}
+`;

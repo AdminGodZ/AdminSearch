@@ -98,6 +98,14 @@ somebody opens the result. Google limits how many links it opens at once, so
 the app then searches Brave for the page, and if that fails, the visitor waits
 a few seconds.
 
+Above the results of many searches, Google shows an answer by its AI, Gemini.
+The app shows it too, as plain text with its sources. Google often starts to
+write it only once the page is open. The results don't wait for that: the page
+in the browser stays open for up to 15 seconds longer, and the answer appears
+while it is written. This needs no further search on Google. Behind a reverse
+proxy, don't buffer or compress `/api/answer`, or the answer arrives in one go.
+Each visitor can turn it off in **Settings → General**.
+
 The browser reaches Google over IPv6 whenever the server can. Docker's default
 network has no IPv6. That is fine on a home connection. To a hosting provider's
 shared IPv4 address, Google often sends results that match only one word of the

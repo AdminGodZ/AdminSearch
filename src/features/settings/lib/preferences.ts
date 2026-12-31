@@ -37,6 +37,7 @@ export type SettingsState = {
   queryInTitle: boolean;
   trackerCleaner: boolean;
   storeDefaultsLocally: boolean;
+  aiAnswer: boolean;
   calculator: boolean;
   unitConverter: boolean;
   hashSearch: boolean;
@@ -84,6 +85,7 @@ export const defaultSettingsState: SettingsState = {
   queryInTitle: false,
   trackerCleaner: false,
   storeDefaultsLocally: true,
+  aiAnswer: true,
   calculator: true,
   unitConverter: true,
   hashSearch: true,

@@ -16,6 +16,7 @@ import {
   type EngineFetchOptions,
   engineFetch,
 } from "./http.ts";
+import { LiveAnswer } from "./live-answer.ts";
 import { type MergedResult, mergeRankedLists } from "./merge.ts";
 import { type EngineSelectors, getEngineSelectors } from "./selectors.ts";
 import {
@@ -87,6 +88,8 @@ export type MetaSearchResult = {
   nextPages: PageNumbers;
   nextOffsets?: PageOffsets;
   engines: EngineRun[];
+  /** For a query with `answer`: what an engine's AI writes, still growing. */
+  answer?: LiveAnswer;
   /** True when no engine produced a usable response. */
   allFailed: boolean;
   cache: "miss" | "fresh" | "stale";
@@ -136,6 +139,16 @@ type CacheEntry = {
 };
 
 type EngineOutcome = EngineRun & { page?: ParsedEnginePage };
+/** One request to an engine that searches can share. */
+type EngineFlight = {
+  outcome: Promise<EngineOutcome>;
+  answer?: LiveAnswer;
+};
+type RecentPage = {
+  outcome: EngineOutcome;
+  answer?: LiveAnswer;
+  fetchedAt: number;
+};
 type RunOptions = Pick<MetaSearchOptions, "bypassCache" | "settle">;
 
 function pageFor(query: EngineQuery, engine: EngineId) {
@@ -152,13 +165,6 @@ function createSearchKey(query: EngineQuery) {
     query.safeSearch,
     query.timeRange ?? "",
   ]);
-}
-
-function createCacheKey(query: EngineQuery, engines: EngineId[]) {
-  const pages = [...engines]
-    .sort()
-    .map((id) => [id, pageFor(query, id), query.offsets?.[id] ?? null]);
-  return createSearchKey(query) + JSON.stringify(pages);
 }
 
 /**
@@ -298,11 +304,8 @@ export class MetaSearch {
   readonly #engines = new Map<EngineId, RegisteredEngine>();
   readonly #sessions = new Map<EngineId, unknown>();
   readonly #inflight = new Map<string, Promise<MetaSearchResult>>();
-  readonly #providerFlights = new Map<string, Promise<EngineOutcome>>();
-  readonly #recentPages: LRUCache<
-    string,
-    { outcome: EngineOutcome; fetchedAt: number }
-  >;
+  readonly #providerFlights = new Map<string, EngineFlight>();
+  readonly #recentPages: LRUCache<string, RecentPage>;
   readonly #cache: LRUCache<string, CacheEntry>;
   readonly #fetch: FetchFn;
   readonly #selectors: (engine: EngineId) => EngineSelectors;
@@ -369,6 +372,27 @@ export class MetaSearch {
     return this.#engines.get(id)?.isAvailable?.() ?? true;
   }
 
+  /** Only the first page of an engine has an answer. */
+  #wantsAnswer(query: EngineQuery, id: EngineId) {
+    return Boolean(
+      query.answer &&
+        this.#engines.get(id)?.readAnswer &&
+        pageFor(query, id) === 1,
+    );
+  }
+
+  #cacheKey(query: EngineQuery, engines: EngineId[]) {
+    const pages = [...engines]
+      .sort()
+      .map((id) => [
+        id,
+        pageFor(query, id),
+        query.offsets?.[id] ?? null,
+        this.#wantsAnswer(query, id),
+      ]);
+    return createSearchKey(query) + JSON.stringify(pages);
+  }
+
   async search(
     query: EngineQuery,
     options: MetaSearchOptions = {},
@@ -376,7 +400,7 @@ export class MetaSearch {
     options.signal?.throwIfAborted();
     const started = this.#now();
     const engines = this.#selectEngines(query, options.engines);
-    const key = createCacheKey(query, engines);
+    const key = this.#cacheKey(query, engines);
 
     if (!options.bypassCache) {
       const cached = this.#cache.get(key);
@@ -474,7 +498,7 @@ export class MetaSearch {
     const counter = { requests: 0 };
     let oldest = started;
     const requests = engines.map((id) => {
-      const key = createCacheKey(query, [id]);
+      const key = this.#cacheKey(query, [id]);
       const recent = bypassCache ? undefined : this.#recentPages.get(key);
       // A search that continues takes what late engines left for it, even
       // when its reader needed a few minutes for the first page.
@@ -507,18 +531,40 @@ export class MetaSearch {
     );
     const runs = requests.map(({ id, key, recent }) => {
       let outcome: EngineOutcome | Promise<EngineOutcome>;
+      let answer: LiveAnswer | undefined;
       if (reserved.has(id)) {
         outcome = { engine: id, status: "busy", reason: "local capacity" };
       } else if (recent) {
         oldest = Math.min(oldest, recent.fetchedAt);
         outcome = { ...recent.outcome, latencyMs: 0 };
+        answer = recent.answer;
       } else {
-        const engineQuery = { ...query, page: pageFor(query, id) };
-        outcome = this.#sharedEngineRun(key, id, engineQuery, counter);
+        const engineQuery = {
+          ...query,
+          page: pageFor(query, id),
+          answer: this.#wantsAnswer(query, id),
+        };
+        ({ outcome, answer } = this.#sharedEngineRun(
+          key,
+          id,
+          engineQuery,
+          counter,
+        ));
       }
       const patienceMs = this.#engines.get(id)?.patienceMs?.() ?? 0;
-      return { id, outcome, patienceMs };
+      return { id, outcome, answer, patienceMs };
     });
+    const answer = runs.find((run) => run.answer)?.answer;
+
+    if (answer) {
+      // Also from engines that answer after the search has settled.
+      for (const { outcome } of runs) {
+        void Promise.resolve(outcome).then(({ page }) =>
+          answer.know(page?.results ?? []),
+        );
+      }
+    }
+
     const outcomes = settle
       ? await settleRuns(runs)
       : await Promise.all(runs.map(({ outcome }) => outcome));
@@ -566,6 +612,7 @@ export class MetaSearch {
       nextPages,
       nextOffsets: Object.keys(nextOffsets).length ? nextOffsets : undefined,
       engines: outcomes.map(({ page: _page, ...run }) => run),
+      answer,
       allFailed: succeeded.length === 0,
       cache: "miss",
       requestCount: counter.requests,
@@ -594,28 +641,32 @@ export class MetaSearch {
     id: EngineId,
     query: EngineQuery,
     counter: { requests: number },
-  ) {
+  ): EngineFlight {
     const pending = this.#providerFlights.get(key);
     if (pending) return pending;
     const fetchedAt = this.#now();
-    const promise = this.#runEngine(id, query, counter)
+    const answer = query.answer ? new LiveAnswer() : undefined;
+    const outcome = this.#runEngine(id, query, counter, answer)
       .then((outcome) => {
         if (outcome.page) {
-          this.#recentPages.set(key, { outcome, fetchedAt });
+          this.#recentPages.set(key, { outcome, answer, fetchedAt });
         } else {
           this.#recentPages.delete(key);
+          answer?.finish("none");
         }
         return outcome;
       })
       .finally(() => this.#providerFlights.delete(key));
-    this.#providerFlights.set(key, promise);
-    return promise;
+    const flight = { outcome, answer };
+    this.#providerFlights.set(key, flight);
+    return flight;
   }
 
   async #runEngine(
     id: EngineId,
     query: EngineQuery,
     counter: { requests: number },
+    answer?: LiveAnswer,
   ): Promise<EngineOutcome> {
     const engine = this.#engines.get(id);
 
@@ -665,6 +716,7 @@ export class MetaSearch {
       });
     };
     let blockedStatus: number | undefined;
+    let unread: ReadableStream<string> | undefined;
 
     try {
       // Loading selectors can fail too. Keep the failure local to this engine
@@ -691,6 +743,7 @@ export class MetaSearch {
       );
       let request = engine.buildRequest(query, ctx);
       let response = await fetchPage(request);
+      unread = response.more;
       let block = engine.detectBlock(response, {
         selectors: ctx.selectors,
         parseHtml: ctx.parseHtml,
@@ -709,6 +762,7 @@ export class MetaSearch {
       ) {
         request = engine.buildRequest(query, ctx);
         response = await fetchPage(request);
+        unread = response.more;
         block = engine.detectBlock(response, {
           selectors: ctx.selectors,
           parseHtml: ctx.parseHtml,
@@ -735,6 +789,15 @@ export class MetaSearch {
       const latencyMs = Math.round(performance.now() - started);
 
       this.health.recordSuccess(id, latencyMs, ticket);
+
+      const versions = answer && engine.readAnswer?.(response, ctx);
+
+      if (versions) {
+        unread = undefined;
+        void answer.follow(versions);
+      } else {
+        answer?.finish("none");
+      }
 
       return {
         engine: id,
@@ -781,6 +844,8 @@ export class MetaSearch {
         reason: errorMessage(error).slice(0, 200),
         latencyMs,
       };
+    } finally {
+      unread?.cancel().catch(() => undefined);
     }
   }
 

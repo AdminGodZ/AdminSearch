@@ -89,7 +89,7 @@ function fakeBrowser(script = {}) {
       const requestId = `doc${index}`;
       emit(sessionId, "Network.responseReceived", {
         requestId,
-        type: "Document",
+        type: document.type ?? "Document",
         frameId: document.frameId ?? sessionId.replace("s-", ""),
         response: {
           url: document.url ?? "https://www.google.com/search?q=test",
@@ -607,6 +607,186 @@ test("a page is read while it arrives, up to the text that ends its results", as
     assert.ok(!methods(browsers[0]).includes("Network.getResponseBody"));
     await lane.close();
   }
+});
+
+const marker = 'id="answer"';
+const laterUrl = "https://www.google.com/async/later?q=test";
+const followed = {
+  ...googleRequest,
+  browser: {
+    ...googleRequest.browser,
+    until: 'id="footcnt"',
+    more: {
+      rest: marker,
+      later: { marker: "data-later", path: "/async/later" },
+    },
+  },
+};
+/** A page that goes on for a while after its results. */
+const longPage = (pieces = ["one ", "two ", "three"]) => ({
+  documents: [
+    {
+      pieces: [
+        Buffer.from(`${realPage}<p ${marker}>zero</p><footer id="footcnt">`),
+        ...pieces.map((piece) => Buffer.from(piece)),
+      ],
+      pieceMs: 5,
+    },
+  ],
+  streams: true,
+});
+/** A page that asks for the rest itself. */
+const askingPage = (later = {}) => ({
+  documents: [
+    { body: `${realPage}<p data-later>`, pieces: [] },
+    { type: "XHR", url: laterUrl, afterMs: 5, pieceMs: 5, ...later },
+  ],
+});
+askingPage.streaming = (later) => {
+  const script = askingPage(later);
+  script.documents[0].pieces = [Buffer.from(script.documents[0].body)];
+  return { ...script, streams: true };
+};
+const readText = async (stream) => (await Array.fromAsync(stream)).join("");
+
+test("a page is read on after its results were returned", async () => {
+  const { lane, browsers } = laneWith(longPage());
+  const response = await lane.fetch(followed);
+  const [browser] = browsers;
+  assert.equal(response.body, `${realPage}<p ${marker}>zero</p><footer `);
+  assert.deepEqual([...browser.open], ["t1"], "the tab is still needed");
+
+  assert.equal(await readText(response.more), 'id="footcnt">one two three');
+  await tick(5);
+  assert.deepEqual([...browser.open], ["t2"], "one is ready for the next");
+  await lane.close();
+});
+
+test("what a page asks for itself is read while it arrives", async () => {
+  const { lane, browsers } = laneWith(
+    askingPage.streaming({ pieces: [Buffer.from("a"), Buffer.from("b")] }),
+  );
+  const { body, more } = await lane.fetch(followed);
+  assert.equal(body, `${realPage}<p data-later>`);
+  const pieces = await Array.fromAsync(more);
+  assert.equal(pieces.join(""), "ab");
+  assert.ok(pieces.length > 1);
+  await tick(5);
+  assert.deepEqual([...browsers[0].open], ["t2"]);
+  await lane.close();
+});
+
+test("a browser that hands over nothing early returns it at the end", async () => {
+  const { lane } = laneWith(askingPage({ body: "all at once" }));
+  const { more } = await lane.fetch(followed);
+  assert.equal(await readText(more), "all at once");
+  await lane.close();
+
+  // The page itself was complete already then.
+  const body = `${realPage}<p ${marker}>zero</p><footer id="footcnt">rest`;
+  const whole = laneWith({ documents: [{ body }] });
+  const response = await whole.lane.fetch(followed);
+  assert.equal(response.body, body);
+  assert.equal(response.more, undefined);
+  await whole.lane.close();
+});
+
+test("without anything to wait for the tab is closed at once", async () => {
+  for (const [request, script] of [
+    [followed, { streams: true, documents: [{ pieces: [realPage] }] }],
+    [googleRequest, askingPage.streaming()],
+    [
+      followed,
+      { documents: [{ status: 429, body: `<p ${marker} data-later>` }] },
+    ],
+  ]) {
+    const { lane, browsers } = laneWith(script);
+    const response = await lane.fetch(request);
+    assert.equal(response.more, undefined);
+    await tick(5);
+    assert.deepEqual([...browsers[0].open], ["t2"]);
+    await lane.close();
+  }
+});
+
+test("nobody who reads on keeps a tab open, and neither does a failure", async () => {
+  const left = laneWith(longPage(Array(200).fill("x")));
+  const { more } = await left.lane.fetch(followed);
+  await more.cancel();
+  await tick(5);
+  assert.deepEqual([...left.browsers[0].open], ["t2"]);
+  await left.lane.close();
+
+  for (const [later, message] of [
+    [{ status: 500, pieces: [] }, /HTTP 500/u],
+    [{ status: 429, pieces: [] }, /HTTP 429/u],
+  ]) {
+    const { lane, browsers } = laneWith(askingPage.streaming(later));
+    const response = await lane.fetch(followed);
+    assert.equal(response.status, 200, "the results are not affected");
+    await assert.rejects(readText(response.more), message);
+    await tick(5);
+    assert.deepEqual([...browsers[0].open], ["t2"]);
+    await lane.close();
+  }
+
+  const crashing = laneWith(longPage(Array(200).fill("x")));
+  const response = await crashing.lane.fetch(followed);
+  crashing.browsers[0].crash();
+  await assert.rejects(readText(response.more), /browser exited/u);
+  await crashing.lane.close();
+});
+
+test("a page that never asks for the rest is given up", async (t) => {
+  const { lane, browsers } = laneWith({
+    streams: true,
+    documents: [{ pieces: [`${realPage}<p data-later>`] }],
+  });
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const pass = async (ms) => {
+    t.mock.timers.tick(ms);
+    for (let turn = 0; turn < 20; turn += 1)
+      await new Promise((resolve) => setImmediate(resolve));
+  };
+  let response;
+  lane.fetch(followed).then((value) => {
+    response = value;
+  });
+  for (let turn = 0; turn < 20 && !response; turn += 1) await pass(1);
+  let failure;
+  readText(response.more).catch((error) => {
+    failure = error;
+  });
+  await pass(4_900);
+  assert.equal(failure, undefined);
+  assert.ok(browsers[0].open.has("t1"));
+  await pass(200);
+  assert.match(failure.message, /did not ask/u);
+  assert.ok(!browsers[0].open.has("t1"));
+  t.mock.timers.reset();
+  await lane.close();
+});
+
+test("tabs that are read on do not keep searches waiting, and stay few", async () => {
+  const { lane, browsers } = laneWith(longPage(Array(400).fill("x")));
+  const responses = [];
+  // More than the lane loads at a time.
+  for (let search = 0; search < 5; search += 1)
+    responses.push(await lane.fetch(followed));
+  await tick(5);
+  assert.deepEqual([...browsers[0].open], ["t3", "t4", "t5"]);
+
+  // The oldest ones were given up for the new ones.
+  for (const { more } of responses.slice(0, 2))
+    await assert.rejects(readText(more), { name: "AbortError" });
+  for (const { more } of responses.slice(2)) {
+    const reader = more.getReader();
+    assert.ok((await reader.read()).value);
+    await reader.cancel();
+  }
+  await tick(5);
+  assert.deepEqual([...browsers[0].open], ["t6"]);
+  await lane.close();
 });
 
 test("a tab is kept ready for the next search, and never more than one", async () => {

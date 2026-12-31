@@ -377,3 +377,23 @@ test("malformed metadata and unsafe links in restored results get discarded", ()
     assert.equal(restored.read("cache", "key", 1), undefined);
   }
 });
+
+test("an AI answer is kept with its results, unless its links are unsafe", () => {
+  const aiAnswer = (url) => ({
+    id: "a",
+    state: "done",
+    blocks: [{ type: "paragraph", content: [{ text: "One", link: 0 }] }],
+    sources: [{ title: "A", url }],
+  });
+  const restore = (data) => {
+    const storage = new MemoryStorage();
+    createSearchResultCache({ storage }).write("cache", "key", data);
+    return createSearchResultCache({ storage }).read("cache", "key", 1);
+  };
+  const safe = createResponse({ aiAnswer: aiAnswer("https://a.test/") });
+  assert.deepEqual(restore(safe), safe);
+  assert.equal(
+    restore(createResponse({ aiAnswer: aiAnswer("javascript:alert(1)") })),
+    undefined,
+  );
+});

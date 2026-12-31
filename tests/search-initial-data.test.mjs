@@ -71,6 +71,17 @@ test("initial request keys are canonical and include page and runtime state", ()
   );
 });
 
+test("turning the AI answer off or on asks for new results, on the all tab only", () => {
+  const preferences = createPreferences();
+  const without = {
+    ...preferences,
+    settings: { ...preferences.settings, aiAnswer: false },
+  };
+  const key = (value, tab) => createSearchRuntimeKey(value, tab);
+  assert.notEqual(key(preferences, "all"), key(without, "all"));
+  assert.equal(key(preferences, "images"), key(without, "images"));
+});
+
 test("server-seeded page aggregation matches client pagination semantics", () => {
   const first = createResponse({
     results: [
