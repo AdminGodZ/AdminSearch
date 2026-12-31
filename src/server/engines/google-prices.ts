@@ -9,17 +9,14 @@ import type {
 } from "../../features/search/types.ts";
 import { clampText } from "./fields.ts";
 import {
-  type AnyNode,
   type Document,
   type Element,
   elementAttr,
   elementText,
   isElement,
-  isText,
-  matches,
-  normalizeText,
   queryAll,
   queryOne,
+  textWithout,
 } from "./html.ts";
 
 /** Can be overridden in config/google.json. */
@@ -68,18 +65,8 @@ function short(text: string | undefined) {
   return text ? clampText(text, MAX_TEXT) : undefined;
 }
 
-/** The text of an element without the parts that match `hidden`. */
 function visibleText(element: Element | null, hidden: string) {
-  let text = "";
-  const visit = (node: AnyNode) => {
-    if (isText(node)) text += node.data;
-    else if (isElement(node) && !matches(node, hidden)) {
-      node.children.forEach(visit);
-      text += " ";
-    }
-  };
-  element?.children.forEach(visit);
-  return short(normalizeText(text));
+  return short(textWithout(element, hidden));
 }
 
 /** "Dec 30, 10:58 PM UTC · From Morningstar · Disclaimer" up to the links. */

@@ -7,11 +7,7 @@
 // Everything on it that only works on Google stays out: maps, reviews,
 // tickets, videos.
 
-import type {
-  InfoBoxFact,
-  InfoBoxPicture,
-  InfoBoxText,
-} from "../../features/search/types.ts";
+import type { InfoBoxFact, InfoBoxText } from "../../features/search/types.ts";
 import { clampText, webUrl } from "./fields.ts";
 import { GOOGLE_ORIGIN, readGoogleLink, readSiteName } from "./google-links.ts";
 import {
@@ -25,7 +21,7 @@ import {
   queryAll,
   queryOne,
 } from "./html.ts";
-import { readImageSize } from "./image-size.ts";
+import { readPagePicture } from "./page-picture.ts";
 import type { EngineInfoBox, EngineInfoBoxPage } from "./types.ts";
 
 /** Can be overridden in config/google.json. */
@@ -64,8 +60,6 @@ const MAX_LIST_ITEMS = 6;
 const MAX_PROFILES = 8;
 /** Anything smaller is a name written as a logo, next to the same name. */
 const MIN_PICTURE_SIDE = 40;
-/** Far more than the 6 to 12 KB of Google's small pictures. */
-const MAX_PICTURE_CHARS = 60_000;
 
 /** Which person, place or thing a part of the page is about. */
 function readSubject(element: Element) {
@@ -262,32 +256,6 @@ function readLists(
   return lists.slice(0, MAX_LISTS);
 }
 
-/**
- * The small picture that the page itself already has. A script sets it:
- * var s='data:image/webp;base64,…';var ii=['dimg_1'];_setImagesSrc(ii,s);
- */
-function readPicture(html: string, id: string): InfoBoxPicture | undefined {
-  const used = html.indexOf(`'${id}'`);
-  const start = html.lastIndexOf("'data:image/", used) + 1;
-
-  if (used < 0 || start < 1 || used - start > MAX_PICTURE_CHARS) {
-    return undefined;
-  }
-
-  const [, type, content] =
-    /^data:image\/(png|jpeg|webp);base64,([\w+/]+(?:=|\\x3d)*)';\s*var ii=\[[^\]]*$/u.exec(
-      html.slice(start, used),
-    ) ?? [];
-
-  if (!type || !content) return undefined;
-
-  const base64 = content.replaceAll("\\x3d", "=");
-  const size = readImageSize(Buffer.from(base64, "base64"));
-  return size && Math.min(size.width, size.height) >= MIN_PICTURE_SIDE
-    ? { data: `data:image/${type};base64,${base64}`, ...size }
-    : undefined;
-}
-
 function findPicture(
   document: Document,
   html: string,
@@ -297,8 +265,13 @@ function findPicture(
   for (const image of queryAll(document, selectors.infoPicture).filter(
     isPart,
   )) {
-    const picture = readPicture(html, image.attribs.id ?? "");
-    if (!picture) continue;
+    const picture = readPagePicture(html, image.attribs.id);
+    if (
+      !picture ||
+      Math.min(picture.width, picture.height) < MIN_PICTURE_SIDE
+    ) {
+      continue;
+    }
 
     let holder: Element | null = image;
     while (holder && !holder.attribs["data-lpage"]) {

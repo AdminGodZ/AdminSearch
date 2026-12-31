@@ -112,9 +112,11 @@ picture comes with it, so the visitor's browser does not ask Google or anybody
 else for it.
 
 The same page can have a finished answer: the weather, a price, a currency, the
-time, a date, a translation or the result of a calculation. The app draws these
-itself from the numbers on the page, also without any request to Google by the
-visitor's browser.
+time, a date, a translation, the result of a calculation, or the matches and
+tables of a sport. The app draws these itself from the numbers on the page, also
+without any request to Google by the visitor's browser. Where the page only has
+the address of a team's badge, the server gets it from `ssl.gstatic.com` and
+keeps it for a day.
 
 The browser reaches Google over IPv6 whenever the server can. Docker's default
 network has no IPv6. That is fine on a home connection. To a hosting provider's

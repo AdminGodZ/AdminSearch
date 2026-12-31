@@ -250,6 +250,118 @@ export type TranslationCard = {
   words: { type: string; entries: { text: string; meanings: string }[] }[];
 };
 
+/** One side of a match: a team, a player, a fighter. */
+export type SportsTeam = {
+  name: string;
+  /** Its badge, flag or picture, as a position in `pictures` of the card. */
+  badge?: number;
+  /** Goals or points; in tennis one number for each set. */
+  scores: string[];
+  /** For example "(22 - 10)" or "Target 201". */
+  detail?: string;
+  isWinner?: true;
+  redCards?: number;
+};
+
+export type SportsMatch = {
+  teams: [SportsTeam, SportsTeam];
+  /** When it starts, as an ISO time. */
+  start?: string;
+  /** Set if only the day is known so far. */
+  isDayOnly?: true;
+  /** The same in the words of Google, where the time is not known exactly. */
+  when?: string;
+  /** For example "FT", "Q4 - 01:27" or "Completed". */
+  status?: string;
+  isLive?: true;
+  /** For example "Copa del Rey · Round of 16". */
+  stage?: string;
+  /** How it ended, for example "IND won by 17 runs". */
+  note?: string;
+  /** Points by quarter, period or inning. */
+  parts?: { names: string[]; scores: [string[], string[]] };
+  /** Who scored or was sent off, and when. `team` is a position in `teams`. */
+  events?: { kind: "goal" | "redCard"; team: 0 | 1; text: string }[];
+};
+
+/** How a team did in one of its last matches; "none" if there was none. */
+export type SportsForm = "win" | "draw" | "loss" | "none";
+
+export type SportsTable = {
+  /** For example "Group A" or "Goals". */
+  title?: string;
+  /** What the rows are, for example "Club". */
+  label: string;
+  columns: {
+    label: string;
+    /** What the label is short for. */
+    name?: string;
+    card?: "yellow" | "red";
+    /** What the table is sorted by. */
+    isMain?: true;
+  }[];
+  rows: {
+    rank?: string;
+    name: string;
+    detail?: string;
+    badge?: number;
+    /** One for each column. */
+    cells: string[];
+    form?: SportsForm[];
+    /** The team that was searched for. */
+    isMarked?: true;
+  }[];
+};
+
+export type SportsRace = Pick<
+  SportsMatch,
+  "start" | "when" | "stage" | "status"
+> & {
+  name: string;
+  badge?: number;
+  place?: string;
+  /** Who came first, second and third. */
+  podium?: SportsTable["rows"];
+};
+
+export type SportsSection =
+  | {
+      kind: "matches";
+      /** For example "Women's Singles · Sat Jul 11". */
+      title?: string;
+      /** The match that was searched for. */
+      lead?: SportsMatch;
+      matches: SportsMatch[];
+    }
+  | ({ kind: "table" } & SportsTable)
+  | { kind: "races"; races: SportsRace[] };
+
+/** Whether nearly all of a picture is light or dark. */
+export type PictureTone = "light" | "dark";
+
+export type SportsPicture = {
+  /** A "data:" address, or one of this site. */
+  address: string;
+  /** Set for a picture that would vanish on a background of the same tone. */
+  tone?: PictureTone;
+};
+
+/** Matches, tables and races of a team, a player or a competition. */
+export type SportsCard = {
+  kind: "sports";
+  title?: string;
+  /** For example "1st in La Liga". */
+  subtitle?: string;
+  badge?: number;
+  /** Each of them once. */
+  pictures: SportsPicture[];
+  sections: SportsSection[];
+  /** Which time zone `when` is in, in the words of Google. */
+  zone?: string;
+  /** When this was read, as an ISO time; only set while a match is on. */
+  asOf?: string;
+};
+
 /** A finished answer that a search engine shows instead of links. */
 export type AnswerCard =
   | WeatherCard
@@ -257,7 +369,8 @@ export type AnswerCard =
   | ExchangeCard
   | ClockCard
   | FactCard
-  | TranslationCard;
+  | TranslationCard
+  | SportsCard;
 
 /** A line of /api/answer. */
 export type AiAnswerUpdate = AiAnswer &

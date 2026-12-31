@@ -1,0 +1,31 @@
+import type { InfoBoxPicture } from "../../features/search/types.ts";
+import { readImageSize } from "./image-size.ts";
+
+/** Far more than the 1 to 20 KB of Google's small pictures. */
+const MAX_CHARS = 60_000;
+
+/**
+ * The small picture for the image with this id, which the page itself
+ * already has. A script sets it:
+ * var s='data:image/webp;base64,…';var ii=['dimg_1'];_setImagesSrc(ii,s);
+ */
+export function readPagePicture(
+  html: string,
+  id: string | undefined,
+): InfoBoxPicture | undefined {
+  const used = id ? html.indexOf(`'${id}'`) : -1;
+  const start = html.lastIndexOf("'data:image/", used) + 1;
+
+  if (used < 0 || start < 1 || used - start > MAX_CHARS) return undefined;
+
+  const [, type, content] =
+    /^data:image\/(png|jpeg|webp);base64,([\w+/]+(?:=|\\x3d)*)';\s*var ii=\[[^\]]*$/u.exec(
+      html.slice(start, used),
+    ) ?? [];
+
+  if (!type || !content) return undefined;
+
+  const base64 = content.replaceAll("\\x3d", "=");
+  const size = readImageSize(Buffer.from(base64, "base64"));
+  return size && { data: `data:image/${type};base64,${base64}`, ...size };
+}
