@@ -723,6 +723,34 @@ export type PlacesCard<Page = SitePage> = {
   map?: InfoBoxPicture;
 };
 
+/** An article, a post or a video on another site. */
+export type MediaItem<Page = SitePage> = {
+  title: string;
+  /** For example "CNN", "Reddit" or "YouTube". */
+  page: Page;
+  /** Who made it there. */
+  author?: string;
+  /** The sign of the site, and what it is about: like `SiteOffer.logo`. */
+  logo?: string;
+  picture?: string;
+  /** For example "10:29". */
+  duration?: string;
+  /** When it was "5 hours ago", as an ISO date if that is known. */
+  age?: string;
+  publishedAt?: string;
+  /** For example "190+ comments". */
+  note?: string;
+  /** What somebody else wrote about it. */
+  comment?: string;
+};
+
+export type MediaCard<Page = SitePage> = {
+  /** Clips are videos that are taller than wide. */
+  kind: "news" | "posts" | "videos" | "clips";
+  title?: string;
+  items: MediaItem<Page>[];
+};
+
 /** A finished answer that a search engine shows instead of links. */
 export type AnswerCard<Page = SitePage> = (
   | WeatherCard
@@ -744,6 +772,7 @@ export type AnswerCard<Page = SitePage> = (
   | GalleryCard
   | PlacesCard<Page>
   | QuestionsCard
+  | MediaCard<Page>
 ) & {
   /** So many results come before it. Without this it stands above them. */
   after?: number;

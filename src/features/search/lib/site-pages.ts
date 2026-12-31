@@ -72,6 +72,11 @@ export function mapCardPages<From, To>(
           links: mapOffers(place.links, map),
         })),
       };
+    case "news":
+    case "posts":
+    case "videos":
+    case "clips":
+      return { ...card, items: mapLinks(card.items, map) };
     default:
       return card;
   }

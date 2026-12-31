@@ -33,7 +33,7 @@ import { useSearchNavigation } from "@/features/search/components/use-search-nav
 import { useSearchResults } from "@/features/search/components/use-search-results";
 import {
   isBetweenResults,
-  placeLateCard,
+  placeLateCards,
 } from "@/features/search/lib/card-place";
 import { formatEngineName } from "@/features/search/lib/result-engines";
 import {
@@ -229,7 +229,7 @@ function SearchResultsSection({
               : (extras) =>
                   setLate({
                     ...extras,
-                    cards: extras.cards.map(placeLateCard),
+                    cards: placeLateCards(extras.cards),
                     answerId: aiAnswer.id,
                   })
           }

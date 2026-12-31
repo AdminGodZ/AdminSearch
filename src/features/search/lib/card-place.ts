@@ -13,15 +13,49 @@ export function cardsAfter(cards: AnswerCard[], count: number, total: number) {
   return cards.filter(({ after }) => after && Math.min(after, total) === count);
 }
 
+/** What goes with a search, but does not answer it. */
+const ASIDES: AnswerCard["kind"][] = [
+  "clips",
+  "news",
+  "posts",
+  "questions",
+  "videos",
+];
+/** The least number of results from one card to an aside after it. */
+const RESULTS_BETWEEN = 2;
 /** As many as most screens show at once. */
 const RESULTS_ON_SCREEN = 5;
 
+type Placed = { kind: AnswerCard["kind"]; after?: number };
+
 /**
- * Where a card goes that arrives when the results are already being read. One
- * that does not answer the search must not push them away.
+ * Google shows some cards next to each other that would be a long way to the
+ * next result here. Moves the asides down so that results stay between them.
  */
-export function placeLateCard(card: AnswerCard): AnswerCard {
-  return card.kind === "questions"
-    ? { ...card, after: Math.max(card.after ?? 0, RESULTS_ON_SCREEN) }
-    : card;
+export function spreadCards<Card extends Placed>(cards: Card[]): Card[] {
+  let next = 0;
+  return cards
+    .toSorted((one, other) => (one.after ?? 0) - (other.after ?? 0))
+    .map((card) => {
+      if (!card.after) return card;
+      const after = ASIDES.includes(card.kind)
+        ? Math.max(card.after, next)
+        : card.after;
+      next = Math.max(next, after + RESULTS_BETWEEN);
+      return { ...card, after };
+    });
+}
+
+/**
+ * Where the cards go that arrive when the results are already being read. An
+ * aside must not push them away.
+ */
+export function placeLateCards(cards: AnswerCard[]) {
+  return spreadCards(
+    cards.map((card) =>
+      ASIDES.includes(card.kind)
+        ? { ...card, after: Math.max(card.after ?? 0, RESULTS_ON_SCREEN) }
+        : card,
+    ),
+  );
 }

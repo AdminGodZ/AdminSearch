@@ -193,7 +193,81 @@ exports[`google: result pages > web-misspelled.html 1`] = `
   ],
   "correction": "receive definition of entropy",
   "extras": {
-    "cards": []
+    "cards": [
+      {
+        "kind": "videos",
+        "title": "Videos",
+        "items": [
+          {
+            "title": "What is entropy? - Jeff Phillips",
+            "page": {
+              "site": "YouTube",
+              "result": {
+                "title": "What is entropy? - Jeff Phillips",
+                "url": "https://www.youtube.com/",
+                "hidden": {
+                  "link": "https://www.google.com/goto?url=CAESZhANSZyFTZBdcysTKk7LYfQcJKjAhaWet_R02Y_uYncC6z7ycov4znyzSwlgAoWLQ73fj53tHxSmF1_a3uqvBi0OFOLMVLc5F-2o7D3osZ7b96uRy-giIrEvQNX5Am5X8y0rxlj69w&gsessionid=bSDmENqWs9GxVcRhVpQ9BmMnFzk5eSGL_JFnZy2oeXUmuJNvO8vC5Q",
+                  "length": 40
+                }
+              }
+            },
+            "duration": "5:20",
+            "author": "TED-Ed",
+            "age": "May 9, 2017"
+          },
+          {
+            "title": "What is Entropy?",
+            "page": {
+              "site": "YouTube",
+              "result": {
+                "title": "What is Entropy?",
+                "url": "https://www.youtube.com/",
+                "hidden": {
+                  "link": "https://www.google.com/goto?url=CAESZk7r0eua2W9l6Ns1yzAanpTQ3ZpSKF9ti8eFHhQXqhsHRye2zoaLmMnu_SLQ2GnvwPMUMjiCoxiURcTLt0cQq_14gjl-zouTsPxSk4-IU03iRM8-UyMQSwaR3uqHdF8r23szdPC4YQ&gsessionid=AzFhxwVY4ULBKfeclerNh29zo88A5k_b11EtCKRXYQKdUhUDIOK0dg",
+                  "length": 40
+                }
+              }
+            },
+            "duration": "5:07",
+            "author": "The Science Asylum",
+            "age": "Oct 6, 2013"
+          },
+          {
+            "title": "Introduction to entropy (video)",
+            "page": {
+              "site": "Khan Academy",
+              "result": {
+                "title": "Introduction to entropy (video)",
+                "url": "",
+                "hidden": {
+                  "link": "https://www.google.com/goto?url=CAESrgGOfkJkg62YK95EpZya0FnQotxCluLVctIExwTyuVd8vDXasf1ei7MIQYXooYqcRaUGamfcwJmi8dgkY2jHzedQi3StCanZOAMJ6mbDnQU5bQ2qM5wBtq8RKw7Qw9-nYlYXp3AyP5IyZLG1RVdR1XbhVczQLTzF95oEIgINeLIZoHnPgAMjadOTi4deVFOxY5Miiw6_Efq_izupYoEhlgGlkILis60ubyV5j5EeV90&gsessionid=5Gd5oP6luTFsjj0gnRdr2cUyhrnNegPuXgSViPr_vlkzl9prZsmZuQ",
+                  "length": 112
+                }
+              }
+            },
+            "duration": "7:26",
+            "age": "Sep 27, 2016"
+          },
+          {
+            "title": "Video: Entropy | Definition, Equation & Formula",
+            "page": {
+              "site": "Study.com",
+              "result": {
+                "title": "Video: Entropy | Definition, Equation & Formula",
+                "url": "",
+                "hidden": {
+                  "link": "https://www.google.com/goto?url=CAESjQFyub0WopBMWXCGjxsIMZfwWpaQaHYKLTfD5A3RktZE71mVB5Dvl7ZC-6cZ_lhyq2_HNFBf8ENyS6s58uh2wtcTCEpsLHqbk0GHDom_TxSkXk7yOd2CFa8pTf_T2C78IbHh9svO_JqbWY8J2zJ8S6WOab4UvT4nPyFU4QcMa920G0LGr0v8sShgS6V4i88&gsessionid=jD7-b53paShDJ98_e5xrvFqTV2L2QXzo7zT5s3vXuxLMgGzWdQKjQA",
+                  "length": 79
+                }
+              }
+            },
+            "duration": "5:09",
+            "age": "Feb 21, 2025"
+          }
+        ],
+        "after": 6
+      }
+    ]
   },
   "hasMore": true
 }
@@ -267,7 +341,65 @@ exports[`google: result pages > web-rust-borrow-checker.html 1`] = `
     "Rust Borrow trait"
   ],
   "extras": {
-    "cards": []
+    "cards": [
+      {
+        "kind": "videos",
+        "title": "Videos",
+        "items": [
+          {
+            "title": "Rust's new borrow checker is coming!",
+            "page": {
+              "site": "YouTube",
+              "result": {
+                "title": "Rust's new borrow checker is coming!",
+                "url": "https://www.youtube.com/",
+                "hidden": {
+                  "link": "https://www.google.com/goto?url=CAESZoE7aAltv-lP-XLwMbD1hqG_tSwUrobvAvyD2deFCsDKX0Z2CrzKaJpOqLf3XubNj97C9wLf7qNfTyGyDP3GSJKN8XtmTnwiqla9TdkvrVLTDGVaEifd3dNdgWvS586lCtjPvRjM-w&gsessionid=5LyJVD-ZVaOFcS1EXV4eF-uNU9RJxbRBnaCyHldIC3K_1850cPHddg",
+                  "length": 40
+                }
+              }
+            },
+            "duration": "5:41",
+            "author": "Let's Get Rusty",
+            "age": "28 Jul 2026"
+          },
+          {
+            "title": "Rust Compiler's Borrow Checker: Ownership and Borrowing Rules",
+            "page": {
+              "site": "YouTube",
+              "result": {
+                "title": "Rust Compiler's Borrow Checker: Ownership and Borrowing Rules",
+                "url": "https://www.youtube.com/",
+                "hidden": {
+                  "link": "https://www.google.com/goto?url=CAESayZEJD6yZy11cBMrv1a5nl-9IKrMJoT5WPc54wqThjYH9itTGLSuebmKHKjflfjmuyXcyMTOXaU3YxCwlFYxYy2I7RFS4XeY-02KAtpsnhr25QO7ZaK02_KRfagyIw4LCcalBGG-H4o4Y42c&gsessionid=_jxHk0qgvrWRqZwMmkKn4yCPlakVCU06oiW4cbRVVq5NsdoQmINAYQ",
+                  "length": 45
+                }
+              }
+            },
+            "author": "Let's Get Rusty",
+            "age": "2 Dec 2023"
+          },
+          {
+            "title": "The New Rust Borrow Checker: Polonius in 10 Minutes",
+            "page": {
+              "site": "YouTube",
+              "result": {
+                "title": "The New Rust Borrow Checker: Polonius in 10 Minutes",
+                "url": "https://www.youtube.com/",
+                "hidden": {
+                  "link": "https://www.google.com/goto?url=CAESZlyvPPXWJimFs3BG5FE_EchhMkcHlojVlfg4byTxt_X6mopzl9YIxVGMYQia7H1RDSJEn6dSF7ykCkvMq2UV8J-gaqMeCAeDzSiyLZPVJ4Wl_1d7N23_0gDfu4S-3dsm9kmAIKC9hw&gsessionid=b6QAFvIzmcPmNBDO3bUFd4vHEntnNL1Fogc15ZXKfZtFcItNlRbC_w",
+                  "length": 40
+                }
+              }
+            },
+            "duration": "10:49",
+            "author": "Francesco Ciulla",
+            "age": "8 Aug 2026"
+          }
+        ],
+        "after": 9
+      }
+    ]
   },
   "hasMore": true
 }

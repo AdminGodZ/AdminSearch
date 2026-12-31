@@ -83,6 +83,7 @@ describe("google: cards", () => {
       (name) =>
         name.endsWith(".html") &&
         !name.startsWith("card-") &&
+        !name.startsWith("media-") &&
         !name.startsWith("places-") &&
         !name.startsWith("questions") &&
         // Somebody asked for their opening hours, which are a card.
@@ -90,7 +91,14 @@ describe("google: cards", () => {
     );
     assert.ok(others.length >= 8);
     for (const name of others) {
-      assert.deepEqual(readAll(load(name.replace(".html", ""))), [], name);
+      const cards = readAll(load(name.replace(".html", "")));
+      // Whole pages have videos and posts between their results.
+      const isWhole = name.startsWith("web-");
+      assert.deepEqual(
+        cards.filter(({ after }) => !isWhole || !after),
+        [],
+        name,
+      );
     }
   });
 

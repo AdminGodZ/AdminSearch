@@ -81,6 +81,13 @@ const DEFAULT_PART_MARKERS = [
   'data-md="1005"',
 ].join("|");
 const DEFAULT_PART_END = "</html>";
+/** Articles, posts and videos. Where their pictures are comes 0.05 s later. */
+const DEFAULT_PICTURE_MARKERS = [
+  "data-news-doc-id=",
+  'class="KYaZsb',
+  'class="MYHjcd',
+].join("|");
+const DEFAULT_PICTURE_END = "google.pmc=";
 const DEFAULT_PUZZLE_ATTRIBUTE = "data-chal";
 
 const TIME_RANGES: Record<NonNullable<EngineQuery["timeRange"]>, string> = {
@@ -213,6 +220,12 @@ export const googleEngine: Engine<null> = {
             .map((marker) => ({
               marker,
               until: selectors.extra.partEnd ?? DEFAULT_PART_END,
+            })),
+          ...(selectors.extra.pictureMarkers ?? DEFAULT_PICTURE_MARKERS)
+            .split("|")
+            .map((marker) => ({
+              marker,
+              until: selectors.extra.pictureEnd ?? DEFAULT_PICTURE_END,
             })),
         ],
         ...(query.answer ? { more: expectAnswer(selectors.extra) } : {}),

@@ -114,6 +114,10 @@ clocks are from Google. Their `kind` tells what is in them:
 | `gallery`     | cast of friends   | People or things with a picture each.                                                                                       |
 | `places`      | hotels in rome    | Restaurants, shops, hotels or sights that fit, with `rating`, `status`, `price`, `position` and `links`, and maybe a `map`. |
 | `questions`   | metronome         | What people also ask, each question with its `text`, and some with a `topic`. There are no answers.                         |
+| `news`        | ukraine           | Articles as `items`. Each has a `title`, its `page` and maybe a `picture`, a `logo` of the site and when it was published.  |
+| `posts`       | taylor swift      | What people write on Reddit, X or Instagram: `items` with an `author`, a `note` such as "190+ comments" and a `comment`.    |
+| `videos`      | fix a zipper      | Videos as `items`, with an `author` and a `duration`.                                                                       |
+| `clips`       | guitar chords g   | The same for videos that are taller than wide.                                                                              |
 
 The lines of a `chart` are points: where they are on the time axis, from 0 to 1,
 and the price there. `span` tells what the axis covers, in minutes after midnight
@@ -133,17 +137,21 @@ when that was. In a `calendar`, `from` and `to` are the days of a trip, and
 has the ways that Google knows the duration of right away.
 
 A card with `after` belongs between the results, after so many of them. The others
-stand above. A `page` on another site has a `site`, its name, and links as results
-do. If only the name is known, there is just an `openUrl`, or no link at all.
-A `query` is what to search for to learn more. For a `season` that is on show,
-and for episodes that are all there, there is none. The `price` of a hotel is for
-the days in the `notes` of the card.
+stand above. Between two of those that do not answer the search, such as `posts`
+and `videos`, there are at least two results. A `page` on another site has a
+`site`, its name, and links as results do. If only the name is known, there is
+just an `openUrl`, or no link at all. A `query` is what to search for to learn
+more. For a `season` that is on show, and for episodes that are all there, there
+is none. The `price` of a hotel is for the days in the `notes` of the card.
 
 Google writes the answer to one of the `questions` only when somebody asks for it.
 `/api/question?q=<question>` does that. It is a search like any other and takes
 `language` and `safeSearch` too. The response has an `aiAnswer` that can be
 followed as above, the `result` that fits best and more `questions`. If Google has
 nothing to say, the `result` is from one of the other engines.
+
+The `age` of an article or a post is as Google wrote it, for example "5 hours
+ago", and `publishedAt` is the time itself. For videos there is only the `age`.
 
 Names, times and conditions are in the language of the search, or in that of the
 interface if none is set.
