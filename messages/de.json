@@ -83,6 +83,7 @@
   },
   "Tools": {
     "more": "Mehr Werkzeuge",
+    "moreGames": "Mehr Spiele",
     "names": {
       "calculator": "Rechner",
       "converter": "Umrechner",
@@ -95,7 +96,11 @@
       "wheel": "Glücksrad",
       "metronome": "Metronom",
       "tuner": "Stimmgerät",
-      "breathing": "Atemübung"
+      "breathing": "Atemübung",
+      "ticTacToe": "Tic-Tac-Toe",
+      "snake": "Snake",
+      "minesweeper": "Minesweeper",
+      "memory": "Memory"
     },
     "start": "Starten",
     "pause": "Pause",
@@ -206,6 +211,80 @@
       "angle": "Winkel",
       "frequency": "Frequenz",
       "fuel": "Verbrauch"
+    },
+    "games": {
+      "level": "Stufe",
+      "easy": "Leicht",
+      "medium": "Mittel",
+      "hard": "Schwer",
+      "impossible": "Unmöglich",
+      "friend": "Zu zweit",
+      "restart": "Neues Spiel",
+      "play": "Spielen",
+      "again": "Nochmal",
+      "won": "Gewonnen",
+      "lost": "Verloren",
+      "over": "Vorbei",
+      "paused": "Pause",
+      "time": "Zeit",
+      "scoreLabel": "Punkte",
+      "score": "{score, plural, one {# Punkt} other {# Punkte}}",
+      "bestLabel": "Rekord",
+      "best": "Rekord {result}"
+    },
+    "ticTacToe": {
+      "you": "Du",
+      "computer": "Computer",
+      "yourTurn": "Du bist dran",
+      "computersTurn": "Ich bin dran",
+      "turn": "{mark} ist dran",
+      "wins": "{mark} gewinnt",
+      "draw": "Unentschieden",
+      "winsOf": "Gewonnene Spiele, {name}:",
+      "playO": "Mit O spielen",
+      "playX": "Mit X spielen",
+      "cell": "Zeile {row}, Spalte {column}: {mark}",
+      "empty": "leer"
+    },
+    "snake": {
+      "field": "Das Feld mit der Schlange",
+      "keys": "Mit den Pfeiltasten lenken, Leertaste für Pause",
+      "swipe": "Auf dem Feld wischen, um zu lenken"
+    },
+    "minesweeper": {
+      "covered": "Zeile {row}, Spalte {column}: verdeckt",
+      "flagged": "Zeile {row}, Spalte {column}: Fahne",
+      "mine": "Zeile {row}, Spalte {column}: Mine",
+      "empty": "Zeile {row}, Spalte {column}: leer",
+      "near": "Zeile {row}, Spalte {column}: {count, plural, one {# Mine daneben} other {# Minen daneben}}",
+      "lost": "Das war eine Mine",
+      "flag": "Mit einem Klick Fahnen setzen. Übrige Minen:",
+      "flagHint": "Mit einem Klick Fahnen setzen. Ein Rechtsklick oder langes Drücken geht auch"
+    },
+    "memory": {
+      "covered": "Karte {number}, verdeckt",
+      "open": "Karte {number}: {picture}",
+      "moves": "Züge",
+      "done": "Alle Paare gefunden",
+      "result": "{moves, plural, one {# Zug} other {# Züge}} in {time}",
+      "pictures": {
+        "bird": "Vogel",
+        "tree": "Baum",
+        "fish": "Fisch",
+        "sun": "Sonne",
+        "cat": "Katze",
+        "mountain": "Berg",
+        "cherry": "Kirsche",
+        "turtle": "Schildkröte",
+        "feather": "Feder",
+        "egg": "Ei",
+        "rabbit": "Hase",
+        "flower": "Blume",
+        "bug": "Käfer",
+        "snail": "Schnecke",
+        "squirrel": "Eichhörnchen",
+        "moon": "Mond"
+      }
     }
   },
   "Filters": {
@@ -485,7 +564,7 @@
       "timeZoneLabel": "Zeitzone",
       "timeZoneDescription": "Zeige die aktuelle Zeit in einer anderen Zone. Beispiel: time Berlin.",
       "toolsLabel": "Kleine Werkzeuge",
-      "toolsDescription": "Zeigt einen Timer, Würfel, einen Farbwähler und Ähnliches über den Ergebnissen, zum Beispiel bei „timer 5 minuten“. Sie laufen in deinem Browser. Die Suchmaschinen werden trotzdem gefragt."
+      "toolsDescription": "Zeigt einen Timer, Würfel, kleine Spiele und Ähnliches über den Ergebnissen, zum Beispiel bei „timer 5 minuten“. Sie laufen in deinem Browser. Die Suchmaschinen werden trotzdem gefragt."
     }
   },
   "Privacy": {

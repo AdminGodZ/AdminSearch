@@ -22,7 +22,11 @@ export type Tool =
   | { id: "breathing"; pattern?: BreathingPattern }
   /** The calculation comes with its result. */
   | { id: "calculator"; calculation?: string }
-  | ({ id: "converter" } & AskedConversion);
+  | ({ id: "converter" } & AskedConversion)
+  | { id: "ticTacToe" }
+  | { id: "snake" }
+  | { id: "minesweeper" }
+  | { id: "memory" };
 
 export type ToolId = Tool["id"];
 
@@ -187,6 +191,28 @@ const BREATHING = whole(
   ].join("|"),
 );
 
+const PLAY = "(?:play(?:ing)?|spiel(?:e|en)?) ";
+/** Some names only mean the game if it says so, or that somebody wants to play. */
+function game(name: string, isClear: boolean) {
+  const ending = " ?(?:game|spiel|spielen)";
+  return whole(
+    `(?:(?:${ARTICLE}) )?(?:${PLAY}(?:(?:${ARTICLE}) )?(?:${name})(?:${ending})?|(?:${name})${isClear ? `(?:${ending})?` : ending})(?: (?:against|vs|gegen)(?: (?:the|den))? computer)?`,
+  );
+}
+const GAMES = [
+  ["ticTacToe", game("tic[ -]?tac[ -]?toe|noughts and crosses", true)],
+  // On its own, it is rather the animal.
+  ["snake", game("snake", false)],
+  ["snake", game("google snake", true)],
+  ["minesweeper", game("mine ?sweeper", true)],
+  ["memory", game("memory|memo|memory matching|matching pairs", false)],
+] as const;
+
+function findGame(query: string): Tool | undefined {
+  const found = GAMES.find(([, match]) => match(query));
+  return found && { id: found[0] };
+}
+
 function findTuner(query: string): Tool | undefined {
   for (const match of TUNERS) {
     const found = match(query);
@@ -319,6 +345,7 @@ export function findTool(search: string, locale?: string): Tool | undefined {
     findMetronome(query) ??
     findTuner(query) ??
     findBreathing(query) ??
+    findGame(query) ??
     findConverter(query, locale) ??
     findCalculator(query, locale)
   );

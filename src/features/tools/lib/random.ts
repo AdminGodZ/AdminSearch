@@ -11,6 +11,16 @@ export function randomInteger(from: number, to: number) {
   return from + (values[0] % count);
 }
 
+/** A number from 0 up to one below `count`, such as for a place in a list. */
+export type Draw = (count: number) => number;
+
+export const draw: Draw = (count) => randomInteger(0, count - 1);
+
+export function shuffled<Item>(items: readonly Item[], drawOne: Draw = draw) {
+  const rest = [...items];
+  return items.map(() => rest.splice(drawOne(rest.length), 1)[0]);
+}
+
 export const SIDES = [4, 6, 8, 10, 12, 20] as const;
 /** More would not fit next to each other. */
 export const MAX_DICE = 24;

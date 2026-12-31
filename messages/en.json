@@ -83,6 +83,7 @@
   },
   "Tools": {
     "more": "More tools",
+    "moreGames": "More games",
     "names": {
       "calculator": "Calculator",
       "converter": "Unit converter",
@@ -95,7 +96,11 @@
       "wheel": "Wheel",
       "metronome": "Metronome",
       "tuner": "Tuner",
-      "breathing": "Breathing exercise"
+      "breathing": "Breathing exercise",
+      "ticTacToe": "Tic-tac-toe",
+      "snake": "Snake",
+      "minesweeper": "Minesweeper",
+      "memory": "Memory"
     },
     "start": "Start",
     "pause": "Pause",
@@ -206,6 +211,80 @@
       "angle": "Angle",
       "frequency": "Frequency",
       "fuel": "Fuel consumption"
+    },
+    "games": {
+      "level": "Level",
+      "easy": "Easy",
+      "medium": "Medium",
+      "hard": "Hard",
+      "impossible": "Impossible",
+      "friend": "Two players",
+      "restart": "New game",
+      "play": "Play",
+      "again": "Play again",
+      "won": "You won",
+      "lost": "You lost",
+      "over": "Game over",
+      "paused": "Paused",
+      "time": "Time",
+      "scoreLabel": "Score",
+      "score": "Score {score}",
+      "bestLabel": "Best",
+      "best": "Best {result}"
+    },
+    "ticTacToe": {
+      "you": "You",
+      "computer": "Computer",
+      "yourTurn": "Your turn",
+      "computersTurn": "My turn",
+      "turn": "{mark} is next",
+      "wins": "{mark} wins",
+      "draw": "A draw",
+      "winsOf": "Games won, {name}:",
+      "playO": "Play as O",
+      "playX": "Play as X",
+      "cell": "Row {row}, column {column}: {mark}",
+      "empty": "empty"
+    },
+    "snake": {
+      "field": "The field with the snake",
+      "keys": "Arrow keys to steer, space to pause",
+      "swipe": "Swipe on the field to steer"
+    },
+    "minesweeper": {
+      "covered": "Row {row}, column {column}: covered",
+      "flagged": "Row {row}, column {column}: flag",
+      "mine": "Row {row}, column {column}: mine",
+      "empty": "Row {row}, column {column}: empty",
+      "near": "Row {row}, column {column}: {count, plural, one {# mine around it} other {# mines around it}}",
+      "lost": "That was a mine",
+      "flag": "Set flags with a click. Mines left:",
+      "flagHint": "Set flags with a click. A right click or a long press does it too"
+    },
+    "memory": {
+      "covered": "Card {number}, covered",
+      "open": "Card {number}: {picture}",
+      "moves": "Moves",
+      "done": "All pairs found",
+      "result": "{moves, plural, one {# move} other {# moves}} in {time}",
+      "pictures": {
+        "bird": "bird",
+        "tree": "tree",
+        "fish": "fish",
+        "sun": "sun",
+        "cat": "cat",
+        "mountain": "mountain",
+        "cherry": "cherry",
+        "turtle": "turtle",
+        "feather": "feather",
+        "egg": "egg",
+        "rabbit": "rabbit",
+        "flower": "flower",
+        "bug": "bug",
+        "snail": "snail",
+        "squirrel": "squirrel",
+        "moon": "moon"
+      }
     }
   },
   "Filters": {
@@ -485,7 +564,7 @@
       "timeZoneLabel": "Time zone",
       "timeZoneDescription": "Show the current time in another zone. For example: time Berlin.",
       "toolsLabel": "Small tools",
-      "toolsDescription": "Shows a timer, dice, a color picker and the like above the results, for example for “timer 5 minutes”. They run in your browser. The search engines are asked as well."
+      "toolsDescription": "Shows a timer, dice, small games and the like above the results, for example for “timer 5 minutes”. They run in your browser. The search engines are asked as well."
     }
   },
   "Privacy": {

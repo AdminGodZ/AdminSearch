@@ -109,13 +109,19 @@ anything anywhere. The search engines are asked as usual.
 | Metronome     | metronome, metronome 120 bpm                       |
 | Tuner         | guitar tuner, ukulele tuner                        |
 | Breathing     | breathing exercise, box breathing, 4-7-8 breathing |
+| Tic-tac-toe   | tic tac toe                                        |
+| Snake         | snake game, play snake                             |
+| Minesweeper   | minesweeper                                        |
+| Memory        | memory game                                        |
 
 A timer with a time in the search starts by itself. Its sound needs one click on
 the page first, as browsers block it otherwise. The tuner only listens after a
-click on "Listen", and what it hears never leaves the browser. The menu "More
-tools" changes to another one without a new search. The calculator and the
+click on "Listen", and what it hears never leaves the browser. The best result in
+a game is kept in the `localStorage` of the browser. The menu "More tools", or
+"More games", changes to another one without a new search. The calculator and the
 converter also need their own setting. A calculation or a conversion that this
-server can do itself is still in `answers`, and then no engine is asked. The setting "Small tools" turns them off.
+server can do itself is still in `answers`, and then no engine is asked. The
+setting "Small tools" turns all of them off, the games included.
 
 ## Cards
 
