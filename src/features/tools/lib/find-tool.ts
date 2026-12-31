@@ -1,5 +1,7 @@
 import { type Hsv, parseColor } from "./color.ts";
 import { DURATION, parseDuration } from "./duration.ts";
+import { findCalculation } from "./find-calculation.ts";
+import { type AskedConversion, findConversion } from "./find-conversion.ts";
 import type { Instrument } from "./pitch.ts";
 import { parseDice } from "./random.ts";
 import type { BreathingPattern } from "./rhythm.ts";
@@ -17,7 +19,10 @@ export type Tool =
   | { id: "wheel"; isYesOrNo?: boolean }
   | { id: "metronome"; bpm?: number }
   | { id: "tuner"; instrument?: Instrument }
-  | { id: "breathing"; pattern?: BreathingPattern };
+  | { id: "breathing"; pattern?: BreathingPattern }
+  /** The calculation comes with its result. */
+  | { id: "calculator"; calculation?: string }
+  | ({ id: "converter" } & AskedConversion);
 
 export type ToolId = Tool["id"];
 
@@ -270,13 +275,37 @@ function findWheel(query: string): Tool | undefined {
   return WHEEL(query) && { id: "wheel" };
 }
 
-/** The tool that a search asks for, in English or German. */
-export function findTool(search: string): Tool | undefined {
+const CALCULATOR = whole(
+  "(?:scientific |simple |wissenschaftlicher )?(?:calculator|calc|taschenrechner)|rechner",
+);
+
+function findCalculator(query: string, locale?: string): Tool | undefined {
+  const calculation = findCalculation(query, locale);
+  if (calculation) return { id: "calculator", calculation };
+  return CALCULATOR(query) && { id: "calculator" };
+}
+
+function findConverter(query: string, locale?: string): Tool | undefined {
+  const conversion = findConversion(query, locale);
+  return conversion && { id: "converter", ...conversion };
+}
+
+/**
+ * The tool that a search asks for, in English or German. The language only
+ * tells how numbers are written.
+ */
+export function findTool(search: string, locale?: string): Tool | undefined {
   const query = search
+    // Small digits would become normal ones, and "1½" would be "11/2".
+    .replaceAll("²", "^2")
+    .replaceAll("³", "^3")
+    .replace(/(?<=\d)(?=[½¼¾⅓⅔⅛])/gu, " ")
     .normalize("NFKC")
+    .replaceAll("\u2044", "/")
     .trim()
     .replace(/\s+/gu, " ")
-    .replace(/ ?[?!.]+$/u, "");
+    // "5!" is a calculation.
+    .replace(/ ?(?:\?|(?<!\d|\))!|\.)+$/u, "");
   if (query.length > 60) return;
 
   return (
@@ -289,6 +318,8 @@ export function findTool(search: string): Tool | undefined {
     findWheel(query) ??
     findMetronome(query) ??
     findTuner(query) ??
-    findBreathing(query)
+    findBreathing(query) ??
+    findConverter(query, locale) ??
+    findCalculator(query, locale)
   );
 }

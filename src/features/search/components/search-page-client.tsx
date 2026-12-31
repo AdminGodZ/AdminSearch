@@ -91,12 +91,15 @@ function Notice({
 function SearchResultsSection({
   currentQuery,
   currentTab,
+  hasCalculated,
   interfacePreferences,
   searchResults,
   suggestionNavigation,
 }: {
   currentQuery: string;
   currentTab: SearchTab;
+  /** A tool shows the result, so another answer would only repeat it. */
+  hasCalculated: boolean;
   interfacePreferences: SearchInterfacePreferences;
   searchResults: ReturnType<typeof useSearchResults>;
   suggestionNavigation: SuggestionNavigation;
@@ -164,9 +167,12 @@ function SearchResultsSection({
   // Also once they are kept with the results: nothing moves a second time.
   const isLate = !!aiAnswer && late?.answerId === aiAnswer.id;
   const {
-    cards,
+    cards: allCards,
     infoboxes: [infoBox],
   } = isLate ? late : activeData;
+  const cards = hasCalculated
+    ? allCards.filter(({ kind }) => kind !== "fact")
+    : allCards;
   // Without results there is nothing for a card to stand between.
   const betweenCards = hasResults ? cards.filter(isBetweenResults) : [];
   const topCards = cards.filter((card) => !betweenCards.includes(card));
@@ -211,12 +217,16 @@ function SearchResultsSection({
         <QueryCorrection correction={correction} {...suggestionNavigation} />
       ) : null}
 
-      <SearchAnswers answers={answers} />
+      {hasCalculated ? null : <SearchAnswers answers={answers} />}
       <AnswerCards cards={topCards} {...cardOptions} />
     </>
   );
   const hasTop =
-    hasResults || state.status === "error" || Boolean(correction) || hasAnswer;
+    hasResults ||
+    state.status === "error" ||
+    Boolean(correction) ||
+    topCards.length > 0 ||
+    (answers.length > 0 && !hasCalculated);
 
   const list = (
     <>
@@ -384,6 +394,7 @@ function SearchResultsSection({
 }
 
 type SearchPageResultsProps = {
+  hasCalculated: boolean;
   route: SearchPageState;
   initialSearchPromise?: Promise<InitialSearchResult>;
   interfacePreferences: SearchInterfacePreferences;
@@ -391,6 +402,7 @@ type SearchPageResultsProps = {
 };
 
 function SearchPageResults({
+  hasCalculated,
   route,
   initialSearchPromise,
   interfacePreferences,
@@ -420,6 +432,7 @@ function SearchPageResults({
     <SearchResultsSection
       currentQuery={currentQuery}
       currentTab={currentTab}
+      hasCalculated={hasCalculated}
       interfacePreferences={interfacePreferences}
       searchResults={searchResults}
       suggestionNavigation={suggestionNavigation}
@@ -462,13 +475,18 @@ export function SearchPageClient({
     document.title = `AdminSearch - ${currentQuery}`;
   }, [currentQuery, interfacePreferences.queryInTitle, metadataT]);
 
-  const tool = useMemo(
-    () =>
-      preferences.settings.tools && currentTab === "all"
-        ? findTool(currentQuery)
-        : undefined,
-    [preferences.settings.tools, currentQuery, currentTab],
-  );
+  const { calculator, tools, uiLanguage, unitConverter } = preferences.settings;
+  const tool = useMemo(() => {
+    const found =
+      tools && currentTab === "all"
+        ? findTool(currentQuery, uiLanguage)
+        : undefined;
+    const isOff =
+      (found?.id === "calculator" && !calculator) ||
+      (found?.id === "converter" && !unitConverter);
+    return isOff ? undefined : found;
+  }, [calculator, currentQuery, currentTab, tools, uiLanguage, unitConverter]);
+  const hasCalculated = tool?.id === "calculator" || tool?.id === "converter";
 
   const results = (
     <Suspense
@@ -480,6 +498,7 @@ export function SearchPageClient({
       }
     >
       <SearchPageResults
+        hasCalculated={hasCalculated}
         route={route}
         initialSearchPromise={initialSearchPromise}
         interfacePreferences={interfacePreferences}

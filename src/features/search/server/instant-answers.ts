@@ -7,8 +7,13 @@ import {
   formatCalculatedNumber,
   isNumberLookup,
   looksLikeCalculatorExpression,
+  SMALL_FRACTION,
 } from "../lib/calculator-query.ts";
 import { HASH_COMMAND } from "../lib/private-queries.ts";
+
+// A search engine would answer with the address of this server.
+const MY_ADDRESS =
+  /^ip$|^(?:(?:what(?:['’]s| is)|whats|show|find) )?my ip(?: address)?\??$|^(?:(?:was|wie) ist )?meine ip(?:[ -]?adresse)?\??$/iu;
 
 type AnswerContext = {
   settings: SettingsState;
@@ -226,7 +231,7 @@ export async function instantAnswer(
 ): Promise<string | ClockCard | undefined> {
   const de = settings.uiLanguage === "de";
   if (settings.selfInfo) {
-    if (/^(ip|my ip)$/iu.test(query))
+    if (MY_ADDRESS.test(query))
       return (
         clientIp ??
         (de ? "IP-Adresse nicht verfügbar" : "IP address unavailable")
@@ -273,6 +278,7 @@ async function calculatedAnswer(
     settings.calculator &&
     /[+*/^%!()-]/u.test(query) &&
     !isNumberLookup(query) &&
+    !SMALL_FRACTION.test(query) &&
     looksLikeCalculatorExpression(input)
   ) {
     const { calculateAnswer } = await import("../lib/calculator.ts");

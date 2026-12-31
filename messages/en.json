@@ -84,6 +84,8 @@
   "Tools": {
     "more": "More tools",
     "names": {
+      "calculator": "Calculator",
+      "converter": "Unit converter",
       "timer": "Timer",
       "stopwatch": "Stopwatch",
       "color": "Color picker",
@@ -173,6 +175,37 @@
       "bass": "Bass",
       "ukulele": "Ukulele",
       "violin": "Violin"
+    },
+    "calculation": "Calculation",
+    "calculatorError": "This cannot be calculated",
+    "calculatorKeys": "Keys",
+    "calculatorDegrees": "Angles in degrees",
+    "calculatorRadians": "Angles in radians",
+    "calculatorInverse": "Inverse functions",
+    "calculatorBack": "Delete the last character",
+    "calculatorClear": "Clear",
+    "copyResult": "Copy the result",
+    "converterKind": "What to convert",
+    "converterFrom": "From",
+    "converterTo": "To",
+    "converterSwap": "Swap the units",
+    "converterAmount": "Amount in {unit}",
+    "quantities": {
+      "length": "Length",
+      "mass": "Weight",
+      "temperature": "Temperature",
+      "volume": "Volume",
+      "area": "Area",
+      "speed": "Speed",
+      "time": "Time",
+      "data": "Data",
+      "rate": "Data rate",
+      "energy": "Energy",
+      "power": "Power",
+      "pressure": "Pressure",
+      "angle": "Angle",
+      "frequency": "Frequency",
+      "fuel": "Fuel consumption"
     }
   },
   "Filters": {

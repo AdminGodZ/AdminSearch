@@ -97,6 +97,8 @@ anything anywhere. The search engines are asked as usual.
 
 | Tool          | Examples                                           |
 | ------------- | -------------------------------------------------- |
+| Calculator    | 12 * (3 + 4), 15% of 80, square root of 16         |
+| Converter     | 5 miles in km, kg to lbs, 5'11 in cm               |
 | Timer         | timer 5 minutes, set a timer for 1 hour, timer     |
 | Stopwatch     | stopwatch                                          |
 | Color picker  | color picker, #ff8800, rgb(255, 136, 0) to hex     |
@@ -111,7 +113,9 @@ anything anywhere. The search engines are asked as usual.
 A timer with a time in the search starts by itself. Its sound needs one click on
 the page first, as browsers block it otherwise. The tuner only listens after a
 click on "Listen", and what it hears never leaves the browser. The menu "More
-tools" changes to another one without a new search. The setting "Small tools" turns them off.
+tools" changes to another one without a new search. The calculator and the
+converter also need their own setting. A calculation or a conversion that this
+server can do itself is still in `answers`, and then no engine is asked. The setting "Small tools" turns them off.
 
 ## Cards
 
