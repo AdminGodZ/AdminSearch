@@ -51,7 +51,7 @@ export const VideoResultCard = memo(function VideoResultCard({
   return (
     <article
       className={cn(
-        "-m-3 flex flex-col gap-3 rounded-2xl p-3 transition-colors has-key-focus:bg-field [contain-intrinsic-size:auto_160px] [content-visibility:auto] sm:flex-row sm:gap-5",
+        "-m-3 flex flex-col gap-3 rounded-3xl p-3 transition-colors has-key-focus:bg-field [contain-intrinsic-size:auto_160px] [content-visibility:auto] sm:flex-row sm:gap-5",
         compactDensity && "sm:gap-4",
       )}
     >
@@ -62,7 +62,7 @@ export const VideoResultCard = memo(function VideoResultCard({
         rel={openInNewTab ? "noreferrer noopener" : undefined}
         tabIndex={-1}
         aria-hidden="true"
-        className="relative block aspect-video w-full shrink-0 self-start overflow-hidden rounded-xl bg-muted sm:w-[232px]"
+        className="relative block aspect-video w-full shrink-0 self-start overflow-hidden rounded-2xl bg-muted sm:w-[232px]"
       >
         {showThumbnails ? (
           <ResultImage

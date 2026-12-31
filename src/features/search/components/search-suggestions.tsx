@@ -19,7 +19,7 @@ type SearchSuggestionsProps = {
   suggestions: string[];
 };
 
-/** What the suggestion adds to the typed text stands out, as in Google. */
+/** What the suggestion adds to the typed text stands out. */
 function SuggestionText({ query, text }: { query: string; text: string }) {
   const typed = query.trimStart();
 
@@ -132,7 +132,7 @@ export function SearchSuggestions({
             aria-selected={highlightedIndex === index}
             tabIndex={-1}
             className={cn(
-              "flex h-11 cursor-pointer items-center gap-3 rounded-[20px] pl-3.5 text-[15px] md:h-10",
+              "flex h-11 cursor-pointer items-center gap-3 rounded-xl pl-3.5 text-[15px] md:h-10",
               highlightedIndex === index && "bg-hover",
             )}
             // Not mouseenter: that also fires when the list opens or scrolls

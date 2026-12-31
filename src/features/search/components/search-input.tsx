@@ -31,15 +31,15 @@ type SearchInputProps = {
 
 const sizeClasses = {
   hero: {
-    box: "rounded-[28px]",
-    height: "h-14",
-    input: "pr-26 pl-6 text-[17px]",
+    box: "rounded-3xl",
+    height: "h-15",
+    input: "pr-28 pl-6 text-[17px]",
     actions: "right-2",
-    button: "size-10",
+    button: "size-11",
   },
   // The text starts on the same line as the tabs and results below it.
   compact: {
-    box: "rounded-3xl",
+    box: "rounded-2xl",
     height: "h-12 md:h-11",
     input: "pr-22 pl-5 text-base",
     actions: "right-1.5 md:right-1",
@@ -48,7 +48,7 @@ const sizeClasses = {
 } as const;
 
 const actionClassName =
-  "inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full transition-[background-color,color,scale] duration-150 ease-out active:scale-[0.92]";
+  "inline-flex shrink-0 cursor-pointer items-center justify-center rounded-xl transition-[background-color,color,scale] duration-150 ease-out active:scale-[0.92]";
 
 /** "/" jumps to the search field from anywhere outside of a text field. */
 function useSlashShortcut(focusInput: () => void) {
@@ -385,7 +385,7 @@ export function SearchInput({
           {/* At rest, a mouse user sees the shortcut instead of the button. */}
           <span
             aria-hidden="true"
-            className="pointer-events-none mr-1.5 hidden size-5.5 items-center justify-center rounded-md bg-background font-sans text-xs text-muted-foreground pointer-fine:flex group-focus-within/field:hidden group-hover/field:hidden"
+            className="pointer-events-none mr-1.5 hidden size-5.5 items-center justify-center rounded-md bg-raised font-sans text-xs text-muted-foreground pointer-fine:flex group-focus-within/field:hidden group-hover/field:hidden"
           >
             /
           </span>
@@ -416,7 +416,7 @@ export function SearchInput({
               actionClassName,
               classes.button,
               isReady && !pending
-                ? "bg-foreground text-background [--focus-fill:var(--primary)] hover:bg-foreground/85"
+                ? "bg-brand text-brand-foreground [--focus-fill:var(--primary)] hover:bg-brand/88"
                 : "text-muted-foreground hover:bg-hover hover:text-foreground",
             )}
             aria-label={t("submit")}

@@ -68,13 +68,13 @@ function SettingRow({
   return (
     <div
       className={cn(
-        "flex justify-between gap-x-8 gap-y-3 py-5",
+        "flex justify-between gap-x-8 gap-y-3 rounded-md bg-muted px-5 py-4 first:rounded-t-3xl last:rounded-b-3xl",
         stacked ? "flex-col sm:flex-row sm:items-center" : "items-center",
       )}
     >
       <div className="min-w-0">
         <p className="text-[15px] leading-6 font-medium">{label}</p>
-        <p className="max-w-[400px] text-[13px] leading-5 text-muted-foreground">
+        <p className="max-w-[400px] text-pretty text-[13px] leading-5 text-muted-foreground">
           {description}
         </p>
       </div>
@@ -369,10 +369,10 @@ function EnginesSection({
   );
 
   return (
-    <div className="pt-3">
-      <table className="w-full table-fixed border-collapse text-left">
+    <div className="pt-1 md:-mx-5">
+      <table className="w-full table-fixed border-separate border-spacing-x-0 border-spacing-y-0.5 text-left">
         <thead>
-          <tr className="border-b">
+          <tr>
             <th scope="col" className="w-[34%]">
               <span className="sr-only">{t("engines.engine")}</span>
             </th>
@@ -397,15 +397,18 @@ function EnginesSection({
             const name = formatEngineName(engine);
 
             return (
-              <tr key={engine} className="border-b last:border-0">
+              <tr key={engine} className="group/row">
                 <th
                   scope="row"
-                  className="truncate text-sm font-medium sm:text-[15px]"
+                  className="truncate rounded-l-md bg-muted pl-4 text-sm font-medium group-first/row:rounded-tl-3xl group-last/row:rounded-bl-3xl sm:pl-5 sm:text-[15px]"
                 >
                   {name}
                 </th>
                 {engineGroupKeys.map((group) => (
-                  <td key={group} className="h-15 p-0 text-center">
+                  <td
+                    key={group}
+                    className="h-15 bg-muted p-0 text-center last:rounded-r-md last:pr-1 group-first/row:last:rounded-tr-3xl group-last/row:last:rounded-br-3xl"
+                  >
                     {engineCatalog[group].includes(engine) ? (
                       <label className="relative inline-flex size-11 cursor-pointer items-center justify-center">
                         <input
@@ -415,10 +418,10 @@ function EnginesSection({
                           onChange={(event) =>
                             onToggle(group, engine, event.target.checked)
                           }
-                          className="peer size-5.5 cursor-pointer appearance-none rounded-[7px] bg-foreground/18 transition-[background-color,scale] duration-150 checked:bg-foreground hover:bg-foreground/28 checked:hover:bg-foreground/85 active:scale-90 key-focus:bg-primary/45 key-focus:checked:bg-primary"
+                          className="peer size-5.5 cursor-pointer appearance-none rounded-md bg-input transition-[background-color,scale] duration-150 checked:bg-primary hover:bg-input/75 checked:hover:bg-primary/85 active:scale-90 key-focus:bg-brand/45 key-focus:checked:bg-brand"
                         />
                         <Check
-                          className="pointer-events-none absolute size-3.5 scale-50 text-background opacity-0 transition duration-150 ease-out peer-checked:scale-100 peer-checked:opacity-100"
+                          className="pointer-events-none absolute size-3.5 scale-50 text-primary-foreground opacity-0 transition duration-150 ease-out peer-checked:scale-100 peer-checked:opacity-100"
                           strokeWidth={3.5}
                         />
                       </label>
@@ -431,7 +434,10 @@ function EnginesSection({
         </tbody>
       </table>
       {emptyGroups.length ? (
-        <p role="status" className="mt-4 text-[13px] leading-5 text-body">
+        <p
+          role="status"
+          className="mt-4 px-5 text-[13px] leading-5 text-body max-md:px-0"
+        >
           {t("engines.none", {
             tabs: emptyGroups
               .map((group) => t(`engineGroups.${group}`))
@@ -482,7 +488,7 @@ export function SettingsPageClient({
   return (
     <div className="grid flex-1 grid-cols-1 content-start px-4 pt-6 pb-16 md:grid-cols-[180px_minmax(0,652px)] md:px-6 md:pt-8">
       <div className="md:col-start-2">
-        <h1 className="text-[32px] leading-10 font-semibold tracking-[-0.04em]">
+        <h1 className="text-[32px] leading-10 font-semibold tracking-[-0.03em]">
           {t("title")}
         </h1>
         <p className="mt-1 text-[15px] leading-6 text-muted-foreground">
@@ -498,7 +504,7 @@ export function SettingsPageClient({
       <nav
         ref={navRef}
         aria-label={t("sectionsAria")}
-        className="-mx-4 mt-6 flex gap-1 overflow-x-auto px-4 py-1 [scrollbar-width:none] md:sticky md:top-6 md:mx-0 md:mr-6 md:-ml-3 md:flex-col md:self-start md:overflow-visible md:p-0"
+        className="-mx-4 mt-6 flex gap-1 overflow-x-auto px-4 py-1 [scrollbar-width:none] md:sticky md:top-6 md:mx-0 md:mr-10 md:-ml-3 md:flex-col md:self-start md:overflow-visible md:p-0"
       >
         {sectionIds.map((section) => (
           <button
@@ -508,9 +514,9 @@ export function SettingsPageClient({
             aria-current={section === activeSection ? "true" : undefined}
             onClick={() => setActiveSection(section)}
             className={cn(
-              "h-9 shrink-0 cursor-pointer rounded-full px-3 text-left text-sm font-medium transition-colors",
+              "h-9 shrink-0 cursor-pointer rounded-xl px-3 text-left text-sm font-medium transition-colors",
               section === activeSection
-                ? "bg-muted text-foreground"
+                ? "bg-selected text-selected-foreground"
                 : "text-muted-foreground hover:text-foreground",
             )}
           >
@@ -538,7 +544,7 @@ export function SettingsPageClient({
             }
           />
         ) : (
-          <div className="divide-y">
+          <div className="mt-3 space-y-0.5 md:-mx-5">
             {activeSection === "general" ? (
               <GeneralSection {...props} />
             ) : activeSection === "interface" ? (

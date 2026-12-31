@@ -28,11 +28,11 @@ export function Brand({ className }: { className?: string }) {
     <ViewTransition name="brand" share="travel" default="none">
       <span
         className={cn(
-          "inline-flex items-center gap-[0.32em] leading-none font-semibold tracking-[-0.045em] whitespace-nowrap select-none",
+          "inline-flex items-center gap-[0.32em] leading-none font-semibold tracking-[-0.035em] whitespace-nowrap select-none",
           className,
         )}
       >
-        <Kestrel className="size-[1.4em]" />
+        <Kestrel className="size-[1.4em] text-brand" />
         AdminSearch
       </span>
     </ViewTransition>
@@ -44,7 +44,7 @@ export function BrandLink({ className }: { className?: string }) {
     <Link
       href="/"
       className={cn(
-        "inline-flex h-8 items-center rounded-full [--focus-pad:8px]",
+        "inline-flex h-8 items-center rounded-lg [--focus-pad:8px]",
         className,
       )}
     >

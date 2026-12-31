@@ -43,7 +43,7 @@ function DropdownMenuRadioItem({
     <DropdownMenuPrimitive.RadioItem
       data-slot="dropdown-menu-radio-item"
       className={cn(
-        "relative flex cursor-pointer items-center rounded-[10px] py-2 pr-9 pl-3 text-sm outline-hidden select-none focus:bg-hover",
+        "relative flex cursor-pointer items-center rounded-lg py-2 pr-9 pl-3 text-sm outline-hidden select-none focus:bg-hover",
         className,
       )}
       {...props}

@@ -53,7 +53,7 @@ export function SearchPageHeader({
         </div>
       </header>
 
-      <div className="@container/tools border-b px-4 md:pr-6 md:pl-[204px]">
+      <div className="@container/tools px-4 pt-1 pb-1 md:pr-6 md:pl-[204px]">
         <div className="max-w-[652px]">
           <SearchTabs
             tab={currentTab}

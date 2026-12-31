@@ -59,11 +59,11 @@ export function SearchAnswers({ answers }: { answers: string[] }) {
     return (
       <div
         key={answer}
-        className="flex items-end justify-between gap-4 rounded-3xl bg-muted py-5 pr-4 pl-6"
+        className="flex items-end justify-between gap-4 rounded-3xl bg-selected py-5 pr-4 pl-5 text-selected-foreground md:-mx-5"
       >
         <div className="min-w-0">
           {question ? (
-            <p className="text-sm leading-5 wrap-anywhere text-muted-foreground">
+            <p className="text-sm leading-5 wrap-anywhere opacity-75">
               {question} {answer.includes(" = ") ? "=" : null}
             </p>
           ) : null}

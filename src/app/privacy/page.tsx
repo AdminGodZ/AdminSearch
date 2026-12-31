@@ -27,7 +27,7 @@ export default async function PrivacyPage() {
 
       <main className="flex-1 px-4 pt-6 pb-16 md:pt-8 md:pr-6 md:pl-[204px]">
         <div className="max-w-[652px] text-[15px] leading-[1.7] text-body">
-          <h1 className="text-[32px] leading-10 font-semibold tracking-[-0.04em] text-foreground">
+          <h1 className="text-[32px] leading-10 font-semibold tracking-[-0.03em] text-foreground">
             {t("title")}
           </h1>
           <p className="mt-3">{t("intro")}</p>

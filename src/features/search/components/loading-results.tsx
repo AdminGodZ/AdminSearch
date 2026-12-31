@@ -20,7 +20,7 @@ export function LoadingResults({ tab }: { tab: SearchTab }) {
             }}
           >
             <Skeleton
-              className="w-full rounded-xl"
+              className="w-full rounded-2xl"
               style={{ aspectRatio: ratio }}
             />
             <Skeleton className="mt-3 h-3 w-1/2" />
@@ -35,11 +35,11 @@ export function LoadingResults({ tab }: { tab: SearchTab }) {
       {resultKeys.map((key) => (
         <div key={key} className="flex gap-5">
           {tab === "videos" ? (
-            <Skeleton className="aspect-video w-[232px] shrink-0 rounded-xl max-sm:hidden" />
+            <Skeleton className="aspect-video w-[232px] shrink-0 rounded-2xl max-sm:hidden" />
           ) : null}
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-3">
-              <Skeleton className="size-7" />
+              <Skeleton className="size-7 rounded-lg" />
               <div className="space-y-1.5">
                 <Skeleton className="h-3 w-24" />
                 <Skeleton className="h-2.5 w-40" />

@@ -42,7 +42,7 @@ export const ResultCard = memo(function ResultCard({
   const publishedAt = news ? result.publishedAt : undefined;
 
   return (
-    <article className="-m-3 flex items-start gap-5 rounded-2xl p-3 transition-colors has-key-focus:bg-field [contain-intrinsic-size:auto_140px] [content-visibility:auto]">
+    <article className="-m-3 flex items-start gap-5 rounded-3xl p-3 transition-colors has-key-focus:bg-field [contain-intrinsic-size:auto_140px] [content-visibility:auto]">
       <div className="min-w-0 flex-1">
         <a
           data-result=""
@@ -89,7 +89,7 @@ export const ResultCard = memo(function ResultCard({
       {news && showThumbnails && result.thumbnailUrl ? (
         <ResultImage
           alt=""
-          className="mt-1 size-22 shrink-0 rounded-xl bg-muted object-cover sm:size-26"
+          className="mt-1 size-22 shrink-0 rounded-2xl bg-muted object-cover sm:size-26"
           fallback={null}
           sources={[result.thumbnailUrl]}
         />

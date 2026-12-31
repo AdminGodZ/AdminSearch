@@ -19,8 +19,8 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist);
-  --font-mono: var(--font-geist);
+  --font-sans: var(--font-madefor);
+  --font-mono: var(--font-madefor);
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
@@ -36,6 +36,16 @@
   --color-field: var(--field);
   --color-field-hover: var(--field-hover);
   --color-focus: var(--focus);
+  --color-raised: var(--raised);
+  --color-selected: var(--selected);
+  --color-selected-foreground: var(--selected-foreground);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --radius-md: var(--corner-md);
+  --radius-lg: var(--corner-lg);
+  --radius-xl: var(--corner-xl);
+  --radius-2xl: var(--corner-2xl);
+  --radius-3xl: var(--corner-3xl);
   --color-hover: var(--hover);
   --color-link: var(--link);
   --color-visited: var(--visited);
@@ -44,63 +54,106 @@
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
+/*
+ * The colors of a kestrel: slate blue for the surfaces and everything that can
+ * be used. Rust is rare: the bird, the button that starts a search, and the
+ * control that the keyboard is on.
+ */
 :root {
   color-scheme: light;
   --background: #ffffff;
-  --foreground: #171717;
+  --foreground: #14212c;
   --popover: #ffffff;
-  --popover-foreground: #171717;
-  --primary: #006aff;
+  --popover-foreground: #14212c;
+  --primary: #1f4a68;
   --primary-foreground: #ffffff;
-  --muted: #f5f5f5;
-  --muted-foreground: #666666;
-  --accent: #ebebeb;
-  --accent-foreground: #171717;
-  --destructive: #d8001b;
-  --border: #eaeaea;
-  --input: #dcdcdc;
-  --field: #f2f2f2;
-  --field-hover: #ededed;
-  --focus: #dbe9ff;
-  --body: #444444;
-  --hover: rgb(0 0 0 / 0.05);
-  --link: #0062d1;
-  --visited: #7820bc;
-  --raised-shadow: 0 1px 3px rgb(0 0 0 / 0.1);
+  --selected: #dce7ee;
+  --selected-foreground: #143f5c;
+  --brand: #c64c13;
+  --brand-foreground: #ffffff;
+  --muted: #f3f6f8;
+  --muted-foreground: #556471;
+  --accent: #e3ebf0;
+  --accent-foreground: #14212c;
+  --raised: #ffffff;
+  --field: #edf2f5;
+  --field-hover: #e4ebf0;
+  --focus: #ffdfca;
+  --body: #3f4d59;
+  --hover: rgb(20 63 92 / 0.07);
+  --link: #165a8c;
+  --visited: #7a4583;
+  --destructive: #b3261e;
+  --border: #e3ebf0;
+  --input: #8b9ca9;
+  --header-scrolled: #ffffff;
+  --header-shadow: 0 2px 20px rgb(20 45 65 / 0.1);
+  --raised-shadow: 0 1px 3px rgb(20 45 65 / 0.12);
   --pop-shadow:
-    0 6px 16px rgb(0 0 0 / 0.07), 0 20px 48px -8px rgb(0 0 0 / 0.14);
-  --selection: #006aff33;
-  --scrollbar-thumb: #d4d4d4;
-  --scrollbar-thumb-hover: #a1a1a1;
+    0 6px 16px rgb(20 45 65 / 0.08), 0 20px 48px -8px rgb(20 45 65 / 0.18);
+  --selection: #1f4a6833;
+  --scrollbar-thumb: #c6d1d9;
+  --scrollbar-thumb-hover: #93a3af;
+  --corner-md: 7px;
+  --corner-lg: 9px;
+  --corner-xl: 12px;
+  --corner-2xl: 15px;
+  --corner-3xl: 20px;
 }
 
 :root.dark {
   color-scheme: dark;
-  --background: #000000;
-  --foreground: #ededed;
-  --popover: #1c1c1c;
-  --popover-foreground: #ededed;
-  --primary: #006efe;
-  --primary-foreground: #ffffff;
-  --muted: #141414;
-  --muted-foreground: #a1a1a1;
-  --accent: #242424;
-  --accent-foreground: #ededed;
-  --destructive: #ff6166;
-  --border: #242424;
-  --input: #333333;
-  --field: #181818;
-  --field-hover: #1f1f1f;
-  --focus: #10305a;
-  --body: #c4c4c4;
-  --hover: rgb(255 255 255 / 0.09);
-  --link: #52a8ff;
-  --visited: #bf7af0;
+  --background: #0f161c;
+  --foreground: #e6ecf0;
+  --popover: #202c35;
+  --popover-foreground: #e6ecf0;
+  --primary: #a9cbe2;
+  --primary-foreground: #0d2a3d;
+  --selected: #23465e;
+  --selected-foreground: #d8e9f4;
+  --brand: #ef7a3c;
+  --brand-foreground: #2a1206;
+  --muted: #172027;
+  --muted-foreground: #97a6b2;
+  --accent: #25313b;
+  --accent-foreground: #e6ecf0;
+  --raised: #2a3742;
+  --field: #1c262e;
+  --field-hover: #232f39;
+  --focus: #52301c;
+  --body: #bac6cf;
+  --hover: rgb(190 220 240 / 0.09);
+  --link: #8cc0e6;
+  --visited: #cfa3d8;
+  --destructive: #ff8f85;
+  --border: #25313b;
+  --input: #5d6e7c;
+  --header-scrolled: #172027;
+  --header-shadow: 0 2px 20px rgb(0 0 0 / 0.4);
   --raised-shadow: 0 0 0 0 transparent;
-  --pop-shadow: 0 8px 16px -4px rgb(0 0 0 / 0.6), 0 24px 32px -8px rgb(0 0 0);
-  --selection: #006efe66;
-  --scrollbar-thumb: #333333;
-  --scrollbar-thumb-hover: #4d4d4d;
+  --pop-shadow: 0 8px 16px -4px rgb(0 0 0 / 0.5), 0 24px 32px -8px rgb(0 0 0);
+  --selection: #a9cbe255;
+  --scrollbar-thumb: #35434f;
+  --scrollbar-thumb-hover: #536473;
+}
+
+/* Smooth corners start earlier along the side, so they need larger numbers. */
+@supports (corner-shape: squircle) {
+  :root {
+    --corner-md: 10px;
+    --corner-lg: 13px;
+    --corner-xl: 17px;
+    --corner-2xl: 21px;
+    --corner-3xl: 28px;
+  }
+
+  * {
+    corner-shape: squircle;
+  }
+
+  .rounded-full {
+    corner-shape: round;
+  }
 }
 
 @layer base {
@@ -166,12 +219,11 @@
   box-shadow: 0 0 0 var(--focus-pad, 0px) var(--fill);
 }
 
-/* The line under the search bar appears once results scroll beneath it. */
+/* The search bar lifts off the page once results scroll beneath it. */
 @utility scroll-edge {
-  border-bottom: 1px solid transparent;
   animation: scroll-edge linear both;
   animation-timeline: scroll();
-  animation-range: 40px 80px;
+  animation-range: 40px 100px;
 
   @supports not (animation-timeline: scroll()) {
     animation: none;
@@ -180,7 +232,8 @@
 
 @keyframes scroll-edge {
   to {
-    border-color: var(--border);
+    background-color: var(--header-scrolled);
+    box-shadow: var(--header-shadow);
   }
 }
 
