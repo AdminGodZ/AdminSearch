@@ -191,14 +191,8 @@ test("a single result is announced in the singular", async () => {
     ];
   };
 
-  assert.deepEqual(await status("en", 1), [
-    "Showing 1 result",
-    "Showing 1 result (0s)",
-  ]);
-  assert.deepEqual(await status("de", 1), [
-    "1 Ergebnis wird angezeigt",
-    "1 Ergebnis wird angezeigt (0s)",
-  ]);
-  assert.equal((await status("en", 1200))[0], "Showing 1,200 image results");
-  assert.equal((await status("de", 0))[0], "0 Bildergebnisse werden angezeigt");
+  assert.deepEqual(await status("en", 1), ["1 result", "1 result in 0 s"]);
+  assert.deepEqual(await status("de", 1), ["1 Ergebnis", "1 Ergebnis in 0 s"]);
+  assert.equal((await status("en", 1200))[0], "1,200 image results");
+  assert.equal((await status("de", 0))[0], "0 Bildergebnisse");
 });

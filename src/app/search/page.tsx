@@ -1,12 +1,10 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { getMessages, getTranslations } from "next-intl/server";
-import { Suspense } from "react";
 
 import { ScopedIntlClientProvider } from "@/components/providers/scoped-intl-client-provider";
 import { Footer } from "@/components/site/footer";
 import { SearchPageClient } from "@/features/search/components/search-page-client";
-import { SearchPageFallback } from "@/features/search/components/search-page-fallback";
 import { getSearchPageState } from "@/features/search/lib/url-state";
 import { loadInitialSearch } from "@/features/search/server/initial-search";
 import { getPersistedPreferences } from "@/features/settings/server/preferences";
@@ -62,7 +60,7 @@ export async function generateMetadata({
   };
 }
 
-async function SearchPageContent({ searchParams }: SearchPageProps) {
+export default async function SearchPage({ searchParams }: SearchPageProps) {
   const [resolvedSearchParams, requestHeaders, messages, preferences] =
     await Promise.all([
       searchParams,
@@ -72,6 +70,8 @@ async function SearchPageContent({ searchParams }: SearchPageProps) {
     ]);
   const { currentQuery, requestedPage, queryStringWithoutPage, requestKey } =
     getSearchPageState(toUrlSearchParams(resolvedSearchParams), preferences);
+  // Not awaited: the header shows up at once, and the search field can move
+  // into it from the home page while the engines are still answering.
   const initialSearchPromise = currentQuery
     ? loadInitialSearch({
         queryStringWithoutPage,
@@ -83,28 +83,18 @@ async function SearchPageContent({ searchParams }: SearchPageProps) {
     : undefined;
 
   return (
-    <ScopedIntlClientProvider
-      messages={pickClientMessages(
-        messages,
-        ROUTE_CLIENT_MESSAGE_NAMESPACES.search,
-      )}
-    >
-      <Suspense fallback={<SearchPageFallback />}>
+    <div className="flex min-h-dvh flex-col">
+      <ScopedIntlClientProvider
+        messages={pickClientMessages(
+          messages,
+          ROUTE_CLIENT_MESSAGE_NAMESPACES.search,
+        )}
+      >
         <SearchPageClient
           initialPreferences={preferences}
           initialSearchPromise={initialSearchPromise}
         />
-      </Suspense>
-    </ScopedIntlClientProvider>
-  );
-}
-
-export default function SearchPage({ searchParams }: SearchPageProps) {
-  return (
-    <div className="flex min-h-screen flex-col bg-background">
-      <Suspense fallback={<SearchPageFallback />}>
-        <SearchPageContent searchParams={searchParams} />
-      </Suspense>
+      </ScopedIntlClientProvider>
       <Footer />
     </div>
   );

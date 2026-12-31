@@ -14,9 +14,17 @@ export function getFaviconUrl(hostname: string, faviconResolver: string) {
 export type ResultMeta = {
   faviconUrl?: string;
   host: string;
-  path: string;
-  protocol: string;
+  /** The parts of the address after the host, in a readable form. */
+  trail: string[];
 };
+
+function readable(part: string) {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return part;
+  }
+}
 
 export function getResultMeta(
   result: SearchResult,
@@ -24,22 +32,19 @@ export function getResultMeta(
 ): ResultMeta {
   try {
     const parsed = new URL(result.url);
-    const path =
-      parsed.pathname === "/" && !parsed.search && !parsed.hash
-        ? ""
-        : `${parsed.pathname}${parsed.search}${parsed.hash}`;
 
     return {
       faviconUrl: getFaviconUrl(parsed.hostname, faviconResolver),
       host: parsed.hostname.replace(/^www\./u, ""),
-      path,
-      protocol: parsed.protocol,
+      trail: `${parsed.pathname}${parsed.search}${parsed.hash}`
+        .split("/")
+        .filter(Boolean)
+        .map(readable),
     };
   } catch {
     return {
       host: result.source ?? result.displayUrl ?? result.url,
-      path: "",
-      protocol: "https:",
+      trail: [],
     };
   }
 }
@@ -61,32 +66,23 @@ export function ResultSource({
   urlFormatting,
 }: ResultSourceProps) {
   return (
-    <div className="flex items-start gap-3">
+    <span className="flex items-center gap-3">
       {showFavicon ? (
         <SiteFavicon key={meta.faviconUrl} src={meta.faviconUrl} />
       ) : null}
 
-      <div className="min-w-0 space-y-0.5">
-        <p className="truncate text-sm leading-5 text-[var(--text-strong)]">
+      <span className="block min-w-0">
+        <span className="block truncate text-sm leading-5 text-foreground">
           {label}
-        </p>
-        <p className="truncate text-sm leading-5 text-[var(--text-soft-alt)]">
-          {urlFormatting === "full" ? (
-            url
-          ) : urlFormatting === "host" ? (
-            meta.host
-          ) : (
-            <>
-              {`${meta.protocol}//${meta.host}/`}
-              {meta.path ? (
-                <span className="text-[var(--text-soft)]">
-                  {" › "} {meta.path}
-                </span>
-              ) : null}
-            </>
-          )}
-        </p>
-      </div>
-    </div>
+        </span>
+        <span className="block truncate text-xs leading-4 text-muted-foreground">
+          {urlFormatting === "full"
+            ? url
+            : urlFormatting === "host"
+              ? meta.host
+              : [meta.host, ...meta.trail].join(" › ")}
+        </span>
+      </span>
+    </span>
   );
 }

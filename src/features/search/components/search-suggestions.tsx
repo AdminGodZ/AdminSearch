@@ -1,32 +1,53 @@
 "use client";
 
+import { ArrowUpLeft, Search } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
 
 import { cn } from "@/lib/utils";
 
 const SUGGESTIONS_VIEWPORT_GUTTER_PX = 12;
-const suggestionItemClassName =
-  "flex w-full cursor-pointer items-center rounded-[1.1rem] px-4 py-3 text-left text-[15px] text-foreground transition-colors";
 
 type SearchSuggestionsProps = {
   highlightedIndex: number;
   id: string;
   inputRef: RefObject<HTMLInputElement | null>;
   onHighlight: (index: number) => void;
+  onRefine: (suggestion: string) => void;
   onSelect: (suggestion: string) => void;
+  query: string;
   suggestions: string[];
 };
+
+/** What the suggestion adds to the typed text stands out. */
+function SuggestionText({ query, text }: { query: string; text: string }) {
+  const typed = query.trimStart();
+
+  if (!typed || !text.toLowerCase().startsWith(typed.toLowerCase())) {
+    return <span className="font-medium">{text}</span>;
+  }
+
+  return (
+    <>
+      <span className="text-body">{text.slice(0, typed.length)}</span>
+      <span className="font-medium">{text.slice(typed.length)}</span>
+    </>
+  );
+}
 
 export function SearchSuggestions({
   highlightedIndex,
   id,
   inputRef,
   onHighlight,
+  onRefine,
   onSelect,
+  query,
   suggestions,
 }: SearchSuggestionsProps) {
+  const t = useTranslations("SearchInput");
   const panelRef = useRef<HTMLDivElement>(null);
-  const suggestionRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const suggestionRefs = useRef<Array<HTMLDivElement | null>>([]);
 
   useLayoutEffect(() => {
     const visualViewport = window.visualViewport;
@@ -90,38 +111,54 @@ export function SearchSuggestions({
   return (
     <div
       ref={panelRef}
-      className="absolute top-[calc(100%-1px)] left-0 z-30 flex max-h-[var(--suggestions-available-height,24rem)] w-full flex-col overflow-hidden rounded-b-[1.75rem] bg-[var(--control-bg)] shadow-none [background-image:linear-gradient(var(--control-active),var(--control-active))]"
+      className="flex max-h-[var(--suggestions-available-height,24rem)] flex-col"
     >
-      <div className="h-px w-full shrink-0 bg-[var(--surface-separator)]" />
       <div
         id={id}
         role="listbox"
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2"
+        aria-label={t("suggestions")}
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 pb-1.5"
         onMouseLeave={() => onHighlight(-1)}
       >
         {suggestions.map((suggestion, index) => (
-          <div key={suggestion}>
-            <button
-              ref={(element) => {
-                suggestionRefs.current[index] = element;
+          // biome-ignore lint/a11y/useKeyWithClickEvents: The focus stays in the field, which handles the keys.
+          <div
+            key={suggestion}
+            ref={(element) => {
+              suggestionRefs.current[index] = element;
+            }}
+            id={`${id}-item-${index}`}
+            role="option"
+            aria-selected={highlightedIndex === index}
+            tabIndex={-1}
+            className={cn(
+              "flex h-11 cursor-pointer items-center gap-3 rounded-xl pl-3.5 text-[15px] md:h-10",
+              highlightedIndex === index && "bg-hover",
+            )}
+            // Not mouseenter: that also fires when the list opens or scrolls
+            // under a resting pointer, and Enter would pick that suggestion.
+            onMouseMove={() => onHighlight(index)}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => onSelect(suggestion)}
+          >
+            <Search
+              className="size-4 shrink-0 text-muted-foreground"
+              strokeWidth={1.75}
+            />
+            <span className="min-w-0 flex-1 truncate whitespace-pre">
+              <SuggestionText query={query} text={suggestion} />
+            </span>
+            {/* Only for touch. With a keyboard, the arrow keys do the same. */}
+            <span
+              aria-hidden="true"
+              className="hidden size-11 shrink-0 items-center justify-center text-muted-foreground pointer-coarse:flex"
+              onClick={(event) => {
+                event.stopPropagation();
+                onRefine(suggestion);
               }}
-              id={`${id}-item-${index}`}
-              type="button"
-              role="option"
-              aria-selected={highlightedIndex === index}
-              className={cn(
-                suggestionItemClassName,
-                highlightedIndex === index && "bg-[var(--suggestion-hover)]",
-              )}
-              // Not mouseenter: that also fires when the list opens or scrolls
-              // under a resting pointer, and Enter would pick that suggestion.
-              onMouseMove={() => onHighlight(index)}
-              tabIndex={-1}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => onSelect(suggestion)}
             >
-              {suggestion}
-            </button>
+              <ArrowUpLeft className="size-4.5" strokeWidth={1.75} />
+            </span>
           </div>
         ))}
       </div>

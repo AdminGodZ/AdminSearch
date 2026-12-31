@@ -22,43 +22,37 @@ export default async function PrivacyPage() {
   const t = await getTranslations("Privacy");
 
   return (
-    <main className="flex min-h-screen flex-col bg-background">
+    <div className="flex min-h-dvh flex-col">
       <PageHeader />
 
-      <div className="flex-1 px-6 py-16 sm:px-8 lg:px-10">
-        <div className="mx-auto max-w-3xl space-y-6">
-          <div className="space-y-2">
-            <h1 className="text-3xl font-semibold tracking-tight text-foreground">
-              {t("title")}
-            </h1>
-            <p className="text-sm leading-6 text-[var(--text-body)]">
-              {t("intro")}
-            </p>
-          </div>
+      <main className="flex-1 px-4 pt-6 pb-16 md:pt-8 md:pr-6 md:pl-[204px]">
+        <div className="max-w-[652px] text-[15px] leading-[1.7] text-body">
+          <h1 className="text-[32px] leading-10 font-semibold tracking-[-0.03em] text-foreground">
+            {t("title")}
+          </h1>
+          <p className="mt-3">{t("intro")}</p>
 
           {SECTIONS.map((section) => (
-            <section key={section} className="space-y-3">
-              <h2 className="text-lg font-medium text-foreground">
+            <section key={section} className="mt-9">
+              <h2 className="text-lg leading-7 font-medium tracking-[-0.011em] text-foreground">
                 {t(`${section}Title`)}
               </h2>
-              <p className="text-sm leading-7 text-[var(--text-body)]">
-                {t(`${section}Body`)}
-              </p>
+              <p className="mt-1.5">{t(`${section}Body`)}</p>
             </section>
           ))}
 
-          <section className="space-y-3">
-            <h2 className="text-lg font-medium text-foreground">
+          <section className="mt-9">
+            <h2 className="text-lg leading-7 font-medium tracking-[-0.011em] text-foreground">
               {t("sourceTitle")}
             </h2>
-            <p className="text-sm leading-7 text-[var(--text-body)]">
+            <p className="mt-1.5">
               {t.rich("sourceBody", {
                 link: (chunks) => (
                   <a
                     href="https://github.com/AdminGodZ/AdminSearch"
                     target="_blank"
                     rel="noreferrer noopener"
-                    className="font-medium text-foreground underline underline-offset-4 transition-colors hover:text-foreground/70"
+                    className="text-link underline-offset-3 hover:underline"
                   >
                     {chunks}
                   </a>
@@ -67,13 +61,13 @@ export default async function PrivacyPage() {
             </p>
           </section>
 
-          <p className="text-xs leading-5 text-[var(--text-soft)]">
+          <p className="mt-9 text-[13px] text-muted-foreground">
             {t("lastUpdated")}
           </p>
         </div>
-      </div>
+      </main>
 
       <Footer />
-    </main>
+    </div>
   );
 }

@@ -1,8 +1,14 @@
+"use client";
+
+import { useLocale } from "next-intl";
 import { memo } from "react";
+
+import { ResultImage } from "@/features/search/components/result-image";
 import {
   getResultMeta,
   ResultSource,
 } from "@/features/search/components/result-source";
+import { formatResultDate } from "@/features/search/lib/result-date";
 import { formatResultEngineNames } from "@/features/search/lib/result-engines";
 import { getSiteLabel } from "@/features/search/lib/site-label";
 import type { SearchResult } from "@/features/search/types";
@@ -16,6 +22,7 @@ type ResultCardProps = {
   result: SearchResult;
   news?: boolean;
   showFavicons?: boolean;
+  showThumbnails?: boolean;
   urlFormatting?: UrlFormattingMode;
 };
 
@@ -26,54 +33,66 @@ export const ResultCard = memo(function ResultCard({
   result,
   news = false,
   showFavicons = true,
+  showThumbnails = true,
   urlFormatting = "pretty",
 }: ResultCardProps) {
+  const locale = useLocale();
   const meta = getResultMeta(result, faviconResolver);
   const engineNames = formatResultEngineNames(result);
   const publishedAt = news ? result.publishedAt : undefined;
 
   return (
-    <article className="max-w-4xl space-y-1 [contain-intrinsic-size:auto_160px] [content-visibility:auto]">
-      <ResultSource
-        label={(news && result.author) || getSiteLabel(meta.host)}
-        meta={meta}
-        showFavicon={showFavicons}
-        url={result.url}
-        urlFormatting={urlFormatting}
-      />
-
-      <h2 className="text-[20px] leading-tight font-normal tracking-tight">
+    <article className="-m-3 flex items-start gap-5 rounded-3xl p-3 transition-colors has-key-focus:bg-field [contain-intrinsic-size:auto_140px] [content-visibility:auto]">
+      <div className="min-w-0 flex-1">
         <a
+          data-result=""
           href={result.openUrl ?? result.url}
           target={openInNewTab ? "_blank" : undefined}
           rel={openInNewTab ? "noreferrer noopener" : undefined}
-          className="text-primary transition-colors hover:underline"
+          className="group/link block w-fit max-w-full scroll-my-28 text-link [--focus-fill:transparent] visited:text-visited"
         >
-          {result.title}
+          <ResultSource
+            label={(news && result.author) || getSiteLabel(meta.host)}
+            meta={meta}
+            showFavicon={showFavicons}
+            url={result.url}
+            urlFormatting={urlFormatting}
+          />
+          <h2 className="mt-1.5 text-[19px] leading-[1.3] tracking-[-0.011em] wrap-anywhere decoration-1 underline-offset-3 group-hover/link:underline sm:text-xl">
+            {result.title}
+          </h2>
         </a>
-      </h2>
 
-      {result.snippet || publishedAt ? (
-        <p
-          className={cn(
-            "text-[14px] text-[var(--text-body)]",
-            compactDensity ? "leading-5" : "leading-6",
-          )}
-        >
-          {publishedAt ? (
-            <time dateTime={publishedAt} className="text-muted-foreground">
-              {publishedAt.slice(0, 10)}
-              {result.snippet ? " · " : null}
-            </time>
-          ) : null}
-          {result.snippet}
-        </p>
-      ) : null}
+        {result.snippet || publishedAt ? (
+          <p
+            className={cn(
+              "mt-1 text-sm text-body",
+              compactDensity ? "line-clamp-2 leading-5" : "leading-[1.6]",
+            )}
+          >
+            {publishedAt ? (
+              <time dateTime={publishedAt} className="mr-2 text-foreground">
+                {formatResultDate(publishedAt, locale)}
+              </time>
+            ) : null}
+            {result.snippet}
+          </p>
+        ) : null}
 
-      {engineNames ? (
-        <p className="text-[13px] leading-5 text-[var(--text-engine)]">
-          - {engineNames}
-        </p>
+        {engineNames ? (
+          <p className="mt-1 text-xs leading-5 text-muted-foreground">
+            {engineNames}
+          </p>
+        ) : null}
+      </div>
+
+      {news && showThumbnails && result.thumbnailUrl ? (
+        <ResultImage
+          alt=""
+          className="mt-1 size-22 shrink-0 rounded-2xl bg-muted object-cover sm:size-26"
+          fallback={null}
+          sources={[result.thumbnailUrl]}
+        />
       ) : null}
     </article>
   );

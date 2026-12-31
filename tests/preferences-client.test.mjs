@@ -22,6 +22,7 @@ const {
   readPersistedPreferencesFromBrowser,
   storePreferences,
   subscribeToPreferences,
+  updateStoredEngine,
   updateStoredSettings,
 } = await import("../src/features/settings/lib/preferences-client.ts");
 
@@ -68,6 +69,43 @@ test("session-only settings stay session-only when another tab changes them", (t
 
   updateStoredSettings({ storeDefaultsLocally: true });
   assert.match(jar.writes.at(-1), /Max-Age=31536000/u);
+});
+
+test("a page that was open for a while only saves what was changed on it", (t) => {
+  openTab(t);
+  storePreferences(preferencesWith({ uiLanguage: "de" }));
+
+  // Another tab saves first.
+  updateStoredSettings({ trackerCleaner: true });
+  updateStoredEngine("general", "startpage", false);
+
+  assert.equal(updateStoredSettings({ compactDensity: true }), true);
+  assert.equal(updateStoredEngine("general", "bing", false), true);
+  assert.equal(updateStoredEngine("news", "brave", false), true);
+
+  const { engines, settings } = readPersistedPreferencesFromBrowser();
+  assert.equal(settings.uiLanguage, "de");
+  assert.equal(settings.trackerCleaner, true);
+  assert.equal(settings.compactDensity, true);
+  assert.deepEqual([...engines.general], ["google", "duckduckgo", "brave"]);
+  assert.equal(engines.news.has("brave"), false);
+  assert.equal(engines.images.has("brave"), true);
+
+  updateStoredEngine("general", "bing", true);
+  assert.equal(
+    readPersistedPreferencesFromBrowser().engines.general.has("bing"),
+    true,
+  );
+});
+
+test("a refused cookie leaves an engine as it was", (t) => {
+  openTab(t, undefined, { blocked: true });
+
+  assert.equal(updateStoredEngine("general", "bing", false), false);
+  assert.equal(
+    readPersistedPreferencesFromBrowser().engines.general.has("bing"),
+    true,
+  );
 });
 
 test("rewriting an outdated cookie keeps its lifetime", (t) => {

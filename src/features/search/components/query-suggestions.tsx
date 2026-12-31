@@ -51,14 +51,14 @@ export function QueryCorrection({
   const t = useTranslations("Search");
 
   return (
-    <p className="text-[15px] leading-6 text-[var(--text-body)]">
+    <p className="text-[15px] leading-6 text-body">
       {t.rich("didYouMean", {
         query: correction,
         link: (text) => (
           <QueryLink
             {...navigation}
             query={correction}
-            className="font-medium text-primary hover:underline"
+            className="text-link decoration-1 underline-offset-3 hover:underline"
           >
             {text}
           </QueryLink>
@@ -75,24 +75,25 @@ export function RelatedSearches({
   const t = useTranslations("Search");
 
   return (
-    <nav aria-labelledby="related-searches" className="space-y-3">
+    <nav aria-labelledby="related-searches" className="space-y-2.5">
       <h2
         id="related-searches"
-        className="text-sm font-medium text-[var(--text-strong)]"
+        className="text-[13px] leading-5 text-muted-foreground"
       >
         {t("relatedSearches")}
       </h2>
-      <ul className="flex flex-wrap gap-2 xl:flex-col xl:gap-0.5">
+      <ul className="flex flex-wrap gap-2 xl:-mx-3 xl:flex-col xl:gap-0">
         {suggestions.map((suggestion) => (
           <li key={suggestion} className="min-w-0 max-w-full">
             <QueryLink
               {...navigation}
               query={suggestion}
-              className="flex min-h-9 items-center gap-2.5 rounded-full bg-[var(--control-bg)] px-3.5 py-1.5 text-sm leading-5 text-[var(--text-body)] transition-colors hover:bg-[var(--control-hover)] hover:text-foreground xl:rounded-xl xl:bg-transparent"
+              className="flex min-h-10 items-center gap-2.5 rounded-xl bg-muted px-3 py-2 text-sm leading-5 transition-colors hover:bg-accent xl:bg-transparent xl:hover:bg-hover"
             >
               <Search
                 aria-hidden="true"
-                className="size-3.5 shrink-0 text-[var(--text-soft-alt)]"
+                className="size-4 shrink-0 text-muted-foreground"
+                strokeWidth={1.75}
               />
               <span className="min-w-0 break-words">{suggestion}</span>
             </QueryLink>

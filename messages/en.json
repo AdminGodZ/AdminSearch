@@ -1,12 +1,11 @@
 {
   "Metadata": {
-    "description": "Search the web, images, videos and news with AdminSearch. Choose your own mix of five search engines.",
+    "description": "Search the web, images, videos and news with AdminSearch. Choose your own mix of four search engines.",
     "searchTitle": "Search",
     "settingsTitle": "Settings",
     "privacyTitle": "Privacy"
   },
   "Common": {
-    "notifications": "Notifications",
     "languages": {
       "auto": "Auto",
       "en": "English",
@@ -46,28 +45,31 @@
     }
   },
   "LanguageSelect": {
-    "label": "Interface language"
+    "label": "Interface language",
+    "names": {
+      "en": "English",
+      "de": "Deutsch"
+    }
   },
   "ThemeToggle": {
-    "light": "Light",
-    "dark": "Dark"
+    "label": "Switch between light and dark mode"
   },
   "Header": {
     "settings": "Settings"
   },
   "Footer": {
-    "copyright": "© 2026 AdminSearch",
-    "tagline": "Self-hosted metasearch across five engines.",
     "sourceCode": "Source code",
     "sourceCodeAria": "Source code (opens in a new tab)",
     "privacy": "Privacy"
   },
   "Home": {
-    "searchPlaceholder": "Search AdminSearch"
+    "searchPlaceholder": "Search the web"
   },
   "SearchInput": {
     "label": "Search query",
-    "clear": "Clear search"
+    "clear": "Clear search",
+    "submit": "Search",
+    "suggestions": "Suggestions"
   },
   "SearchTabs": {
     "all": "All",
@@ -76,52 +78,54 @@
     "news": "News"
   },
   "Filters": {
-    "more": "More",
-    "moreAria": "More filters",
-    "language": "Language",
+    "label": "Filters",
+    "clear": "Clear filters",
     "time": "Time",
-    "safeSearch": "Safe search"
+    "language": "Language",
+    "anyLanguage": "Any language",
+    "safeSearch": "SafeSearch"
   },
   "Search": {
     "requestFailed": "Search request failed.",
-    "scrollSuggestionsLeft": "Scroll suggestions left",
-    "scrollSuggestionsRight": "Scroll suggestions right",
-    "searchPlaceholder": "Search AdminSearch",
+    "searchPlaceholder": "Search the web",
     "resultTypes": {
       "all": "results",
       "images": "image results",
       "videos": "video results",
       "news": "news results"
     },
-    "showing": "{count, plural, one {Showing # result} other {Showing # {type}}}",
-    "showingWithDuration": "{count, plural, one {Showing # result} other {Showing # {type}}} ({duration}s)",
-    "providersUnavailableStatus": "Search could not be completed",
-    "providersUnavailableStatusWithDuration": "Search could not be completed ({duration}s)",
-    "errorTitle": "Search error",
-    "readyTitle": "Ready when you are",
-    "readyDescription": "Start with a query, then switch between web, images, videos, and news without leaving this page.",
-    "tryExample": "Try an example",
-    "noResults": "No results found.",
-    "noResultsDescription": "Try a broader query, switch to another tab, or reduce your filters.",
-    "providersUnavailable": "Search engines temporarily unavailable",
-    "providersUnavailableDescription": "No engine returned usable results. A provider may have blocked or timed out on the request. You can try again later or choose other engines for this tab.",
-    "unavailableProviders": "Unavailable providers: {providers}",
-    "loadMore": "Load more results",
+    "showing": "{count, plural, one {# result} other {# {type}}}",
+    "showingWithDuration": "{count, plural, one {# result} other {# {type}}} in {duration} s",
+    "errorTitle": "The search did not go through",
+    "readyTitle": "What are you looking for?",
+    "readyDescription": "Type a search above and press Enter.",
+    "noResults": "No results for “{query}”",
+    "noResultsDescription": "Check the spelling, use fewer or more general words, or clear the filters.",
+    "providersUnavailable": "The search engines did not answer",
+    "providersUnavailableDescription": "They may have blocked the request or taken too long. Try again in a moment, or choose other engines for this tab.",
+    "unavailableProviders": "No answer from {providers}",
+    "loadMore": "More results",
     "previewHidden": "Preview hidden",
     "noPreview": "No preview",
     "noThumbnail": "No thumbnail",
     "openImagePreview": "Open a larger preview of {title}",
     "imagePreviewDescription": "Full-size image preview and source details.",
     "closeImagePreview": "Close image preview",
-    "openImageSource": "Open source",
-    "imageSource": "Image source",
+    "openImageSource": "Visit {host}",
+    "imageSource": "Source",
     "imageResolution": "Resolution",
-    "imageEngine": "Search engine",
-    "retry": "Retry",
-    "chooseEngines": "Choose search engines",
-    "noEngines": "No search engines enabled",
-    "noEnginesDescription": "Select at least one search engine for this tab in Settings.",
+    "imageEngine": "Found by",
+    "retry": "Try again",
+    "chooseEngines": "Choose engines",
+    "noEngines": "No engine is switched on for this tab",
+    "noEnginesDescription": "Switch on at least one engine in the settings to search here.",
     "refreshResults": "Refresh results",
+    "previousSuggestions": "Previous suggestions",
+    "nextSuggestions": "More suggestions",
+    "previousImage": "Previous image",
+    "nextImage": "Next image",
+    "copyAnswer": "Copy answer",
+    "copied": "Copied",
     "didYouMean": "Did you mean <link>{query}</link>?",
     "relatedSearches": "Related searches"
   },
@@ -138,106 +142,86 @@
   },
   "Settings": {
     "title": "Settings",
-    "subtitle": "Customize how AdminSearch searches, displays, and handles results.",
-    "sections": "Sections",
+    "subtitle": "Changes are saved right away.",
     "sectionsAria": "Settings sections",
-    "unsavedChanges": "You have unsaved changes",
-    "discard": "Discard",
-    "saveChanges": "Save changes",
     "saveFailed": "Could not save. Allow cookies for this site and try again.",
     "nav": {
-      "general": {
-        "label": "General",
-        "description": "Locale, default tab, and result defaults."
-      },
-      "interface": {
-        "label": "Interface",
-        "description": "Appearance, density, and result link behavior."
-      },
-      "privacy": {
-        "label": "Privacy",
-        "description": "Tracking parameters and local storage."
-      },
-      "engines": {
-        "label": "Engines"
-      },
-      "special": {
-        "label": "Special queries"
-      }
+      "general": "General",
+      "interface": "Interface",
+      "privacy": "Privacy",
+      "engines": "Engines",
+      "special": "Instant answers"
     },
     "engineGroups": {
-      "general": "General",
+      "general": "Web",
       "images": "Images",
       "videos": "Videos",
       "news": "News"
     },
-    "noEngines": "No engines match your filter.",
     "general": {
-      "searchLocaleLabel": "Search locale",
-      "searchLocaleDescription": "Preferred language and region where supported.",
-      "defaultTabLabel": "Default tab",
-      "defaultTabDescription": "The landing tab for a new search.",
+      "searchLocaleLabel": "Search language",
+      "searchLocaleDescription": "Prefer results in this language and region.",
+      "defaultTabLabel": "Start tab",
+      "defaultTabDescription": "The tab a new search opens in.",
       "safeSearchLabel": "SafeSearch",
-      "safeSearchDescription": "Default content filtering level for searches.",
-      "timeRangeLabel": "Default time range",
-      "timeRangeDescription": "Applied automatically until you override it from the search page.",
-      "autocompleteLabel": "Autocomplete",
-      "autocompleteDescription": "While you type, AdminSearch requests suggestions from this provider.",
-      "faviconResolverLabel": "Favicon resolver",
-      "faviconResolverDescription": "Which upstream resolver fetches favicons for result rows.",
-      "loadMoreLabel": "Load more size",
-      "loadMoreDescription": "Batch size for appended results when loading more.",
+      "safeSearchDescription": "Filter explicit results.",
+      "timeRangeLabel": "Time range",
+      "timeRangeDescription": "Applies to new searches until you pick another one on the results page.",
+      "autocompleteLabel": "Suggestions",
+      "autocompleteDescription": "What you type is sent to this provider to complete it.",
+      "faviconResolverLabel": "Site icons",
+      "faviconResolverDescription": "Where the icons next to results are loaded from.",
+      "loadMoreLabel": "Results at a time",
+      "loadMoreDescription": "How many results are added when you load more.",
       "resultCount": "{count, plural, one {# result} other {# results}}",
-      "resultReuseLabel": "Result reuse",
-      "resultReuseDescription": "Choose whether revisiting an already loaded search view fetches again or restores cached results for 30 minutes.",
-      "fetchFresh": "Fetch fresh results",
-      "cacheVisited": "Cache visited results",
+      "resultReuseLabel": "Going back to a search",
+      "resultReuseDescription": "Search again, or show the same results for 30 minutes.",
+      "fetchFresh": "Search again",
+      "cacheVisited": "Keep results",
       "autocompleteOff": "Off"
     },
     "interface": {
-      "uiLanguageLabel": "UI language",
-      "uiLanguageDescription": "AdminSearch interface language, separate from search locale.",
+      "uiLanguageLabel": "Language",
+      "uiLanguageDescription": "The language of AdminSearch itself, not of the results.",
       "appearanceLabel": "Appearance",
-      "appearanceDescription": "Use light or dark mode, or follow your system preference.",
+      "appearanceDescription": "System follows the setting of your device.",
       "openNewTabLabel": "Open results in new tab",
-      "openNewTabDescription": "Links from results open in a new browser tab.",
-      "urlFormattingLabel": "URL formatting",
-      "urlFormattingDescription": "Choose how result URLs are displayed below each title.",
+      "openNewTabDescription": "Keeps the results open while you read.",
+      "urlFormattingLabel": "Addresses",
+      "urlFormattingDescription": "How much of the address is shown above a result.",
       "infiniteScrollLabel": "Infinite scroll",
-      "infiniteScrollDescription": "Automatically load more results when you reach the end of the list.",
-      "showFaviconsLabel": "Show favicons",
-      "showFaviconsDescription": "Useful on web and news results; less important on image-heavy views.",
-      "showThumbnailsLabel": "Show thumbnails",
-      "showThumbnailsDescription": "Media thumbnails on result cards.",
-      "compactDensityLabel": "Compact density",
-      "compactDensityDescription": "Denser results layout with tighter spacing.",
-      "queryTitleLabel": "Query in tab title",
-      "queryTitleDescription": "Include the current search query in the browser tab title."
+      "infiniteScrollDescription": "Loads more results when you reach the end.",
+      "showFaviconsLabel": "Site icons",
+      "showFaviconsDescription": "Small icons that make sites easier to spot.",
+      "showThumbnailsLabel": "Preview images",
+      "showThumbnailsDescription": "Pictures for images, videos and news.",
+      "compactDensityLabel": "Compact list",
+      "compactDensityDescription": "Less space between results and shorter texts.",
+      "queryTitleLabel": "Search in the browser tab",
+      "queryTitleDescription": "Shows what you searched for in the title of the tab."
     },
     "privacy": {
-      "trackerCleanerLabel": "Tracker URL cleaner",
-      "trackerCleanerDescription": "Strip known tracking parameters from outgoing result URLs.",
-      "storeDefaultsLabel": "Store defaults locally",
-      "storeDefaultsDescription": "Persist settings across browser restarts. Disable this to keep them only for the current browser session."
+      "trackerCleanerLabel": "Clean links",
+      "trackerCleanerDescription": "Removes known tracking parameters from result links.",
+      "storeDefaultsLabel": "Remember settings",
+      "storeDefaultsDescription": "Off: your settings are gone once you close the browser."
     },
     "engines": {
-      "title": "Engines",
-      "description": "Choose the engines AdminSearch queries directly for each tab. Selections are independent.",
-      "filterPlaceholder": "Filter engines…",
-      "categoriesAria": "Engine categories"
+      "description": "Choose which engines are asked for each kind of search.",
+      "engine": "Engine",
+      "none": "Nothing can be found without an engine: {tabs}."
     },
     "special": {
-      "title": "Special queries",
-      "description": "AdminSearch answers supported commands locally, without running a web search.",
-      "alwaysAvailable": "Always available",
+      "description": "Search for one of these in the All tab, and this server answers without asking a search engine. If suggestions are on, their provider still sees what you type, except for hash commands.",
+      "alwaysAvailable": "Always on",
       "statisticsLabel": "Statistics functions",
       "statisticsDescription": "Compute min, max, average, sum, product, or range. For example: avg 123 548 2.04 24.2.",
       "randomLabel": "Random value generator",
       "randomDescription": "Generate random strings, numbers, hashes, UUIDs, or colors. For example: random uuid.",
       "calculatorLabel": "Calculator",
-      "calculatorDescription": "Quick math answers inside search results.",
+      "calculatorDescription": "For example: 12 * (3 + 4)",
       "unitConverterLabel": "Unit converter",
-      "unitConverterDescription": "Convert between units directly from queries.",
+      "unitConverterDescription": "For example: 100 cm to m",
       "hashLookupLabel": "Hash lookup",
       "hashLookupDescription": "Use “sha256 example” to calculate a digest. MD5 and SHA-1, SHA-224, SHA-256, SHA-384 and SHA-512 are supported.",
       "torCheckLabel": "Tor check",

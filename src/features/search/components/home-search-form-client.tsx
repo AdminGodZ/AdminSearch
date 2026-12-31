@@ -35,6 +35,7 @@ export function HomeSearchFormClient({
       timeRange={defaults.timeRange}
       safeSearch={defaults.safeSearch}
       size="hero"
+      focusOnLoad
       placeholder={t("searchPlaceholder")}
       onSearch={(params) => router.push(`/search?${params}`)}
     />

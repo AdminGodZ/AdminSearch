@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import { Geist } from "next/font/google";
+import { Wix_Madefor_Text } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages, getTranslations } from "next-intl/server";
 
+import { InputModality } from "@/components/providers/input-modality";
 import { ThemePreferencesSync } from "@/components/providers/theme-preferences-sync";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { getAppearanceScript } from "@/features/settings/lib/appearance-script";
@@ -13,7 +14,10 @@ import {
 } from "@/i18n/client-messages";
 import "./globals.css";
 
-const geist = Geist({ subsets: ["latin"], variable: "--font-geist" });
+const madefor = Wix_Madefor_Text({
+  subsets: ["latin"],
+  variable: "--font-madefor",
+});
 const DEFAULT_METADATA_BASE = "http://localhost:3000";
 
 function getMetadataBase() {
@@ -61,7 +65,7 @@ export default async function RootLayout({
       // Next.js then jumps to the top of a new page instead of scrolling there.
       data-scroll-behavior="smooth"
       suppressHydrationWarning
-      className={`min-h-full font-sans ${geist.variable}`}
+      className={`min-h-full font-sans ${madefor.variable}`}
     >
       <body className="min-h-screen bg-background text-foreground antialiased">
         <script
@@ -81,6 +85,7 @@ export default async function RootLayout({
             defaultTheme={preferences.settings.theme}
             enableSystem
           >
+            <InputModality />
             <ThemePreferencesSync />
             {children}
           </ThemeProvider>

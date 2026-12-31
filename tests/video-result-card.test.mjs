@@ -14,7 +14,7 @@ test("video thumbnails stay direct links without inline player triggers", async 
 
   assert.match(
     videoResultCard,
-    /<a\s+href=\{result\.url\}\s+target=\{openInNewTab \? "_blank" : undefined\}\s+rel=\{openInNewTab \? "noreferrer noopener" : undefined\}\s+className="block w-full shrink-0 sm:w-\[220px\]"\s*>/u,
+    /<a\s+href=\{result\.url\}\s+target=\{openInNewTab \? "_blank" : undefined\}\s+rel=\{openInNewTab \? "noreferrer noopener" : undefined\}[^>]*>\s*\{showThumbnails \? \(\s*<ResultImage\b/u,
   );
   assert.match(videoResultCard, /sources=\{\[result\.thumbnailUrl\]\}/u);
   assert.match(resultImage, /loading="lazy"/u);
@@ -36,7 +36,8 @@ test("an image that failed before hydration still reaches its fallback", async (
     [
       "result-image.tsx",
       "image-grid.tsx",
-      "search-page-client.tsx",
+      "image-suggestion-strip.tsx",
+      "result-card.tsx",
       "video-result-card.tsx",
     ].map((name) =>
       readFile(
