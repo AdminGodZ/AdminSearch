@@ -98,6 +98,7 @@ const DEFAULTS = {
 
 /** Most have 10,000 to 20,000 characters, and some 100,000. */
 const MAX_PICTURE = 30_000;
+const UPLOADED = /^\/api\/picture\?photo=/u;
 const MAX_SITES = 6;
 const MAX_TIPS = 3;
 const MAX_ROWS = 20;
@@ -216,16 +217,17 @@ function readRating(row: Element, selectors: Selectors): Place["rating"] {
     : undefined;
 }
 
-/** Google's photo, or its address if it is far larger than needed. */
+/** The photo in the page, or a small one if that is larger than needed. */
 function readPhoto(
   html: string,
   image: Element | null,
   place: KnownPlace | undefined,
 ) {
   const picture = readPicture(html, image);
-  return picture && picture.length < MAX_PICTURE
-    ? picture
-    : (place?.picture ?? picture);
+  // The address of a photo that people uploaded leads to the full size.
+  const isLarge =
+    !picture || picture.length > MAX_PICTURE || UPLOADED.test(picture);
+  return isLarge ? (place?.picture ?? picture) : picture;
 }
 
 function readStatus(
