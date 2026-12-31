@@ -7,7 +7,7 @@ import type {
   SportsSection,
   SportsTable,
 } from "../../features/search/types.ts";
-import { clampText } from "./fields.ts";
+import { shortText } from "./google-text.ts";
 import {
   type Document,
   type Element,
@@ -44,7 +44,6 @@ export const TABLE_SELECTORS = {
   cardTableTab: '.tsp-view [role="tab"][aria-selected="true"]',
 };
 
-const MAX_TEXT = 80;
 const MAX_COLUMNS = 14;
 const MAX_ROWS = 20;
 /** With rows that are only there for screen readers or say nothing. */
@@ -57,10 +56,6 @@ const RED_CARD = 'rect[fill="#E51C23" i]';
 type Selectors = typeof TABLE_SELECTORS;
 
 export type FindBadge = (holder: Element) => { badge?: number };
-
-export function shortText(text: string | undefined, max = MAX_TEXT) {
-  return text ? clampText(text, max) : undefined;
-}
 
 function readCells(row: Element, { cardTableCell }: Selectors) {
   return queryAll(row, cardTableCell).filter(

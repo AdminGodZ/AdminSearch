@@ -362,6 +362,159 @@ export type SportsCard = {
   asOf?: string;
 };
 
+/** Where a flight starts or lands. Times are the local ones. */
+export type FlightStop = {
+  /** The code of the airport, for example "ZRH". */
+  code: string;
+  city?: string;
+  date?: string;
+  /** The date that was planned, if it is another one now. */
+  oldDate?: string;
+  /** What the time is, for example "Estimated arrival". */
+  label?: string;
+  time?: string;
+  /** The time that was planned, if it is another one now. */
+  oldTime?: string;
+  isLate?: true;
+  terminal?: string;
+  gate?: string;
+};
+
+export type FlightLeg = {
+  /** When it starts, for example "9:00 PM". */
+  time?: string;
+  /** For example "QF 1". */
+  number?: string;
+  /** Where it goes, for example "to London". */
+  to: string;
+  code?: string;
+  status?: string;
+  isLate?: true;
+  details?: {
+    stops: [FlightStop, FlightStop];
+    /** How much of the way is behind it, from 0 to 1. */
+    progress: number;
+    duration?: string;
+    /** For example that the plane came late to this flight. */
+    note?: string;
+    /** When this is from, as an ISO time. */
+    asOf?: string;
+    source?: string;
+  };
+};
+
+/** How a flight, or the last ones between two places, are doing on a day. */
+export type FlightCard = {
+  kind: "flight";
+  /** For example "SWISS LX 15" or "Flight status". */
+  title: string;
+  /** For example "New York to Zürich". */
+  subtitle?: string;
+  day?: string;
+  legs: FlightLeg[];
+};
+
+/** What flights between two places cost, by day and by airline. */
+export type FaresCard = {
+  kind: "fares";
+  title: string;
+  from?: string;
+  to?: string;
+  /** When the trip starts and ends, for example "Thu, Feb 25". */
+  dates: string[];
+  /** For example "Economy" and "Round trip". */
+  options: string[];
+  calendar?: {
+    days: {
+      /** ISO dates. */
+      from: string;
+      to?: string;
+      price: number;
+      /** The price as Google wrote it, for example "CHF 453". */
+      label: string;
+    }[];
+    /** The day that the offers are for, as a position in `days`. */
+    selected?: number;
+  };
+  offers: {
+    airline: string;
+    /** A "data:" address. */
+    logo?: string;
+    duration?: string;
+    stops?: string;
+    /** For example "from CHF 184". */
+    price: string;
+  }[];
+  /** For example how much another airport saves. */
+  tip?: string;
+};
+
+export type TrainTrip = {
+  start: string;
+  end: string;
+  /** "+1" if it arrives on the next day. */
+  later?: string;
+  duration?: string;
+  /** For example "2 changes". */
+  changes?: string;
+  /** Which trains, for example "EC 151". */
+  trains?: string;
+  /** For example "Fast". */
+  tag?: string;
+  price?: string;
+};
+
+export type TrainsCard = {
+  kind: "trains";
+  title: string;
+  date?: string;
+  /** For example "Fastest" and "3h 11m". */
+  facts: { label: string; value: string }[];
+  trips: TrainTrip[];
+};
+
+export type RouteMeans =
+  "drive" | "train" | "bus" | "transit" | "walk" | "cycle";
+
+/** How to get from one place to another. */
+export type RouteCard = {
+  kind: "route";
+  from: string;
+  to: string;
+  map?: InfoBoxPicture;
+  ways: {
+    name: string;
+    means?: RouteMeans;
+    duration?: string;
+    distance?: string;
+    /** For example "via A1", "Tolls" or "From $33 · One-way". */
+    notes: string[];
+  }[];
+};
+
+export type Earthquake = {
+  /** For example "6.0". */
+  magnitude: string;
+  /** For example "39 miles from Sitia, Greece". */
+  place: string;
+  /** When it was, as an ISO time. */
+  time?: string;
+  /** The same in the words of Google, where the time is not known exactly. */
+  when?: string;
+  map?: InfoBoxPicture;
+};
+
+export type QuakesCard = {
+  kind: "quakes";
+  /** One that was strong and is not long ago. */
+  lead?: Earthquake;
+  quakes: Earthquake[];
+  /** Which time zone `when` is in, in the words of Google. */
+  zone?: string;
+  /** Who measured them, for example "U.S. Geological Survey". */
+  source?: string;
+};
+
 /** A finished answer that a search engine shows instead of links. */
 export type AnswerCard =
   | WeatherCard
@@ -370,7 +523,12 @@ export type AnswerCard =
   | ClockCard
   | FactCard
   | TranslationCard
-  | SportsCard;
+  | SportsCard
+  | FlightCard
+  | FaresCard
+  | TrainsCard
+  | RouteCard
+  | QuakesCard;
 
 /** A line of /api/answer. */
 export type AiAnswerUpdate = AiAnswer &

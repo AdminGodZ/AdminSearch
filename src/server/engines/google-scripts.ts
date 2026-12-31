@@ -1,0 +1,69 @@
+// Google's pages keep parts in their scripts that a visitor sees only after a
+// click, or a moment later: markup as a string, for an element that is empty
+// until then.
+
+const ESCAPES: Record<string, string> = {
+  b: "\b",
+  f: "\f",
+  n: "\n",
+  r: "\r",
+  t: "\t",
+  v: "\v",
+};
+
+/** Real ones have up to 4,000 characters. */
+const MAX_STRING = 20_000;
+
+/** Reads the string that a script starts at `start`, up to its quote. */
+export function readScriptString(text: string, start: number, quote = "'") {
+  let end = start;
+
+  while (end < text.length && text[end] !== quote) {
+    end += text[end] === "\\" ? 2 : 1;
+  }
+
+  // Cut off: the page is still loading.
+  if (end >= text.length) return undefined;
+
+  return text
+    .slice(start, end)
+    .replace(
+      /\\(?:x([\da-f]{2})|u([\da-f]{4})|([\s\S]))/giu,
+      (_, hex?: string, unicode?: string, character = "") =>
+        hex || unicode
+          ? String.fromCharCode(Number.parseInt(hex ?? unicode ?? "", 16))
+          : (ESCAPES[character] ?? character),
+    );
+}
+
+/** The markup that a script has for the element with this id. */
+export function readHiddenPart(html: string, id: string | undefined) {
+  if (!id || !/^[\w-]{1,100}$/u.test(id)) return undefined;
+
+  const call = `{id:'${id}'},function(){jsl.dh(this.id,"`;
+  const position = html.indexOf(call);
+  return position < 0
+    ? undefined
+    : readScriptString(html, position + call.length, '"');
+}
+
+/**
+ * The rest of the strings that have `mark` in them, from there on. Only the
+ * first `max` marks count, and strings that are not too long.
+ */
+export function readStringsFrom(html: string, mark: string, max: number) {
+  const strings: string[] = [];
+  let position = html.indexOf(mark);
+
+  for (let count = 0; position >= 0 && count < max; count += 1) {
+    const string = readScriptString(
+      html.slice(position, position + MAX_STRING),
+      0,
+      '"',
+    );
+    if (string !== undefined) strings.push(string);
+    position = html.indexOf(mark, position + mark.length);
+  }
+
+  return strings;
+}

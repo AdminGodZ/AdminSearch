@@ -4,6 +4,9 @@ import { registerHooks } from "node:module";
 import { describe, test } from "node:test";
 import { crc32, deflateSync } from "node:zlib";
 
+import { createElement } from "react";
+import { renderToString } from "react-dom/server";
+
 const root = new URL("../src/", import.meta.url);
 registerHooks({
   resolve(specifier, context, next) {
@@ -29,7 +32,7 @@ const { getBadgeSource, isBadgeAddress, toBadgeAddress } = await import(
 );
 const { GET } = await import("../src/app/api/badge/route.ts");
 const { isAnswerCard } = await import("../src/features/search/lib/extras.ts");
-const { describeStart } = await import(
+const { describeStart, useStart } = await import(
   "../src/features/search/lib/match-time.ts"
 );
 
@@ -179,7 +182,28 @@ describe("times in the words of Google", () => {
   }
 });
 
+function Start() {
+  const { className, day, time } = useStart("2020-01-01T23:30:00Z", "de");
+  return createElement("p", { className }, `${day}, ${time}`);
+}
+
 describe("the start of a match for the reader", () => {
+  test("is hidden and in UTC on the server, which does not know the zone", (t) => {
+    const zone = process.env.TZ;
+    t.after(() => {
+      if (zone === undefined) delete process.env.TZ;
+      else process.env.TZ = zone;
+    });
+    // The browser begins with the same text, so it must not depend on the zone.
+    for (const other of ["Europe/Zurich", "America/Los_Angeles", "UTC"]) {
+      process.env.TZ = other;
+      assert.equal(
+        renderToString(createElement(Start)),
+        '<p class="invisible">1. Jan. 2020, 23:30</p>',
+      );
+    }
+  });
+
   const describeIn = (start, zone, locale = "en") => {
     const { day, time } = describeStart(start, locale, new Date(NOW), zone);
     return [day, time.replaceAll("\u202f", " ")];

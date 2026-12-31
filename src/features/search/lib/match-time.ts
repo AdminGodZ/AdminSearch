@@ -65,3 +65,18 @@ export function describeStart(
     }).format(date),
   };
 }
+
+/**
+ * When something starts, on the clock of the reader. The server does not know
+ * that clock: its text is hidden and only keeps the space free, and the browser
+ * has to start with the very same text.
+ */
+export function useStart(start: string | undefined, locale: string) {
+  const isBrowser = useIsBrowser();
+  if (!start) return undefined;
+
+  return {
+    ...describeStart(start, locale, new Date(), isBrowser ? undefined : "UTC"),
+    className: isBrowser ? undefined : "invisible",
+  };
+}

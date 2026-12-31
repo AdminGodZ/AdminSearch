@@ -8,40 +8,11 @@
 //   it while it is being written: markup in pieces, each preceded by its
 //   length, for places that an earlier piece has left open.
 
+import { readScriptString } from "./google-scripts.ts";
+
 const ID = /^[\w-]{1,100}$/u;
 const SCRIPT_FILL =
   /(?:\{id:'([\w-]+)'\},function\(\)\{jsl\.dh\(this\.id|jsl\.dh\('([\w-]+)'),'/gu;
-
-const ESCAPES: Record<string, string> = {
-  b: "\b",
-  f: "\f",
-  n: "\n",
-  r: "\r",
-  t: "\t",
-  v: "\v",
-};
-
-/** Reads the string that a script starts at `start`, up to its quote. */
-function readScriptString(text: string, start: number) {
-  let end = start;
-
-  while (end < text.length && text[end] !== "'") {
-    end += text[end] === "\\" ? 2 : 1;
-  }
-
-  // Cut off: the page is still loading.
-  if (end >= text.length) return undefined;
-
-  return text
-    .slice(start, end)
-    .replace(
-      /\\(?:x([\da-f]{2})|u([\da-f]{4})|([\s\S]))/giu,
-      (_, hex?: string, unicode?: string, character = "") =>
-        hex || unicode
-          ? String.fromCharCode(Number.parseInt(hex ?? unicode ?? "", 16))
-          : (ESCAPES[character] ?? character),
-    );
-}
 
 /**
  * Puts every piece into the element whose id it belongs to. Pieces can

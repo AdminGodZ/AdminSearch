@@ -15,9 +15,9 @@ import { readMoment } from "./google-moment.ts";
 import {
   type FindBadge,
   readSportsTable,
-  shortText,
   TABLE_SELECTORS,
 } from "./google-sports-tables.ts";
+import { createReader, shortText } from "./google-text.ts";
 import {
   type AnyNode,
   type Document,
@@ -129,14 +129,6 @@ type Context = {
   readStart: (text: string | undefined) => string | undefined;
 };
 
-function reader(parent: Document | Element) {
-  return (selector: string) =>
-    shortText(elementText(queryOne(parent, selector)))?.replace(
-      /\s*·\s*/gu,
-      " · ",
-    );
-}
-
 /** Makes "Q3 · 03:22" of "Q3 - 03:22". */
 function tidyStatus(status: string | undefined) {
   return status?.replace(/\s+-\s+/gu, " · ");
@@ -224,14 +216,14 @@ function readMatch(
   element: Element,
   { findBadge, selectors }: Context,
 ): SportsMatch | undefined {
-  const read = reader(element);
+  const read = createReader(element);
   const rows = queryAll(element, selectors.cardMatchTeam);
   const loser = rows.findIndex((row) =>
     queryOne(row, selectors.cardMatchLoser),
   );
   const teams = asPair(
     rows.flatMap((row, index): SportsTeam[] => {
-      const readTeam = reader(row);
+      const readTeam = createReader(row);
       const name = readTeam(selectors.cardMatchTeamName);
       const score = textWithout(
         queryOne(row, selectors.cardMatchScore),
@@ -315,7 +307,7 @@ function readLead(
   element: Element,
   { findBadge, readStart, selectors }: Context,
 ): SportsMatch | undefined {
-  const read = reader(element);
+  const read = createReader(element);
   const scores = queryAll(element, selectors.cardLeadScore).map(
     (score) => elementText(score) ?? "",
   );
@@ -324,7 +316,7 @@ function readLead(
   const teams = asPair(
     queryAll(element, selectors.cardLeadTeam).flatMap(
       (team, index): SportsTeam[] => {
-        const readTeam = reader(team);
+        const readTeam = createReader(team);
         const name =
           readTeam(selectors.cardLeadTeamName) ??
           readTeam(selectors.cardMatchTeamName);
@@ -377,10 +369,10 @@ function readSets(
   element: Element,
   { findBadge, selectors }: Context,
 ): SportsMatch | undefined {
-  const read = reader(element);
+  const read = createReader(element);
   const teams = asPair(
     queryAll(element, selectors.cardSetsPlayer).flatMap((row): SportsTeam[] => {
-      const readPlayer = reader(row);
+      const readPlayer = createReader(row);
       const name = readPlayer(selectors.cardSetsPlayerName);
       const isWinner = queryOne(row, selectors.cardSetsWinner) !== null;
 
@@ -414,7 +406,7 @@ function readFight(
   element: Element,
   { findBadge, readStart, selectors }: Context,
 ): SportsMatch | undefined {
-  const read = reader(element);
+  const read = createReader(element);
   const records = queryAll(element, selectors.cardFightRecord);
   const pictures = queryAll(element, selectors.cardFightPicture);
   const teams = asPair(
@@ -458,7 +450,7 @@ function readRace(
   element: Element,
   { findBadge, readStart, selectors }: Context,
 ): SportsRace | undefined {
-  const read = reader(element);
+  const read = createReader(element);
   const name = read(selectors.cardRaceName);
   if (!name) return undefined;
 
@@ -576,7 +568,7 @@ export function readGoogleSports(
   }
   if (!sections.length) return undefined;
 
-  const read = reader(document);
+  const read = createReader(document);
   const heading = queryOne(document, selectors.cardSportsTitle);
   const list = section("matches");
   if (list) {

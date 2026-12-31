@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
-import { Button } from "@/components/ui/button";
+import { ShowAllButton } from "@/features/search/components/cards/card-shell";
 import { SportsBadge } from "@/features/search/components/cards/sports-badge";
 import type {
   SportsForm,
@@ -195,14 +195,11 @@ export function SportsTableView({
         </table>
       </div>
       {rows.length > FIRST_ROWS ? (
-        <Button
-          variant="ghost"
-          aria-expanded={isOpen}
-          onClick={() => setIsOpen(!isOpen)}
-          className="mt-1 ml-1.5 h-8 px-2.5 text-[13px]"
-        >
-          {isOpen ? t("showLess") : t("sportsShowAll", { count: rows.length })}
-        </Button>
+        <ShowAllButton
+          count={rows.length}
+          isOpen={isOpen}
+          onToggle={() => setIsOpen(!isOpen)}
+        />
       ) : null}
     </div>
   );

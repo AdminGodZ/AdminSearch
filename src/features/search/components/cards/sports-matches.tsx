@@ -3,7 +3,7 @@
 import { useLocale, useTranslations } from "next-intl";
 
 import { SportsBadge } from "@/features/search/components/cards/sports-badge";
-import { describeStart, useIsBrowser } from "@/features/search/lib/match-time";
+import { useStart } from "@/features/search/lib/match-time";
 import { localizeTimes } from "@/features/search/lib/time-zone";
 import type {
   SportsMatch,
@@ -18,23 +18,19 @@ import { cn } from "@/lib/utils";
 const SHORT_DETAIL = 3;
 
 /** The day and the time of a match, as the reader would say them. */
-function useStart({
+function useMatchStart({
   isDayOnly,
   start,
   when,
 }: Pick<SportsMatch, "isDayOnly" | "start" | "when">) {
   const t = useTranslations("Search");
   const locale = useLocale();
-  const isBrowser = useIsBrowser();
+  const described = useStart(start, locale);
 
-  if (!start) return { day: when && localizeTimes(when, locale) };
-
-  const { day, time } = describeStart(start, locale);
   return {
-    day,
-    time: isDayOnly ? t("sportsTimeOpen") : time,
-    // The server guesses the time zone. That only keeps the space free.
-    className: isBrowser ? undefined : "invisible",
+    day: described?.day ?? (when && localizeTimes(when, locale)),
+    time: described && isDayOnly ? t("sportsTimeOpen") : described?.time,
+    className: described?.className,
   };
 }
 
@@ -148,7 +144,7 @@ function Match({
   pictures: SportsPicture[];
 }) {
   const { isLive, note, stage, status, teams } = match;
-  const { className, day, time } = useStart(match);
+  const { className, day, time } = useMatchStart(match);
   const isOpen = !status && !teams.some(({ scores }) => scores.length);
   const isTall = teams.every(({ detail, scores }) => detail && !scores.length);
 
@@ -245,7 +241,7 @@ function LeadMatch({
   const t = useTranslations("Search");
   const { events, isLive, note, parts, stage, status, teams } = match;
   const [home, away] = teams;
-  const { className, day, time } = useStart(match);
+  const { className, day, time } = useMatchStart(match);
   const hasScore = teams.every(({ scores }) => scores.length);
 
   return (
@@ -422,7 +418,7 @@ function Race({
   race: SportsRace;
 }) {
   const { badge, name, place, podium, stage } = race;
-  const { className, day, time } = useStart(race);
+  const { className, day, time } = useMatchStart(race);
 
   return (
     <li className="rounded-2xl bg-raised px-3.5 py-3">
