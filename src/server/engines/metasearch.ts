@@ -50,11 +50,15 @@ const MAX_SUGGESTIONS = 8;
  * results from three engines at once, from two after 600 ms and from one
  * after 1.2 s. Engines take 150 to 1300 ms on most queries, and up to the
  * full engine timeout when a challenge or the browser lane is involved.
+ *
+ * `behindMs` counts from the first results instead. When the app has just
+ * started, every engine takes longer than that, and the first one would fill
+ * the page alone although the next follow 60 to 600 ms later.
  */
 const SETTLE_STEPS = [
-  { afterMs: 0, engines: 3 },
-  { afterMs: 600, engines: 2 },
-  { afterMs: 1_200, engines: 1 },
+  { engines: 3, afterMs: 0, behindMs: 0 },
+  { engines: 2, afterMs: 600, behindMs: 300 },
+  { engines: 1, afterMs: 1_200, behindMs: 1_000 },
 ] as const;
 /** Deadline for warm-up and challenge requests shared between queries. */
 const SHARED_WORK_TIMEOUT_MS = 8_000;
@@ -252,13 +256,21 @@ async function settleRuns(
   const started = performance.now();
   const done = new Map<EngineId, EngineOutcome>();
   const awaited = new Set<EngineId>();
+  const firstResults = Promise.withResolvers<void>();
   const settled = Promise.withResolvers<void>();
+  const timers: NodeJS.Timeout[] = [];
+  const pause = (ms: number) =>
+    new Promise<void>((resolve) => {
+      if (ms > 0) timers.push(setTimeout(resolve, ms));
+      else resolve();
+    });
   let required = Number.POSITIVE_INFINITY;
   const check = () => {
     let answers = 0;
     for (const outcome of done.values()) {
       if (outcome.page?.results.length) answers += 1;
     }
+    if (answers > 0) firstResults.resolve();
     if (
       done.size === runs.length ||
       (answers >= required && [...awaited].every((id) => done.has(id)))
@@ -266,17 +278,14 @@ async function settleRuns(
       settled.resolve();
     }
   };
-  const timers: NodeJS.Timeout[] = [];
 
   for (const { id, outcome, patienceMs } of runs) {
     if (outcome instanceof Promise && patienceMs > 0) {
       awaited.add(id);
-      timers.push(
-        setTimeout(() => {
-          awaited.delete(id);
-          check();
-        }, patienceMs),
-      );
+      void pause(patienceMs).then(() => {
+        awaited.delete(id);
+        check();
+      });
     }
 
     if (outcome instanceof Promise) {
@@ -289,14 +298,16 @@ async function settleRuns(
     }
   }
 
-  for (const { afterMs, engines } of SETTLE_STEPS) {
-    const relax = () => {
-      required = engines;
+  for (const { engines, afterMs, behindMs } of SETTLE_STEPS) {
+    void Promise.all([
+      pause(afterMs),
+      firstResults.promise.then(() => pause(behindMs)),
+    ]).then(() => {
+      required = Math.min(required, engines);
       check();
-    };
-    if (afterMs > 0) timers.push(setTimeout(relax, afterMs));
-    else relax();
+    });
   }
+  check();
 
   try {
     await settled.promise;

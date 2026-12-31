@@ -11,10 +11,13 @@ has its own engine selection. AdminSearch combines provider rankings and gives
 more weight to results that appear in multiple engines.
 
 A search does not wait for the slowest engine. It answers once three engines
-have results, or two after 600 ms, or one after 1.2 seconds. Results from a
-late engine come with the next page. Loading more never moves results you
-already see. If Google's browser is already running, a search waits up to one
-second for Google.
+have results, or two after 600 ms, or one after 1.2 seconds. When all engines
+are slow, for example right after the app has started, the first one with
+results waits up to one second for a second one, and two wait 300 ms in all for
+a third. Results from a late engine come with the next page. Loading more never
+moves results you already see. If Google's browser is already running, a search
+waits up to one second for Google, or up to three seconds if it is the first
+search of that browser.
 
 ## Pagination
 

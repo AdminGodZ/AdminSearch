@@ -510,7 +510,7 @@ test("a browser that relies on IPv6 is replaced when its site cannot be reached"
     await assert.rejects(lane.fetch(pageRequest()));
     await tick(5);
     assert.equal(browsers[0].killCalls, replaced ? 1 : 0);
-    assert.equal(lane.running, !replaced);
+    assert.equal(lane.state, replaced ? "stopped" : "new");
     await lane.close();
   }
 });
@@ -843,8 +843,11 @@ test("a tab is kept ready for the next search, and never more than one", async (
   const [browser] = browsers;
   assert.deepEqual([...browser.open], ["t1"]);
 
+  assert.equal(lane.state, "new");
+
   await lane.fetch(googleRequest);
   await tick(5);
+  assert.equal(lane.state, "ready");
   assert.deepEqual([...browser.open], ["t2"]);
 
   // Two at once: one takes the ready tab, the other opens its own.
@@ -926,18 +929,19 @@ test("each site's tab loads from that site's hosts only", async () => {
 
 test("a browser can be started ahead of the first request", async () => {
   const { lane, browsers } = laneWith({}, { idleMs: 40 });
-  assert.equal(lane.running, false);
+  assert.equal(lane.state, "stopped");
   lane.warmUp();
+  assert.equal(lane.state, "starting");
   lane.warmUp();
   await tick(5);
-  assert.equal(lane.running, true);
+  assert.equal(lane.state, "new");
   assert.equal(browsers.length, 1);
   await lane.fetch(pageRequest());
   assert.equal(browsers.length, 1);
   // Unused, it exits like after a request.
   await tick(80);
   assert.equal(browsers[0].closeCalls, 1);
-  assert.equal(lane.running, false);
+  assert.equal(lane.state, "stopped");
   lane.warmUp();
   await tick(80);
   assert.equal(browsers[1].closeCalls, 1);
@@ -950,7 +954,7 @@ test("a browser can be started ahead of the first request", async () => {
   });
   failing.warmUp();
   await tick(5);
-  assert.equal(failing.running, false);
+  assert.equal(failing.state, "stopped");
 });
 
 test("a later page repeats the page's own request with the new offset", async () => {

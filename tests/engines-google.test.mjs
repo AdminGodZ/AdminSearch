@@ -453,11 +453,19 @@ test("google: the first search gets time for the browser to start", () => {
   const before = globalThis[key];
 
   try {
-    globalThis[key] = { lane: { running: false } };
+    globalThis[key] = { lane: { state: "stopped" } };
     assert.equal(googleEngine.patienceMs(), 0, "nobody waits for that");
     assert.ok(googleEngine.startupMs() > 3_000);
-    globalThis[key] = { lane: { running: true } };
-    assert.ok(googleEngine.patienceMs() > 0);
+    globalThis[key] = { lane: { state: "ready" } };
+    const usual = googleEngine.patienceMs();
+    assert.ok(usual > 0);
+    assert.equal(googleEngine.startupMs(), 0);
+    // Started ahead of the search, it is worth waiting for.
+    globalThis[key] = { lane: { state: "starting" } };
+    assert.ok(googleEngine.patienceMs() > usual);
+    assert.ok(googleEngine.startupMs() > 3_000);
+    globalThis[key] = { lane: { state: "new" } };
+    assert.ok(googleEngine.patienceMs() > usual);
     assert.equal(googleEngine.startupMs(), 0);
   } finally {
     globalThis[key] = before;

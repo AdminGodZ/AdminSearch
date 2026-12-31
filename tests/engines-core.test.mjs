@@ -901,6 +901,47 @@ test("a settled search needs fewer engines the longer it waits", async (t) => {
   assert.equal((await empty.promise).results.length, 1);
 });
 
+test("the first engine of a slow search waits a moment for a second one", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const ids = ["brave", "bing", "startpage"];
+  const slow = createGatedEngines(ids);
+  const search = observe(slow.metasearch.search(query, { settle: true }));
+  t.mock.timers.tick(3_000);
+  await slow.answer("bing");
+  assert.equal(search.settled, false, "the others may be about to answer");
+  t.mock.timers.tick(200);
+  await slow.answer("startpage");
+  assert.equal(search.settled, false, "a third one has 300 ms in all");
+  t.mock.timers.tick(100);
+  await flush();
+  assert.equal(search.settled, true);
+  assert.deepEqual(statuses(await search.promise), {
+    bing: "ok",
+    startpage: "ok",
+    brave: "late",
+  });
+
+  const alone = createGatedEngines(ids);
+  const single = observe(alone.metasearch.search(query, { settle: true }));
+  t.mock.timers.tick(3_000);
+  await alone.answer("bing");
+  t.mock.timers.tick(999);
+  await flush();
+  assert.equal(single.settled, false);
+  t.mock.timers.tick(1);
+  await flush();
+  assert.equal(single.settled, true);
+
+  // Nobody is left to wait for once the others have failed.
+  const last = createGatedEngines(ids);
+  const only = observe(last.metasearch.search(query, { settle: true }));
+  t.mock.timers.tick(3_000);
+  await last.answer("bing");
+  await last.answer("brave", { ...page([]), status: 429 });
+  await last.answer("startpage", { ...page([]), status: 500 });
+  assert.equal(only.settled, true);
+});
+
 test("a settled search gives an engine that asks for it a while longer", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const ids = ["duckduckgo", "brave", "startpage", "google"];
