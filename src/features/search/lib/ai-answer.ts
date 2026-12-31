@@ -82,10 +82,10 @@ export async function followAiAnswer(
     let latest: AiAnswer | undefined;
 
     for (const line of lines.filter(Boolean)) {
-      const { cards, infoboxes, ...answer } = JSON.parse(
+      const { area, cards, infoboxes, ...answer } = JSON.parse(
         line,
       ) as AiAnswerUpdate;
-      if (cards && infoboxes) onExtras?.({ cards, infoboxes });
+      if (cards && infoboxes) onExtras?.({ area, cards, infoboxes });
       latest = answer;
     }
 

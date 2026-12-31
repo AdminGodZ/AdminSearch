@@ -28,6 +28,7 @@ import {
 import { ResultList } from "@/features/search/components/result-list";
 import { SearchAnswers } from "@/features/search/components/search-answers";
 import { SearchPageHeader } from "@/features/search/components/search-page-header";
+import { SearchPlace } from "@/features/search/components/search-place";
 import { useResultKeys } from "@/features/search/components/use-result-keys";
 import { useSearchNavigation } from "@/features/search/components/use-search-navigation";
 import { useSearchResults } from "@/features/search/components/use-search-results";
@@ -36,6 +37,7 @@ import {
   placeLateCards,
 } from "@/features/search/lib/card-place";
 import { formatEngineName } from "@/features/search/lib/result-engines";
+import { isAreaInQuery } from "@/features/search/lib/search-area";
 import {
   buildHref,
   getSearchPageState,
@@ -163,13 +165,19 @@ function SearchResultsSection({
       : "noResults";
 
   const isReady =
-    activeData.cards.length > 0 || activeData.infoboxes.length > 0;
+    Boolean(activeData.area) ||
+    activeData.cards.length > 0 ||
+    activeData.infoboxes.length > 0;
   // Also once they are kept with the results: nothing moves a second time.
   const isLate = !!aiAnswer && late?.answerId === aiAnswer.id;
   const {
+    area,
     cards: allCards,
     infoboxes: [infoBox],
   } = isLate ? late : activeData;
+  // Somebody who searches for "dentist zürich" has already named the place.
+  const openArea =
+    area && !isAreaInQuery(area, currentQuery) ? area : undefined;
   const cards = hasCalculated
     ? allCards.filter(({ kind }) => kind !== "fact")
     : allCards;
@@ -189,23 +197,22 @@ function SearchResultsSection({
 
   const top = (
     <>
-      {hasResults ? (
-        <p
-          role="status"
-          className="text-[13px] leading-5 text-muted-foreground"
-        >
-          {/* Results from the cache take no time worth mentioning. */}
-          {seconds >= 0.005
-            ? t("showingWithDuration", {
-                ...count,
-                duration: format.number(seconds, {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                }),
-              })
-            : t("showing", count)}
-        </p>
-      ) : null}
+      <SearchPlace area={openArea} place={interfacePreferences.place}>
+        {hasResults ? (
+          <p role="status">
+            {/* Results from the cache take no time worth mentioning. */}
+            {seconds >= 0.005
+              ? t("showingWithDuration", {
+                  ...count,
+                  duration: format.number(seconds, {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  }),
+                })
+              : t("showing", count)}
+          </p>
+        ) : null}
+      </SearchPlace>
 
       {state.status === "error" ? (
         <p role="alert" className="text-sm leading-6 text-destructive">
@@ -223,6 +230,7 @@ function SearchResultsSection({
   );
   const hasTop =
     hasResults ||
+    Boolean(openArea) ||
     state.status === "error" ||
     Boolean(correction) ||
     topCards.length > 0 ||

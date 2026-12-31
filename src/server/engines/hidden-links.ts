@@ -223,6 +223,7 @@ export function identifyExtras(
 
   return (
     extras && {
+      area: extras.area,
       infoBox: extras.infoBox && mapInfoBoxPages(extras.infoBox, identify),
       cards: extras.cards.map((card) => mapCardPages(card, identify)),
     }

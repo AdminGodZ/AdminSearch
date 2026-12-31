@@ -87,7 +87,14 @@ an `openUrl`, as results do.
 
 If the search was faster than Google, `infoboxes` and `cards` are empty but there
 is an `aiAnswer` to follow. With `/api/answer?id=<id>&extras=1`, one of the lines
-then also has both.
+then also has both, and the `area` below.
+
+## Place
+
+Where a search depends on a place, page one has an `area`. Its `name` is the place
+that Google took, for example "Zürich, Switzerland". Without a name, Google does
+not know where the visitor is, and there is no weather card. Google goes by the
+place that is set in the settings, and else by the address of the server.
 
 ## Small tools
 

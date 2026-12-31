@@ -171,6 +171,7 @@ function createSearchKey(query: EngineQuery) {
     query.query.trim(),
     query.language ?? "",
     query.interfaceLanguage ?? "",
+    query.place ?? "",
     query.safeSearch,
     query.timeRange ?? "",
   ]);

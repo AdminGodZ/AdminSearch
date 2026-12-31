@@ -17,6 +17,7 @@ export function createSearchRuntimeKey(
         ? {
             aiAnswer: settings.aiAnswer,
             calculator: settings.calculator,
+            place: settings.place,
             hashSearch: settings.hashSearch,
             selfInfo: settings.selfInfo,
             torCheck: settings.torCheck,

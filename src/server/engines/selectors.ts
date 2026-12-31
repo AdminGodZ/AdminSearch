@@ -94,6 +94,8 @@ const extraSelectorKeys: Record<EngineId, string[]> = {
     "siteName",
     "snippetLink",
     "correction",
+    "areaName",
+    "areaUnknown",
     "answerBody",
     "answerCode",
     "answerInvitation",

@@ -410,6 +410,7 @@ describe("info box: on its way to the browser", () => {
     assert.equal(others.length, 0);
     assert.deepEqual(share(undefined), []);
     assert.deepEqual(shareExtras(undefined, true), {
+      area: undefined,
       cards: [],
       infoboxes: [],
     });

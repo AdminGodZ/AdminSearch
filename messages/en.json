@@ -46,6 +46,11 @@
     "units": {
       "metric": "°C and km/h",
       "imperial": "°F and mph"
+    },
+    "place": {
+      "label": "Your place",
+      "description": "A town or postcode, for the weather, places nearby and results from your area. Google gets it with your searches.",
+      "example": "For example Bern"
     }
   },
   "LanguageSelect": {
@@ -546,6 +551,12 @@
     "showMore": "Show more",
     "showLess": "Show less",
     "didYouMean": "Did you mean <link>{query}</link>?",
+    "placeSet": "Set your place",
+    "placeChange": "Results for {place}. Change your place",
+    "placeUnknown": "Google does not know “{place}”. Try the nearest town.",
+    "placeSave": "Save",
+    "placeRemove": "Remove",
+    "placeNotSaved": "Could not save. Allow cookies for this site and try again.",
     "relatedSearches": "Related searches",
     "infoBoxQuotes": "What visitors write",
     "infoBoxStars": "{stars} of 5 stars:",

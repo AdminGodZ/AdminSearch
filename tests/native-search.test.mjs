@@ -305,3 +305,21 @@ test("an AI answer comes with the first page of a search that wants it", async (
   );
   assert.deepEqual([wanted[0], wanted.at(-1)], [true, false]);
 });
+
+test("only a search of the web is for a place", async () => {
+  const places = [];
+  const web = {
+    search: async (q) => {
+      places.push(q.place);
+      return batch(1);
+    },
+  };
+  globalThis[Symbol.for("adminsearch.registries")].all = web;
+  registry.search = web.search;
+  const asked = { q: "dentist", page: 1 };
+  const at = (place) => ({ ...options, place });
+  await fetchNativeResults({ ...asked, tab: "all" }, at("Bern"));
+  await fetchNativeResults({ ...asked, tab: "all" }, at(""));
+  await fetchNativeResults({ ...asked, tab: "images" }, at("Bern"));
+  assert.deepEqual(places, ["Bern", undefined, undefined]);
+});

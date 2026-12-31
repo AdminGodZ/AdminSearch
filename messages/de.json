@@ -46,6 +46,11 @@
     "units": {
       "metric": "°C und km/h",
       "imperial": "°F und mph"
+    },
+    "place": {
+      "label": "Dein Ort",
+      "description": "Ort oder Postleitzahl, für das Wetter, Orte in der Nähe und Ergebnisse aus deiner Gegend. Google bekommt ihn mit deinen Suchen.",
+      "example": "Zum Beispiel Bern"
     }
   },
   "LanguageSelect": {
@@ -546,6 +551,12 @@
     "showMore": "Mehr anzeigen",
     "showLess": "Weniger anzeigen",
     "didYouMean": "Meintest du <link>{query}</link>?",
+    "placeSet": "Ort festlegen",
+    "placeChange": "Ergebnisse für {place}. Ort ändern",
+    "placeUnknown": "Google kennt „{place}“ nicht. Versuche es mit dem nächsten Ort.",
+    "placeSave": "Speichern",
+    "placeRemove": "Entfernen",
+    "placeNotSaved": "Speichern fehlgeschlagen. Erlaube Cookies für diese Website und versuche es erneut.",
     "relatedSearches": "Ähnliche Suchanfragen",
     "infoBoxQuotes": "Das schreiben Besucher",
     "infoBoxStars": "{stars} von 5 Sternen:",

@@ -6,6 +6,7 @@ import type {
 import { isAiAnswer } from "./ai-answer.ts";
 import { isAnswerCard, isInfoBox, isPictureSource } from "./extras.ts";
 import { normalizeWebUrl } from "./safe-url.ts";
+import { isSearchArea } from "./search-area.ts";
 
 type ResultReuseMode = "cache" | "fresh";
 
@@ -146,6 +147,7 @@ function isValidCacheEntry(value: unknown): value is SearchCacheEntry {
     entry.data.suggestions.every((item) => typeof item === "string") &&
     (entry.data.correction === undefined ||
       typeof entry.data.correction === "string") &&
+    (entry.data.area === undefined || isSearchArea(entry.data.area)) &&
     Array.isArray(entry.data.answers) &&
     entry.data.answers.every((item) => typeof item === "string") &&
     (entry.data.aiAnswer === undefined || isAiAnswer(entry.data.aiAnswer)) &&

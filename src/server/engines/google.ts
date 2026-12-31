@@ -8,6 +8,7 @@
 // Google keeps the addresses of its results to itself. google-links.ts tells
 // what can be read from a link, hidden-links.ts finds the address.
 
+import type { SearchArea } from "../../features/search/types.ts";
 import { browserLaneAvailable, browserLaneRunning } from "./browser.ts";
 import { cutEnd } from "./fields.ts";
 import { expectAnswer, readGoogleAnswer } from "./google-answer.ts";
@@ -105,6 +106,9 @@ const DEFAULT_PICTURE_MARKERS = [
 ].join("|");
 const DEFAULT_PICTURE_END = "google.pmc=";
 const DEFAULT_PUZZLE_ATTRIBUTE = "data-chal";
+/** "Zürich, Switzerland" and "Can't determine location" above the results. */
+const DEFAULT_AREA_NAME = "#oFNiHe .BBwThe";
+const DEFAULT_AREA_UNKNOWN = "#oFNiHe .gm7Ysb";
 /** The token of a link below a result has this many bytes less around it. */
 const PART_LINK_DIFFERENCE = 3;
 
@@ -143,6 +147,33 @@ export function googleLocale(
 
   // Without a country, Google takes the one the server happens to be in.
   return { hl, gl: country ?? (hl === "en" ? "US" : undefined) };
+}
+
+/**
+ * Where a search comes from, as Google's own page for trying out ads writes
+ * it: a small protobuf message with the name of the place. Without it, the
+ * server's address counts, and often enough Google cannot tell where that is.
+ */
+export function encodePlace(place: string) {
+  const name = Buffer.from(place);
+  const { length } = name;
+  const size = length < 128 ? [length] : [(length & 127) | 128, length >> 7];
+  const message = Buffer.from([8, 2, 16, 32, 34, ...size, ...name]);
+  return `w ${message.toString("base64")}`;
+}
+
+/** Google names the place, or says that it needs one, only where it matters. */
+function readArea(
+  document: Document,
+  extra: Record<string, string>,
+): SearchArea | undefined {
+  const name = elementText(
+    queryOne(document, extra.areaName ?? DEFAULT_AREA_NAME),
+  );
+  if (name) return { name };
+  return matchesAny(document, extra.areaUnknown ?? DEFAULT_AREA_UNKNOWN)
+    ? {}
+    : undefined;
 }
 
 /**
@@ -206,6 +237,7 @@ export const googleEngine: Engine<null> = {
     const params = new URLSearchParams({ q: query.query, hl });
 
     if (gl) params.set("gl", gl.toLowerCase());
+    if (query.place) params.set("uule", encodePlace(query.place));
     // Without a value Google blurs explicit pictures, its own default.
     if (query.safeSearch === 0) params.set("safe", "off");
     if (query.safeSearch === 2) params.set("safe", "active");
@@ -371,6 +403,7 @@ export const googleEngine: Engine<null> = {
       extras:
         query.page === 1
           ? {
+              area: readArea(document, extra),
               infoBox: readGoogleInfoBox(document, html, extra),
               cards: readGoogleCards(document, html, extra),
             }
