@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { calculateAnswer } from "../src/features/search/lib/calculator.ts";
 import { looksLikeCalculatorExpression } from "../src/features/search/lib/calculator-query.ts";
-import { minutesAheadOfUtc } from "../src/features/search/lib/time-zone.ts";
+import {
+  localizeTimes,
+  minutesAheadOfUtc,
+} from "../src/features/search/lib/time-zone.ts";
 import { instantAnswer } from "../src/features/search/server/instant-answers.ts";
 import {
   getClientIp,
@@ -357,6 +360,21 @@ test("clocks follow daylight saving and fractional offsets", () => {
     ["UTC", "2026-07-01T10:00:00Z", 0],
   ]) {
     assert.equal(minutesAheadOfUtc(new Date(date), zone), minutes, zone);
+  }
+});
+
+test("American times are only for those who use them", () => {
+  for (const [text, german] of [
+    ["Donnerstag 5:00 AM", "Donnerstag 05:00"],
+    ["31. Dez., 4:33\u202fAM UTC", "31. Dez., 04:33 UTC"],
+    ["12:00 AM", "00:00"],
+    ["12:30 PM", "12:30"],
+    ["8:05 PM", "20:05"],
+    ["16:51", "16:51"],
+    ["28. März 2027", "28. März 2027"],
+  ]) {
+    assert.equal(localizeTimes(text, "de"), german);
+    assert.equal(localizeTimes(text, "en"), text);
   }
 });
 

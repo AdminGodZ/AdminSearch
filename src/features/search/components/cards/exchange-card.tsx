@@ -11,6 +11,7 @@ import {
 } from "@/features/search/components/cards/card-shell";
 import { PriceChart } from "@/features/search/components/cards/price-chart";
 import { formatMoney, parseMoney } from "@/features/search/lib/money";
+import { localizeTimes } from "@/features/search/lib/time-zone";
 import type {
   PriceChart as Chart,
   ExchangeCard,
@@ -116,7 +117,9 @@ export function ExchangeCardPanel({
         />
       ) : null}
 
-      <CardFooter notes={[time, source, t("cardsBy")]} />
+      <CardFooter
+        notes={[time && localizeTimes(time, locale), source, t("cardsBy")]}
+      />
     </CardShell>
   );
 }
