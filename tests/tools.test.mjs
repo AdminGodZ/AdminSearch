@@ -23,12 +23,42 @@ import {
 } from "../src/features/tools/lib/duration.ts";
 import { findTool } from "../src/features/tools/lib/find-tool.ts";
 import {
+  cellsAround,
+  MINE_SIZES,
+  minesLeft,
+  newMineField,
+  openCell,
+  toggleFlag,
+} from "../src/features/tools/lib/games/minesweeper.ts";
+import {
+  hasWonSnake,
+  newSnakeGame,
+  SNAKE_COLUMNS,
+  SNAKE_ROWS,
+  snakeLine,
+  stepSnake,
+  turnSnake,
+} from "../src/features/tools/lib/games/snake.ts";
+import {
+  chooseCell,
+  EMPTY_BOARD,
+  freeCells,
+  nextMark,
+  placeMark,
+  winningLine,
+} from "../src/features/tools/lib/games/tic-tac-toe.ts";
+import {
   findPitch,
   frequencyOf,
   INSTRUMENTS,
   noteAt,
 } from "../src/features/tools/lib/pitch.ts";
-import { parseDice, randomInteger } from "../src/features/tools/lib/random.ts";
+import {
+  draw,
+  parseDice,
+  randomInteger,
+  shuffled,
+} from "../src/features/tools/lib/random.ts";
 import {
   BREATHING,
   breathAt,
@@ -517,4 +547,183 @@ test("each breath goes through its phases and ends with the exercise", () => {
     assert.ok(seconds >= 60 && seconds < 80);
     assert.equal(breathAt(pattern, seconds).phase, "in");
   }
+});
+
+test("a search for a game opens it", () => {
+  for (const [query, id] of [
+    ["tic tac toe", "ticTacToe"],
+    ["Tic-Tac-Toe spielen", "ticTacToe"],
+    ["play tictactoe online", "ticTacToe"],
+    ["tic tac toe against the computer", "ticTacToe"],
+    ["snake game", "snake"],
+    ["play snake", "snake"],
+    ["google snake", "snake"],
+    ["Snake spielen kostenlos", "snake"],
+    ["minesweeper", "minesweeper"],
+    ["minesweeper online", "minesweeper"],
+    ["memory game", "memory"],
+    ["Memory spielen", "memory"],
+  ])
+    assert.deepEqual(findTool(query), { id }, query);
+  for (const query of [
+    "snake",
+    "memory",
+    "rattlesnake",
+    "snake game python code",
+    "minesweeper strategy",
+    "tic tac toe rules",
+    "memory foam",
+    "play",
+  ])
+    assert.equal(findTool(query), undefined, query);
+});
+
+test("nobody beats the best player of tic-tac-toe", () => {
+  const first = () => 0;
+  /** Tries everything that X can do against the computer as O. */
+  const play = (board) => {
+    if (winningLine(board)) return board[winningLine(board)[0]];
+    if (!freeCells(board).length) return "draw";
+    if (nextMark(board) === "o")
+      return play(placeMark(board, chooseCell(board, "impossible", first)));
+    return freeCells(board).map((cell) => play(placeMark(board, cell)));
+  };
+  const results = new Set(play(EMPTY_BOARD).flat(Number.POSITIVE_INFINITY));
+  assert.deepEqual([...results].sort(), ["draw", "o"]);
+});
+
+test("the medium player of tic-tac-toe takes a win and stops one", () => {
+  const board = (text) =>
+    [...text].map((mark) => (mark === "." ? undefined : mark));
+  assert.equal(chooseCell(board("xx.oo...."), "medium", draw), 2);
+  // O can finish its own line, or else it has to stop X.
+  assert.equal(chooseCell(board("xx.oo...x"), "medium", draw), 5);
+  assert.equal(chooseCell(board("xx.o....."), "medium", draw), 2);
+  assert.ok(chooseCell(EMPTY_BOARD, "easy", draw) < 9);
+});
+
+test("a snake eats, grows and dies at the edge", () => {
+  let game = newSnakeGame();
+  for (let step = 0; step < 8; step += 1) game = stepSnake(game, () => 0);
+  assert.equal(game.score, 1);
+  assert.equal(game.snake.length, 4);
+  assert.deepEqual(game.snake[0], [12, 7]);
+  // The first free spot of the field.
+  assert.deepEqual(game.food, [0, 0]);
+  for (let step = 0; step < 4; step += 1) game = stepSnake(game, () => 0);
+  assert.equal(game.isOver, false);
+  const last = stepSnake(game, () => 0);
+  assert.equal(last.isOver, true);
+  assert.deepEqual(last.snake, game.snake);
+  assert.equal(hasWonSnake(last), false);
+});
+
+test("a snake turns once in each step and never back into itself", () => {
+  let game = newSnakeGame();
+  assert.equal(turnSnake(game, "left"), game);
+  assert.equal(turnSnake(game, "right"), game);
+  // Two turns in a row are both kept.
+  game = turnSnake(turnSnake(game, "up"), "left");
+  game = stepSnake(game, () => 0);
+  assert.deepEqual(game.snake[0], [4, 6]);
+  game = stepSnake(game, () => 0);
+  assert.deepEqual(game.snake[0], [3, 6]);
+  assert.deepEqual(snakeLine(game, 0.5), [
+    [3.5, 6],
+    [4, 6],
+    [4, 7],
+    [3.5, 7],
+  ]);
+  // A long one runs into its own body, but not into the end of its tail.
+  const square = {
+    ...newSnakeGame(),
+    snake: [
+      [5, 5],
+      [5, 6],
+      [6, 6],
+      [6, 5],
+    ],
+    turns: [],
+    direction: "up",
+  };
+  const follow = turnSnake(square, "right");
+  assert.equal(stepSnake(follow, () => 0).isOver, false);
+  const longer = { ...follow, snake: [...follow.snake, [6, 4]] };
+  assert.equal(stepSnake(longer, () => 0).isOver, true);
+});
+
+test("a snake that fills the field has won", () => {
+  const spots = Array.from({ length: SNAKE_ROWS }, (_, y) =>
+    Array.from({ length: SNAKE_COLUMNS }, (_, x) => [
+      y % 2 ? SNAKE_COLUMNS - 1 - x : x,
+      y,
+    ]),
+  ).flat();
+  const [food, ...snake] = spots;
+  const game = stepSnake(
+    { ...newSnakeGame(), direction: "left", food, snake },
+    () => 0,
+  );
+  assert.equal(game.snake.length, SNAKE_COLUMNS * SNAKE_ROWS);
+  assert.equal(hasWonSnake(game), true);
+});
+
+test("the first click in minesweeper is never near a mine", () => {
+  for (const { narrow, wide } of Object.values(MINE_SIZES))
+    for (const size of [narrow, wide])
+      for (const index of [0, 5, size.columns * size.rows - 1]) {
+        const field = openCell(newMineField(size), index, draw);
+        assert.equal(
+          field.cells.filter(({ hasMine }) => hasMine).length,
+          size.mines,
+        );
+        assert.notEqual(field.status, "lost");
+        assert.equal(field.cells[index].near, 0);
+        for (const near of cellsAround(field, index))
+          assert.equal(field.cells[near].state, "open");
+      }
+});
+
+test("minesweeper is won with every free cell and lost with one mine", () => {
+  // Three mines in the first three cells of four rows with four cells.
+  const size = { columns: 4, rows: 4, mines: 3 };
+  const start = openCell(newMineField(size), 15, () => 0);
+  assert.deepEqual(
+    start.cells.map(({ hasMine, near }) => (hasMine ? "*" : near)).join(""),
+    `***12321${"0".repeat(8)}`,
+  );
+  assert.equal(start.status, "playing");
+  assert.equal(minesLeft(start), 3);
+
+  // A flag keeps a cell closed.
+  const flagged = toggleFlag(start, 0);
+  assert.equal(minesLeft(flagged), 2);
+  assert.equal(openCell(flagged, 0, draw), flagged);
+  assert.equal(openCell(start, 0, draw).status, "lost");
+  assert.equal(openCell(start, 0, draw).hit, 0);
+
+  const won = openCell(start, 3, draw);
+  assert.equal(won.status, "won");
+  assert.equal(minesLeft(won), 0);
+  assert.equal(toggleFlag(won, 0), won);
+
+  // A number with all its flags opens the rest around it, right or wrong.
+  const one = toggleFlag(start, 1);
+  assert.equal(openCell(one, 6, draw), one);
+  assert.equal(openCell(toggleFlag(one, 2), 6, draw).status, "won");
+  assert.equal(openCell(toggleFlag(one, 3), 6, draw).status, "lost");
+});
+
+test("shuffling keeps all cards", () => {
+  const cards = Array.from({ length: 52 }, (_, index) => index);
+  const mixed = shuffled(cards);
+  assert.notDeepEqual(mixed, cards);
+  assert.deepEqual(
+    mixed.toSorted((a, b) => a - b),
+    cards,
+  );
+  assert.deepEqual(
+    shuffled([1, 2, 3], (count) => count - 1),
+    [3, 2, 1],
+  );
 });

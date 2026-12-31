@@ -2,19 +2,23 @@
 
 import {
   ArrowLeftRight,
+  Bomb,
   Calculator,
   ChevronDown,
   Coins,
   Dices,
   FerrisWheel,
+  Grid3x3,
   Guitar,
   Hourglass,
   type LucideIcon,
   Metronome,
   Palette,
   Shuffle,
+  SquareStack,
   Timer,
   Wind,
+  Worm,
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
@@ -87,7 +91,24 @@ const WheelTool = dynamic(
   { loading: Placeholder },
 );
 
-const ICONS: Record<ToolId, LucideIcon> = {
+const TicTacToeGame = dynamic(
+  () => import("@/features/tools/components/games/tic-tac-toe-game"),
+  { loading: Placeholder },
+);
+const SnakeGame = dynamic(
+  () => import("@/features/tools/components/games/snake-game"),
+  { loading: Placeholder },
+);
+const MinesweeperGame = dynamic(
+  () => import("@/features/tools/components/games/minesweeper-game"),
+  { loading: Placeholder },
+);
+const MemoryGame = dynamic(
+  () => import("@/features/tools/components/games/memory-game"),
+  { loading: Placeholder },
+);
+
+const TOOL_ICONS = {
   calculator: Calculator,
   converter: ArrowLeftRight,
   timer: Hourglass,
@@ -100,7 +121,18 @@ const ICONS: Record<ToolId, LucideIcon> = {
   metronome: Metronome,
   tuner: Guitar,
   breathing: Wind,
-};
+} satisfies Partial<Record<ToolId, LucideIcon>>;
+const GAME_ICONS = {
+  ticTacToe: Grid3x3,
+  snake: Worm,
+  minesweeper: Bomb,
+  memory: SquareStack,
+} satisfies Partial<Record<ToolId, LucideIcon>>;
+/** The menu has either all tools or all games, as nobody mixes them up. */
+const MENUS = [
+  { label: "more", items: TOOL_ICONS },
+  { label: "moreGames", items: GAME_ICONS },
+] as const;
 
 function Content({ tool }: { tool: Tool }) {
   switch (tool.id) {
@@ -128,6 +160,14 @@ function Content({ tool }: { tool: Tool }) {
       return <TunerTool instrument={tool.instrument} />;
     case "breathing":
       return <BreathingTool pattern={tool.pattern} />;
+    case "ticTacToe":
+      return <TicTacToeGame />;
+    case "snake":
+      return <SnakeGame />;
+    case "minesweeper":
+      return <MinesweeperGame />;
+    case "memory":
+      return <MemoryGame />;
   }
 }
 
@@ -136,6 +176,8 @@ export function ToolPanel({ tool }: { tool: Tool }) {
   const t = useTranslations("Tools");
   const id = useId();
   const [chosen, setChosen] = useState(tool);
+  const menu = MENUS.find(({ items }) => chosen.id in items) ?? MENUS[0];
+  const others = Object.entries(menu.items) as [ToolId, LucideIcon][];
 
   return (
     <CardShell labelledBy={`${id}-title`} className="pb-3">
@@ -146,25 +188,22 @@ export function ToolPanel({ tool }: { tool: Tool }) {
               variant="ghost"
               className="-my-1 -mr-2 h-8 gap-1 pr-2 pl-3 text-[13px]"
             >
-              {t("more")}
+              {t(menu.label)}
               <ChevronDown className="size-4" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            {(Object.keys(ICONS) as ToolId[]).map((other) => {
-              const Icon = ICONS[other];
-              return (
-                <DropdownMenuItem
-                  key={other}
-                  onSelect={() => setChosen({ id: other })}
-                  disabled={other === chosen.id}
-                  className="data-disabled:cursor-default data-disabled:bg-selected data-disabled:text-selected-foreground"
-                >
-                  <Icon className="size-4.5" strokeWidth={1.75} />
-                  {t(`names.${other}`)}
-                </DropdownMenuItem>
-              );
-            })}
+            {others.map(([other, Icon]) => (
+              <DropdownMenuItem
+                key={other}
+                onSelect={() => setChosen({ id: other })}
+                disabled={other === chosen.id}
+                className="data-disabled:cursor-default data-disabled:bg-selected data-disabled:text-selected-foreground"
+              >
+                <Icon className="size-4.5" strokeWidth={1.75} />
+                {t(`names.${other}`)}
+              </DropdownMenuItem>
+            ))}
           </DropdownMenuContent>
         </DropdownMenu>
       </CardHeader>
