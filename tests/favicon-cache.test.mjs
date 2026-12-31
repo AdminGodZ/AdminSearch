@@ -15,6 +15,7 @@ import {
   readFaviconPayload,
   readFilePayload,
 } from "../src/features/search/server/favicon-cache.ts";
+import { createFaviconService } from "../src/features/search/server/favicon-service.ts";
 
 function faviconPayload(size = 8, contentType = "image/png") {
   return {
@@ -54,8 +55,16 @@ test("favicon downloads enforce the byte limit on the stream and handle read fai
   });
   assert.equal(
     await readFaviconPayload(new Response(interrupted, { headers }), "google"),
-    null,
+    undefined,
+    "not the same as a site without an icon",
   );
+  const small = await readFaviconPayload(
+    new Response(new Uint8Array(100), { headers }),
+    "google",
+  );
+  assert.equal(small.body.buffer.byteLength, 100, "holds no larger buffer");
+  const placeholder = new Response(new Uint8Array(70), { headers });
+  assert.equal(await readFaviconPayload(placeholder, "yandex"), null);
 });
 
 test("only files of the wanted type are taken", async () => {
@@ -68,8 +77,8 @@ test("only files of the wanted type are taken", async () => {
   const svg = "image/svg+xml; charset=utf-8";
   assert.equal((await read(svg, "image/")).contentType, svg);
   assert.equal((await read("audio/mpeg", "audio/")).contentType, "audio/mpeg");
-  assert.equal(await read("text/html", "image/"), null);
-  assert.equal(await read("image/png", "audio/"), null);
+  assert.equal(await read("text/html", "image/"), undefined);
+  assert.equal(await read("image/png", "audio/"), undefined);
 });
 
 test("the address of an icon ends like a file and leads back to its site", () => {
@@ -331,4 +340,32 @@ test("an icon opened as a page is downloaded instead of run", () => {
   const headers = createFaviconHeaders("image/svg+xml");
   assert.equal(headers["content-type"], "image/svg+xml");
   assert.equal(headers["content-disposition"], "attachment");
+});
+
+test("icons of results are loaded ahead, once per site", async () => {
+  const requested = [];
+  const { loadFavicon, preloadFavicons } = createFaviconService(async (url) => {
+    requested.push(new URL(url.searchParams.get("url")).hostname);
+    return icon();
+  });
+
+  preloadFavicons(
+    [
+      "https://www.sbb.ch/de",
+      "https://www.sbb.ch/en",
+      "not an address",
+      "https://example.org/",
+    ],
+    "google",
+  );
+  preloadFavicons(["https://example.net/"], "unsupported");
+  assert.equal(
+    (await loadFavicon("google", "www.sbb.ch")).contentType,
+    "image/png",
+  );
+  assert.deepEqual(requested, ["www.sbb.ch", "example.org"]);
+
+  const many = Array.from({ length: 50 }, (_, i) => `https://${i}.example/`);
+  preloadFavicons(many, "google");
+  assert.equal(requested.length, 2 + 20);
 });

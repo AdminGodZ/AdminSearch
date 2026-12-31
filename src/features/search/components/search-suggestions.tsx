@@ -138,6 +138,10 @@ export function SearchSuggestions({
             // Not mouseenter: that also fires when the list opens or scrolls
             // under a resting pointer, and Enter would pick that suggestion.
             onMouseMove={() => onHighlight(index)}
+            // A finger only moves the mouse when it is lifted again. Until
+            // then, no late answer may put another row under it.
+            onPointerDown={() => onHighlight(index)}
+            onPointerCancel={() => onHighlight(-1)}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => onSelect(suggestion)}
           >

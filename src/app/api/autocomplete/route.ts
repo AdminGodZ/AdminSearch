@@ -64,15 +64,11 @@ export async function GET(request: Request) {
   const provider = settings.autocomplete;
   const locale = resolveAutocompleteLocale(settings.locale);
 
-  // Only the provider the visitor selected is ever queried; an unknown value
-  // yields no suggestions instead of a fallback provider.
-  if (!isAutocompleteProvider(provider)) {
-    return suggestionsResponse([]);
-  }
-
   // The search field asks without a text when somebody is about to type.
   if (!query) {
-    void getAutocompleteService().warmUp(provider, locale);
+    if (isAutocompleteProvider(provider)) {
+      void getAutocompleteService().warmUp(provider, locale);
+    }
     return suggestionsResponse([]);
   }
 
@@ -82,6 +78,12 @@ export async function GET(request: Request) {
 
   // A search is probably on its way, and Google's browser takes a moment.
   if (engines.general.has("google")) warmUpBrowserLane();
+
+  // Only the provider the visitor selected is ever queried; an unknown value
+  // yields no suggestions instead of a fallback provider.
+  if (!isAutocompleteProvider(provider)) {
+    return suggestionsResponse([]);
+  }
 
   return suggestionsResponse(
     await getAutocompleteService().getSuggestions({

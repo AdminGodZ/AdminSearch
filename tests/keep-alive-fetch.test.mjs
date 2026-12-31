@@ -6,7 +6,7 @@ import { setTimeout } from "node:timers/promises";
 
 import { keepAliveFetch } from "../src/server/keep-alive-fetch.ts";
 
-test("requests share a connection and never follow a redirect", async (t) => {
+test("a connection survives a pause, and redirects are not followed", async (t) => {
   let connections = 0;
   const requests = [];
   const server = createServer((request, response) => {
@@ -18,6 +18,8 @@ test("requests share a connection and never follow a redirect", async (t) => {
     }
     response.end(request.url);
   });
+  // The client alone decides how long a connection stays open.
+  server.keepAliveTimeout = 0;
   server.on("connection", () => {
     connections += 1;
   });
@@ -27,20 +29,21 @@ test("requests share a connection and never follow a redirect", async (t) => {
     server.closeAllConnections();
     server.close();
   });
-  const get = async (path, init) => {
-    // The connection is free again a moment after the answer was read.
-    await setTimeout(20);
-    return keepAliveFetch(
+  const get = (path, init) =>
+    keepAliveFetch(
       new URL(path, `http://127.0.0.1:${server.address().port}`),
       init,
     );
-  };
 
   assert.equal(await (await get("/first")).text(), "/first");
+  // The connection is free again a moment after the answer was read.
+  await setTimeout(20);
   const moved = await get("/moved");
   assert.equal(moved.status, 302);
   assert.equal(moved.headers.get("location"), "/secret");
   assert.equal(await moved.text(), "/moved");
+  // Node's own fetch would have closed it by then.
+  await setTimeout(4_500);
   assert.equal(await (await get("/last")).text(), "/last");
 
   assert.deepEqual(requests, [

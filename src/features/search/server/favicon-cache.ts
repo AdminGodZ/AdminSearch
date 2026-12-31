@@ -1,4 +1,8 @@
-import { discardBody, readLimitedBody } from "../../../server/response-body.ts";
+import {
+  discardBody,
+  ResponseTooLargeError,
+  readLimitedBody,
+} from "../../../server/response-body.ts";
 import { faviconResolvers } from "../../settings/lib/provider-options.ts";
 
 export type FaviconResolver = (typeof faviconResolvers)[number];
@@ -8,8 +12,8 @@ export type FaviconPayload = {
   contentType: string;
 };
 
-/** Null for a site without an icon. Undefined if the service failed. */
-type FaviconCacheValue = FaviconPayload | null | undefined;
+/** Null if there is no such file. Undefined if the service failed. */
+export type FaviconCacheValue = FaviconPayload | null | undefined;
 
 type FaviconCacheEntry = {
   expiresAt: number;
@@ -62,39 +66,42 @@ export function isUsableFaviconPayload(
 
 const MAX_FAVICON_BYTES = 256 * 1024;
 
-/** A small file, unless it is of another type, too large or cut off. */
+/** A small file, if the response has one of the wanted type. */
 export async function readFilePayload(
   response: Response,
   type: "audio/" | "image/",
   maxBytes: number,
-): Promise<FaviconPayload | null> {
+): Promise<FaviconCacheValue> {
   const contentType = response.headers.get("content-type")?.trim();
   const declaredLength = Number(response.headers.get("content-length"));
-  if (
-    !response.ok ||
-    !contentType?.toLowerCase().startsWith(type) ||
-    declaredLength > maxBytes
-  ) {
+
+  if (!response.ok || !contentType?.toLowerCase().startsWith(type)) {
+    await discardBody(response.body);
+    return response.status === 404 ? null : undefined;
+  }
+  if (declaredLength > maxBytes) {
     await discardBody(response.body);
     return null;
   }
 
   try {
     const body = await readLimitedBody(response.body, maxBytes);
-    return body.byteLength ? { body, contentType } : null;
-  } catch {
-    return null;
+    // A copy, as small buffers are parts of a large one that would stay in
+    // memory for as long as any of them.
+    return body.byteLength ? { body: new Uint8Array(body), contentType } : null;
+  } catch (error) {
+    return error instanceof ResponseTooLargeError ? null : undefined;
   }
 }
 
 export async function readFaviconPayload(
   response: Response,
   resolver: FaviconResolver,
-): Promise<FaviconPayload | null> {
+): Promise<FaviconCacheValue> {
   const payload = await readFilePayload(response, "image/", MAX_FAVICON_BYTES);
-  return payload && isUsableFaviconPayload(resolver, payload.body.byteLength)
-    ? payload
-    : null;
+  return payload && !isUsableFaviconPayload(resolver, payload.body.byteLength)
+    ? null
+    : payload;
 }
 
 const MAX_REDIRECTS = 3;
@@ -152,16 +159,11 @@ export async function fetchFavicon(
     for (let hop = 0; url && hop <= MAX_REDIRECTS; hop += 1) {
       const response = await fetcher(url, { accept: "image/*" });
 
-      if (response.ok || response.status === 404) {
+      if (response.status < 300 || response.status >= 400) {
         return await readFaviconPayload(response, resolver);
       }
 
       await discardBody(response.body);
-
-      if (response.status >= 400) {
-        return undefined;
-      }
-
       url = resolveRedirect(response.headers.get("location"), url, resolver);
     }
   } catch {

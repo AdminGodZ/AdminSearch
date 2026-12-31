@@ -57,27 +57,6 @@ function parseSuggestions(payload: unknown, maxSuggestions: number) {
 }
 
 /**
- * What to show for a text until its own answer is there: what is already
- * known to fit, then the rows on the screen, so that the list keeps its
- * height and does not flicker with every key.
- */
-export function bridgeSuggestions(
-  query: string,
-  expected: string[],
-  shown: { query: string; suggestions: string[] },
-) {
-  const key = createQueryKey(query);
-  const shownKey = createQueryKey(shown.query);
-  const isRelated = key.startsWith(shownKey) || shownKey.startsWith(key);
-  const rows = isRelated ? shown.suggestions : [];
-  const fits = (row: string) => row.toLowerCase().startsWith(key);
-
-  return [...new Set([...expected, ...rows.filter(fits), ...rows])]
-    .filter((row) => row.toLowerCase() !== key)
-    .slice(0, Math.max(expected.length, rows.length));
-}
-
-/**
  * Suggestions of one provider. A request is never canceled: its answer also
  * tells what to expect for the longer text that was typed in the meantime.
  */
@@ -88,7 +67,8 @@ export function createAutocompleteClient({
   maxQueryLength,
   maxSuggestions,
   minQueryLength,
-  now = Date.now,
+  // Unlike the time of day, this never goes back.
+  now = () => performance.now(),
 }: AutocompleteClientOptions) {
   const cache = new Map<string, CachedSuggestions>();
   const inFlight = new Map<string, Promise<string[]>>();

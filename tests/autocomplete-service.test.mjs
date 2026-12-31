@@ -192,6 +192,35 @@ test("an older answer comes at once and is renewed for the next caller", async (
   assert.deepEqual(await get(), []);
 });
 
+test("an empty answer is short-lived and never replaces suggestions", async () => {
+  let currentTime = 0;
+  let suggestions = [];
+  const { calls, fetcher } = createRecordingFetcher(() =>
+    openSearch("q", suggestions),
+  );
+  const service = createAutocompleteService({
+    emptyFreshMs: 10,
+    fetcher,
+    freshMs: 100,
+    now: () => currentTime,
+  });
+  const get = () => service.getSuggestions({ provider: "kagi", query: "rust" });
+
+  assert.deepEqual(await get(), []);
+  assert.deepEqual(await get(), []);
+  assert.equal(calls.length, 1);
+  currentTime = 10;
+  suggestions = ["rust lang"];
+  assert.deepEqual(await get(), ["rust lang"], "waits for the new answer");
+
+  currentTime = 110;
+  suggestions = [];
+  assert.deepEqual(await get(), ["rust lang"]);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(calls.length, 3);
+  assert.deepEqual(await get(), ["rust lang"]);
+});
+
 test("connecting ahead sends no text and only happens after a pause", async () => {
   let currentTime = 0;
   const { calls, fetcher } = createRecordingFetcher((_url, init) =>

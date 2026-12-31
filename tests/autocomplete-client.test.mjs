@@ -3,7 +3,6 @@ import test from "node:test";
 
 import {
   AUTOCOMPLETE_REQUEST_SPACING_MS,
-  bridgeSuggestions,
   createAutocompleteClient,
   normalizeAutocompleteQuery,
 } from "../src/features/search/lib/autocomplete-client.ts";
@@ -187,30 +186,6 @@ test("answers to shorter texts tell what fits a longer one", async () => {
   ]);
   assert.deepEqual(client.getExpectedSuggestions("velo  b"), ["Velo Bern"]);
   assert.deepEqual(client.getExpectedSuggestions("rust"), []);
-});
-
-test("the list keeps its height until the right answer is there", () => {
-  const shown = {
-    query: "vel",
-    suggestions: ["velo", "velvet", "velo bern", "schnellvelo"],
-  };
-
-  assert.deepEqual(bridgeSuggestions("velo", ["velo kaufen"], shown), [
-    "velo kaufen",
-    "velo bern",
-    "velvet",
-    "schnellvelo",
-  ]);
-  // Also on the way back, but not for a different text.
-  assert.deepEqual(
-    bridgeSuggestions("ve", [], shown).toSorted(),
-    shown.suggestions.toSorted(),
-  );
-  assert.deepEqual(bridgeSuggestions("rust", [], shown), []);
-  assert.deepEqual(
-    bridgeSuggestions("velo", ["velo kaufen"], { query: "", suggestions: [] }),
-    ["velo kaufen"],
-  );
 });
 
 test("the way to the provider is opened once, not with every focus", async () => {

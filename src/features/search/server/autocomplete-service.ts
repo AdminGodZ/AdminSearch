@@ -26,6 +26,8 @@ import {
 
 export const AUTOCOMPLETE_UPSTREAM_TIMEOUT_MS = 2_500;
 export const AUTOCOMPLETE_SERVER_FRESH_MS = 10 * 60_000;
+/** Nothing can also mean that something is wrong at the provider. */
+export const AUTOCOMPLETE_SERVER_EMPTY_FRESH_MS = 60_000;
 export const AUTOCOMPLETE_SERVER_CACHE_TTL_MS = 60 * 60_000;
 export const AUTOCOMPLETE_SERVER_CACHE_MAX_ENTRIES = 2_000;
 export const AUTOCOMPLETE_MAX_BODY_BYTES = 64 * 1024;
@@ -63,6 +65,7 @@ export type AutocompleteServiceOptions = {
   cacheMaxEntriesPerProvider?: number;
   cacheTtlMs?: number;
   cooldownMs?: number;
+  emptyFreshMs?: number;
   fetcher?: AutocompleteFetcher;
   freshMs?: number;
   maxBodyBytes?: number;
@@ -126,6 +129,7 @@ export function createAutocompleteService({
   cacheMaxEntriesPerProvider = AUTOCOMPLETE_SERVER_CACHE_MAX_ENTRIES,
   cacheTtlMs = AUTOCOMPLETE_SERVER_CACHE_TTL_MS,
   cooldownMs = AUTOCOMPLETE_COOLDOWN_MS,
+  emptyFreshMs = AUTOCOMPLETE_SERVER_EMPTY_FRESH_MS,
   fetcher = keepAliveFetch,
   freshMs = AUTOCOMPLETE_SERVER_FRESH_MS,
   maxBodyBytes = AUTOCOMPLETE_MAX_BODY_BYTES,
@@ -176,6 +180,10 @@ export function createAutocompleteService({
     suggestions: string[],
   ) {
     if (cacheMaxEntriesPerProvider <= 0 || cacheTtlMs <= 0) {
+      return;
+    }
+
+    if (suggestions.length === 0 && readCache(state, key)?.suggestions.length) {
       return;
     }
 
@@ -320,19 +328,22 @@ export function createAutocompleteService({
     const key = url.href.toLowerCase();
     const cached = readCache(state, key);
 
-    if (cached && cached.storedAt + freshMs > now()) {
-      return cached.suggestions;
+    const known = cached?.suggestions ?? [];
+    const knownFor = known.length > 0 ? freshMs : emptyFreshMs;
+
+    if (cached && cached.storedAt + knownFor > now()) {
+      return known;
     }
 
     if (state.blockedUntil > now()) {
-      return cached?.suggestions ?? [];
+      return known;
     }
 
     const flight =
       state.flights.get(key) ??
       startFlight({ provider, query: normalizedQuery, url }, state, key);
 
-    return cached?.suggestions ?? flight;
+    return known.length > 0 ? known : flight;
   }
 
   /** Connects to the provider before the first letter, without any text. */
