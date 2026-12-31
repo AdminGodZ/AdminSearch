@@ -111,18 +111,24 @@ network has no IPv6. That is fine on a home connection. To a hosting provider's
 shared IPv4 address, Google often sends results that match only one word of the
 search. The app drops most of these answers, so Google then rarely helps.
 
-### Bing
+### Bing and DuckDuckGo
 
 Bing gives real results only to connections that look like a current browser.
-The image includes [curl-impersonate](https://github.com/lexiforest/curl-impersonate)
-for that, which needs outgoing UDP on port 443 (HTTP/3). Outside Docker, point
-`ENGINE_CURL_PATH` at its program; without it, Bing mostly returns pages that
-the app rejects. Bing also goes by the address: a home connection is reliable,
-while data center addresses can be refused for a while, whatever the app does.
-On Railway, [outbound IPv6](#railway) helped.
+DuckDuckGo answers many others with an image puzzle when they come from a data
+center. The image includes [curl-impersonate](https://github.com/lexiforest/curl-impersonate)
+for both. Outside Docker, point `ENGINE_CURL_PATH` at its program; without it,
+Bing mostly returns pages that the app rejects.
+
+Bing needs outgoing UDP on port 443 (HTTP/3) and also goes by the address: a
+home connection is reliable, while data center addresses can be refused for a
+while, whatever the app does. On Railway, [outbound IPv6](#railway) helped.
 If a home connection is refused too, update curl-impersonate in the
 `Dockerfile` and set `ENGINE_CURL_PROFILE` to a newer browser (the default is
 `safari270`).
+
+DuckDuckGo still refuses some searches from a data center, mostly ones with
+quotation marks or operators such as `site:`. The app then asks DuckDuckGo's
+second page, and leaves the engine alone for a minute if that refuses too.
 
 ### Selectors
 

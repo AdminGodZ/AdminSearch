@@ -1,6 +1,7 @@
-// Requests that look like they come from a current Safari, over HTTP/3.
+// Requests that look like they come from a current Safari.
 //
-// Bing answers clients it takes for automated with a small stand-in page
+// For Bing they go over HTTP/3. It answers clients it takes for automated
+// with a small stand-in page
 // whose results have little to do with the search. Live checks on 2026-12-30
 // showed what it goes by:
 // - The connection. impit's Chrome over HTTP/2 nearly always got the
@@ -11,6 +12,11 @@
 //   one data center range, all of its addresses got the stand-in, unused ones
 //   included, and a real Chrome there got human checks. The home connection
 //   kept working throughout.
+//
+// For DuckDuckGo, which has no HTTP/3, they go over HTTP/2. From the shared
+// address of a data center it answers with an image puzzle now and then, and
+// that depends on the browser: on 2026-12-31, the same address got results for
+// about 2 of 10 searches as Chrome and for 9 of 10 as Safari.
 //
 // curl-impersonate reproduces Safari's TLS, HTTP/3 and header fingerprint.
 // The container image brings its program and sets ENGINE_CURL_PATH; without
@@ -54,6 +60,10 @@ export type SafariRequest = {
   headers: Record<string, string>;
   /** Cookie header value. */
   cookies: string;
+  /** Makes it a POST request. The content type is one of the headers. */
+  body?: string;
+  /** Use HTTP/2 instead of HTTP/3. */
+  http2?: boolean;
   /**
    * Stop reading once the body contains this text. Bing keeps a page open
    * for seconds after its results, for parts nobody here reads.
@@ -98,21 +108,22 @@ function parseHeaders(block: string) {
   };
 }
 
-/** One GET request. Redirects are returned, not followed. */
+/** One GET or POST request. Redirects are returned, not followed. */
 export function safariFetch(
   { executable, profile }: SafariConfig,
   request: SafariRequest,
 ): Promise<SafariResponse> {
   const { signal, until, maxBytes } = request;
   signal?.throwIfAborted();
-  // Address and cookies travel over the pipe: other processes can read the
-  // command line.
+  // Address, cookies and form travel over the pipe: other processes can read
+  // the command line.
   const config = [
     option("url", request.url),
     ...Object.entries(request.headers).map(([name, value]) =>
       option("header", `${name}: ${value}`),
     ),
     ...(request.cookies ? [option("cookie", request.cookies)] : []),
+    ...(request.body === undefined ? [] : [option("data-raw", request.body)]),
   ].join("");
 
   return new Promise((resolve, reject) => {
@@ -123,7 +134,7 @@ export function safariFetch(
         "--disable",
         "--impersonate",
         profile,
-        "--http3-only",
+        ...(request.http2 ? [] : ["--http3-only"]),
         "--proto",
         "=https",
         "--globoff",

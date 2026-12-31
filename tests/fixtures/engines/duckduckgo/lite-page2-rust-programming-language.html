@@ -1,0 +1,807 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN" "http://www.w3.org/TR/html4/loose.dtd">
+<html>
+
+<head>
+  <meta http-equiv="content-type" content="text/html; charset=UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0, user-scalable=1;">
+  <meta name="referrer" content="origin">
+  <meta name="HandheldFriendly" content="true" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>rust programming language at DuckDuckGo</title>
+  <link title="DuckDuckGo (Lite)" type="application/opensearchdescription+xml" rel="search" href="//duckduckgo.com/opensearch_lite_v2.xml">
+  <link href="//duckduckgo.com/favicon.ico" rel="shortcut icon" />
+  <link rel="icon" href="//duckduckgo.com/favicon.ico" type="image/x-icon" />
+  <link id="icon60" rel="apple-touch-icon" href="//duckduckgo.com/assets/icons/meta/DDG-iOS-icon_60x60.png?v=2"/>
+  <link id="icon76" rel="apple-touch-icon" sizes="76x76" href="//duckduckgo.com/assets/icons/meta/DDG-iOS-icon_76x76.png?v=2"/>
+  <link id="icon120" rel="apple-touch-icon" sizes="120x120" href="//duckduckgo.com/assets/icons/meta/DDG-iOS-icon_120x120.png?v=2"/>
+  <link id="icon152" rel="apple-touch-icon" sizes="152x152" href="//duckduckgo.com/assets/icons/meta/DDG-iOS-icon_152x152.png?v=2"/>
+  <link rel="image_src" href="//duckduckgo.com/assets/icons/meta/DDG-icon_256x256.png">
+  <link rel="stylesheet" media="handheld, all" href="//duckduckgo.com/dist/lr.4fef6f78afae907b24c8.css" type="text/css"/>
+</head>
+
+<body>
+  <p class='extra'>&nbsp;</p>
+  <div class="header">
+    DuckDuckGo
+  </div>
+  <p class='extra'>&nbsp;</p>
+
+  <form action="/lite/" method="post">
+      <input class='query' type="text" size="40" name="q" value="rust programming language">
+      <input class='submit' type="submit" value="Search">
+
+      <div class="filters">
+        <select class="submit" name="kl">
+
+            <option value="" >All Regions</option>
+
+            <option value="ar-es" >Argentina</option>
+
+            <option value="au-en" >Australia</option>
+
+            <option value="at-de" >Austria</option>
+
+            <option value="be-fr" >Belgium (fr)</option>
+
+            <option value="be-nl" >Belgium (nl)</option>
+
+            <option value="br-pt" >Brazil</option>
+
+            <option value="bg-bg" >Bulgaria</option>
+
+            <option value="ca-en" >Canada (en)</option>
+
+            <option value="ca-fr" >Canada (fr)</option>
+
+            <option value="ct-ca" >Catalonia</option>
+
+            <option value="cl-es" >Chile</option>
+
+            <option value="cn-zh" >China</option>
+
+            <option value="co-es" >Colombia</option>
+
+            <option value="hr-hr" >Croatia</option>
+
+            <option value="cz-cs" >Czech Republic</option>
+
+            <option value="dk-da" >Denmark</option>
+
+            <option value="ee-et" >Estonia</option>
+
+            <option value="fi-fi" >Finland</option>
+
+            <option value="fr-fr" >France</option>
+
+            <option value="de-de" >Germany</option>
+
+            <option value="gr-el" >Greece</option>
+
+            <option value="hk-tzh" >Hong Kong</option>
+
+            <option value="hu-hu" >Hungary</option>
+
+            <option value="is-is" >Iceland</option>
+
+            <option value="in-en" >India (en)</option>
+
+            <option value="id-en" >Indonesia (en)</option>
+
+            <option value="ie-en" >Ireland</option>
+
+            <option value="il-en" >Israel (en)</option>
+
+            <option value="it-it" >Italy</option>
+
+            <option value="jp-jp" >Japan</option>
+
+            <option value="kr-kr" >Korea</option>
+
+            <option value="lv-lv" >Latvia</option>
+
+            <option value="lt-lt" >Lithuania</option>
+
+            <option value="my-en" >Malaysia (en)</option>
+
+            <option value="mx-es" >Mexico</option>
+
+            <option value="nl-nl" >Netherlands</option>
+
+            <option value="nz-en" >New Zealand</option>
+
+            <option value="no-no" >Norway</option>
+
+            <option value="pk-en" >Pakistan (en)</option>
+
+            <option value="pe-es" >Peru</option>
+
+            <option value="ph-en" >Philippines (en)</option>
+
+            <option value="pl-pl" >Poland</option>
+
+            <option value="pt-pt" >Portugal</option>
+
+            <option value="ro-ro" >Romania</option>
+
+            <option value="ru-ru" >Russia</option>
+
+            <option value="xa-ar" >Saudi Arabia</option>
+
+            <option value="sg-en" >Singapore</option>
+
+            <option value="sk-sk" >Slovakia</option>
+
+            <option value="sl-sl" >Slovenia</option>
+
+            <option value="za-en" >South Africa</option>
+
+            <option value="es-ca" >Spain (ca)</option>
+
+            <option value="es-es" >Spain (es)</option>
+
+            <option value="se-sv" >Sweden</option>
+
+            <option value="ch-de" >Switzerland (de)</option>
+
+            <option value="ch-fr" >Switzerland (fr)</option>
+
+            <option value="tw-tzh" >Taiwan</option>
+
+            <option value="th-en" >Thailand (en)</option>
+
+            <option value="tr-tr" >Turkey</option>
+
+            <option value="us-en" >US (English)</option>
+
+            <option value="us-es" >US (Spanish)</option>
+
+            <option value="ua-uk" >Ukraine</option>
+
+            <option value="uk-en" >United Kingdom</option>
+
+            <option value="vn-en" >Vietnam (en)</option>
+
+        </select>
+
+        <select class="submit" name="df">
+
+            <option value="" selected>Any Time</option>
+
+            <option value="d" >Past Day</option>
+
+            <option value="w" >Past Week</option>
+
+            <option value="m" >Past Month</option>
+
+            <option value="y" >Past Year</option>
+
+        </select>
+      </div>
+  </form>
+
+    <p class="extra">&nbsp;</p>
+    <table border="0">
+      <tr>
+        <td>
+
+            <!-- Previous Page Button Sub-template -->
+<form class="prev_form" action="/lite/" method="post">
+    <input type="submit" class='navbutton' value="&lt; Previous Page">
+    <input type="hidden" name="q" value="rust programming language">
+    <input type="hidden" name="s" value="0">
+    <input type="hidden" name="nextParams" value="">
+    <input type="hidden" name="v" value="l">
+    <input type="hidden" name="o" value="json">
+    <input type="hidden" name="dc" value="1">
+    <input type="hidden" name="api" value="d.js">
+    <input type="hidden" name="vqd" value="4-158586583572741123919148402875221583823">
+    &nbsp;&nbsp;&nbsp;&nbsp;
+
+      <input name="kl" value="wt-wt" type="hidden">
+
+</form>
+
+        </td>
+        <td>
+
+            <!-- Next Page Button Sub-template -->
+<form class="next_form" action="/lite/" method="post">
+    <input type="submit" class='navbutton' value="Next Page &gt;">
+    <input type="hidden" name="q" value="rust programming language">
+    <input type="hidden" name="s" value="25">
+    <input type="hidden" name="nextParams" value="">
+    <input type="hidden" name="v" value="l">
+    <input type="hidden" name="o" value="json">
+    <input type="hidden" name="dc" value="26">
+    <input type="hidden" name="api" value="d.js">
+    <input type="hidden" name="vqd" value="4-158586583572741123919148402875221583823">
+    &nbsp;&nbsp;&nbsp;&nbsp;
+
+      <input name="kl" value="wt-wt" type="hidden">
+
+</form>
+
+        </td>
+      </tr>
+    </table>
+
+  <p class='extra'>&nbsp;</p>
+
+  <table border="0">
+
+  </table>
+
+  <table border="0">
+
+      <!-- Web results are present -->
+
+            <tr>
+
+                <td valign="top">
+
+                    11.&nbsp;
+
+                </td>
+                <td>
+                  <a rel="nofollow" href="https://rust-lang.org/learn/" class='result-link'>Learn Rust - Rust Programming Language</a>
+                </td>
+
+            </tr>
+
+                <!-- Only show abstract separately if there's a click URL (not EOF) -->
+                <tr>
+                  <td>&nbsp;&nbsp;&nbsp;</td>
+                  <td class='result-snippet'>
+                    Learn <b>Rust</b> Get started with <b>Rust</b> Affectionately nicknamed &quot;the book,&quot; The <b>Rust</b> <b>Programming</b> <b>Language</b> will give you an overview of the <b>language</b> from first principles. You&#x27;ll build a few projects along the way, and by the end, you&#x27;ll have a solid grasp of the <b>language</b>. Read the Book!
+                  </td>
+                </tr>
+
+              <tr>
+                <td>&nbsp;&nbsp;&nbsp;</td>
+                <td>
+                  <span class='link-text'>rust-lang.org/learn/</span>
+
+                </td>
+              </tr>
+
+            <tr>
+              <td>&nbsp;</td>
+              <td>&nbsp;</td>
+            </tr>
+
+            <tr>
+
+                <td valign="top">
+
+                    12.&nbsp;
+
+                </td>
+                <td>
+                  <a rel="nofollow" href="https://doc.rust-lang.org/book/ch00-00-introduction.html" class='result-link'>Introduction - The Rust Programming Language</a>
+                </td>
+
+            </tr>
+
+                <!-- Only show abstract separately if there's a click URL (not EOF) -->
+                <tr>
+                  <td>&nbsp;&nbsp;&nbsp;</td>
+                  <td class='result-snippet'>
+                    Introduction Note: This edition of the book is the same as The <b>Rust</b> <b>Programming</b> <b>Language</b> available in print and ebook format from No Starch Press. Welcome to The <b>Rust</b> <b>Programming</b> <b>Language</b>, an introductory book about <b>Rust</b>. The <b>Rust</b> <b>programming</b> <b>language</b> helps you write faster, more reliable software. High-level ergonomics and low-level control are often at odds in <b>programming</b> <b>language</b> design ...
+                  </td>
+                </tr>
+
+              <tr>
+                <td>&nbsp;&nbsp;&nbsp;</td>
+                <td>
+                  <span class='link-text'>doc.rust-lang.org/book/ch00-00-introduction.html</span>
+
+                </td>
+              </tr>
+
+            <tr>
+              <td>&nbsp;</td>
+              <td>&nbsp;</td>
+            </tr>
+
+            <tr>
+
+                <td valign="top">
+
+                    13.&nbsp;
+
+                </td>
+                <td>
+                  <a rel="nofollow" href="https://rust-lang.org/en-US/" class='result-link'>Rust Programming Language</a>
+                </td>
+
+            </tr>
+
+                <!-- Only show abstract separately if there's a click URL (not EOF) -->
+                <tr>
+                  <td>&nbsp;&nbsp;&nbsp;</td>
+                  <td class='result-snippet'>
+                    Performance <b>Rust</b> is blazingly fast and memory-efficient: with no runtime or garbage collector, it can power performance-critical services, run on embedded devices, and easily integrate with other <b>languages</b>. Reliability <b>Rust&#x27;s</b> rich type system and ownership model guarantee memory-safety and thread-safety — enabling you to eliminate many classes of bugs at compile-time. Productivity <b>Rust</b> has ...
+                  </td>
+                </tr>
+
+              <tr>
+                <td>&nbsp;&nbsp;&nbsp;</td>
+                <td>
+                  <span class='link-text'>rust-lang.org/en-US/</span>
+
+                </td>
+              </tr>
+
+            <tr>
+              <td>&nbsp;</td>
+              <td>&nbsp;</td>
+            </tr>
+
+            <tr>
+
+                <td valign="top">
+
+                    14.&nbsp;
+
+                </td>
+                <td>
+                  <a rel="nofollow" href="https://doc.rust-lang.org/stable/book/" class='result-link'>The Rust Programming Language</a>
+                </td>
+
+            </tr>
+
+                <!-- Only show abstract separately if there's a click URL (not EOF) -->
+                <tr>
+                  <td>&nbsp;&nbsp;&nbsp;</td>
+                  <td class='result-snippet'>
+                    The <b>Rust</b> <b>Programming</b> <b>Language</b> by Steve Klabnik, Carol Nichols, and Chris Krycho, with contributions from the <b>Rust</b> Community This version of the text assumes you&#x27;re using <b>Rust</b> 1.99.1 (released 2026-10-15) or later with edition = &quot;2024&quot; in the Cargo.toml file of all projects to configure them to use <b>Rust</b> 2024 Edition idioms.
+                  </td>
+                </tr>
+
+              <tr>
+                <td>&nbsp;&nbsp;&nbsp;</td>
+                <td>
+                  <span class='link-text'>doc.rust-lang.org/stable/book/</span>
+
+                </td>
+              </tr>
+
+            <tr>
+              <td>&nbsp;</td>
+              <td>&nbsp;</td>
+            </tr>
+
+            <tr>
+
+                <td valign="top">
+
+                    15.&nbsp;
+
+                </td>
+                <td>
+                  <a rel="nofollow" href="https://www.howtogeek.com/what-is-the-rust-programming-language-and-how-to-get-started/" class='result-link'>What is Rust, and how do you get started programming with it?</a>
+                </td>
+
+            </tr>
+
+                <!-- Only show abstract separately if there's a click URL (not EOF) -->
+                <tr>
+                  <td>&nbsp;&nbsp;&nbsp;</td>
+                  <td class='result-snippet'>
+                    <b>Rust</b> is a fast, safe <b>programming</b> <b>language</b> First created in 2006 by a Mozilla employee, <b>Rust</b> is a <b>programming</b> <b>language</b> that emphasizes speed and safety. I didn&#x27;t know what that meant at first, so I&#x27;ll explain. By safety, I&#x27;m referring to its handling of memory and its code enforcement.
+                  </td>
+                </tr>
+
+              <tr>
+                <td>&nbsp;&nbsp;&nbsp;</td>
+                <td>
+                  <span class='link-text'>www.howtogeek.com/what-is-the-rust-programming-language-and-how-to-get-started/</span>
+
+                </td>
+              </tr>
+
+            <tr>
+              <td>&nbsp;</td>
+              <td>&nbsp;</td>
+            </tr>
+
+            <tr>
+
+                <td valign="top">
+
+                    16.&nbsp;
+
+                </td>
+                <td>
+                  <a rel="nofollow" href="https://doc.rust-lang.org/stable/book/ch00-00-introduction.html" class='result-link'>Introduction - The Rust Programming Language</a>
+                </td>
+
+            </tr>
+
+                <!-- Only show abstract separately if there's a click URL (not EOF) -->
+                <tr>
+                  <td>&nbsp;&nbsp;&nbsp;</td>
+                  <td class='result-snippet'>
+                    Introduction Note: This edition of the book is the same as The <b>Rust</b> <b>Programming</b> <b>Language</b> available in print and ebook format from No Starch Press. Welcome to The <b>Rust</b> <b>Programming</b> <b>Language</b>, an introductory book about <b>Rust</b>. The <b>Rust</b> <b>programming</b> <b>language</b> helps you write faster, more reliable software. High-level ergonomics and low-level control are often at odds in <b>programming</b> <b>language</b> design ...
+                  </td>
+                </tr>
+
+              <tr>
+                <td>&nbsp;&nbsp;&nbsp;</td>
+                <td>
+                  <span class='link-text'>doc.rust-lang.org/stable/book/ch00-00-introduction.html</span>
+
+                </td>
+              </tr>
+
+            <tr>
+              <td>&nbsp;</td>
+              <td>&nbsp;</td>
+            </tr>
+
+            <tr>
+
+                <td valign="top">
+
+                    17.&nbsp;
+
+                </td>
+                <td>
+                  <a rel="nofollow" href="https://doc.rust-lang.org/stable/book/title-page.html" class='result-link'>The Rust Programming Language</a>
+                </td>
+
+            </tr>
+
+                <!-- Only show abstract separately if there's a click URL (not EOF) -->
+                <tr>
+                  <td>&nbsp;&nbsp;&nbsp;</td>
+                  <td class='result-snippet'>
+                    The <b>Rust</b> <b>Programming</b> <b>Language</b> by Steve Klabnik, Carol Nichols, and Chris Krycho, with contributions from the <b>Rust</b> Community This version of the text assumes you&#x27;re using <b>Rust</b> 1.98.0 (released 2026-08-20) or later with edition = &quot;2024&quot; in the Cargo.toml file of all projects to configure them to use <b>Rust</b> 2024 Edition idioms.
+                  </td>
+                </tr>
+
+              <tr>
+                <td>&nbsp;&nbsp;&nbsp;</td>
+                <td>
+                  <span class='link-text'>doc.rust-lang.org/stable/book/title-page.html</span>
+
+                </td>
+              </tr>
+
+            <tr>
+              <td>&nbsp;</td>
+              <td>&nbsp;</td>
+            </tr>
+
+            <tr>
+
+                <td valign="top">
+
+                    18.&nbsp;
+
+                </td>
+                <td>
+                  <a rel="nofollow" href="https://doc.rust-lang.org/book/index.html" class='result-link'>The Rust Programming Language</a>
+                </td>
+
+            </tr>
+
+                <!-- Only show abstract separately if there's a click URL (not EOF) -->
+                <tr>
+                  <td>&nbsp;&nbsp;&nbsp;</td>
+                  <td class='result-snippet'>
+                    The <b>Rust</b> <b>Programming</b> <b>Language</b> by Steve Klabnik, Carol Nichols, and Chris Krycho, with contributions from the <b>Rust</b> Community This version of the text assumes you&#x27;re using <b>Rust</b> 1.99.1 (released 2026-10-15) or later with edition = &quot;2024&quot; in the Cargo.toml file of all projects to configure them to use <b>Rust</b> 2024 Edition idioms.
+                  </td>
+                </tr>
+
+              <tr>
+                <td>&nbsp;&nbsp;&nbsp;</td>
+                <td>
+                  <span class='link-text'>doc.rust-lang.org/book/index.html</span>
+
+                </td>
+              </tr>
+
+            <tr>
+              <td>&nbsp;</td>
+              <td>&nbsp;</td>
+            </tr>
+
+            <tr>
+
+                <td valign="top">
+
+                    19.&nbsp;
+
+                </td>
+                <td>
+                  <a rel="nofollow" href="https://www.scs.stanford.edu/~zyedidia/docs/rust/rust_book.pdf" class='result-link'><span class="result__type">PDF</span> The Rust Programming Language - Stanford University</a>
+                </td>
+
+            </tr>
+
+                <!-- Only show abstract separately if there's a click URL (not EOF) -->
+                <tr>
+                  <td>&nbsp;&nbsp;&nbsp;</td>
+                  <td class='result-snippet'>
+                    The <b>Rust</b> <b>programming</b> <b>language</b> helps you write faster, more reliable software. High-level ergonomics and low-level control are often at odds in <b>programming</b> <b>language</b> design; <b>Rust</b> challenges that conflict.
+                  </td>
+                </tr>
+
+              <tr>
+                <td>&nbsp;&nbsp;&nbsp;</td>
+                <td>
+                  <span class='link-text'>www.scs.stanford.edu/~zyedidia/docs/rust/rust_book.pdf</span>
+
+                </td>
+              </tr>
+
+            <tr>
+              <td>&nbsp;</td>
+              <td>&nbsp;</td>
+            </tr>
+
+            <tr>
+
+                <td valign="top">
+
+                    20.&nbsp;
+
+                </td>
+                <td>
+                  <a rel="nofollow" href="https://www.coursera.org/articles/rust-programming-language" class='result-link'>Rust Programming Language: What It Is, How It Works, and Why Learn It ...</a>
+                </td>
+
+            </tr>
+
+                <!-- Only show abstract separately if there's a click URL (not EOF) -->
+                <tr>
+                  <td>&nbsp;&nbsp;&nbsp;</td>
+                  <td class='result-snippet'>
+                    Understand how the <b>Rust</b> <b>programming</b> <b>language</b> works, its main features, what you might use it for, and how it differs from other <b>programming</b> <b>languages</b> like C++, Python, and Go. Discover use cases and comparison to other <b>languages</b>.
+                  </td>
+                </tr>
+
+              <tr>
+                <td>&nbsp;&nbsp;&nbsp;</td>
+                <td>
+                  <span class='link-text'>www.coursera.org/articles/rust-programming-language</span>
+
+                </td>
+              </tr>
+
+            <tr>
+              <td>&nbsp;</td>
+              <td>&nbsp;</td>
+            </tr>
+
+            <tr>
+
+                <td valign="top">
+
+                    21.&nbsp;
+
+                </td>
+                <td>
+                  <a rel="nofollow" href="https://doc.rust-lang.org/stable/book/index.html" class='result-link'>The Rust Programming Language</a>
+                </td>
+
+            </tr>
+
+                <!-- Only show abstract separately if there's a click URL (not EOF) -->
+                <tr>
+                  <td>&nbsp;&nbsp;&nbsp;</td>
+                  <td class='result-snippet'>
+                    The <b>Rust</b> <b>Programming</b> <b>Language</b> by Steve Klabnik, Carol Nichols, and Chris Krycho, with contributions from the <b>Rust</b> Community This version of the text assumes you&#x27;re using <b>Rust</b> 1.98.0 (released 2026-08-20) or later with edition = &quot;2024&quot; in the Cargo.toml file of all projects to configure them to use <b>Rust</b> 2024 Edition idioms.
+                  </td>
+                </tr>
+
+              <tr>
+                <td>&nbsp;&nbsp;&nbsp;</td>
+                <td>
+                  <span class='link-text'>doc.rust-lang.org/stable/book/index.html</span>
+
+                </td>
+              </tr>
+
+            <tr>
+              <td>&nbsp;</td>
+              <td>&nbsp;</td>
+            </tr>
+
+            <tr>
+
+                <td valign="top">
+
+                    22.&nbsp;
+
+                </td>
+                <td>
+                  <a rel="nofollow" href="https://www.w3schools.com/rust/rust_intro.php" class='result-link'>Introduction to Rust - W3Schools</a>
+                </td>
+
+            </tr>
+
+                <!-- Only show abstract separately if there's a click URL (not EOF) -->
+                <tr>
+                  <td>&nbsp;&nbsp;&nbsp;</td>
+                  <td class='result-snippet'>
+                    What is <b>Rust</b>? <b>Rust</b> is a modern <b>programming</b> <b>language</b>. It is designed for performance, reliability, and safety - especially safe handling of memory. <b>Rust</b> started as a personal project by Graydon Hoare, and was later supported by Mozilla. The first stable version, <b>Rust</b> 1.0, was released in 2015.
+                  </td>
+                </tr>
+
+              <tr>
+                <td>&nbsp;&nbsp;&nbsp;</td>
+                <td>
+                  <span class='link-text'>www.w3schools.com/rust/rust_intro.php</span>
+
+                </td>
+              </tr>
+
+            <tr>
+              <td>&nbsp;</td>
+              <td>&nbsp;</td>
+            </tr>
+
+            <tr>
+
+                <td valign="top">
+
+                    23.&nbsp;
+
+                </td>
+                <td>
+                  <a rel="nofollow" href="https://doc.rust-lang.org/rust-by-example/" class='result-link'>Introduction - Rust By Example</a>
+                </td>
+
+            </tr>
+
+                <!-- Only show abstract separately if there's a click URL (not EOF) -->
+                <tr>
+                  <td>&nbsp;&nbsp;&nbsp;</td>
+                  <td class='result-snippet'>
+                    <b>Rust</b> by Example <b>Rust</b> is a modern systems <b>programming</b> <b>language</b> focusing on safety, speed, and concurrency. It accomplishes these goals by being memory safe without using garbage collection. <b>Rust</b> by Example (RBE) is a collection of runnable examples that illustrate various <b>Rust</b> concepts and standard libraries.
+                  </td>
+                </tr>
+
+              <tr>
+                <td>&nbsp;&nbsp;&nbsp;</td>
+                <td>
+                  <span class='link-text'>doc.rust-lang.org/rust-by-example/</span>
+
+                </td>
+              </tr>
+
+            <tr>
+              <td>&nbsp;</td>
+              <td>&nbsp;</td>
+            </tr>
+
+            <tr>
+
+                <td valign="top">
+
+                    24.&nbsp;
+
+                </td>
+                <td>
+                  <a rel="nofollow" href="https://blog.rust-lang.org/" class='result-link'>The Rust Programming Language Blog</a>
+                </td>
+
+            </tr>
+
+                <!-- Only show abstract separately if there's a click URL (not EOF) -->
+                <tr>
+                  <td>&nbsp;&nbsp;&nbsp;</td>
+                  <td class='result-snippet'>
+                    Empowering everyone to build reliable and efficient software.
+                  </td>
+                </tr>
+
+              <tr>
+                <td>&nbsp;&nbsp;&nbsp;</td>
+                <td>
+                  <span class='link-text'>blog.rust-lang.org</span>
+
+                </td>
+              </tr>
+
+            <tr>
+              <td>&nbsp;</td>
+              <td>&nbsp;</td>
+            </tr>
+
+            <tr>
+
+                <td valign="top">
+
+                    25.&nbsp;
+
+                </td>
+                <td>
+                  <a rel="nofollow" href="https://stackoverflow.blog/2020/01/20/what-is-rust-and-why-is-it-so-popular/" class='result-link'>What is Rust and why is it so popular? - Stack Overflow</a>
+                </td>
+
+            </tr>
+
+                <!-- Only show abstract separately if there's a click URL (not EOF) -->
+                <tr>
+                  <td>&nbsp;&nbsp;&nbsp;</td>
+                  <td class='result-snippet'>
+                    Come and join us! Regardless of which <b>programming</b> <b>languages</b> you love now, there&#x27;s bound to be something that excites or intrigues you about <b>Rust</b>. These are some of the reasons why I and others love <b>Rust</b> so much, and there&#x27;s many more.
+                  </td>
+                </tr>
+
+              <tr>
+                <td>&nbsp;&nbsp;&nbsp;</td>
+                <td>
+                  <span class='link-text'>stackoverflow.blog/2020/01/20/what-is-rust-and-why-is-it-so-popular/</span>
+
+                </td>
+              </tr>
+
+            <tr>
+              <td>&nbsp;</td>
+              <td>&nbsp;</td>
+            </tr>
+
+      <tr>
+        <td colspan=2>
+
+            <!-- Previous Page Button Sub-template -->
+<form class="prev_form" action="/lite/" method="post">
+    <input type="submit" class='navbutton' value="&lt; Previous Page">
+    <input type="hidden" name="q" value="rust programming language">
+    <input type="hidden" name="s" value="0">
+    <input type="hidden" name="nextParams" value="">
+    <input type="hidden" name="v" value="l">
+    <input type="hidden" name="o" value="json">
+    <input type="hidden" name="dc" value="1">
+    <input type="hidden" name="api" value="d.js">
+    <input type="hidden" name="vqd" value="4-158586583572741123919148402875221583823">
+    &nbsp;&nbsp;&nbsp;&nbsp;
+
+      <input name="kl" value="wt-wt" type="hidden">
+
+</form>
+
+            <!-- Next Page Button Sub-template -->
+<form class="next_form" action="/lite/" method="post">
+    <input type="submit" class='navbutton' value="Next Page &gt;">
+    <input type="hidden" name="q" value="rust programming language">
+    <input type="hidden" name="s" value="25">
+    <input type="hidden" name="nextParams" value="">
+    <input type="hidden" name="v" value="l">
+    <input type="hidden" name="o" value="json">
+    <input type="hidden" name="dc" value="26">
+    <input type="hidden" name="api" value="d.js">
+    <input type="hidden" name="vqd" value="4-158586583572741123919148402875221583823">
+    &nbsp;&nbsp;&nbsp;&nbsp;
+
+      <input name="kl" value="wt-wt" type="hidden">
+
+</form>
+
+        </td>
+      </tr>
+
+  </table>
+
+  <p class='extra'>&nbsp;</p>
+
+  <form action="/lite/" method="post">
+      <input class='query' type="text" size="40" name="q" value="rust programming language" >
+      <input class='submit' type="submit" value="Search">
+
+        <input name="kl" value="wt-wt" type="hidden">
+
+  </form>
+
+  <p class='extra'>&nbsp;</p>
+
+    <img src="//duckduckgo.com/t/sl_l"/>
+
+  <div id='end-spacer'>&nbsp;</div>
+
+</body>
+</html>

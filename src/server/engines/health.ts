@@ -222,13 +222,17 @@ export class EngineHealth {
     state.lastError = undefined;
   }
 
-  /** Returns true when this failure started a new ban. */
+  /**
+   * Returns true when this failure started a new ban. `pauseMs` replaces the
+   * usual length of the first ban for a block.
+   */
   recordFailure(
     engine: EngineId,
     ticket: AdmissionTicket,
     kind: FailureKind,
     message: string,
     blockKind?: BlockKind,
+    pauseMs?: number,
   ): boolean {
     const state = this.#get(engine);
     const now = this.#now();
@@ -245,7 +249,7 @@ export class EngineHealth {
     let baseMs: number | undefined;
 
     if (kind === "blocked") {
-      baseMs = BLOCK_BASE_BAN_MS[blockKind ?? "unexpected"];
+      baseMs = pauseMs ?? BLOCK_BASE_BAN_MS[blockKind ?? "unexpected"];
     } else if (ticket.probe || state.consecutiveFailures >= ERRORS_BEFORE_BAN) {
       baseMs = ERROR_BASE_BAN_MS;
     }
