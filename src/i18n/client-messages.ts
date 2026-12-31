@@ -16,6 +16,7 @@ export const ROUTE_CLIENT_MESSAGE_NAMESPACES = {
     "Search",
     "SearchInput",
     "SearchTabs",
+    "Tools",
   ],
   settings: ["Common", "Settings"],
 } as const;

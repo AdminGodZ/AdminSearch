@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomInt, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { isIP } from "node:net";
 import type { ClockCard } from "@/features/search/types";
 import type { SettingsState } from "@/features/settings/lib/preferences";
@@ -89,19 +89,12 @@ function statistics(query: string, de: boolean) {
 }
 
 function randomAnswer(query: string) {
-  const match =
-    /^random\s+(uuid|color|hash|string|number)(?:\s+(\d{1,9})(?:\s+(\d{1,9}))?)?$/i.exec(
-      query,
-    );
+  const match = /^random\s+(uuid|color|hash|string)(?:\s+(\d{1,9}))?$/i.exec(
+    query,
+  );
   if (!match) return;
   const kind = match[1].toLowerCase();
-  if (kind === "number") {
-    const max = Number(match[3] ?? match[2] ?? 100);
-    const min = Number(match[3] ? match[2] : 1);
-    if (min <= max) return String(randomInt(min, max + 1));
-    return;
-  }
-  if (match[3] || (match[2] && kind !== "string")) return;
+  if (match[2] && kind !== "string") return;
   if (kind === "uuid") return randomUUID();
   if (kind === "color") return `#${randomBytes(3).toString("hex")}`;
   if (kind === "hash") return randomBytes(32).toString("hex");

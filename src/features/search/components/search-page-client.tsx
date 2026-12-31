@@ -54,6 +54,8 @@ import {
   type SearchInterfacePreferences,
 } from "@/features/settings/lib/preferences";
 import { useSyncedPreferences } from "@/features/settings/lib/preferences-client";
+import { ToolPanel } from "@/features/tools/components/tool-panel";
+import { findTool } from "@/features/tools/lib/find-tool";
 import { cn } from "@/lib/utils";
 
 /**
@@ -460,6 +462,14 @@ export function SearchPageClient({
     document.title = `AdminSearch - ${currentQuery}`;
   }, [currentQuery, interfacePreferences.queryInTitle, metadataT]);
 
+  const tool = useMemo(
+    () =>
+      preferences.settings.tools && currentTab === "all"
+        ? findTool(currentQuery)
+        : undefined,
+    [preferences.settings.tools, currentQuery, currentTab],
+  );
+
   const results = (
     <Suspense
       key={requestKey}
@@ -494,6 +504,12 @@ export function SearchPageClient({
           target !== searchParams.toString() && "opacity-40",
         )}
       >
+        {/* It needs no search engine, so it does not wait for one. */}
+        {tool ? (
+          <div className="mb-5">
+            <ToolPanel key={currentQuery} tool={tool} />
+          </div>
+        ) : null}
         {currentTab === "images" ? (
           <ImagePreviewRoot
             key={requestKey}

@@ -141,7 +141,8 @@ test("recognized local commands answer directly", async () => {
   });
   assert.match(await instantAnswer("random uuid", options), /^[a-f0-9-]{36}$/u);
   assert.equal((await instantAnswer("random string 20", options)).length, 20);
-  assert.equal(await instantAnswer("random number 20 20", options), "20");
+  // The browser draws numbers, see tools.test.mjs.
+  assert.equal(await instantAnswer("random number 20 20", options), undefined);
 });
 
 test("disabled helpers and ordinary terms fall through to normal search", async () => {

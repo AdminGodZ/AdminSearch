@@ -45,6 +45,7 @@ export type SettingsState = {
   selfInfo: boolean;
   torCheck: boolean;
   timeZone: boolean;
+  tools: boolean;
 };
 
 export const unitSystems = ["metric", "imperial"] as const;
@@ -97,6 +98,7 @@ export const defaultSettingsState: SettingsState = {
   selfInfo: true,
   torCheck: false,
   timeZone: true,
+  tools: true,
 };
 
 /** Google serves the web tab only. */

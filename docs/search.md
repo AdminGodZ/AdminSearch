@@ -88,6 +88,27 @@ If the search was faster than Google, `infoboxes` and `cards` are empty but ther
 is an `aiAnswer` to follow. With `/api/answer?id=<id>&extras=1`, one of the lines
 then also has both.
 
+## Small tools
+
+Some searches open a tool above the results. It is not in the response of
+`/api/search`: `findTool` in `src/features/tools/lib/find-tool.ts` recognizes the
+search, in English and German, and the browser does the rest. No tool sends
+anything anywhere. The search engines are asked as usual.
+
+| Tool          | Examples                                        |
+| ------------- | ----------------------------------------------- |
+| Timer         | timer 5 minutes, set a timer for 1 hour, timer  |
+| Stopwatch     | stopwatch                                       |
+| Color picker  | color picker, #ff8800, rgb(255, 136, 0) to hex  |
+| Random number | random number, random number 1-10               |
+| Coin          | flip a coin, heads or tails                     |
+| Dice          | roll a die, 2d6 + d20                           |
+| Wheel         | spin the wheel, wheel of names, yes or no wheel |
+
+A timer with a time in the search starts by itself. Its sound needs one click on
+the page first, as browsers block it otherwise. The menu "More tools" changes to
+another one without a new search. The setting "Small tools" turns them off.
+
 ## Cards
 
 `cards` on page one of a web search are finished answers. All but some of the
