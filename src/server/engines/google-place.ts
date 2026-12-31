@@ -5,6 +5,7 @@ import {
   type Document,
   type Element,
   isElement,
+  matches,
   queryAll,
   queryOne,
 } from "./html.ts";
@@ -14,6 +15,15 @@ const DEFAULTS = {
   cardResults: "#rso",
   cardResult: "a[href] h3",
 };
+
+/** The closest part of the page around an item that fits the selector. */
+export function findBlock(item: Element, selector: string) {
+  let block = item.parent;
+  while (block && !(isElement(block) && matches(block, selector))) {
+    block = block.parent;
+  }
+  return block && isElement(block) ? block : undefined;
+}
 
 /** How many results come before a card, or nothing if it is the first. */
 export function placeCard(

@@ -239,6 +239,13 @@
       "clips": "Short videos"
     },
     "mediaComment": "Popular comment",
+    "listingKind": {
+      "products": "Products",
+      "recipes": "Recipes",
+      "tours": "Experiences"
+    },
+    "listingOldPrice": "Before",
+    "listingSearches": "Links search for the product",
     "imagesTitle": "Images",
     "imagesMore": "More images",
     "resultRating": "Rating",

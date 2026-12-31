@@ -5,34 +5,40 @@ import { useTranslations } from "next-intl";
 import { Fragment } from "react";
 
 import { ResultImage } from "@/features/search/components/result-image";
-import type { ResultLink, SearchResult } from "@/features/search/types";
+import type {
+  ResultLink,
+  ResultRating,
+  SearchResult,
+} from "@/features/search/types";
 import { cn } from "@/lib/utils";
+
+/** What people think of something, with a star behind the number. */
+export function Rating({ about, count, value }: ResultRating) {
+  const t = useTranslations("Search");
+
+  return (
+    <span>
+      <span className="sr-only">{t("resultRating")}: </span>
+      <span className="font-medium text-foreground tabular-nums">{value}</span>
+      <Star
+        aria-hidden="true"
+        className="mr-1 ml-0.5 inline size-3 fill-brand align-[-0.05em] text-brand"
+      />
+      {[about, count && `(${count})`].filter(Boolean).join(" ")}
+    </span>
+  );
+}
 
 /** What people think of the page, what it costs and the like, in a line. */
 export function ResultFacts({
   facts = [],
   rating,
 }: Pick<SearchResult, "facts" | "rating">) {
-  const t = useTranslations("Search");
   if (!rating && !facts.length) return null;
 
   return (
     <p className="mt-1 text-[13px] leading-5 text-muted-foreground">
-      {rating ? (
-        <span>
-          <span className="sr-only">{t("resultRating")}: </span>
-          <span className="font-medium text-foreground tabular-nums">
-            {rating.value}
-          </span>
-          <Star
-            aria-hidden="true"
-            className="mr-1 ml-0.5 inline size-3 fill-brand align-[-0.05em] text-brand"
-          />
-          {[rating.about, rating.count && `(${rating.count})`]
-            .filter(Boolean)
-            .join(" ")}
-        </span>
-      ) : null}
+      {rating ? <Rating {...rating} /> : null}
       {facts.map((fact, index) => (
         <Fragment key={fact}>
           {rating || index ? " · " : null}

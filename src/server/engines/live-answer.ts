@@ -50,10 +50,13 @@ export class LiveAnswer {
     return this.isFinal ? Promise.resolve() : this.#change.promise;
   }
 
-  /** Adds results of the same search, which can hold a source's address. */
+  /**
+   * Adds results of the same search, which can hold a source's address, or at
+   * least that of its site.
+   */
   know(results: readonly EngineResult[]) {
     for (const result of results) {
-      if (!result.hidden) this.#known.set(result.url, result);
+      this.#known.set(result.hidden?.link ?? result.url, result);
     }
   }
 

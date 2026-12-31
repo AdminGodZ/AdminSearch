@@ -794,6 +794,29 @@ export type ImagesCard<Page = SitePage> = {
   images: ImageItem<Page>[];
 };
 
+/** Something to buy, to cook or to do. */
+export type ListingItem<Page = SitePage> = {
+  title: string;
+  /** Who has it. Of a shop, only the name is known. */
+  page: Page;
+  picture?: string;
+  rating?: ResultRating;
+  price?: string;
+  /** What it cost before. */
+  oldPrice?: string;
+  /** For example "50% off". */
+  badge?: string;
+  /** For example "2 hr 45 min", "Pre-owned" or "Free delivery". */
+  facts: string[];
+  /** What it takes to cook it. */
+  ingredients?: string;
+};
+
+export type ListingCard<Page = SitePage> = {
+  kind: "products" | "recipes" | "tours";
+  items: ListingItem<Page>[];
+};
+
 /** A finished answer that a search engine shows instead of links. */
 export type AnswerCard<Page = SitePage> = (
   | WeatherCard
@@ -817,6 +840,7 @@ export type AnswerCard<Page = SitePage> = (
   | QuestionsCard
   | MediaCard<Page>
   | ImagesCard<Page>
+  | ListingCard<Page>
 ) & {
   /** So many results come before it. Without this it stands above them. */
   after?: number;

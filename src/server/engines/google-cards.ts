@@ -15,6 +15,7 @@ import { readGoogleEvents } from "./google-events.ts";
 import { readGoogleFares, readGoogleFlight } from "./google-flights.ts";
 import { readGoogleGallery } from "./google-gallery.ts";
 import { readGoogleImages } from "./google-images.ts";
+import { readGoogleListings } from "./google-listings.ts";
 import { readGoogleMedia } from "./google-media.ts";
 import { readGooglePlaces } from "./google-places.ts";
 import { readGoogleExchange, readGooglePrice } from "./google-prices.ts";
@@ -294,6 +295,7 @@ export function readGoogleCards(
     readGoogleImages(document, html, extra),
     ...readGoogleQuestions(document, extra),
     ...readGoogleMedia(document, html, extra),
+    ...readGoogleListings(document, html, extra),
   ].filter((card) => card !== undefined);
   return spreadCards(cards);
 }
