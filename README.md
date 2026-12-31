@@ -17,7 +17,8 @@ or a film stands next to them, also when it is open or where to watch it. News,
 posts, images, videos, recipes, products and questions that others ask are
 between the results. A question gets its answer when you open it. The results
 themselves have ratings, prices, pictures and links to other pages of the site,
-if Google shows any.
+if Google shows any. Searches such as "timer 5 minutes", "roll 2d6" or "#ff8800"
+open a small tool that runs in your browser.
 
 <details>
 <summary>Preview light and dark modes</summary>

@@ -3,7 +3,7 @@ import { ViewTransition } from "react";
 
 import { cn } from "@/lib/utils";
 
-function Kestrel({ className }: { className: string }) {
+export function Kestrel({ className }: { className: string }) {
   return (
     <svg
       aria-hidden="true"

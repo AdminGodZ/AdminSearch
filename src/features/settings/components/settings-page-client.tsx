@@ -327,6 +327,7 @@ function SpecialSection(props: SectionProps) {
 
   return (
     <>
+      <SwitchRow {...props} messageKey="special.tools" setting="tools" />
       <SwitchRow
         {...props}
         messageKey="special.calculator"

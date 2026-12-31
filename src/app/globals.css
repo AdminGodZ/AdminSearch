@@ -274,6 +274,23 @@
   }
 }
 
+/* A coin that is thrown up, and dice in a hand. */
+@keyframes coin-hop {
+  45% {
+    transform: translateY(-18%) scale(1.12);
+  }
+}
+
+@keyframes die-shake {
+  25% {
+    transform: rotate(-7deg) translateY(-2px);
+  }
+
+  75% {
+    transform: rotate(7deg) translateY(2px);
+  }
+}
+
 /*
  * Switching between light and dark. The browser's own cross-fade keeps what is
  * the same in both steady, so only its length is set.
