@@ -62,7 +62,7 @@
     "tripEnd": "</html>",
     "partMarkers": "class=\"yHqfHc\"|data-md=\"222\"|:showtimes\"|class=\"BC12y\"|class=\"NCvvle|<wp-grid-tile|WatchAction\"|:media_actions_wholepage\"|class=\"VkpGBb|class=\"pLGvK|data-md=\"1005\"|id=\"iur\"",
     "partEnd": "</html>",
-    "pictureMarkers": "data-news-doc-id=|class=\"KYaZsb|class=\"MYHjcd",
+    "pictureMarkers": "data-news-doc-id=|class=\"KYaZsb|class=\"MYHjcd|kb0PBd LnCrMe\"|class=\"rIRoqf\"",
     "pictureEnd": "google.pmc=",
     "cardClock": "[data-tz]:has([data-live-clock])",
     "cardClockPlace": ".GMB6M",
@@ -437,6 +437,20 @@
     "cardClipSource": ".E51IV",
     "cardMediaCluster": "[data-attrid^=\"lab/cluster/title/\"]",
     "cardImages": "[data-iu]:has(#iur)",
-    "cardImagesAside": "[data-rpos] [data-iu]"
+    "cardImagesAside": "[data-rpos] [data-iu]",
+    "detailLine": ".kb0PBd > .YrbPuc, .ChPIuf, .GhToFd, .LIJNxd",
+    "detailRating": ".Y0A0hc",
+    "detailRatingValue": ".yi40Hd",
+    "detailRatingCount": ".RDApEe, .uDD5oe",
+    "detailRatingAbout": ".KJloJf:has(.Y0A0hc)",
+    "detailFormat": ".ZGwO7 .q09DFd",
+    "detailPicture": ".LnCrMe .uhHOwf img, .rIRoqf .uhHOwf img",
+    "detailDuration": ".rIRoqf .c8rnLc",
+    "detailVideoText": ".ITZIwc",
+    "detailAnswers": ".yaX1fe .Zv9Ied",
+    "detailAnswer": ".yaX1fe .nZ1RBb",
+    "detailLink": ".X7DFsf.brKmxb, .mslg, .VNLkW",
+    "detailLinkText": ".zz3gNc",
+    "detailLinkFact": ".G1Rrjc"
   }
 }

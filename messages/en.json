@@ -240,7 +240,10 @@
     },
     "mediaComment": "Popular comment",
     "imagesTitle": "Images",
-    "imagesMore": "More images"
+    "imagesMore": "More images",
+    "resultRating": "Rating",
+    "resultQuote": "Top answer",
+    "resultLinks": "More on this site"
   },
   "Open": {
     "waitingTitle": "Google is holding this link back for a moment",

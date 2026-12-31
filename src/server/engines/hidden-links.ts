@@ -119,6 +119,25 @@ function findAddress({ title, url, hidden }: EngineResult, known: KnownPage[]) {
 }
 
 /**
+ * A part of a page in a wiki, which is named like its heading. Elsewhere it
+ * could as well be a page of its own: "/guide#sizes" or "/guide/sizes".
+ */
+function findSection(page: string, { hidden, title }: EngineResult) {
+  if (!hidden || !URL.parse(page)?.pathname.startsWith("/wiki/")) {
+    return undefined;
+  }
+
+  const url = new URL(page);
+  url.hash = title.replaceAll(" ", "_");
+  return url.href.length === hidden.length ? url.href : undefined;
+}
+
+/** Whether an engine keeps an address of this result to itself. */
+export function hidesAddress({ hidden, links }: EngineResult) {
+  return Boolean(hidden || links?.some((link) => link.hidden));
+}
+
+/**
  * Returns `results` with the address of every hidden one that `known` lists
  * too. The rest stay as they are.
  */
@@ -126,18 +145,32 @@ export function identifyHiddenResults(
   results: EngineResult[],
   known: EngineResult[],
 ): EngineResult[] {
-  if (!results.some(({ hidden }) => hidden)) return results;
+  if (!results.some(hidesAddress)) return results;
 
   const candidates = known.flatMap((result) => {
     const url = result.hidden ? null : URL.parse(result.url);
     return url ? [{ result, url }] : [];
   });
 
-  return results.map((result) => {
-    const url = result.hidden ? findAddress(result, candidates) : undefined;
+  const identify = (
+    result: EngineResult,
+    url = findAddress(result, candidates),
+  ): EngineResult => {
     if (!url) return result;
     const { hidden: _hidden, ...rest } = result;
     return { ...rest, url };
+  };
+
+  return results.map((result) => {
+    const { links, ...identified } = identify(result);
+    if (!links) return identified;
+    const page = identified.hidden ? undefined : identified.url;
+    return {
+      ...identified,
+      links: links.map((link) =>
+        identify(link, (page && findSection(page, link)) || undefined),
+      ),
+    };
   });
 }
 

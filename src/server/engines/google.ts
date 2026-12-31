@@ -12,10 +12,12 @@ import { browserLaneAvailable, browserLaneRunning } from "./browser.ts";
 import { cutEnd } from "./fields.ts";
 import { expectAnswer, readGoogleAnswer } from "./google-answer.ts";
 import { readGoogleCards } from "./google-cards.ts";
+import { readGoogleDetails } from "./google-details.ts";
 import { readGoogleInfoBox } from "./google-info-box.ts";
 import { createLinkUnlocker, readGoogleLink } from "./google-links.ts";
 import {
   type Document,
+  type Element,
   elementAttr,
   elementText,
   extractResultBlocks,
@@ -82,14 +84,21 @@ const DEFAULT_PART_MARKERS = [
   'id="iur"',
 ].join("|");
 const DEFAULT_PART_END = "</html>";
-/** Articles, posts and videos. Where their pictures are comes 0.05 s later. */
+/**
+ * Articles, posts, videos and results with a picture. Where the pictures are
+ * comes 0.05 s later.
+ */
 const DEFAULT_PICTURE_MARKERS = [
   "data-news-doc-id=",
   'class="KYaZsb',
   'class="MYHjcd',
+  'kb0PBd LnCrMe"',
+  'class="rIRoqf"',
 ].join("|");
 const DEFAULT_PICTURE_END = "google.pmc=";
 const DEFAULT_PUZZLE_ATTRIBUTE = "data-chal";
+/** The token of a link below a result has this many bytes less around it. */
+const PART_LINK_DIFFERENCE = 3;
 
 const TIME_RANGES: Record<NonNullable<EngineQuery["timeRange"]>, string> = {
   day: "qdr:d",
@@ -256,20 +265,45 @@ export const googleEngine: Engine<null> = {
     const unlock = createLinkUnlocker();
     const results: EngineResult[] = [];
 
-    for (const { block, title, url: href, snippet } of blocks) {
-      if (!title || !href) continue;
-
-      const anchor = queryOne(block, extra.resultLink ?? "a[href]:has(h3)");
+    const readLink = (anchor: Element | null) => {
       const unlocked = unlock(
         elementAttr(anchor, extra.puzzleAttribute ?? DEFAULT_PUZZLE_ATTRIBUTE),
       );
-      const link =
+      return (
         (unlocked ? readGoogleLink(unlocked) : undefined) ??
-        readGoogleLink(href);
+        readGoogleLink(elementAttr(anchor, "href") ?? "")
+      );
+    };
+
+    for (const { block, title, snippet } of blocks) {
+      if (!title) continue;
+
+      const link = readLink(
+        queryOne(block, extra.resultLink ?? "a[href]:has(h3)"),
+      );
 
       if (!link) continue;
 
       const text = elementText(queryOne(block, extra.shownAddress ?? "cite"));
+      const shown = shownAddress(
+        text,
+        elementText(queryOne(block, extra.siteName ?? ".VuuXrf")),
+      );
+      const site =
+        "url" in link ? URL.parse(link.url)?.origin : shown?.url.origin;
+      const { snippet: ownText, ...details } = readGoogleDetails(
+        block,
+        html,
+        (anchor) => {
+          const part = readLink(anchor);
+          if (!part || "url" in part) return part;
+          const length = part.length + PART_LINK_DIFFERENCE;
+          return site
+            ? { url: `${site}/`, hidden: { ...part, length } }
+            : undefined;
+        },
+        extra,
+      );
       // "Read more", in the language of the page.
       const invitation = elementText(
         queryOne(block, extra.snippetLink ?? ".VwiC3b > a:last-child"),
@@ -277,23 +311,14 @@ export const googleEngine: Engine<null> = {
       const result: EngineResult = {
         title,
         url: "",
-        // Videos and posts have "4 comments · 3 years ago" and no snippet.
-        snippet: snippet
-          ? cutEnd(snippet, invitation)
-          : text?.includes("://")
-            ? undefined
-            : text,
+        snippet: snippet ? cutEnd(snippet, invitation) : ownText,
+        ...details,
       };
 
       if ("url" in link) {
         results.push({ ...result, url: link.url });
         continue;
       }
-
-      const shown = shownAddress(
-        text,
-        elementText(queryOne(block, extra.siteName ?? ".VuuXrf")),
-      );
 
       if (!shown) continue;
 

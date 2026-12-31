@@ -33,7 +33,31 @@ export type SearchResult = {
   views?: string;
   engine?: string;
   engines?: string[];
+  rating?: ResultRating;
+  /** For example "$40.00", "In stock" and "30-day returns". */
+  facts?: string[];
+  /** The best answer in a forum. */
+  quote?: string;
+  /** A small picture as a "data:" address, or its address on this app. */
+  picture?: string;
+  /** Pages of the same site that belong to this one. */
+  links?: ResultLink[];
 };
+
+/** What people think of it: "4.7", "8.7/10" or "93%", as the engine has it. */
+export type ResultRating = {
+  value: string;
+  /** How many of them, for example "2,193" or "1.6K". */
+  count?: string;
+  /** Of what, if not of the page: "store rating". */
+  about?: string;
+};
+
+/** Another page of the site that a result is on. */
+export type ResultLink = Pick<
+  SearchResult,
+  "facts" | "openUrl" | "snippet" | "title" | "url"
+>;
 
 /** Part of a formula: text, or an element of MathML with its content. */
 export type MathNode =

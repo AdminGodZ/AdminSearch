@@ -121,7 +121,8 @@ the photo or map of a place, the server gets it from Google, and keeps it for a
 day. The hosts are `ssl.gstatic.com`, `encrypted-tbn0.gstatic.com`,
 `lh3.googleusercontent.com` and `www.google.com`.
 
-News, posts, images, videos and short videos come from that page as well. Their
+News, posts, images, videos and short videos come from that page as well, and so
+does what stands with a result: a rating, a price, a picture or a few links. The
 small pictures reach the visitor through the server like the others. Nothing is
 loaded from YouTube, Instagram or any other site until somebody opens one: a
 video on its page, an image at its full size in a preview.

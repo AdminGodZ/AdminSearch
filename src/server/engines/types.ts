@@ -8,6 +8,7 @@ import type {
   AnswerBlock,
   AnswerCard,
   InfoBox,
+  ResultRating,
 } from "../../features/search/types.ts";
 import type { EngineId } from "../../lib/search-providers.ts";
 import type { parseHtml } from "./html.ts";
@@ -144,6 +145,15 @@ export type EngineResult = {
   views?: string;
   /** ISO 8601 date when the engine shows one. */
   publishedAt?: string;
+  rating?: ResultRating;
+  /** For example "$40.00", "In stock" and "30-day returns". */
+  facts?: string[];
+  /** The best answer in a forum. */
+  quote?: string;
+  /** A small picture as a "data:" address, or its address on this app. */
+  picture?: string;
+  /** Pages of the same site that belong to this one. */
+  links?: EngineResult[];
 };
 
 /** An answer that the engine's own AI wrote. */
