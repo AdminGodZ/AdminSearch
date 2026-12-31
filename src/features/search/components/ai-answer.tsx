@@ -2,7 +2,14 @@
 
 import { ChevronDown } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -64,6 +71,12 @@ export function AiAnswerPanel({
       : height > COLLAPSED_HEIGHT + TOLERANCE;
   const isCollapsed = isLong && !isOpen;
   const [isGone, setIsGone] = useState(state === "none");
+
+  // The observer below reports a new height only after the browser has shown
+  // it. A long answer that arrives as a whole would open up for that moment.
+  useLayoutEffect(() => {
+    if (contentRef.current) setHeight(contentRef.current.offsetHeight);
+  });
 
   useEffect(() => {
     const content = contentRef.current;
