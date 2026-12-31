@@ -191,22 +191,28 @@ test("answers to shorter texts tell what fits a longer one", async () => {
 test("the way to the provider is opened once, not with every focus", async () => {
   let currentTime = 1_000;
   const requested = [];
+  let answer;
   const client = createTestAutocompleteClient({
     fetcher: async (input) => {
       requested.push(input);
-      if (requested.length === 1) throw new TypeError("offline");
-      return Response.json({ suggestions: ["rust lang"] });
+      if (requested.length === 3) throw new TypeError("offline");
+      answer = Response.json({ suggestions: ["rust lang"] });
+      return answer;
     },
     now: () => currentTime,
   });
 
-  client.warmUp();
-  client.warmUp();
+  await Promise.all([client.warmUp(), client.warmUp()]);
   assert.deepEqual(requested, ["/api/autocomplete"]);
+  assert.equal(answer.bodyUsed, true, "leaves no open request behind");
   assert.equal(client.getRequestDelay(), 0, "the first letter does not wait");
 
   currentTime += 10 * 60_000;
   await client.requestSuggestions("rust");
-  client.warmUp();
+  await client.warmUp();
   assert.equal(requested.length, 2);
+
+  currentTime += 10 * 60_000;
+  await client.warmUp();
+  assert.equal(requested.length, 3, "a failure is no problem");
 });

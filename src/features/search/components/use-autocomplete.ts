@@ -75,7 +75,7 @@ export function useAutocomplete({
 
   useEffect(() => {
     if (isFocused) {
-      client?.warmUp();
+      void client?.warmUp();
     }
   }, [client, isFocused]);
 

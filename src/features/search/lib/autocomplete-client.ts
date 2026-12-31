@@ -120,6 +120,7 @@ export function createAutocompleteClient({
     );
 
     if (!response.ok) {
+      void response.body?.cancel();
       return [];
     }
 
@@ -190,13 +191,17 @@ export function createAutocompleteClient({
   }
 
   /** Opens the connections that the first suggestions would wait for. */
-  function warmUp() {
+  async function warmUp() {
     if (now() - warmedUpAt < WARM_UP_INTERVAL_MS) {
       return;
     }
 
-    // Only the first letter would notice if this fails.
-    send("/api/autocomplete").catch(() => undefined);
+    try {
+      // The browser keeps a request open until its answer was read.
+      await (await send("/api/autocomplete")).text();
+    } catch {
+      // The first letter connects by itself.
+    }
   }
 
   return {
