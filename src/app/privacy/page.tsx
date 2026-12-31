@@ -52,7 +52,7 @@ export default async function PrivacyPage() {
                     href="https://github.com/AdminGodZ/AdminSearch"
                     target="_blank"
                     rel="noreferrer noopener"
-                    className="text-link underline-offset-3 hover:underline"
+                    className="inline-link"
                   >
                     {chunks}
                   </a>

@@ -45,8 +45,7 @@ const THUMBNAIL_HEIGHT = 144;
 /** Anything smaller would look blurred across the whole box. */
 const WIDE_PICTURE = 300;
 
-const linkClassName =
-  "text-link decoration-1 underline-offset-3 hover:underline";
+const linkClassName = "inline-link";
 
 type InfoBoxPanelProps = SuggestionNavigation &
   SiteOptions & {

@@ -19,7 +19,7 @@ const NAME_LENGTH = 14;
 const FILLS = [
   { slice: "fill-primary", name: "fill-primary-foreground" },
   { slice: "fill-selected", name: "fill-selected-foreground" },
-  { slice: "fill-vivid", name: "fill-vivid-foreground" },
+  { slice: "fill-mid", name: "fill-mid-foreground" },
   { slice: "fill-focus", name: "fill-foreground" },
 ];
 

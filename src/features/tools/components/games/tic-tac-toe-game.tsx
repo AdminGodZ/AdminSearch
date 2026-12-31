@@ -36,10 +36,7 @@ function MarkShape({ mark, className }: { mark: Mark; className?: string }) {
       fill="none"
       strokeWidth="3.5"
       strokeLinecap="round"
-      className={cn(
-        mark === "x" ? "stroke-primary" : "stroke-vivid",
-        className,
-      )}
+      className={cn(mark === "x" ? "stroke-primary" : "stroke-mid", className)}
     >
       {mark === "x" ? (
         <path d="M5 5 19 19M19 5 5 19" />

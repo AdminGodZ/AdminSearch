@@ -35,8 +35,7 @@ type Options = SiteOptions & {
 };
 
 // Lies above the link that covers the whole row.
-const linkClassName =
-  "relative text-link decoration-1 underline-offset-3 hover:underline";
+const linkClassName = "relative inline-link";
 
 /** Texts in one line, with a dot between them. */
 function Line({

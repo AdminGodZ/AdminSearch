@@ -461,7 +461,7 @@ function EnginesSection({
                           onChange={(event) =>
                             onToggle(group, engine, event.target.checked)
                           }
-                          className="peer size-5.5 cursor-pointer appearance-none rounded-md bg-input transition-[background-color,scale] duration-150 checked:bg-primary hover:bg-input/75 checked:hover:bg-primary/85 active:scale-90 key-focus:bg-vivid/45 key-focus:checked:bg-vivid"
+                          className="peer size-5.5 cursor-pointer appearance-none rounded-md bg-input transition-[background-color,scale] duration-150 checked:bg-primary hover:bg-input/75 checked:hover:bg-primary/85 active:scale-90 key-focus:bg-mid/45 key-focus:checked:bg-mid"
                         />
                         <Check
                           className="pointer-events-none absolute size-3.5 scale-50 text-primary-foreground opacity-0 transition duration-150 ease-out peer-checked:scale-100 peer-checked:opacity-100"

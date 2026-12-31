@@ -418,7 +418,7 @@ export function SearchInput({
               actionClassName,
               classes.button,
               isReady
-                ? "bg-primary text-primary-foreground [--focus-fill:var(--vivid)] hover:bg-primary/88"
+                ? "bg-primary text-primary-foreground [--focus-fill:var(--mid)] hover:bg-primary/88"
                 : "text-muted-foreground hover:bg-hover hover:text-foreground",
             )}
             aria-label={t("submit")}

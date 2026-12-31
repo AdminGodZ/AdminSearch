@@ -200,10 +200,7 @@ function TextSpan({ span }: { span: Extract<AnswerSpan, { text: string }> }) {
   }
   if (source) {
     content = (
-      <SourceLink
-        source={source}
-        className="text-link decoration-1 underline-offset-3 hover:underline"
-      >
+      <SourceLink source={source} className="inline-link">
         {content}
       </SourceLink>
     );

@@ -124,7 +124,7 @@ export function ResultLinks({
             target={openInNewTab ? "_blank" : undefined}
             rel={openInNewTab ? "noreferrer noopener" : undefined}
             className={cn(
-              "text-link decoration-1 underline-offset-3 visited:text-visited hover:underline",
+              "inline-link visited:text-visited",
               hasText ? "text-[15px] leading-6" : "text-[13px] leading-5",
             )}
           >

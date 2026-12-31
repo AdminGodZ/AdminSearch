@@ -171,8 +171,8 @@ export default function MetronomeTool({ bpm: start }: { bpm?: number }) {
                 "h-8 flex-1 rounded-full",
                 index === current
                   ? index
-                    ? "bg-primary"
-                    : "bg-vivid"
+                    ? "bg-mid"
+                    : "bg-primary"
                   : "bg-muted transition-colors duration-300",
               )}
             />

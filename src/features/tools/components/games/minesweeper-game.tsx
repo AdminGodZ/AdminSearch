@@ -35,14 +35,14 @@ const NARROW = "(width < 40rem)";
 
 const NUMBER_COLORS = [
   "",
-  "text-link",
-  "text-rise",
-  "text-fall",
-  "text-visited",
-  "text-primary",
-  "text-rain",
-  "text-foreground",
   "text-muted-foreground",
+  "text-foreground",
+  "text-fall",
+  "text-fall",
+  "text-fall",
+  "text-fall",
+  "text-fall",
+  "text-fall",
 ];
 
 function Mine() {
@@ -189,7 +189,7 @@ export default function MinesweeperGame() {
                   <X className="size-[70%] text-fall" strokeWidth={2.5} />
                 ) : cell.state === "flagged" ? (
                   <Flag
-                    className="size-[62%] fill-fall text-fall"
+                    className="size-[62%] fill-foreground text-foreground"
                     strokeWidth={2.5}
                   />
                 ) : isShown ? (

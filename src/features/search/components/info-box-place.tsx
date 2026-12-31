@@ -172,7 +172,7 @@ export function PlacePosts({
                   <a
                     href={hrefOf(link.page)}
                     {...external(openInNewTab)}
-                    className="text-link decoration-1 underline-offset-3 hover:underline"
+                    className="inline-link"
                   >
                     {link.label}
                   </a>

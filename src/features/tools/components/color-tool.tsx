@@ -23,8 +23,8 @@ import {
 } from "@/features/tools/lib/color";
 import { cn } from "@/lib/utils";
 
-/** The clear blue of the app. */
-const DEFAULT_COLOR: Hsv = [203.1, 0.867, 0.706];
+/** The green of rising prices. */
+const DEFAULT_COLOR: Hsv = [162.1, 0.936, 0.49];
 
 declare global {
   interface Window {

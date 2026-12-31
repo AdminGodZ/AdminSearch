@@ -44,11 +44,11 @@ const KEY_SPEED = 95;
 const GAP = 0.45;
 
 const ROW_COLORS = [
-  "fill-fall",
-  "fill-sun",
-  "fill-rise",
-  "fill-rain",
-  "fill-visited",
+  "fill-foreground/70",
+  "fill-foreground/58",
+  "fill-foreground/46",
+  "fill-foreground/34",
+  "fill-foreground/22",
 ];
 
 type Status = "ready" | "playing" | "paused" | "over";
@@ -68,8 +68,8 @@ function Wall({ bricks }: { bricks: readonly Brick[] }) {
       rx="0.9"
       className={cn(
         "transition-[fill] duration-150",
-        // Hard ones look like stone until the first hit.
-        hits > 1 ? "fill-muted-foreground" : ROW_COLORS[row],
+        // Hard ones are solid until the first hit.
+        hits > 1 ? "fill-foreground" : ROW_COLORS[row],
       )}
     />
   ));
@@ -261,7 +261,7 @@ export default function BlockBreakerGame() {
           onChange={(next) => start(next, "ready")}
         />
         <GameFact
-          icon={<Heart className="fill-current text-fall" />}
+          icon={<Heart className="fill-current text-foreground" />}
           label={t("blockBreaker.lives")}
         >
           {shown.lives}
