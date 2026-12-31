@@ -202,6 +202,128 @@ describe("google: info box", () => {
     assert.equal(box(data, "", "'dimg_2'"), undefined);
   });
 
+  test("a large picture comes before a small one", () => {
+    const image = (index, ...size) =>
+      `<div data-attrid="image"><img id="dimg_${index}"></div><script>(function(){var s='data:image/png;base64,${png(
+        ...size,
+      )
+        .toString("base64")
+        .replaceAll(
+          "=",
+          "\\x3d",
+        )}';var ii=['dimg_${index}'];_setImagesSrc(ii,s);})();</script>`;
+    const widthOf = (...parts) =>
+      read(page(line("Height", "4 m") + parts.join(""))).picture?.width;
+
+    assert.equal(widthOf(image(1, 72, 72), image(2, 239, 160)), 239);
+    assert.equal(widthOf(image(1, 37, 56), image(2, 72, 72)), 37);
+    assert.equal(widthOf(image(1, 56, 31)), undefined);
+  });
+
+  test("things with pictures are a list of their own", () => {
+    const things = (kind, heading, items) =>
+      `<div><div>${heading}</div><div data-attrid="kc:/x" data-md="${kind}">${items.join("")}</div></div>`;
+    const item = (index, name, note, href = "", hasPicture = true) =>
+      `<div data-rentity="x"><a href="${href}"><img id="dimg_${index}"><div><div role="heading">${name}</div><div>${note}</div></div></a></div>${hasPicture ? `<script>(function(){var s='data:image/png;base64,${png(80, 80).toString("base64").replaceAll("=", "\\x3d")}';var ii=['dimg_${index}'];_setImagesSrc(ii,s);})();</script>` : ""}`;
+    const box = read(
+      page(
+        things("13", "Players", [
+          item(1, "Ann", "Guard", "/search?q=Ann+B"),
+          item(2, "Bob", ""),
+          item(3, "Bob", "again"),
+        ]) +
+          things("23", "Songs", [item(4, "Creep", "Pablo · 1993")]) +
+          things("228", "Albums", [item(5, "Kid A", "2000")]) +
+          things("318", "Works", [item(6, "Ear", "", "", false)]) +
+          line("Players", "Ann, Bob"),
+      ),
+    );
+    const { picture } = box.lists[0].items[0];
+
+    assert.match(picture, /^data:image\/png;base64,/u);
+    assert.deepEqual(JSON.parse(JSON.stringify(box.lists)), [
+      {
+        title: "Players",
+        items: [
+          { name: "Ann", note: "Guard", picture, query: "Ann B" },
+          { name: "Bob", picture, query: "Bob" },
+        ],
+      },
+      {
+        title: "Songs",
+        items: [
+          { name: "Creep", note: "Pablo · 1993", picture, query: "Creep Rex" },
+        ],
+        isRows: true,
+      },
+      {
+        title: "Albums",
+        items: [{ name: "Kid A", note: "2000", picture, query: "Kid A Rex" }],
+      },
+    ]);
+    // Without pictures they are a line of text, and nothing is said twice.
+    assert.deepEqual(
+      box.facts.map(({ label }) => label),
+      ["Works"],
+    );
+  });
+
+  test("where to listen, read and play comes with the names of the sites", () => {
+    const listen = (name) =>
+      `<a class="JkUS4b" href="${hiddenLink(40)}"><img><div class="i3LlFf">${name}</div></a>`;
+    const book = (name, terms) =>
+      `<div class="Or3QGf"><a href="${hiddenLink(40)}"><div class="ZhosBf">${name}</div><div class="oYQBg">${terms}</div></a></div>`;
+    const { offers } = read(
+      page(
+        `${line("Height", "4 m")}
+        <div><div>Listen</div><div data-attrid="action:listen_artist">${listen("Deezer")}${listen("Deezer")}${listen("Spotify")}</div></div>
+        <div data-attrid="lab/cluster/content/Anhören"><div data-attrid="action:listen_album">${listen("Tidal")}</div></div>
+        <div><div>Read now</div><div data-attrid="kc:/book/book:get book actions">
+          ${book("Kindle Store", "$5.99 · ebook")}${book("Audible", "2 months free · audiobook")}
+        </div></div>
+        <div id="rhs"><div data-attrid="WatchAction"><div role="list" aria-label="Play now">
+          <a href="${hiddenLink(40)}"><div class="bclEt">Steam</div><div class="rsj3fb">$38.99</div></a>
+        </div></div></div>`,
+      ),
+    );
+    assert.deepEqual(
+      offers.map(({ offers: sites, title }) => [
+        title,
+        ...sites.map(({ page: { result, site }, price, terms }) =>
+          [site, new URL(result.url).hostname, price, terms].join(),
+        ),
+      ]),
+      [
+        ["Play now", "Steam,store.steampowered.com,,$38.99"],
+        ["Listen", "Deezer,www.deezer.com,,", "Spotify,open.spotify.com,,"],
+        ["Anhören", "Tidal,tidal.com,,"],
+        [
+          "Read now",
+          "Kindle Store,www.amazon.com,$5.99,ebook",
+          "Audible,www.audible.com,,2 months free · audiobook",
+        ],
+      ],
+    );
+  });
+
+  test("others like it come last, under their own names", () => {
+    const { lists } = read(
+      page(
+        `${line("Height", "4 m")}<div class="oIk2Cb"><div class="M6HR1c"><span role="heading">People also search for</span></div>
+        <div role="listitem"><a href="/search?q=Up"><img id="dimg_1"><div><div role="heading">Up</div><div>2009</div></div></a></div>
+        <div role="listitem"><div role="heading">No picture</div></div></div>
+        <script>(function(){var s='data:image/png;base64,${png(80, 80).toString("base64").replaceAll("=", "\\x3d")}';var ii=['dimg_1'];_setImagesSrc(ii,s);})();</script>`,
+      ),
+    );
+    assert.deepEqual(
+      lists.map(({ items, title }) => [
+        title,
+        ...items.map(({ name, note, query }) => `${name}, ${note}: ${query}`),
+      ]),
+      [["People also search for", "Up, 2009: Up"]],
+    );
+  });
+
   test("a changed selector can be replaced and is checked", () => {
     const raw = structuredClone(selectors);
     raw.extra.infoFact = "div[";
@@ -318,11 +440,30 @@ describe("info box: on its way to the browser", () => {
       { rating: "5" },
       { source: { site: "a", url: "javascript:alert(1)" } },
       { profiles: [{ site: "a", openUrl: "https://a.org" }] },
+      {
+        lists: [
+          {
+            title: "a",
+            items: [{ name: "b", query: "b", picture: "https://a.org/b.png" }],
+          },
+        ],
+      },
       { scores: [{ value: "5/5", page: { site: "a", url: "//a.org" } }] },
       { scores: [{ value: 5, page: { site: "a" } }] },
-      { services: [{ page: { site: "a", openUrl: "https://a.org" } }] },
-      { services: [{ page: { site: "a" }, logo: "https://a.org/a.png" }] },
-      { services: undefined },
+      ...[{ openUrl: "https://a.org" }, { url: "javascript:alert(1)" }].map(
+        (page) => ({
+          offers: [{ notes: [], offers: [{ page: { site: "a", ...page } }] }],
+        }),
+      ),
+      {
+        offers: [
+          {
+            notes: [],
+            offers: [{ page: { site: "a" }, logo: "https://a.org/a.png" }],
+          },
+        ],
+      },
+      { offers: undefined },
       { picture: { ...picture, data: "https://a.org/tracker.png" } },
       { picture: { ...picture, url: "javascript:alert(1)" } },
     ])

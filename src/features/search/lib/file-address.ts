@@ -14,7 +14,7 @@ export type FileSource = {
 
 /**
  * Changes addresses of files into ones of `route` on this app and back, for
- * example into "/api/picture?service=hulu". Only the name of a file is in
+ * example into "/api/picture?service=watch%2Fhulu_40x40". Only the name of a file is in
  * them, so the route can get nothing but such files.
  */
 export function createFileAddresses(

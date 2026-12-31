@@ -7,14 +7,12 @@ import { useId, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { BusyTimesChart } from "@/features/search/components/busy-times";
-import {
-  OfferList,
-  type SiteOptions,
-} from "@/features/search/components/cards/site-offers";
+import type { SiteOptions } from "@/features/search/components/cards/site-offers";
+import { InfoBoxPictures } from "@/features/search/components/info-box-lists";
+import { InfoBoxOffers } from "@/features/search/components/info-box-offers";
 import {
   PlaceLinks,
   PlacePosts,
-  PlacePrices,
   PlaceWords,
 } from "@/features/search/components/info-box-place";
 import { OpeningHours } from "@/features/search/components/opening-hours";
@@ -41,8 +39,6 @@ import { cn } from "@/lib/utils";
 const FIRST_FACTS = 3;
 /** Characters of the description that fit there. */
 const FIRST_TEXT = 130;
-/** The other services open on request. */
-const FIRST_SERVICES = 3;
 const THUMBNAIL_WIDTH = 112;
 const THUMBNAIL_HEIGHT = 144;
 /** Anything smaller would look blurred across the whole box. */
@@ -76,13 +72,13 @@ export function InfoBoxPanel({
     description,
     facts,
     links,
+    lists,
     notice,
+    offers,
     posts,
-    prices,
     profiles,
     rating,
     scores,
-    services,
     source,
     subtitle,
     title,
@@ -93,7 +89,7 @@ export function InfoBoxPanel({
   const isWide = Boolean(picture && picture.width >= WIDE_PICTURE);
   const hasMore =
     facts.length > FIRST_FACTS ||
-    [posts, prices, profiles, services].some(({ length }) => length > 0) ||
+    [lists, offers, posts, profiles].some(({ length }) => length > 0) ||
     busy !== undefined ||
     words !== undefined ||
     (description?.length ?? 0) > FIRST_TEXT;
@@ -205,10 +201,10 @@ export function InfoBoxPanel({
           </dl>
         ) : null}
 
-        {prices.map((list) => (
-          <PlacePrices
-            key={list.title}
-            prices={list}
+        {offers.map((group) => (
+          <InfoBoxOffers
+            key={group.title}
+            group={group}
             {...siteOptions}
             className={more}
           />
@@ -216,20 +212,17 @@ export function InfoBoxPanel({
 
         {busy ? <BusyTimesChart busy={busy} className={more} /> : null}
 
-        {services.length ? (
-          <div className={more}>
-            <h3 className="text-muted-foreground">{t("watch")}</h3>
-            <OfferList
-              label={t("watch")}
-              offers={services}
-              first={FIRST_SERVICES}
-              {...siteOptions}
-              className="-mx-2.5 mt-1"
-            />
-          </div>
-        ) : null}
-
         {words ? <PlaceWords words={words} className={more} /> : null}
+
+        {lists.map((list) => (
+          <InfoBoxPictures
+            key={list.title}
+            list={list}
+            navigation={navigation}
+            showThumbnails={showPicture}
+            className={more}
+          />
+        ))}
 
         {posts.length ? (
           <PlacePosts
