@@ -1023,3 +1023,133 @@ test("a ban log line never carries the detail of the block", async () => {
     /^\[engines\] brave suspended on this tab for \d+ min \(tab all, captcha: HTTP 200\)$/u,
   );
 });
+
+/** Google with an AI that writes `texts`, one version after the other. */
+function answeringEngine(texts, behaviour) {
+  const more = [];
+  const engine = {
+    ...fakeEngine("google", async (request) => ({
+      ...page([{ url: "https://google.test/", title: "G" }]),
+      more: new ReadableStream({
+        cancel() {
+          more.push("unread");
+        },
+      }),
+      ...(await behaviour?.(request)),
+    })),
+    async *readAnswer() {
+      more.push("read");
+      for (const text of texts)
+        yield {
+          blocks: [{ type: "paragraph", content: [{ text }] }],
+          sources: [
+            {
+              title: "Alpine flower guide",
+              url: "https://bing.test/",
+              hidden: { link: "x", length: 31 },
+            },
+          ],
+        };
+    },
+  };
+  return { engine, more };
+}
+
+const answered = { ...query, answer: true };
+const finalText = async (answer) => {
+  while (!answer.isFinal) await answer.changed();
+  return answer.read().blocks[0]?.content[0].text;
+};
+
+test("an engine's answer goes on after the search and is shared", async () => {
+  const { engine, more } = answeringEngine(["One", "One two"]);
+  const { calls, metasearch } = createMetaSearch([
+    engine,
+    fakeEngine("bing", () =>
+      page([
+        {
+          url: "https://bing.test/alpine-flower",
+          title: "Alpine flower guide",
+        },
+      ]),
+    ),
+  ]);
+  const [first, second] = await Promise.all([
+    metasearch.search(answered),
+    metasearch.search(answered, { engines: ["google"] }),
+  ]);
+  assert.ok(first.answer);
+  assert.equal(second.answer, first.answer, "Google is asked once");
+  assert.equal(await finalText(first.answer), "One two");
+  assert.equal(first.answer.state, "done");
+  // Another engine knows the address that Google hides.
+  assert.deepEqual(first.answer.read().sources, [
+    { title: "Alpine flower guide", url: "https://bing.test/alpine-flower" },
+  ]);
+
+  const again = await metasearch.search(answered);
+  assert.equal(again.cache, "fresh");
+  assert.equal(again.answer, first.answer);
+  assert.equal(calls.length, 2);
+  assert.deepEqual(more, ["read"]);
+});
+
+test("an answer is only read for searches that want it", async () => {
+  const { engine, more } = answeringEngine(["One"]);
+  const { calls, metasearch } = createMetaSearch([engine]);
+  const without = await metasearch.search(query);
+  assert.equal(without.answer, undefined);
+  assert.deepEqual(more, ["unread"], "the tab is not kept open for it");
+
+  // Pages without the answer do not stand in for a search that wants it.
+  const wanted = await metasearch.search(answered);
+  assert.equal(await finalText(wanted.answer), "One");
+  assert.equal(calls.length, 2);
+
+  // Only the first page has one.
+  const next = await metasearch.search({ ...answered, page: 2 });
+  assert.equal(next.answer, undefined);
+  assert.deepEqual(more, ["unread", "read", "unread"]);
+
+  const { metasearch: others } = createMetaSearch([
+    fakeEngine("bing", () => page([])),
+  ]);
+  assert.equal((await others.search(answered)).answer, undefined);
+});
+
+test("without results from its engine there is no answer either", async () => {
+  for (const [behaviour, reads] of [
+    [() => ({ status: 429 }), ["unread"]],
+    [() => ({ body: "junk" }), ["unread"]],
+    [() => Promise.reject(new Error("offline")), []],
+  ]) {
+    const { engine, more } = answeringEngine(["One"], behaviour);
+    const { metasearch } = createMetaSearch([engine]);
+    const { answer } = await metasearch.search(answered);
+    assert.equal(answer.state, "none");
+    assert.deepEqual(more, reads);
+  }
+
+  // The page has none.
+  const { engine } = answeringEngine([]);
+  engine.readAnswer = () => undefined;
+  const { metasearch } = createMetaSearch([engine]);
+  const { answer, results } = await metasearch.search(answered);
+  assert.equal(results.length, 1);
+  assert.equal(answer.state, "none");
+});
+
+test("a late engine still brings its answer", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const gates = createGatedEngines(
+    ["duckduckgo", "brave", "startpage", "google"],
+    { google: { readAnswer: answeringEngine(["Late"]).engine.readAnswer } },
+  );
+  const search = observe(gates.metasearch.search(answered, { settle: true }));
+  for (const id of ["duckduckgo", "brave", "startpage"]) await gates.answer(id);
+  const result = await search.promise;
+  assert.equal(statuses(result).google, "late");
+  assert.equal(result.answer.state, "waiting");
+  await gates.answer("google");
+  assert.equal(await finalText(result.answer), "Late");
+});

@@ -15,6 +15,7 @@ export function createSearchRuntimeKey(
     answers:
       tab === "all"
         ? {
+            aiAnswer: settings.aiAnswer,
             calculator: settings.calculator,
             hashSearch: settings.hashSearch,
             selfInfo: settings.selfInfo,

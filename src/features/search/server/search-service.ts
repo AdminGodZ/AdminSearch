@@ -132,6 +132,7 @@ async function executeTimedSearch({
               enabledEngines: getEnabledEnginesForTab(engines, request.tab),
               resultsPerPage: getResultsPerPage(settings),
               cleanTracking: settings.trackerCleaner,
+              aiAnswer: settings.aiAnswer,
               onEnginePage: timing.recordEnginePage,
               signal,
             }),

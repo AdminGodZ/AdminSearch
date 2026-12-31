@@ -49,11 +49,16 @@ function consonants(folded: string) {
 
 // Words that say nothing about the topic. Unrelated pages often repeat one of
 // them: "how does a refrigerator work" listed dictionary entries for "does".
+// Pages about the right topic often leave them out: only two of them would be
+// left of "Unterschied zwischen AHV und Pensionskasse".
 const FILLER_WORDS = new Set(
   [
     "does have that this what when where which with from your should",
+    "about between difference differences than versus",
     "eine einen einer nicht sind wird kann oder welche warum wann",
+    "beim nach ohne über unterschied unterschiede zwischen",
     "dans pour avec quel quelle comment como para donde cuando come dove",
+    "entre différence diferencia differenza",
   ].flatMap((line) => line.split(" ").map(foldText)),
 );
 

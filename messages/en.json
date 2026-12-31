@@ -1,6 +1,6 @@
 {
   "Metadata": {
-    "description": "Search the web, images, videos and news with AdminSearch. Choose your own mix of four search engines.",
+    "description": "Search the web, images, videos and news with AdminSearch. Choose your own mix of five search engines.",
     "searchTitle": "Search",
     "settingsTitle": "Settings",
     "privacyTitle": "Privacy"
@@ -126,6 +126,15 @@
     "nextImage": "Next image",
     "copyAnswer": "Copy answer",
     "copied": "Copied",
+    "copyCode": "Copy code",
+    "aiAnswer": "AI answer",
+    "aiAnswerBy": "by Google Gemini",
+    "aiAnswerWriting": "Writing…",
+    "aiAnswerNote": "AI can be wrong",
+    "aiAnswerIncomplete": "Google stopped before the end",
+    "aiAnswerSources": "Sources",
+    "showMore": "Show more",
+    "showLess": "Show less",
     "didYouMean": "Did you mean <link>{query}</link>?",
     "relatedSearches": "Related searches"
   },
@@ -169,6 +178,8 @@
       "timeRangeDescription": "Applies to new searches until you pick another one on the results page.",
       "autocompleteLabel": "Suggestions",
       "autocompleteDescription": "What you type is sent to this provider to complete it.",
+      "aiAnswerLabel": "AI answer",
+      "aiAnswerDescription": "Google Gemini sums up many searches above the results. Needs the Google engine.",
       "faviconResolverLabel": "Site icons",
       "faviconResolverDescription": "Where the icons next to results are loaded from.",
       "loadMoreLabel": "Results at a time",
@@ -236,7 +247,7 @@
     "title": "Privacy",
     "intro": "AdminSearch requires no account and uses no client-side analytics or advertising trackers.",
     "searchRequestsTitle": "Search requests",
-    "searchRequestsBody": "AdminSearch sends searches directly to providers enabled for that tab. Google hides the addresses of some results. When you open one of these, the server asks Google for the address or searches for the page's title on Brave. The server temporarily caches queries and results and may store pagination data in Redis or Valkey. If autocomplete is enabled, text is sent to your chosen suggestion provider as you type. Hash commands stay on the AdminSearch server and are excluded from suggestions. Search URLs may appear in your browser history and hosting logs, so avoid entering secrets.",
+    "searchRequestsBody": "AdminSearch sends searches directly to providers enabled for that tab. Google hides the addresses of some results. When you open one of these, the server asks Google for the address or searches for the page's title on Brave. If the AI answer is on, the server also receives what Google Gemini writes about your search. It asks from its own address and passes on nothing about you. The server temporarily caches queries and results and may store pagination data in Redis or Valkey. If autocomplete is enabled, text is sent to your chosen suggestion provider as you type. Hash commands stay on the AdminSearch server and are excluded from suggestions. Search URLs may appear in your browser history and hosting logs, so avoid entering secrets.",
     "browserStorageTitle": "Browser storage",
     "browserStorageBody": "Preferences are stored in a first-party cookie for up to one year, or for the current session if persistent storage is disabled. Local storage holds a copy of the light or dark mode, renewed from the cookie on every page load, and the time of the last settings change to keep open tabs in sync. If result reuse is enabled, recent search results can be kept in session storage for up to 30 minutes. The cookie is sent only to AdminSearch; local and session storage stay on your device. All of this data can be removed through your browser's site data controls.",
     "rateLimitingTitle": "Rate limiting",

@@ -37,6 +37,27 @@ engine marked `late` was still running when the page was sent.
 Availability and support for language, date and SafeSearch filters vary by
 engine. An engine that fails backs off independently.
 
+## AI answer
+
+With Google enabled, page one of a web search can have an `aiAnswer`, what
+Google's AI writes about the search:
+
+| Field     | Meaning                                                                        |
+| --------- | ------------------------------------------------------------------------------ |
+| `id`      | Follow the answer with it, see below. Valid for 30 minutes.                    |
+| `state`   | `waiting`, `writing`, `done`, or `incomplete` if it broke off.                 |
+| `blocks`  | Paragraphs, headings, lists, tables and code.                                  |
+| `sources` | Pages it refers to. `cites` and `link` in the text are positions in this list. |
+
+While the state is `waiting` or `writing`, get the rest from
+`/api/answer?id=<id>`. Each line of the response is the whole answer so far, as
+JSON. The last one has the state `done`, `incomplete`, or `none` if Google wrote
+no answer.
+
+```sh
+curl -N 'http://localhost/api/answer?id=<id>'
+```
+
 ## Result types
 
 - **Web** results can have an `openUrl`. Google hides some addresses, and `url`

@@ -166,13 +166,13 @@ exports[`google: result pages > web-misspelled.html 1`] = `
     {
       "title": "Can somebody easily explain to me what entropy is?",
       "url": "https://www.reddit.com/",
-      "snippet": "Entropy is the tendency for A to take place in preference to B. Both are possible, but A is more likely. And this preference for A over B ...Read more",
+      "snippet": "Entropy is the tendency for A to take place in preference to B. Both are possible, but A is more likely. And this preference for A over B ...",
       "hiddenLength": 98
     },
     {
       "title": "ENTROPY Definition & Meaning",
       "url": "https://www.dictionary.com/browse/entropy",
-      "snippet": "Entropy is a measure of the amount of energy that is unavailable to do work in a closed system. In science, entropy is used to determine the amount of disorder ...Read more"
+      "snippet": "Entropy is a measure of the amount of energy that is unavailable to do work in a closed system. In science, entropy is used to determine the amount of disorder ..."
     }
   ],
   "suggestions": [
@@ -196,7 +196,7 @@ exports[`google: result pages > web-rust-borrow-checker.html 1`] = `
     {
       "title": "The borrow checker - Rust Compiler Development Guide",
       "url": "https://rustc-dev-guide.rust-lang.org/borrow-check",
-      "snippet": "The borrow check is Rust's “secret sauce” – it is tasked with enforcing a number of properties: That all variables are initialized before they are used.Read more",
+      "snippet": "The borrow check is Rust's “secret sauce” – it is tasked with enforcing a number of properties: That all variables are initialized before they are used.",
       "hiddenLength": 55
     },
     {
@@ -208,19 +208,19 @@ exports[`google: result pages > web-rust-borrow-checker.html 1`] = `
     {
       "title": "Rust's Borrow Checker: The Complete Guide | by yemuel",
       "url": "https://medium.com/",
-      "snippet": "An immutable reference ( &T ) borrows data without copying it. The borrow checker tracks the reference's lifetime and ensures the original data ...Read more",
+      "snippet": "An immutable reference ( &T ) borrows data without copying it. The borrow checker tracks the reference's lifetime and ensures the original data ...",
       "hiddenLength": 90
     },
     {
       "title": "About the borrow checker... : r/rust",
       "url": "https://www.reddit.com/",
-      "snippet": "The borrow checker is the part of the compiler that validates the borrowing variables don't outlive the owner of the value. If it can't prove ...Read more",
+      "snippet": "The borrow checker is the part of the compiler that validates the borrowing variables don't outlive the owner of the value. If it can't prove ...",
       "hiddenLength": 72
     },
     {
       "title": "Understanding the Rust borrow checker",
       "url": "https://blog.logrocket.com/",
-      "snippet": "25 Mar 2024 — The borrow checker is an essential feature of the Rust language and part of what makes Rust Rust. It helps you (or forces you) to manage ...Read more",
+      "snippet": "25 Mar 2024 — The borrow checker is an essential feature of the Rust language and part of what makes Rust Rust. It helps you (or forces you) to manage ...",
       "hiddenLength": 59
     },
     {
@@ -244,7 +244,7 @@ exports[`google: result pages > web-rust-borrow-checker.html 1`] = `
     {
       "title": "The borrowchecker is what I like the least about Rust",
       "url": "https://viralinstruction.com/posts/borrowchecker/",
-      "snippet": "18 Jul 2025 — The main innovation of Rust - really, its claim to fame - is its borrowchecker: the part of its compiler that enforces Rust's ownership rules ...Read more"
+      "snippet": "18 Jul 2025 — The main innovation of Rust - really, its claim to fame - is its borrowchecker: the part of its compiler that enforces Rust's ownership rules ..."
     }
   ],
   "suggestions": [

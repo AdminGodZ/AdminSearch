@@ -1126,6 +1126,12 @@ test("bing pages about the query are kept", () => {
     ["muenchen", pageAbout("Landeshauptstadt München")],
     ["smorrebrod", pageAbout("Smørrebrød")],
     ["brittney speers", pageAbout("Britney Spears")],
+    // Pages that compare two things seldom say "difference between".
+    [
+      "Unterschied zwischen AHV und Pensionskasse",
+      pageAbout("AHV und Pension"),
+    ],
+    ["difference between llama and alpaca", pageAbout("Llamas")],
     [
       "please show me how to fold a fitted sheet without any wrinkles",
       pageAbout("Fold a fitted sheet"),

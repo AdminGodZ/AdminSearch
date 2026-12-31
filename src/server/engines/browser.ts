@@ -93,6 +93,15 @@ const TAB_CLEANUP_MS = 2_000;
 const PROFILE_PREFIX = "adminsearch-browser-";
 const STALE_PROFILE_MS = 60 * 60_000;
 const MAX_TABS = 2;
+/**
+ * Tabs that are still read after their page has been returned. They do not
+ * keep other requests waiting; the oldest one is given up for a new one.
+ */
+const MAX_TAILS = 3;
+/** Google's AI takes one to six seconds to write an answer. */
+const TAIL_MS = 15_000;
+/** How long a page may take to ask for what it announced. */
+const LATER_REQUEST_MS = 5_000;
 /** Feeds are a few hundred kilobytes; anything far larger is refused. */
 const MAX_ENCODED_BYTES = 2 * 1024 * 1024;
 const MAX_BODY_CHARS = 4 * 1024 * 1024;
@@ -117,6 +126,17 @@ type CdpMessage = {
 type CdpListener = (message: CdpMessage) => void;
 
 type LaneTab = { targetId: string; sessionId: string };
+
+/** What a tab goes on reading after its page has been returned. */
+type LaneTail = {
+  text: ReadableStream<string>;
+  stop(): void;
+  /** Resolves when nothing more is read. The tab is closed then. */
+  ended: Promise<void>;
+  closed: Promise<void>;
+};
+
+type LaneAnswer = { response: EngineHttpResponse; tail?: LaneTail };
 
 export type LaneBrowser = {
   /** Set when the browser reaches some sites over IPv6 only. */
@@ -707,6 +727,7 @@ export class BrowserLane {
   /** An empty tab for the next request. */
   #ready?: { browser: LaneBrowser; tab: Promise<LaneTab | undefined> };
   #keepsReady = false;
+  readonly #tails = new Set<LaneTail>();
   readonly #queue: (() => void)[] = [];
 
   constructor(options: BrowserLaneOptions = {}) {
@@ -754,13 +775,13 @@ export class BrowserLane {
   /**
    * Opens a tab ahead of the next request, which saves it 150 ms or more.
    * Only while no other tab is open: that keeps the number of tabs and does
-   * not slow down a page that is loading.
+   * not slow down a page that is loading or put it in the background.
    */
   #prepareTab() {
     if (!this.#keepsReady) return;
     this.#browser?.then(
       (browser) => {
-        if (this.#active === 0 && this.#running && !this.#ready) {
+        if (this.#isIdle() && this.#running && !this.#ready) {
           this.#ready = {
             browser,
             tab: openTab(browser).catch(() => undefined),
@@ -812,11 +833,34 @@ export class BrowserLane {
     }
 
     this.#active -= 1;
+    this.#rest();
+  }
 
-    if (this.#active === 0) {
-      this.#startIdleTimer();
-      this.#prepareTab();
+  #isIdle() {
+    return this.#active === 0 && this.#tails.size === 0;
+  }
+
+  /** Called when a tab is done; the last one makes the browser idle. */
+  #rest() {
+    if (!this.#isIdle()) return;
+    this.#startIdleTimer();
+    this.#prepareTab();
+  }
+
+  #follow(browser: LaneBrowser, tail: LaneTail) {
+    this.#tails.add(tail);
+
+    if (this.#tails.size > MAX_TAILS) {
+      const [oldest] = this.#tails;
+      oldest?.stop();
     }
+
+    void tail.ended
+      .then(() => this.#retire({ browser, work: tail.closed }))
+      .then(() => {
+        this.#tails.delete(tail);
+        this.#rest();
+      });
   }
 
   #startIdleTimer() {
@@ -836,7 +880,7 @@ export class BrowserLane {
     // A failure is reported to the request that needs the browser.
     this.#ensure().catch(() => undefined);
 
-    if (this.#active === 0) this.#startIdleTimer();
+    if (this.#isIdle()) this.#startIdleTimer();
   }
 
   /** Stops the browser; the next request starts a new one. */
@@ -857,6 +901,9 @@ export class BrowserLane {
    * received for `request.browser.capture`, or to the page itself. A main
    * document that is not a plain 200 (the engine's challenge page) is
    * returned as it is, so the engine's own block detection sees it.
+   *
+   * With `request.browser.more` the tab may stay open for a while after
+   * that, for what the response then has as `more`.
    */
   async fetch(
     request: EngineHttpRequest,
@@ -893,9 +940,7 @@ export class BrowserLane {
       startFailed = true;
     });
     await this.#acquire(signal);
-    let tab:
-      | { browser: LaneBrowser; work: Promise<EngineHttpResponse> }
-      | undefined;
+    let tab: { browser: LaneBrowser; work: Promise<LaneAnswer> } | undefined;
 
     try {
       // Asked again now: the browser may have been replaced while queued.
@@ -909,8 +954,23 @@ export class BrowserLane {
         loadAndCapture(browser, opened, target, plan, signal),
       );
       tab = { browser, work };
-      return await raceAbort(work, signal);
+      const { response, tail } = await raceAbort(work, signal);
+
+      if (!tail) return response;
+
+      this.#follow(browser, tail);
+      return { ...response, more: tail.text };
     } catch (error) {
+      const browser = tab?.browser;
+      tab?.work
+        .then(({ tail }) => {
+          if (!tail || !browser) return;
+          // Nobody is left to read on.
+          this.#follow(browser, tail);
+          tail.stop();
+        })
+        .catch(() => undefined);
+
       // The network may have lost IPv6 since the browser started. The next
       // one starts with what is there then.
       if (error instanceof UnreachableError && tab?.browser.needsIpv6) {
@@ -931,9 +991,7 @@ export class BrowserLane {
    * which unwinds the work at once.
    */
   async #retire(
-    tab:
-      | { browser: LaneBrowser; work: Promise<EngineHttpResponse> }
-      | undefined,
+    tab: { browser: LaneBrowser; work: Promise<unknown> } | undefined,
   ) {
     if (!tab) return;
     const settled = tab.work.then(
@@ -1049,11 +1107,8 @@ async function closeTab(browser: LaneBrowser, targetId: string) {
     .catch(() => browser.kill());
 }
 
-/**
- * Puts a response together while it arrives, up to the text `until` if it
- * contains that.
- */
-function createPageStream(until: string | undefined) {
+/** Puts a response together while it arrives, and finds `until` in it. */
+function createPageStream(until?: string) {
   const decoder = new TextDecoder();
   // The browser first hands over what it already had. Pieces that arrive
   // before that belong after it.
@@ -1062,10 +1117,9 @@ function createPageStream(until: string | undefined) {
   let end = -1;
 
   const append = (piece: string) => {
-    if (end >= 0) return;
     const from = Math.max(0, text.length - (until?.length ?? 0));
     text += decoder.decode(Buffer.from(piece, "base64"), { stream: true });
-    if (until) end = text.indexOf(until, from);
+    if (until && end < 0) end = text.indexOf(until, from);
   };
 
   return {
@@ -1084,11 +1138,26 @@ function createPageStream(until: string | undefined) {
     get reachedEnd() {
       return end >= 0;
     },
+    /** The response up to `until`. */
     get text() {
       return end >= 0 ? text.slice(0, end) : text;
     },
+    /** What has arrived of the whole response, from a position on. */
+    from(position: number) {
+      return text.slice(position);
+    },
   };
 }
+
+/** A response that the page is receiving. */
+type Download = {
+  requestId: string;
+  response: NetworkResponse;
+  /** Missing where the browser only hands over complete responses. */
+  stream?: ReturnType<typeof createPageStream>;
+  /** Decoded bytes so far. */
+  received: number;
+};
 
 async function loadAndCapture(
   browser: LaneBrowser,
@@ -1096,23 +1165,19 @@ async function loadAndCapture(
   target: URL,
   plan: NonNullable<EngineHttpRequest["browser"]>,
   signal: AbortSignal,
-): Promise<EngineHttpResponse> {
+): Promise<LaneAnswer> {
   // Filled in by protocol events while the page loads.
   const page: {
     mainRequestId?: string;
-    wanted?: {
-      requestId: string;
-      response: NetworkResponse;
-      stream?: ReturnType<typeof createPageStream>;
-    };
-    /** Decoded bytes of the wanted response so far. */
-    received: number;
+    wanted?: Download;
+    /** The request that the page announced in `plan.more`. */
+    later?: Download;
     failure?: Error;
     wake?: () => void;
     /** Settles the command in flight once the page has failed. */
     interrupt?: (error: Error) => void;
     stopListening?: () => void;
-  } = { received: 0 };
+  } = {};
   const site = target.hostname;
   const sizes = new Map<string, number>();
   const blocked = new Set(plan.blockHosts ?? []);
@@ -1121,25 +1186,37 @@ async function loadAndCapture(
     page.wake?.();
     page.interrupt?.(error);
   };
-  const onAbort = () => fail(abortError(signal));
   // Waiting for an event must end when the browser dies or the caller
   // leaves, not only when the next event arrives.
-  signal.addEventListener("abort", onAbort, { once: true });
+  let limit = signal;
+  const onAbort = () => fail(abortError(limit));
+  const obey = (next: AbortSignal) => {
+    limit.removeEventListener("abort", onAbort);
+    limit = next;
+    limit.addEventListener("abort", onAbort, { once: true });
+  };
+  obey(signal);
   const stopWatching = browser.onClose(() => fail(new Error("browser exited")));
   const check = () => {
     if (page.failure) throw page.failure;
-    signal.throwIfAborted();
+    limit.throwIfAborted();
   };
-  /** Waits until `ready` holds; false when that takes longer than `limit`. */
-  const waitFor = async (ready: () => boolean, limit?: number) => {
+  const cleanUp = async () => {
+    limit.removeEventListener("abort", onAbort);
+    stopWatching();
+    page.stopListening?.();
+    await closeTab(browser, targetId);
+  };
+  /** Waits until `ready` holds; false when that takes longer than `ms`. */
+  const waitFor = async (ready: () => boolean, ms?: number) => {
     let expired = false;
     const timer =
-      limit === undefined
+      ms === undefined
         ? undefined
         : setTimeout(() => {
             expired = true;
             page.wake?.();
-          }, limit);
+          }, ms);
 
     try {
       for (;;) {
@@ -1155,10 +1232,117 @@ async function loadAndCapture(
     }
   };
 
+  const send = (method: string, params?: Record<string, unknown>) =>
+    browser.send(method, params, sessionId);
+  /** Reads a response while it arrives, as far as the browser offers that. */
+  const follow = (
+    requestId: string,
+    response: NetworkResponse,
+    until?: string,
+  ): Download => {
+    const stream = createPageStream(until);
+    const download: Download = { requestId, response, stream, received: 0 };
+    send("Network.streamResourceContent", { requestId })
+      .then(({ bufferedData }) => {
+        if (typeof bufferedData !== "string") throw new Error();
+        stream.start(bufferedData);
+      })
+      .catch(() => {
+        // Not offered: it is read once it is complete.
+        download.stream = undefined;
+      })
+      .finally(() => page.wake?.());
+    return download;
+  };
+  const isComplete = ({ requestId, stream }: Download) =>
+    sizes.has(requestId) && (!stream || stream.started);
+  const readBody = async (requestId: string) => {
+    const { body, base64Encoded } = (await send("Network.getResponseBody", {
+      requestId,
+    })) as { body: string; base64Encoded: boolean };
+    return base64Encoded ? Buffer.from(body, "base64").toString("utf8") : body;
+  };
+  const checkSize = ({ requestId }: Download, text = "") => {
+    if (
+      (sizes.get(requestId) ?? 0) > MAX_ENCODED_BYTES ||
+      text.length > MAX_BODY_CHARS
+    ) {
+      throw new Error("browser response too large");
+    }
+  };
+
+  /** Passes on what arrives of a download from `position` to its end. */
+  const readOn = async (
+    getDownload: () => Download | undefined,
+    position: number,
+    pass: (text: string) => void,
+  ) => {
+    let next = position;
+
+    if (!(await waitFor(() => Boolean(getDownload()), LATER_REQUEST_MS))) {
+      throw new Error("page did not ask for more");
+    }
+
+    const download = getDownload() as Download;
+
+    if (download.response.status !== 200) {
+      throw new Error(`HTTP ${download.response.status}`);
+    }
+
+    for (;;) {
+      const complete = isComplete(download);
+      const text = download.stream?.from(next) ?? "";
+
+      if (text) {
+        next += text.length;
+        pass(text);
+      } else if (complete) {
+        if (!download.stream) {
+          const body = await readBody(download.requestId);
+          checkSize(download, body);
+          pass(body.slice(next));
+        }
+        return;
+      } else {
+        await waitFor(
+          () => isComplete(download) || Boolean(download.stream?.from(next)),
+        );
+      }
+    }
+  };
+
+  /** Keeps the tab open for the rest, which nobody waits for any more. */
+  const startTail = (
+    getDownload: () => Download | undefined,
+    position: number,
+  ): LaneTail => {
+    const stopper = new AbortController();
+    obey(AbortSignal.any([stopper.signal, AbortSignal.timeout(TAIL_MS)]));
+    let pass!: ReadableStreamDefaultController<string>;
+    const text = new ReadableStream<string>({
+      start(controller) {
+        pass = controller;
+      },
+      cancel() {
+        stopper.abort();
+      },
+    });
+    const ended = readOn(getDownload, position, (piece) => pass.enqueue(piece))
+      .then(() => pass.close())
+      // Has no effect on a stream that has been cancelled.
+      .catch((error) => pass.error(error));
+
+    return {
+      text,
+      stop: () => stopper.abort(),
+      ended,
+      closed: ended.then(cleanUp),
+    };
+  };
+  let tail: LaneTail | undefined;
+
   try {
     check();
-    const send = (method: string, params?: Record<string, unknown>) =>
-      browser.send(method, params, sessionId);
     // Some commands answer only when the site does. A failure or an abort
     // ends the wait, so that a slow site costs this tab and not the whole
     // browser, which another request may be using.
@@ -1204,50 +1388,35 @@ async function loadAndCapture(
 
           if (!isLaneUrl(url, site) || url?.hostname !== site) {
             fail(new Error("browser left the search site"));
-          } else if (plan.document !== undefined || response.status !== 200) {
-            const wanted = { requestId, response } as NonNullable<
-              typeof page.wanted
-            >;
-            page.wanted = wanted;
-            page.received = 0;
-
+          } else if (plan.document !== undefined && response.status === 200) {
             // Read while it loads: the end of the page is not needed, and
             // getting it afterwards takes another 100 to 250 ms.
-            if (plan.document !== undefined && response.status === 200) {
-              const stream = createPageStream(plan.until);
-              wanted.stream = stream;
-              send("Network.streamResourceContent", { requestId })
-                .then(({ bufferedData }) => {
-                  if (typeof bufferedData !== "string") throw new Error();
-                  stream.start(bufferedData);
-                })
-                .catch(() => {
-                  // Not offered: the page is read once it is complete.
-                  wanted.stream = undefined;
-                })
-                .finally(() => page.wake?.());
-            }
+            page.wanted = follow(requestId, response, plan.until);
+          } else if (plan.document !== undefined || response.status !== 200) {
+            page.wanted = { requestId, response, received: 0 };
           }
-        } else if (
-          !page.wanted &&
-          plan.capture !== undefined &&
-          isLaneUrl(url, site) &&
-          url?.hostname === site &&
-          url.pathname === plan.capture
-        ) {
-          page.wanted = { requestId, response };
+        } else if (isLaneUrl(url, site) && url?.hostname === site) {
+          if (!page.wanted && url.pathname === plan.capture) {
+            page.wanted = { requestId, response, received: 0 };
+          } else if (!page.later && url.pathname === plan.more?.later.path) {
+            page.later = follow(requestId, response);
+          }
         }
       } else if (method === "Network.dataReceived" && requestId) {
         // Counted while it arrives: a small compressed answer can unpack
         // into a very large one.
-        if (requestId === page.wanted?.requestId) {
-          page.received += Number(params?.dataLength) || 0;
+        const download = [page.wanted, page.later].find(
+          (candidate) => candidate?.requestId === requestId,
+        );
+
+        if (download) {
+          download.received += Number(params?.dataLength) || 0;
 
           if (typeof params?.data === "string") {
-            page.wanted.stream?.add(params.data);
+            download.stream?.add(params.data);
           }
 
-          if (page.received > MAX_DECODED_BYTES) {
+          if (download.received > MAX_DECODED_BYTES) {
             fail(new Error("browser response too large"));
           }
         }
@@ -1257,6 +1426,7 @@ async function loadAndCapture(
         if (
           requestId === page.mainRequestId ||
           requestId === page.wanted?.requestId ||
+          requestId === page.later?.requestId ||
           page.mainRequestId === undefined
         ) {
           fail(
@@ -1282,45 +1452,25 @@ async function loadAndCapture(
 
     const readWanted = async () => {
       await waitFor(() => {
-        if (!page.wanted) return false;
-        const { requestId, stream } = page.wanted;
-        return (
-          stream?.reachedEnd ||
-          (sizes.has(requestId) && (!stream || stream.started))
+        return Boolean(
+          page.wanted &&
+            (page.wanted.stream?.reachedEnd || isComplete(page.wanted)),
         );
       });
-      const wanted = page.wanted as NonNullable<typeof page.wanted>;
-
-      if ((sizes.get(wanted.requestId) ?? 0) > MAX_ENCODED_BYTES) {
-        throw new Error("browser response too large");
-      }
-
+      const wanted = page.wanted as Download;
+      checkSize(wanted);
       let text = wanted.stream?.text;
 
       try {
-        if (text === undefined) {
-          const { body, base64Encoded } = (await send(
-            "Network.getResponseBody",
-            {
-              requestId: wanted.requestId,
-            },
-          )) as { body: string; base64Encoded: boolean };
-          text = base64Encoded
-            ? Buffer.from(body, "base64").toString("utf8")
-            : body;
-        }
+        text ??= await readBody(wanted.requestId);
       } catch (error) {
         // The browser drops the body of a page that has already moved on.
         if (plan.document === undefined) throw error;
       }
 
       check();
-
-      if (text !== undefined && text.length > MAX_BODY_CHARS) {
-        throw new Error("browser response too large");
-      }
-
-      return { ...wanted, text };
+      checkSize(wanted, text);
+      return { download: wanted, text };
     };
     let captured = await readWanted();
 
@@ -1329,12 +1479,9 @@ async function loadAndCapture(
     // the check itself.
     while (
       plan.document !== undefined &&
-      captured.response.status === 200 &&
+      captured.download.response.status === 200 &&
       !captured.text?.includes(plan.document) &&
-      (await waitFor(
-        () => page.wanted?.requestId !== captured.requestId,
-        CHECK_PAGE_MS,
-      ))
+      (await waitFor(() => page.wanted !== captured.download, CHECK_PAGE_MS))
     ) {
       captured = await readWanted();
     }
@@ -1343,18 +1490,19 @@ async function loadAndCapture(
       throw new Error("browser could not read the page");
     }
 
+    const { download, text } = captured;
     let response: EngineHttpResponse = {
-      status: captured.response.status,
-      url: captured.response.url,
-      headers: toHeaders(captured.response.headers),
-      body: captured.text,
+      status: download.response.status,
+      url: download.response.url,
+      headers: toHeaders(download.response.headers),
+      body: text,
     };
 
     // A later page or another filter: the page repeats its own request with
     // the changed parameters, as it does when a person scrolls or filters.
     if (
       plan.refetch &&
-      captured.requestId !== page.mainRequestId &&
+      download.requestId !== page.mainRequestId &&
       response.status === 200
     ) {
       const url = new URL(response.url);
@@ -1386,14 +1534,21 @@ async function loadAndCapture(
       };
     }
 
-    return response;
-  } finally {
-    signal.removeEventListener("abort", onAbort);
-    stopWatching();
-    page.stopListening?.();
+    if (plan.more && response.status === 200) {
+      if (text.includes(plan.more.rest)) {
+        // Without a stream the body is the whole page already.
+        if (download.stream?.reachedEnd) {
+          tail = startTail(() => download, text.length);
+        }
+      } else if (text.includes(plan.more.later.marker)) {
+        tail = startTail(() => page.later, 0);
+      }
+    }
 
+    return { response, tail };
+  } finally {
     // The caller's slot is released only after this: the tab must be gone.
-    await closeTab(browser, targetId);
+    if (!tail) await cleanUp();
   }
 }
 

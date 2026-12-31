@@ -20,7 +20,11 @@ import {
   createSearchPageParams,
   type SearchPageState,
 } from "@/features/search/lib/url-state";
-import type { SearchResponse, SearchTab } from "@/features/search/types";
+import type {
+  AiAnswer,
+  SearchResponse,
+  SearchTab,
+} from "@/features/search/types";
 import type { SearchInterfacePreferences } from "@/features/settings/lib/preferences";
 
 type SearchState =
@@ -362,6 +366,24 @@ export function useSearchResults({
     searchCacheKey,
   ]);
 
+  /** Stores the end of an answer with the results it belongs to. */
+  const keepAiAnswer = useCallback(
+    (aiAnswer: AiAnswer) => {
+      if (activeData?.aiAnswer?.id !== aiAnswer.id) return;
+      writeSearchCache(resultReuseMode, searchCacheKey, {
+        ...activeData,
+        aiAnswer,
+      });
+      setState((previous) =>
+        previous.status === "success" &&
+        previous.data.aiAnswer?.id === aiAnswer.id
+          ? { status: "success", data: { ...previous.data, aiAnswer } }
+          : previous,
+      );
+    },
+    [activeData, resultReuseMode, searchCacheKey],
+  );
+
   useEffect(() => () => loadMoreControllerRef.current?.abort(), []);
 
   useEffect(() => {
@@ -402,6 +424,7 @@ export function useSearchResults({
     handleLoadMore,
     infiniteScrollSentinelRef,
     isLoadingMore,
+    keepAiAnswer,
     state,
   };
 }

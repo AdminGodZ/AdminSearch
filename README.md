@@ -8,7 +8,8 @@
 
 AdminSearch is a self-hosted search engine that combines results from Google,
 DuckDuckGo, Brave, Startpage and Bing. In **Settings → Engines**, choose a
-different mix for web, images, videos and news.
+different mix for web, images, videos and news. When Google's AI has an answer,
+it is shown above the results with its sources.
 
 <details>
 <summary>Preview light and dark modes</summary>

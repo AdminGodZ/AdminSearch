@@ -7,6 +7,7 @@ import { type ReactNode, Suspense, use, useEffect, useMemo } from "react";
 
 import { DashRing } from "@/components/loading-ui/dash-ring";
 import { Button } from "@/components/ui/button";
+import { AiAnswerPanel } from "@/features/search/components/ai-answer";
 import { ImagePreviewRoot } from "@/features/search/components/image-grid";
 import { ImageSuggestionStrip } from "@/features/search/components/image-suggestion-strip";
 import { LoadingResults } from "@/features/search/components/loading-results";
@@ -90,6 +91,7 @@ function SearchResultsSection({
     canLoadMore,
     handleLoadMore,
     infiniteScrollSentinelRef,
+    keepAiAnswer,
     isLoadingMore,
     state,
   } = searchResults;
@@ -113,6 +115,7 @@ function SearchResultsSection({
   }
 
   const {
+    aiAnswer,
     answers,
     correction,
     noEngines,
@@ -166,6 +169,17 @@ function SearchResultsSection({
       ) : null}
 
       <SearchAnswers answers={answers} />
+
+      {aiAnswer ? (
+        <AiAnswerPanel
+          key={aiAnswer.id}
+          answer={aiAnswer}
+          onEnd={keepAiAnswer}
+          faviconResolver={interfacePreferences.faviconResolver}
+          openInNewTab={interfacePreferences.openInNewTab}
+          showFavicons={interfacePreferences.showFavicons}
+        />
+      ) : null}
 
       {currentTab === "images" && suggestions.length ? (
         <ImageSuggestionStrip

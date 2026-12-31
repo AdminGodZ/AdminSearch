@@ -125,6 +125,19 @@ test("invalid preference values fall back to defaults", () => {
   );
 });
 
+test("the AI answer is on until somebody turns it off", () => {
+  const read = (settings) =>
+    parsePreferencesCookie(encodeCookie({ version: 7, settings }));
+  assert.equal(read({}).settings.aiAnswer, true);
+  assert.equal(read({ aiAnswer: "no" }).settings.aiAnswer, true);
+  const off = read({ aiAnswer: false });
+  assert.equal(off.settings.aiAnswer, false);
+  assert.deepEqual(
+    parsePreferencesCookie(serializePreferencesCookie(off)),
+    off,
+  );
+});
+
 test("search tabs map onto engine groups", () => {
   assert.equal(getEngineGroupForTab("all"), "general");
   assert.equal(getEngineGroupForTab("images"), "images");

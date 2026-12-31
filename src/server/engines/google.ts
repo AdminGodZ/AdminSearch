@@ -9,6 +9,7 @@
 // what can be read from a link, hidden-links.ts finds the address.
 
 import { browserLaneAvailable, browserLaneRunning } from "./browser.ts";
+import { expectAnswer, readGoogleAnswer } from "./google-answer.ts";
 import { createLinkUnlocker, readGoogleLink } from "./google-links.ts";
 import {
   type Document,
@@ -142,6 +143,12 @@ function completeAddress(
   return [href, `${href}/`].find((address) => address.length === length);
 }
 
+function cutEnd(text: string, end: string | undefined) {
+  return end && text.endsWith(end)
+    ? text.slice(0, -end.length).trimEnd()
+    : text;
+}
+
 export const googleEngine: Engine<null> = {
   id: "google",
   displayName: "Google",
@@ -176,6 +183,7 @@ export const googleEngine: Engine<null> = {
       browser: {
         document: selectors.extra.pageMarker ?? DEFAULT_PAGE_MARKER,
         until: selectors.extra.pageEnd ?? DEFAULT_PAGE_END,
+        ...(query.answer ? { more: expectAnswer(selectors.extra) } : {}),
       },
     };
   },
@@ -216,11 +224,19 @@ export const googleEngine: Engine<null> = {
       if (!link) continue;
 
       const text = elementText(queryOne(block, extra.shownAddress ?? "cite"));
+      // "Read more", in the language of the page.
+      const invitation = elementText(
+        queryOne(block, extra.snippetLink ?? ".VwiC3b > a:last-child"),
+      );
       const result: EngineResult = {
         title,
         url: "",
         // Videos and posts have "4 comments · 3 years ago" and no snippet.
-        snippet: snippet ?? (text?.includes("://") ? undefined : text),
+        snippet: snippet
+          ? cutEnd(snippet, invitation)
+          : text?.includes("://")
+            ? undefined
+            : text,
       };
 
       if ("url" in link) {
@@ -275,5 +291,9 @@ export const googleEngine: Engine<null> = {
       correction,
       hasMore: matchesAny(document, selectors.nextPage),
     };
+  },
+
+  readAnswer({ body, more }, { selectors }) {
+    return readGoogleAnswer(body, more, selectors.extra);
   },
 };

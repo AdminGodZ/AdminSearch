@@ -12,6 +12,8 @@ import {
   type Document,
   DomHandler,
   type Element,
+  isTag,
+  isText,
 } from "domhandler";
 import { getAttributeValue, innerText } from "domutils";
 import { Parser } from "htmlparser2";
@@ -19,7 +21,8 @@ import { Parser } from "htmlparser2";
 import type { EngineSelectors, FieldSelector } from "./selectors.ts";
 import type { EngineResult } from "./types.ts";
 
-export type { Document, Element };
+export type { AnyNode, Document, Element };
+export { isTag as isElement, isText };
 
 // css-select is generic over node types; these wrappers pin it to
 // domhandler and return elements only.
@@ -74,6 +77,29 @@ export function parseHtml(html: string): Document {
   const handler = new LimitedDomHandler();
   new Parser(handler, { decodeEntities: true }).end(html);
   return handler.root;
+}
+
+/** Ends the parser early; never leaves parseFirstElement. */
+class ElementClosed extends Error {}
+
+class FirstElementHandler extends LimitedDomHandler {
+  override onclosetag() {
+    super.onclosetag();
+    if (this.tagStack.length === 1) throw new ElementClosed();
+  }
+}
+
+/** Parses the element that `html` starts with and ignores what follows it. */
+export function parseFirstElement(html: string): Element | undefined {
+  const handler = new FirstElementHandler();
+
+  try {
+    new Parser(handler, { decodeEntities: true }).end(html);
+  } catch (error) {
+    if (!(error instanceof ElementClosed)) throw error;
+  }
+
+  return handler.root.children.find(isTag);
 }
 
 /** Share one read-only DOM across detection, parsing and pagination for a
@@ -166,6 +192,10 @@ export function readField(
   }
 
   return undefined;
+}
+
+export function matches(element: Element, selector: string) {
+  return is(element, selector);
 }
 
 export function matchesAny(document: AnyNode, selector?: string | string[]) {

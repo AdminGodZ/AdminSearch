@@ -178,6 +178,24 @@ describe("google: result pages", () => {
     );
   });
 
+  test("the offer to read more is not part of a snippet", () => {
+    const snippets = (text) =>
+      googleEngine
+        .parse(
+          `<div id="cnt"><div id="rso"><div data-rpos="1"><a href="/goto?url=${tokenFor(60)}"><h3>Rust</h3><cite>https://a.org</cite></a><div class="VwiC3b">${text}</div></div></div></div>`,
+          query,
+          ctx,
+        )
+        .results.map(({ snippet }) => snippet);
+    assert.deepEqual(
+      snippets('Rules for <em>borrowing</em>. <a href="/goto">Read more</a>'),
+      ["Rules for borrowing."],
+    );
+    assert.deepEqual(snippets('See <a href="/x">the book</a> first'), [
+      "See the book first",
+    ]);
+  });
+
   test("a result of an unknown site without any address is left out", () => {
     const row = (site) =>
       `<div data-rpos="1"><a href="/goto?url=${tokenFor(60)}"><h3>T ${site}</h3><span class="VuuXrf">${site} · someone</span><cite>3 comments</cite></a></div>`;
@@ -229,6 +247,18 @@ describe("google: requests", () => {
       },
     );
     assert.equal(params({ safeSearch: 0 }).safe, "off");
+  });
+
+  test("the answer of its AI is only waited for when it is wanted", () => {
+    const { browser } = googleEngine.buildRequest(
+      { ...query, answer: true },
+      ctx,
+    );
+    assert.deepEqual(browser.more, {
+      rest: 'data-subtree="aimc"',
+      later: { marker: 'data-async-type="folsrch"', path: "/async/folsrch" },
+    });
+    assert.equal(googleEngine.buildRequest(query, ctx).browser.more, undefined);
   });
 
   test("use Google's own language codes", () => {
