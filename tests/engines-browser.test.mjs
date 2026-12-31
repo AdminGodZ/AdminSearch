@@ -609,6 +609,49 @@ test("a page is read while it arrives, up to the text that ends its results", as
   }
 });
 
+test("a page that announces data is read on for a moment", async () => {
+  const until = 'id="footcnt"';
+  const further = { marker: 'id="card"', until: "data=" };
+  const results = `${realPage}<p id="card"></p><footer `;
+  const load = async (pieces, script = {}) => {
+    const { lane } = laneWith({
+      streams: true,
+      documents: [
+        { pieces: pieces.map((piece) => Buffer.from(piece)), ...script },
+      ],
+    });
+    const started = Date.now();
+    const { body } = await lane.fetch({
+      ...googleRequest,
+      browser: { ...googleRequest.browser, until, further },
+    });
+    const ms = Date.now() - started;
+    await lane.close();
+    return { body, ms };
+  };
+  const end = 'id="footcnt">';
+
+  // It arrives after the results, in pieces.
+  const found = await load([results + end, "hours;da", "ta=x"], {
+    endless: true,
+    pieceMs: 5,
+  });
+  assert.equal(found.body, `${results}${end}hours;`);
+
+  // Without it the results are enough, whether the page ends or goes on.
+  const ended = await load([results + end, "x"], { pieceMs: 5 });
+  assert.equal(ended.body, results);
+  assert.ok(ended.ms < 400, `${ended.ms} ms`);
+  const endless = await load([results + end], { endless: true });
+  assert.equal(endless.body, results);
+  assert.ok(endless.ms >= 450 && endless.ms < 1_500, `${endless.ms} ms`);
+
+  // Other pages are not read on.
+  const other = await load([`${realPage}<footer ${end}`], { endless: true });
+  assert.equal(other.body, `${realPage}<footer `);
+  assert.ok(other.ms < 400, `${other.ms} ms`);
+});
+
 const marker = 'id="answer"';
 const laterUrl = "https://www.google.com/async/later?q=test";
 const followed = {

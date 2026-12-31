@@ -98,7 +98,7 @@ const extraSelectorKeys: Record<EngineId, string[]> = {
     "answerCode",
     "answerInvitation",
     ...Object.keys(googleDefaults.extra).filter((key) =>
-      key.startsWith("info"),
+      /^(?:info|card)[A-Z]/u.test(key),
     ),
   ],
   startpage: ["scInput", "anubisMarker", "captchaMarker"],

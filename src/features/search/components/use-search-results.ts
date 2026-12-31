@@ -22,7 +22,7 @@ import {
 } from "@/features/search/lib/url-state";
 import type {
   AiAnswer,
-  InfoBox,
+  SearchExtras,
   SearchResponse,
   SearchTab,
 } from "@/features/search/types";
@@ -368,13 +368,13 @@ export function useSearchResults({
   ]);
 
   /**
-   * Stores the end of an answer with the results it belongs to, and the info
-   * box that came with it.
+   * Stores the end of an answer with the results it belongs to, and what else
+   * came with it.
    */
   const keepAiAnswer = useCallback(
-    (aiAnswer: AiAnswer, infoBox?: InfoBox) => {
+    (aiAnswer: AiAnswer, extras?: SearchExtras) => {
       if (activeData?.aiAnswer?.id !== aiAnswer.id) return;
-      const added = { aiAnswer, ...(infoBox ? { infoboxes: [infoBox] } : {}) };
+      const added = { aiAnswer, ...extras };
       writeSearchCache(resultReuseMode, searchCacheKey, {
         ...activeData,
         ...added,

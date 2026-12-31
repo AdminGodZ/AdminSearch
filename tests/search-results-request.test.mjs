@@ -96,6 +96,7 @@ function servePages(t, failingPage) {
       ],
       suggestions: [],
       answers: [],
+      cards: [],
       infoboxes: [],
       providerFailures: [],
       hasMore: page < 3,

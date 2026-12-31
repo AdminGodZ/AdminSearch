@@ -49,6 +49,12 @@
   --radius-2xl: var(--corner-2xl);
   --radius-3xl: var(--corner-3xl);
   --color-hover: var(--hover);
+  --color-rise: var(--rise);
+  --color-fall: var(--fall);
+  --color-warmth: var(--warmth);
+  --color-sun: var(--sun);
+  --color-cloud: var(--cloud);
+  --color-rain: var(--rain);
   --color-link: var(--link);
   --color-visited: var(--visited);
   --shadow-raised: var(--raised-shadow);
@@ -85,6 +91,14 @@
   --hover: rgb(20 63 92 / 0.07);
   --link: #165a8c;
   --visited: #7a4583;
+  /* Charts: prices that go up and down, degrees and rain. */
+  --rise: #087d5a;
+  --fall: #b3261e;
+  --warmth: #b9741a;
+  --rain: #3f86bd;
+  /* The pictures of the weather. */
+  --sun: #eda02c;
+  --cloud: #a8b9c7;
   --destructive: #b3261e;
   --border: #e3ebf0;
   --input: #8b9ca9;
@@ -127,6 +141,12 @@
   --hover: rgb(190 220 240 / 0.09);
   --link: #8cc0e6;
   --visited: #cfa3d8;
+  --rise: #38b28f;
+  --fall: #ef7f72;
+  --warmth: #cc8a33;
+  --rain: #4f96cc;
+  --sun: #f0b04a;
+  --cloud: #7890a1;
   --destructive: #ff8f85;
   --border: #25313b;
   --input: #5d6e7c;

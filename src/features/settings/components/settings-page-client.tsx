@@ -23,6 +23,7 @@ import {
   type PersistedPreferences,
   type SettingsState,
   searchLanguageOptions,
+  unitSystems,
 } from "@/features/settings/lib/preferences";
 import {
   updateStoredEngine,
@@ -250,6 +251,15 @@ function InterfaceSection(props: SectionProps) {
         options={locales.map((value) => ({
           value,
           label: common(`languages.${value}`),
+        }))}
+      />
+      <ChoiceRow
+        {...props}
+        messageKey="interface.units"
+        setting="units"
+        options={unitSystems.map((value) => ({
+          value,
+          label: common(`units.${value}`),
         }))}
       />
       <ChoiceRow

@@ -7,7 +7,7 @@ import { LRUCache } from "lru-cache";
 
 import type { LiveAnswer } from "../../../server/engines/live-answer.ts";
 import type { AiAnswer, AiAnswerUpdate, AnswerSource } from "../types.ts";
-import { shareInfoBox } from "./info-box.ts";
+import { shareExtras } from "./extras.ts";
 import { createLink } from "./open-link.ts";
 
 /** Pieces arrive every few milliseconds; nobody can read that fast. */
@@ -55,26 +55,26 @@ function describeAnswer(answer: LiveAnswer, cleanTracking: boolean): AiAnswer {
 
 type StreamOptions = {
   cleanTracking: boolean;
-  /** Whether the info box is wanted too, because the search was without. */
-  withInfoBox?: boolean;
+  /** Whether cards and info box are wanted, as the search was without. */
+  withExtras?: boolean;
 };
 
 async function* describeProgress(
   answer: LiveAnswer,
-  { cleanTracking, withInfoBox }: StreamOptions,
+  { cleanTracking, withExtras }: StreamOptions,
 ) {
-  let needsInfoBox = withInfoBox;
+  let needsExtras = withExtras;
 
   for (;;) {
     const changed = answer.changed();
     const { isFinal } = answer;
-    const update: AiAnswerUpdate = describeAnswer(answer, cleanTracking);
-
-    // Once is enough: its picture is larger than most answers.
-    if (needsInfoBox) {
-      [update.infoBox] = shareInfoBox(answer.readInfoBox(), cleanTracking);
-      needsInfoBox = !update.infoBox;
-    }
+    const extras = needsExtras ? answer.readExtras() : undefined;
+    const update: AiAnswerUpdate = {
+      ...describeAnswer(answer, cleanTracking),
+      // Once is enough: the picture is larger than most answers.
+      ...(extras ? shareExtras(extras, cleanTracking) : {}),
+    };
+    needsExtras &&= !extras;
 
     yield `${JSON.stringify(update)}\n`;
 

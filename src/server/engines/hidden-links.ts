@@ -4,6 +4,7 @@
 // same site with that length and the same title or path is the one.
 
 import type {
+  EngineExtras,
   EngineInfoBox,
   EngineInfoBoxPage,
   EngineResult,
@@ -151,6 +152,16 @@ export function identifyInfoBox(
       source: box.source && identify(box.source),
       profiles: box.profiles.map(identify),
     }
+  );
+}
+
+/** The same for everything that an engine shows besides its results. */
+export function identifyExtras(
+  extras: EngineExtras | undefined,
+  known: EngineResult[],
+): EngineExtras | undefined {
+  return (
+    extras && { ...extras, infoBox: identifyInfoBox(extras.infoBox, known) }
   );
 }
 

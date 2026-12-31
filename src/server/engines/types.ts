@@ -4,7 +4,11 @@
 // imports, relative imports with explicit `.ts` extensions, so the same code
 // runs inside the app, in `node --test`, and in the CLI.
 
-import type { AnswerBlock, InfoBox } from "../../features/search/types.ts";
+import type {
+  AnswerBlock,
+  AnswerCard,
+  InfoBox,
+} from "../../features/search/types.ts";
 import type { EngineId } from "../../lib/search-providers.ts";
 import type { parseHtml } from "./html.ts";
 import type { EngineSelectors } from "./selectors.ts";
@@ -30,6 +34,8 @@ export type EngineQuery = {
   page: number;
   /** BCP 47-ish language tag such as "en", "de-CH", or undefined for auto. */
   language?: string;
+  /** Language of the words an engine adds itself, unless `language` is set. */
+  interfaceLanguage?: string;
   safeSearch: SafeSearch;
   timeRange?: TimeRange;
   /** Whether the answer of an engine's own AI is wanted as well. */
@@ -74,6 +80,8 @@ export type EngineHttpRequest = {
     document?: string;
     /** Text after which nothing on that page is needed any more. */
     until?: string;
+    /** A page that contains `marker` is needed up to this text instead. */
+    further?: { marker: string; until: string };
     /**
      * Read on after the page has been returned up to `until`, and hand that
      * over as `EngineHttpResponse.more`.
@@ -151,12 +159,15 @@ export type EngineInfoBox = Omit<InfoBox, "source" | "profiles"> & {
   profiles: EngineInfoBoxPage[];
 };
 
+/** What the engine shows besides its results. */
+export type EngineExtras = { infoBox?: EngineInfoBox; cards: AnswerCard[] };
+
 export type ParsedEnginePage = {
   results: EngineResult[];
   suggestions: string[];
   /** What the engine thinks a misspelled query was meant to be. */
   correction?: string;
-  infoBox?: EngineInfoBox;
+  extras?: EngineExtras;
   totalResults?: number;
   nextOffset?: number;
   /** False when the engine says there are no further pages. */

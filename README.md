@@ -9,8 +9,9 @@
 AdminSearch is a self-hosted search engine that combines results from Google,
 DuckDuckGo, Brave, Startpage and Bing. In **Settings → Engines**, choose a
 different mix for web, images, videos and news. When Google's AI has an answer,
-it is shown above the results with its sources. What Google knows about a
-person, a place or a company stands next to them.
+it is shown above the results with its sources. So are the weather, prices of
+shares and coins, currencies, the time in other places and translations. What
+Google knows about a person, a place or a company stands next to them.
 
 <details>
 <summary>Preview light and dark modes</summary>

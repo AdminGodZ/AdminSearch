@@ -42,6 +42,7 @@ function createResponse(overrides = {}) {
     results: [],
     suggestions: ["privacy tools"],
     answers: ["answer"],
+    cards: [],
     infoboxes: [],
     providerFailures: [],
     hasMore: true,

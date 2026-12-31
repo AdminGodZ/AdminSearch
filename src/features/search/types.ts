@@ -125,11 +125,144 @@ export type InfoBox = {
   profiles: InfoBoxPage[];
 };
 
-/** A line of /api/answer. */
-export type AiAnswerUpdate = AiAnswer & {
-  /** In one line at most, if the search was too early for it. */
-  infoBox?: InfoBox;
+/** The weather at one time, in both systems of units. */
+export type WeatherMoment = {
+  /** Degrees Celsius and Fahrenheit. */
+  c: number;
+  f: number;
+  /** Chance of rain or snow, in percent. */
+  rain: number;
+  /** Speed of the wind. */
+  kmh: number;
+  mph: number;
+  /** What the sky looks like, for example "mostly_cloudy_night". */
+  sky?: string;
 };
+
+export type WeatherDay = {
+  name: string;
+  condition?: string;
+  sky?: string;
+  high: Pick<WeatherMoment, "c" | "f">;
+  low: Pick<WeatherMoment, "c" | "f">;
+};
+
+export type WeatherCard = {
+  kind: "weather";
+  place?: string;
+  /** Day and time there, for example "Thursday 5:00 AM". */
+  time?: string;
+  condition?: string;
+  humidity?: number;
+  now: WeatherMoment;
+  days: WeatherDay[];
+  /** The day that was asked for, as a position in `days`. */
+  selected: number;
+  /** One after the other. `day` is a position in `days`. */
+  hours: (WeatherMoment & { day: number; hour: number })[];
+  warnings: { title: string; area?: string; source?: string; text?: string }[];
+};
+
+/** How a price has changed over a day or a month. */
+export type PriceChart = {
+  lines: {
+    /** Where on the time axis, from 0 to 1, and the price there. */
+    points: [at: number, price: number][];
+    /** Set for prices from before or after the hours of the exchange. */
+    isOutside?: true;
+  }[];
+  times: { at: number; label: string }[];
+  prices: { price: number; label: string }[];
+  /**
+   * What the time axis starts and ends with: minutes after midnight, or days
+   * since 1970.
+   */
+  span?: { unit: "minute" | "day"; from: number; to: number };
+  /** What it cost at the end of the day before. */
+  previousClose?: number;
+  /** For example "1 month". */
+  period?: string;
+};
+
+export type PriceChange = {
+  amount?: string;
+  percent: string;
+  trend: "up" | "down" | "flat";
+};
+
+/** What a share, an index or a coin costs. Numbers are as Google wrote them. */
+export type PriceCard = {
+  kind: "price";
+  name: string;
+  /** The exchange and the name there, for example "NASDAQ: AAPL". */
+  symbol?: string;
+  price: string;
+  currency?: string;
+  change?: PriceChange & { period?: string };
+  /** For example "Closed: Dec 30, 10:59 PM EST". */
+  time?: string;
+  /** What is paid outside the hours of the exchange. */
+  outside?: { label: string; price: string; change?: PriceChange };
+  facts: { label: string; value: string }[];
+  chart?: PriceChart;
+};
+
+/** An amount of money in another currency. */
+export type ExchangeCard = {
+  kind: "exchange";
+  amount: number;
+  from: string;
+  to: string;
+  /** What one unit of `from` is worth in `to`. */
+  rate: number;
+  time?: string;
+  /** Who says so, for example "Morningstar". */
+  source?: string;
+  chart?: PriceChart;
+};
+
+/** What time it is somewhere. The browser keeps the clock running. */
+export type ClockCard = { kind: "clock"; zone: string; place: string };
+
+/** A short answer such as a date or the result of a calculation. */
+export type FactCard = {
+  kind: "fact";
+  /** What it is the answer to, for example "Easter · Date (2027)". */
+  title?: string;
+  value: string;
+  notes: string[];
+};
+
+export type Translation = {
+  language?: string;
+  /** Code of the language, for example "ja". */
+  code?: string;
+  text: string;
+  /** How to say it, for example "Ohayō". */
+  sound?: string;
+};
+
+export type TranslationCard = {
+  kind: "translation";
+  from: Translation;
+  to: Translation;
+  /** From a dictionary, by part of speech. */
+  words: { type: string; entries: { text: string; meanings: string }[] }[];
+};
+
+/** A finished answer that a search engine shows instead of links. */
+export type AnswerCard =
+  | WeatherCard
+  | PriceCard
+  | ExchangeCard
+  | ClockCard
+  | FactCard
+  | TranslationCard;
+
+/** A line of /api/answer. */
+export type AiAnswerUpdate = AiAnswer &
+  /** In one line at most, if the search was too early for them. */
+  Partial<SearchExtras>;
 
 export type SearchProviderFailure = {
   engine: string;
@@ -151,12 +284,17 @@ export type SearchResponse = {
   correction?: string;
   answers: string[];
   aiAnswer?: AiAnswer;
-  /** At most one so far, on the first page. */
+  /** Only on the first page, like the info boxes. */
+  cards: AnswerCard[];
+  /** At most one so far. */
   infoboxes: InfoBox[];
   providerFailures: SearchProviderFailure[];
   hasMore: boolean;
   nextPageCursor?: string;
 };
+
+/** What an engine shows besides its results. */
+export type SearchExtras = Pick<SearchResponse, "cards" | "infoboxes">;
 
 export type InitialSearchResult =
   | {
