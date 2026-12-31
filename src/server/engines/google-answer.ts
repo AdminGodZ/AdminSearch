@@ -5,6 +5,7 @@
 // of text (AnswerBlock), and its sources become results like all others, whose
 // address Google hides in the same way (see google-links.ts).
 
+import { toSoundAddress } from "../../features/search/lib/sound-address.ts";
 import type { AnswerBlock, AnswerSpan } from "../../features/search/types.ts";
 import { clampText, webUrl } from "./fields.ts";
 import { readFormula } from "./formula.ts";
@@ -13,9 +14,11 @@ import {
   createAnswerStream,
 } from "./google-answer-markup.ts";
 import { readGoogleLink } from "./google-links.ts";
+import { createReader } from "./google-text.ts";
 import {
   type AnyNode,
   type Element,
+  elementAttr,
   isElement,
   isText,
   matches,
@@ -33,6 +36,11 @@ const DEFAULTS = {
   answerBody: '[data-container-id="main-col"]',
   /** Code with its language above and buttons below. */
   answerCode: ".aiModeUiCodeBlock__Container",
+  /** The word that is explained, and how it is spoken. */
+  answerWord: ".ZZKfne",
+  answerWordText: ".st0Ipe",
+  answerWordPhonetic: ".ohUzqc",
+  answerWordSound: "audio source",
   /** The offer to go on chatting at the end, which only works on Google. */
   answerInvitation: ".AHmQrc",
   /** In a page that asks for the answer itself once it is open. */
@@ -440,6 +448,25 @@ export function readAnswer(
             type: "code",
             text,
             ...(/^[\w+#. -]{1,20}$/u.test(language) ? { language } : {}),
+          });
+        }
+        return;
+      }
+
+      if (matches(node, selectors.answerWord)) {
+        const read = createReader(node);
+        const text = read(selectors.answerWordText);
+        const phonetic = read(selectors.answerWordPhonetic);
+        const sound = toSoundAddress(
+          elementAttr(queryOne(node, selectors.answerWordSound), "src"),
+        );
+        endLine();
+        if (text) {
+          add({
+            type: "word",
+            text,
+            ...(phonetic ? { phonetic } : {}),
+            ...(sound ? { sound } : {}),
           });
         }
         return;

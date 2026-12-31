@@ -46,7 +46,7 @@ Google's AI writes about the search:
 | --------- | ------------------------------------------------------------------------------ |
 | `id`      | Follow the answer with it, see below. Valid for 30 minutes.                    |
 | `state`   | `waiting`, `writing`, `done`, or `incomplete` if it broke off.                 |
-| `blocks`  | Paragraphs, headings, lists, tables and code.                                  |
+| `blocks`  | Paragraphs, headings, lists, tables, code, and a `word` with its `sound`.      |
 | `sources` | Pages it refers to. `cites` and `link` in the text are positions in this list. |
 
 While the state is `waiting` or `writing`, get the rest from
@@ -131,35 +131,37 @@ setting "Small tools" turns all of them off, the games included.
 `cards` on page one of a web search are finished answers. All but some of the
 clocks are from Google. Their `kind` tells what is in them:
 
-| Kind          | Example           | What is in it                                                                                                                  |
-| ------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `weather`     | weather zurich    | `now`, the next `days`, all `hours` until then and official `warnings`. Temperatures and wind are in both systems.             |
-| `price`       | apple stock       | The `price` of a share, an index or a coin as Google writes it, its `change`, `facts` and a `chart`.                           |
-| `exchange`    | 100 usd to chf    | The `amount`, the `rate` between `from` and `to`, and a `chart`.                                                               |
-| `clock`       | time in tokyo     | The `place` and its time `zone`, for example `Asia/Tokyo`.                                                                     |
-| `translation` | hello in french   | The text in both languages, how to say it, and `words` from a dictionary.                                                      |
-| `fact`        | easter 2027       | A short `value` such as a date, the time of a sunset or the result of a calculation.                                           |
-| `sports`      | premier league    | `sections` with matches, tables or races, and the `pictures` of the teams.                                                     |
-| `flight`      | LX15              | The `legs` of a flight on one day, or the last flights between two places.                                                     |
-| `fares`       | zurich to rome    | What flights cost: a `calendar` with a price for each day, and the `offers` of airlines.                                       |
-| `trains`      | trains to milan   | The `trips` of one day with times, changes and prices, and some `facts` about all of them.                                     |
-| `route`       | zurich to bern    | The `ways` to get from one place to another, how long each takes, and a `map`.                                                 |
-| `quakes`      | earthquakes       | The last earthquakes and, if there was a strong one, the `lead` with a map.                                                    |
-| `watch`       | watch inception   | The `services` that have a film, each with a `page`, its `terms` and a `logo`.                                                 |
-| `episodes`    | the pitt season 2 | The `episodes` of a season with their `services`, and the other `seasons`.                                                     |
-| `showtimes`   | dune 3 cinema     | The next `days` with the `cinemas` nearby and their times.                                                                     |
-| `events`      | bruno mars tour   | The dates of a tour with `tickets`, or what is on in a city.                                                                   |
-| `gallery`     | cast of friends   | People or things with a picture each.                                                                                          |
-| `places`      | hotels in rome    | Restaurants, shops, hotels or sights that fit, with `rating`, `status`, `price`, `position` and `links`, and maybe a `map`.    |
-| `questions`   | metronome         | What people also ask, each question with its `text`, and some with a `topic`. There are no answers.                            |
-| `news`        | ukraine           | Articles as `items`. Each has a `title`, its `page` and maybe a `picture`, a `logo` of the site and when it was published.     |
-| `posts`       | taylor swift      | What people write on Reddit, X or Instagram: `items` with an `author`, a `note` such as "190+ comments" and a `comment`.       |
-| `videos`      | fix a zipper      | Videos as `items`, with an `author` and a `duration`.                                                                          |
-| `clips`       | guitar chords g   | The same for videos that are taller than wide.                                                                                 |
-| `images`      | dog breeds        | Up to 24 `images`, each with its `page`, a small `picture`, the address of the full `image` and its size.                      |
-| `products`    | espresso machine  | Up to 12 `items` to buy, each with a `price`, maybe an `oldPrice` and a `badge` such as "50% off". `page` only names the shop. |
-| `recipes`     | pancake recipe    | Recipes as `items` with a `rating`, their time in `facts`, and `ingredients`.                                                  |
-| `tours`       | louvre museum     | Guided tours and tickets as `items`, each with its `page` and a `price`.                                                       |
+| Kind            | Example              | What is in it                                                                                                                  |
+| --------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `weather`       | weather zurich       | `now`, the next `days`, all `hours` until then and official `warnings`. Temperatures and wind are in both systems.             |
+| `price`         | apple stock          | The `price` of a share, an index or a coin as Google writes it, its `change`, `facts` and a `chart`.                           |
+| `exchange`      | 100 usd to chf       | The `amount`, the `rate` between `from` and `to`, and a `chart`.                                                               |
+| `clock`         | time in tokyo        | The `place` and its time `zone`, for example `Asia/Tokyo`.                                                                     |
+| `translation`   | hello in french      | The text in both languages, how to say it, and `words` from a dictionary.                                                      |
+| `fact`          | easter 2027          | A short `value` such as a date, the time of a sunset or the result of a calculation.                                           |
+| `sports`        | premier league       | `sections` with matches, tables or races, and the `pictures` of the teams.                                                     |
+| `flight`        | LX15                 | The `legs` of a flight on one day, or the last flights between two places.                                                     |
+| `fares`         | zurich to rome       | What flights cost: a `calendar` with a price for each day, and the `offers` of airlines.                                       |
+| `trains`        | trains to milan      | The `trips` of one day with times, changes and prices, and some `facts` about all of them.                                     |
+| `route`         | zurich to bern       | The `ways` to get from one place to another, how long each takes, and a `map`.                                                 |
+| `quakes`        | earthquakes          | The last earthquakes and, if there was a strong one, the `lead` with a map.                                                    |
+| `watch`         | watch inception      | The `services` that have a film, each with a `page`, its `terms` and a `logo`.                                                 |
+| `episodes`      | the pitt season 2    | The `episodes` of a season with their `services`, and the other `seasons`.                                                     |
+| `showtimes`     | dune 3 cinema        | The next `days` with the `cinemas` nearby and their times.                                                                     |
+| `events`        | bruno mars tour      | The dates of a tour with `tickets`, or what is on in a city.                                                                   |
+| `gallery`       | cast of friends      | People or things with a picture each.                                                                                          |
+| `pronunciation` | quinoa pronunciation | A `word` and the `ways` to say it: a `sound` for each country and its `syllables` with the time when each is heard.            |
+| `animals`       | animal sounds        | Animals as `items`, each with a `picture` and its `sound`.                                                                     |
+| `places`        | hotels in rome       | Restaurants, shops, hotels or sights that fit, with `rating`, `status`, `price`, `position` and `links`, and maybe a `map`.    |
+| `questions`     | metronome            | What people also ask, each question with its `text`, and some with a `topic`. There are no answers.                            |
+| `news`          | ukraine              | Articles as `items`. Each has a `title`, its `page` and maybe a `picture`, a `logo` of the site and when it was published.     |
+| `posts`         | taylor swift         | What people write on Reddit, X or Instagram: `items` with an `author`, a `note` such as "190+ comments" and a `comment`.       |
+| `videos`        | fix a zipper         | Videos as `items`, with an `author` and a `duration`.                                                                          |
+| `clips`         | guitar chords g      | The same for videos that are taller than wide.                                                                                 |
+| `images`        | dog breeds           | Up to 24 `images`, each with its `page`, a small `picture`, the address of the full `image` and its size.                      |
+| `products`      | espresso machine     | Up to 12 `items` to buy, each with a `price`, maybe an `oldPrice` and a `badge` such as "50% off". `page` only names the shop. |
+| `recipes`       | pancake recipe       | Recipes as `items` with a `rating`, their time in `facts`, and `ingredients`.                                                  |
+| `tours`         | louvre museum        | Guided tours and tickets as `items`, each with its `page` and a `price`.                                                       |
 
 The lines of a `chart` are points: where they are on the time axis, from 0 to 1,
 and the price there. `span` tells what the axis covers, in minutes after midnight
@@ -191,6 +193,10 @@ Google writes the answer to one of the `questions` only when somebody asks for i
 `language` and `safeSearch` too. The response has an `aiAnswer` that can be
 followed as above, the `result` that fits best and more `questions`. If Google has
 nothing to say, the `result` is from one of the other engines.
+
+A `sound` is an address on this app, which gets the recording from Google when
+somebody plays it. The browser itself never asks Google. Google's page only has
+the `syllables` of one country, so they are empty for the others.
 
 The `age` of an article or a post is as Google wrote it, for example "5 hours
 ago", and `publishedAt` is the time itself. For videos there is only the `age`.

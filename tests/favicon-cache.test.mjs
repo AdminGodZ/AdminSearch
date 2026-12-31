@@ -7,9 +7,9 @@ import {
   fetchFavicon,
   isUsableFaviconPayload,
   normalizeFaviconAuthority,
-  normalizeFaviconContentType,
   normalizeFaviconResolver,
   readFaviconPayload,
+  readFilePayload,
   resolveFaviconResolver,
 } from "../src/features/search/server/favicon-cache.ts";
 
@@ -55,6 +55,20 @@ test("favicon downloads enforce the byte limit on the stream and handle read fai
   );
 });
 
+test("only files of the wanted type are taken", async () => {
+  const read = (type, wanted) =>
+    readFilePayload(
+      new Response("file", { headers: { "content-type": type } }),
+      wanted,
+      4,
+    );
+  const svg = "image/svg+xml; charset=utf-8";
+  assert.equal((await read(svg, "image/")).contentType, svg);
+  assert.equal((await read("audio/mpeg", "audio/")).contentType, "audio/mpeg");
+  assert.equal(await read("text/html", "image/"), null);
+  assert.equal(await read("image/png", "audio/"), null);
+});
+
 test("explicit favicon resolvers skip preference loading", async () => {
   let preferenceReads = 0;
   const loadPreference = async () => {
@@ -82,13 +96,6 @@ test("favicon inputs retain authority and image content validation", () => {
   assert.equal(normalizeFaviconAuthority("example.com/path"), undefined);
   assert.equal(normalizeFaviconAuthority("example.com\\path"), undefined);
   assert.equal(normalizeFaviconAuthority(`example.com\n.test`), undefined);
-  assert.equal(normalizeFaviconContentType("image/png"), "image/png");
-  assert.equal(
-    normalizeFaviconContentType("image/svg+xml; charset=utf-8"),
-    "image/svg+xml; charset=utf-8",
-  );
-  assert.equal(normalizeFaviconContentType("text/html"), undefined);
-  assert.equal(normalizeFaviconContentType(null), undefined);
   assert.equal(isUsableFaviconPayload("google", 70), true);
   assert.equal(isUsableFaviconPayload("yandex", 70), false);
   assert.equal(isUsableFaviconPayload("yandex", 71), true);

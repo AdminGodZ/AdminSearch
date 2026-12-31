@@ -73,38 +73,41 @@ export async function resolveFaviconResolver(
   return normalizeFaviconResolver(await loadPreferredResolver());
 }
 
-export function normalizeFaviconContentType(value: string | null) {
-  const contentType = value?.trim();
-
-  return contentType?.toLowerCase().startsWith("image/")
-    ? contentType
-    : undefined;
-}
-
 const MAX_FAVICON_BYTES = 256 * 1024;
 
-export async function readFaviconPayload(
+/** A small file, unless it is of another type, too large or cut off. */
+export async function readFilePayload(
   response: Response,
-  resolver: FaviconResolver,
+  type: "audio/" | "image/",
+  maxBytes: number,
 ): Promise<FaviconPayload | null> {
-  const contentType = normalizeFaviconContentType(
-    response.headers.get("content-type"),
-  );
+  const contentType = response.headers.get("content-type")?.trim();
   const declaredLength = Number(response.headers.get("content-length"));
-  if (!response.ok || !contentType || declaredLength > MAX_FAVICON_BYTES) {
+  if (
+    !response.ok ||
+    !contentType?.toLowerCase().startsWith(type) ||
+    declaredLength > maxBytes
+  ) {
     await discardBody(response.body);
     return null;
   }
 
   try {
-    const body = await readLimitedBody(response.body, MAX_FAVICON_BYTES);
-    return isUsableFaviconPayload(resolver, body.byteLength)
-      ? { body, contentType }
-      : null;
+    const body = await readLimitedBody(response.body, maxBytes);
+    return body.byteLength ? { body, contentType } : null;
   } catch {
-    // A truncated, oversized or timed-out icon is a cacheable miss.
     return null;
   }
+}
+
+export async function readFaviconPayload(
+  response: Response,
+  resolver: FaviconResolver,
+): Promise<FaviconPayload | null> {
+  const payload = await readFilePayload(response, "image/", MAX_FAVICON_BYTES);
+  return payload && isUsableFaviconPayload(resolver, payload.body.byteLength)
+    ? payload
+    : null;
 }
 
 const MAX_REDIRECTS = 3;

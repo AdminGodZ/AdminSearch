@@ -102,9 +102,20 @@ export function useAsOf(time: string | undefined) {
 }
 
 /** Small print at the end: when that was true, and who says so. */
-export function CardFooter({ notes }: { notes: (string | undefined)[] }) {
+export function CardFooter({
+  className,
+  notes,
+}: {
+  className?: string;
+  notes: (string | undefined)[];
+}) {
   return (
-    <p className="mt-3 text-xs leading-4 text-pretty text-muted-foreground">
+    <p
+      className={cn(
+        "mt-3 text-xs leading-4 text-pretty text-muted-foreground",
+        className,
+      )}
+    >
       {notes.filter(Boolean).join(" · ")}
     </p>
   );

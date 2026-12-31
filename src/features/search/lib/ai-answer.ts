@@ -135,6 +135,8 @@ export function answerToText(blocks: AnswerBlock[]): string {
             .join("\n");
         case "code":
           return block.text;
+        case "word":
+          return [block.text, block.phonetic].filter(Boolean).join(" ");
         default:
           return spansToText(block.content);
       }
@@ -157,6 +159,8 @@ export function estimateLines(blocks: AnswerBlock[]): number {
         return lines + block.rows.length * 1.5 + 1.5;
       case "code":
         return lines + block.text.split("\n").length + 2;
+      case "word":
+        return lines + 2;
       default:
         return lines + linesOf(spansToText(block.content).length);
     }
