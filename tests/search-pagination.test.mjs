@@ -475,3 +475,37 @@ test("the cursor remembers which engines are a page behind and rejects anything 
     );
   }
 });
+
+test("a page shown before its address was known is not shown again", async () => {
+  const url = "https://example.test/alpine-flowers";
+  const pages = [
+    [
+      {
+        title: "Alpine flowers in spring",
+        url: "https://example.test/",
+        hidden: { link: "google:1", length: url.length },
+      },
+      {
+        title: "Something else entirely",
+        url: "https://example.test/",
+        hidden: { link: "google:2", length: url.length },
+      },
+    ],
+    [
+      { title: "Alpine flowers in spring - Example", url },
+      { title: "Another page", url: "https://example.test/another-page-here" },
+    ],
+  ];
+  const fetchPage = async (page) => ({ results: pages[page - 1] });
+  const options = { fetchPage, maxUpstreamPages: 2, resultsPerPage: 2 };
+  const first = await consumeResultPage({
+    ...options,
+    state: createPaginationState(),
+  });
+  assert.equal(first.results.length, 2);
+  const second = await consumeResultPage({ ...options, state: first.state });
+  assert.deepEqual(
+    second.results.map(({ title }) => title),
+    ["Another page"],
+  );
+});

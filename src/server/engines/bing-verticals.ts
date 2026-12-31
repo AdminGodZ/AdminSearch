@@ -7,7 +7,6 @@
 // be absolute http(s), durations clock-shaped, view counts numeric, dates
 // parseable (see parseBingDate). Anything doubtful is left out.
 
-import { isUnrelatedPage } from "./bing-relevance.ts";
 import {
   BING_ORIGIN,
   type BingSession,
@@ -35,6 +34,7 @@ import {
   queryAll,
   queryOne,
 } from "./html.ts";
+import { isUnrelatedPage } from "./relevance.ts";
 import {
   type Engine,
   EngineBlockedError,

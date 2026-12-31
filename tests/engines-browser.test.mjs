@@ -20,6 +20,8 @@ import {
   connectBrowser,
   isLaneUrl,
   resetBrowserLaneAvailability,
+  resolverRules,
+  sitesOverIpv6,
 } from "../src/server/engines/browser.ts";
 import {
   duckBrowserRequest,
@@ -44,6 +46,7 @@ const pageRequest = (overrides = {}) => ({
   url: "https://duckduckgo.com/?q=test&iax=images&ia=images",
   browser: { capture: "/i.js", ...overrides },
 });
+const base64 = (data) => Buffer.from(data).toString("base64");
 const tick = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
@@ -57,6 +60,7 @@ function fakeBrowser(script = {}) {
   const stalled = [];
   const closeListeners = new Set();
   const intercepted = new Set();
+  const streamed = new Set();
   let nextTarget = 0;
   let dead = false;
   let resolveClosed;
@@ -77,6 +81,42 @@ function fakeBrowser(script = {}) {
     closeListeners.clear();
     // As with a real process, the exit is seen a little later.
     setTimeout(resolveClosed, 5);
+  };
+  /** Main documents one after the other, as a check page loads the next. */
+  const playDocuments = async (sessionId, documents) => {
+    for (const [index, document] of documents.entries()) {
+      await tick(document.afterMs ?? 1);
+      const requestId = `doc${index}`;
+      emit(sessionId, "Network.responseReceived", {
+        requestId,
+        type: "Document",
+        frameId: document.frameId ?? sessionId.replace("s-", ""),
+        response: {
+          url: document.url ?? "https://www.google.com/search?q=test",
+          status: document.status ?? 200,
+          headers: {},
+        },
+      });
+      for (const piece of document.pieces ?? []) {
+        await tick(document.pieceMs ?? 1);
+        // The browser only hands pieces over once it was asked to.
+        emit(sessionId, "Network.dataReceived", {
+          requestId,
+          dataLength: piece.length,
+          data: streamed.has(requestId) ? base64(piece) : undefined,
+        });
+        if (streamed.has(requestId)) continue;
+        document.buffered = Buffer.concat([
+          document.buffered ?? Buffer.alloc(0),
+          Buffer.from(piece),
+        ]);
+      }
+      if (document.endless) return;
+      emit(sessionId, "Network.loadingFinished", {
+        requestId,
+        encodedDataLength: 2_000,
+      });
+    }
   };
   const browser = {
     sent,
@@ -140,6 +180,10 @@ function fakeBrowser(script = {}) {
 
       if (method === "Page.navigate") {
         if (script.navigationError) return { errorText: "net::ERR_FAILED" };
+        if (script.documents) {
+          queueMicrotask(() => playDocuments(sessionId, script.documents));
+          return {};
+        }
         const document = script.document ?? { status: 200 };
         queueMicrotask(async () => {
           if (script.failNavigation) {
@@ -191,6 +235,20 @@ function fakeBrowser(script = {}) {
           });
         });
         return {};
+      }
+
+      if (method === "Network.streamResourceContent" && script.streams) {
+        streamed.add(params.requestId);
+        const { buffered } =
+          script.documents[Number(params.requestId.slice(3))];
+        return { bufferedData: base64(buffered ?? "") };
+      }
+
+      if (method === "Network.getResponseBody" && script.documents) {
+        const { body } = script.documents[Number(params.requestId.slice(3))];
+        if (body === undefined)
+          throw new Error("No resource with given identifier found");
+        return { body, base64Encoded: false };
       }
 
       if (method === "Network.getResponseBody") {
@@ -256,7 +314,7 @@ test("the lane is off unless a browser is configured", () => {
       ENGINE_BROWSER_PATH: "/x",
       ENGINE_BROWSER_IDLE_MS: "0",
     }).idleMs,
-    60_000,
+    600_000,
   );
   // Longer than a timer can wait: it would fire at once and end the browser
   // after every request.
@@ -269,13 +327,13 @@ test("the lane is off unless a browser is configured", () => {
   );
 });
 
-test("only https URLs on the search site and its subdomains count as its own", () => {
+test("only https URLs on the hosts a search site loads from count as its own", () => {
   for (const url of [
     "https://duckduckgo.com/i.js?q=x",
     "https://external-content.duckduckgo.com/iu/?u=x",
     "https://links.duckduckgo.com/d.js",
   ])
-    assert.equal(isLaneUrl(url), true, url);
+    assert.equal(isLaneUrl(url, "duckduckgo.com"), true, url);
 
   for (const url of [
     "http://duckduckgo.com/",
@@ -290,7 +348,20 @@ test("only https URLs on the search site and its subdomains count as its own", (
     "not a url",
     undefined,
   ])
-    assert.equal(isLaneUrl(url), false, String(url));
+    assert.equal(isLaneUrl(url, "duckduckgo.com"), false, String(url));
+
+  for (const [url, expected] of [
+    ["https://www.google.com/search?q=x", true],
+    ["https://www.gstatic.com/a.js", true],
+    ["https://google.com/", false],
+    ["https://accounts.google.com/", false],
+    ["https://encrypted-tbn0.gstatic.com/images?q=x", false],
+    ["https://www.google.com.example.org/", false],
+    ["https://duckduckgo.com/", false],
+  ])
+    assert.equal(isLaneUrl(url, "www.google.com"), expected, url);
+
+  assert.equal(isLaneUrl("https://example.org/", "example.org"), false);
 });
 
 test("the lane returns the response the page received and closes the tab", async () => {
@@ -384,7 +455,7 @@ test("a page that ends up on another site or fails to load is an error, not a re
       { document: { status: 403, url: "https://example.org/denied" } },
       /left the search site/u,
     ],
-    [{ failNavigation: true }, /request failed/u],
+    [{ failNavigation: true }, /could not load/u],
     [{ navigationError: true }, /could not load/u],
     [{ feedUrl: "https://duckduckgo.com:8443/i.js?q=test", hang: false }, null],
   ]) {
@@ -405,6 +476,45 @@ test("a page that ends up on another site or fails to load is an error, not a re
   }
 });
 
+test("Google is only looked up over IPv6 where that works", async () => {
+  const without = resolverRules(await sitesOverIpv6(async () => false));
+  assert.match(without, /^MAP \* ~NOTFOUND, /u);
+  assert.match(without, /EXCLUDE www\.google\.com(,|$)/u);
+
+  const asked = [];
+  const sites = await sitesOverIpv6(async (host) => {
+    asked.push(host);
+    return true;
+  });
+  const rules = resolverRules(sites);
+  assert.deepEqual(asked, ["ipv6.google.com"]);
+  assert.match(rules, /^MAP www\.google\.com ipv6\.google\.com, MAP \* /u);
+  // An exclusion would win over the rule before it.
+  assert.doesNotMatch(rules, /EXCLUDE www\.google\.com/u);
+
+  for (const host of ["duckduckgo.com", "*.duckduckgo.com", "www.gstatic.com"])
+    assert.ok(rules.includes(`EXCLUDE ${host}`), host);
+});
+
+test("a browser that relies on IPv6 is replaced when its site cannot be reached", async () => {
+  for (const [needsIpv6, script, replaced] of [
+    [true, { navigationError: true }, true],
+    [true, { failNavigation: true }, true],
+    [false, { navigationError: true }, false],
+    [true, { document: { status: 200, url: "https://example.org/" } }, false],
+  ]) {
+    const { lane, browsers } = laneWith(script);
+    lane.warmUp();
+    await tick();
+    browsers[0].needsIpv6 = needsIpv6;
+    await assert.rejects(lane.fetch(pageRequest()));
+    await tick(5);
+    assert.equal(browsers[0].killCalls, replaced ? 1 : 0);
+    assert.equal(lane.running, !replaced);
+    await lane.close();
+  }
+});
+
 test("a challenge document is handed to the engine as it is", async () => {
   const { lane } = laneWith({ document: { status: 202 } });
   const response = await lane.fetch(pageRequest({ refetch: { s: "100" } }));
@@ -413,6 +523,207 @@ test("a challenge document is handed to the engine as it is", async () => {
   assert.equal(response.body, "<html>challenge</html>");
   assert.equal(duckduckgoImages.detectBlock(response, {}).kind, "captcha");
   await lane.close();
+});
+
+const googleRequest = {
+  method: "GET",
+  url: "https://www.google.com/search?q=test",
+  browser: { document: 'id="cnt"' },
+};
+const realPage = '<div id="cnt">results</div>';
+
+test("the page behind an automatic check is returned, not the check", async () => {
+  for (const check of [
+    { body: "<script>check()</script>" },
+    // The browser may have dropped the body of the page it left.
+    { body: undefined },
+  ]) {
+    const { lane, browsers } = laneWith({
+      documents: [
+        check,
+        // A frame inside the page is not the page.
+        { body: "<p>frame</p>", frameId: "inner" },
+        { body: realPage, afterMs: 20 },
+      ],
+    });
+    const response = await lane.fetch(googleRequest);
+    assert.equal(response.status, 200);
+    assert.equal(response.body, realPage);
+    await tick(5);
+    // Only the tab that is kept ready for the next search is left.
+    assert.equal(browsers[0].open.size, 1);
+    await lane.close();
+  }
+});
+
+test("a page that answers at once is not waited on any longer", async () => {
+  const { lane } = laneWith({ documents: [{ body: realPage }] });
+  const started = Date.now();
+  assert.equal((await lane.fetch(googleRequest)).body, realPage);
+  assert.ok(Date.now() - started < 1_000);
+  await lane.close();
+});
+
+test("a page is read while it arrives, up to the text that ends its results", async () => {
+  const until = 'id="footcnt"';
+  const page = `${realPage}<p>Zürich · 2 €</p><footer id="footcnt">scripts`;
+  const bytes = Buffer.from(page);
+  const cut = (...at) =>
+    [0, ...at].map((from, index) => bytes.subarray(from, at[index]));
+
+  for (const [document, expected] of [
+    // It never finishes loading, and is not waited for.
+    [
+      { pieces: cut(10, 60), endless: true },
+      page.slice(0, page.indexOf(until)),
+    ],
+    // Pieces that split a letter and the text that ends the page.
+    [
+      {
+        pieces: cut(bytes.indexOf("ü") + 1, bytes.indexOf(until) + 5),
+        endless: true,
+      },
+      page.slice(0, page.indexOf(until)),
+    ],
+    // What came before the lane asked is not lost.
+    [
+      { buffered: bytes.subarray(0, 40), pieces: [bytes.subarray(40)] },
+      page.slice(0, page.indexOf(until)),
+    ],
+    [{ pieces: [Buffer.from(realPage)] }, realPage],
+  ]) {
+    const { lane, browsers } = laneWith({
+      streams: true,
+      documents: [
+        { body: undefined, pieces: [Buffer.from("check")] },
+        document,
+      ],
+    });
+    const response = await lane.fetch({
+      ...googleRequest,
+      browser: { ...googleRequest.browser, until },
+    });
+    assert.equal(response.body, expected);
+    assert.ok(!methods(browsers[0]).includes("Network.getResponseBody"));
+    await lane.close();
+  }
+});
+
+test("a tab is kept ready for the next search, and never more than one", async () => {
+  const { lane, browsers } = laneWith({ documents: [{ body: realPage }] });
+  lane.warmUp();
+  await tick(5);
+  const [browser] = browsers;
+  assert.deepEqual([...browser.open], ["t1"]);
+
+  await lane.fetch(googleRequest);
+  await tick(5);
+  assert.deepEqual([...browser.open], ["t2"]);
+
+  // Two at once: one takes the ready tab, the other opens its own.
+  await Promise.all([lane.fetch(googleRequest), lane.fetch(googleRequest)]);
+  await tick(5);
+  assert.deepEqual([...browser.open], ["t4"]);
+  assert.equal(browser.peakOpen, 2);
+  await lane.close();
+});
+
+test("a ready tab that could not be opened costs the next search nothing", async () => {
+  let failures = 1;
+  const { lane, browsers } = laneWith({
+    documents: [{ body: realPage }],
+    beforeTarget: async () => {
+      if (failures-- > 0) throw new Error("no memory");
+    },
+  });
+  lane.warmUp();
+  await tick(5);
+  assert.equal(browsers[0].open.size, 0);
+  assert.equal((await lane.fetch(googleRequest)).body, realPage);
+  await lane.close();
+});
+
+test("a CAPTCHA page reaches the engine, whatever it contains", async () => {
+  const sorry = "https://www.google.com/sorry/index?continue=x";
+  const { lane } = laneWith({
+    documents: [
+      { body: "<script>check()</script>" },
+      { status: 429, url: sorry, body: "unusual traffic" },
+    ],
+  });
+  const response = await lane.fetch(googleRequest);
+  assert.equal(response.status, 429);
+  assert.equal(response.url, sorry);
+  await lane.close();
+});
+
+test("each site's tab loads from that site's hosts only", async () => {
+  const { lane, browsers } = laneWith({
+    documents: [{ body: realPage, afterMs: 40 }],
+  });
+  const pending = lane.fetch(googleRequest);
+  await tick(10);
+  const [browser] = browsers;
+  const { sessionId } = browser.sent.find(
+    ({ method }) => method === "Page.navigate",
+  );
+
+  for (const [requestId, url] of [
+    ["page", "https://www.google.com/xjs/_/js/k"],
+    ["script", "https://www.gstatic.com/og/_/js/k"],
+    ["thumb", "https://encrypted-tbn0.gstatic.com/images?q=x"],
+    ["ad", "https://www.googleadservices.com/pagead/aclk"],
+    ["other", "https://duckduckgo.com/"],
+  ])
+    browser.emit(sessionId, "Fetch.requestPaused", {
+      requestId,
+      request: { url },
+    });
+
+  assert.deepEqual(
+    browser.sent
+      .filter(({ params }) => params.requestId && params.request === undefined)
+      .filter(({ method }) => method.startsWith("Fetch."))
+      .map(({ method, params }) => [params.requestId, method]),
+    [
+      ["page", "Fetch.continueRequest"],
+      ["script", "Fetch.continueRequest"],
+      ["thumb", "Fetch.failRequest"],
+      ["ad", "Fetch.failRequest"],
+      ["other", "Fetch.failRequest"],
+    ],
+  );
+  await pending;
+  await lane.close();
+});
+
+test("a browser can be started ahead of the first request", async () => {
+  const { lane, browsers } = laneWith({}, { idleMs: 40 });
+  assert.equal(lane.running, false);
+  lane.warmUp();
+  lane.warmUp();
+  await tick(5);
+  assert.equal(lane.running, true);
+  assert.equal(browsers.length, 1);
+  await lane.fetch(pageRequest());
+  assert.equal(browsers.length, 1);
+  // Unused, it exits like after a request.
+  await tick(80);
+  assert.equal(browsers[0].closeCalls, 1);
+  assert.equal(lane.running, false);
+  lane.warmUp();
+  await tick(80);
+  assert.equal(browsers[1].closeCalls, 1);
+
+  const failing = new BrowserLane({
+    config,
+    launch: async () => {
+      throw new Error("no display");
+    },
+  });
+  failing.warmUp();
+  await tick(5);
+  assert.equal(failing.running, false);
 });
 
 test("a later page repeats the page's own request with the new offset", async () => {

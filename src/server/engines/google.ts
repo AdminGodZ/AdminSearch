@@ -1,0 +1,279 @@
+// Google web search, through the real-browser lane (browser.ts).
+//
+// An HTTP client gets a page whose script checks the browser instead of
+// results. A real browser passes that check by itself, once per session, and
+// then gets the full page. Its markup already holds every result, so the tab
+// is closed as soon as they have arrived.
+//
+// Google keeps the addresses of its results to itself. google-links.ts tells
+// what can be read from a link, hidden-links.ts finds the address.
+
+import { browserLaneAvailable, browserLaneRunning } from "./browser.ts";
+import { createLinkUnlocker, readGoogleLink } from "./google-links.ts";
+import {
+  type Document,
+  elementAttr,
+  elementText,
+  extractResultBlocks,
+  extractSuggestions,
+  finalizeResults,
+  matchesAny,
+  parseHtml,
+  queryOne,
+} from "./html.ts";
+import { splitLanguage } from "./query.ts";
+import { isUnrelatedPage } from "./relevance.ts";
+import {
+  type BlockSignal,
+  type Engine,
+  EngineParseError,
+  type EngineQuery,
+  type EngineResult,
+} from "./types.ts";
+
+const ENDPOINT = "https://www.google.com/search";
+const RESULTS_PER_PAGE = 10;
+/**
+ * A search takes 550 to 850 ms, just longer than most others wait for. A
+ * browser that still has to start takes three seconds, too long for that.
+ */
+const PATIENCE_MS = 1_000;
+/** Since December 2026 Google wants visitors to sign in from page four on. */
+const MAX_PAGE = 3;
+const DEFAULT_PAGE_MARKER = 'id="cnt"';
+/** The footer; after it come only scripts and pictures, half of the page. */
+const DEFAULT_PAGE_END = 'id="footcnt"';
+const DEFAULT_PUZZLE_ATTRIBUTE = "data-chal";
+
+const TIME_RANGES: Record<NonNullable<EngineQuery["timeRange"]>, string> = {
+  day: "qdr:d",
+  week: "qdr:w",
+  month: "qdr:m",
+  year: "qdr:y",
+};
+
+/** Google's codes for languages that it writes in its own way. */
+const INTERFACE_LANGUAGES: Record<string, string> = {
+  "pt-BR": "pt-BR",
+  "pt-PT": "pt-PT",
+  "zh-CN": "zh-CN",
+  "zh-HK": "zh-HK",
+  "zh-TW": "zh-TW",
+  he: "iw",
+  nb: "no",
+  zh: "zh-CN",
+};
+
+/**
+ * Sites that Google names without showing an address, by the first part of
+ * a name such as "Reddit · r/rust".
+ */
+const NAMED_SITES: Record<string, string> = {
+  dailymotion: "www.dailymotion.com",
+  facebook: "www.facebook.com",
+  github: "github.com",
+  instagram: "www.instagram.com",
+  linkedin: "www.linkedin.com",
+  medium: "medium.com",
+  pinterest: "www.pinterest.com",
+  quora: "www.quora.com",
+  reddit: "www.reddit.com",
+  "stack overflow": "stackoverflow.com",
+  "super user": "superuser.com",
+  substack: "substack.com",
+  threads: "www.threads.com",
+  tiktok: "www.tiktok.com",
+  tripadvisor: "www.tripadvisor.com",
+  tumblr: "www.tumblr.com",
+  vimeo: "vimeo.com",
+  x: "x.com",
+  youtube: "www.youtube.com",
+};
+
+/** Interface language and country for a search language such as "de-CH". */
+export function googleLocale(language: string | undefined) {
+  const { base, country } = splitLanguage(language);
+  const hl =
+    INTERFACE_LANGUAGES[`${base}-${country}`] ??
+    INTERFACE_LANGUAGES[base] ??
+    (base || "en");
+
+  // Without a country, Google takes the one the server happens to be in.
+  return { hl, gl: country ?? (hl === "en" ? "US" : undefined) };
+}
+
+/**
+ * What Google shows of an address: "https://a.org › docs › page". Parts it
+ * shortens ("page-na...") or names ("Expert Advice") are not in the address.
+ */
+function shownAddress(
+  shown: string | undefined,
+  siteName: string | undefined,
+): { url: URL; complete: boolean } | undefined {
+  const [origin = "", ...parts] = (shown ?? "")
+    .split("›")
+    .map((part) => part.trim());
+
+  if (/^https?:\/\/\S+$/u.test(origin)) {
+    const url = URL.parse(origin);
+
+    if (!url) return undefined;
+
+    const usable = parts.filter((part) => !/\s|\.\.\.|…/u.test(part));
+
+    if (usable.length) url.pathname = `/${usable.join("/")}`;
+    return { url, complete: usable.length === parts.length };
+  }
+
+  const name = siteName?.split("·")[0]?.trim().toLowerCase() ?? "";
+  const host = Object.hasOwn(NAMED_SITES, name) ? NAMED_SITES[name] : undefined;
+  return host
+    ? { url: new URL(`https://${host}/`), complete: false }
+    : undefined;
+}
+
+/** The shown address itself, if it is as long as the hidden one. */
+function completeAddress(
+  shown: { url: URL; complete: boolean },
+  length: number,
+) {
+  if (!shown.complete) return undefined;
+  const { href } = shown.url;
+  return [href, `${href}/`].find((address) => address.length === length);
+}
+
+export const googleEngine: Engine<null> = {
+  id: "google",
+  displayName: "Google",
+  weight: 1,
+  maxPage: MAX_PAGE,
+  isAvailable: browserLaneAvailable,
+
+  patienceMs() {
+    return browserLaneRunning() ? PATIENCE_MS : 0;
+  },
+
+  createSession() {
+    return null;
+  },
+
+  buildRequest(query, { selectors }) {
+    const { hl, gl } = googleLocale(query.language);
+    const params = new URLSearchParams({ q: query.query, hl });
+
+    if (gl) params.set("gl", gl.toLowerCase());
+    // Without a value Google blurs explicit pictures, its own default.
+    if (query.safeSearch === 0) params.set("safe", "off");
+    if (query.safeSearch === 2) params.set("safe", "active");
+    if (query.timeRange) params.set("tbs", TIME_RANGES[query.timeRange]);
+    if (query.page > 1) {
+      params.set("start", String((query.page - 1) * RESULTS_PER_PAGE));
+    }
+
+    return {
+      method: "GET",
+      url: `${ENDPOINT}?${params}`,
+      browser: {
+        document: selectors.extra.pageMarker ?? DEFAULT_PAGE_MARKER,
+        until: selectors.extra.pageEnd ?? DEFAULT_PAGE_END,
+      },
+    };
+  },
+
+  detectBlock({ status, url, body }, { selectors }): BlockSignal | null {
+    // Nobody gets past "unusual traffic" without solving a picture puzzle.
+    if (URL.parse(url)?.pathname.startsWith("/sorry/")) {
+      return { kind: "captcha", detail: `unusual traffic (HTTP ${status})` };
+    }
+
+    if (status === 429) return { kind: "rate-limited", detail: "HTTP 429" };
+    if (status === 403) return { kind: "forbidden", detail: "HTTP 403" };
+    if (status >= 400) return { kind: "unexpected", detail: `HTTP ${status}` };
+
+    return body.includes(selectors.extra.pageMarker ?? DEFAULT_PAGE_MARKER)
+      ? null
+      : { kind: "unexpected", detail: "browser check did not pass" };
+  },
+
+  parse(html, query, { selectors, parseHtml: parse = parseHtml }) {
+    const { extra } = selectors;
+    const document: Document = parse(html);
+    const blocks = extractResultBlocks(document, selectors);
+    const unlock = createLinkUnlocker();
+    const results: EngineResult[] = [];
+
+    for (const { block, title, url: href, snippet } of blocks) {
+      if (!title || !href) continue;
+
+      const anchor = queryOne(block, extra.resultLink ?? "a[href]:has(h3)");
+      const unlocked = unlock(
+        elementAttr(anchor, extra.puzzleAttribute ?? DEFAULT_PUZZLE_ATTRIBUTE),
+      );
+      const link =
+        (unlocked ? readGoogleLink(unlocked) : undefined) ??
+        readGoogleLink(href);
+
+      if (!link) continue;
+
+      const text = elementText(queryOne(block, extra.shownAddress ?? "cite"));
+      const result: EngineResult = {
+        title,
+        url: "",
+        // Videos and posts have "4 comments · 3 years ago" and no snippet.
+        snippet: snippet ?? (text?.includes("://") ? undefined : text),
+      };
+
+      if ("url" in link) {
+        results.push({ ...result, url: link.url });
+        continue;
+      }
+
+      const shown = shownAddress(
+        text,
+        elementText(queryOne(block, extra.siteName ?? ".VuuXrf")),
+      );
+
+      if (!shown) continue;
+
+      const address = completeAddress(shown, link.length);
+      results.push(
+        address
+          ? { ...result, url: address }
+          : { ...result, url: shown.url.href, hidden: link },
+      );
+    }
+
+    const finalized = finalizeResults(results);
+
+    if (!finalized.length && !matchesAny(document, selectors.noResults)) {
+      throw new EngineParseError(
+        "google",
+        blocks.length
+          ? `${blocks.length} result blocks but none had a usable link`
+          : "no result blocks and no no-results marker",
+      );
+    }
+
+    const correction = extra.correction
+      ? elementText(queryOne(document, extra.correction))
+      : undefined;
+
+    // The results can be for the typed or for the corrected spelling.
+    if (
+      isUnrelatedPage(query.query, finalized) &&
+      (!correction || isUnrelatedPage(correction, finalized))
+    ) {
+      throw new EngineParseError(
+        "google",
+        `${finalized.length} results that have nothing to do with the query`,
+      );
+    }
+
+    return {
+      results: finalized,
+      suggestions: extractSuggestions(document, selectors),
+      correction,
+      hasMore: matchesAny(document, selectors.nextPage),
+    };
+  },
+};

@@ -20,6 +20,12 @@ import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Filters } from "@/features/search/components/filters";
 import { ImagePreviewRoot } from "@/features/search/components/image-grid";
+import {
+  QueryCorrection,
+  QueryLink,
+  RelatedSearches,
+  type SuggestionNavigation,
+} from "@/features/search/components/query-suggestions";
 import { ResultImage } from "@/features/search/components/result-image";
 import { ResultList } from "@/features/search/components/result-list";
 import { SearchForm } from "@/features/search/components/search-form";
@@ -30,7 +36,6 @@ import { formatEngineName } from "@/features/search/lib/result-engines";
 import {
   buildHref,
   getSearchPageState,
-  mergeSearchParams,
   type SearchPageState,
 } from "@/features/search/lib/url-state";
 import type { InitialSearchResult, SearchTab } from "@/features/search/types";
@@ -60,6 +65,8 @@ const emptyResultsCardClassName =
 const searchHeaderColumns =
   "lg:grid-cols-[162px_minmax(0,725px)_minmax(max-content,1fr)]";
 const searchContentColumns = "lg:grid-cols-[182px_minmax(0,1fr)]";
+const relatedSearchesColumns =
+  "xl:grid-cols-[182px_minmax(0,655px)_minmax(0,320px)]";
 
 function LoadingResults({
   className,
@@ -107,11 +114,6 @@ function LoadingResults({
     </div>
   );
 }
-
-type SuggestionNavigation = Pick<
-  ReturnType<typeof useSearchNavigation>,
-  "target" | "startSearch"
->;
 
 function ImageSuggestionStrip({
   suggestions,
@@ -170,37 +172,27 @@ function ImageSuggestionStrip({
         className="overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         <div className="flex min-w-max gap-2.5 pr-12">
-          {suggestions.slice(0, 16).map((suggestion, index) => {
-            const params = mergeSearchParams(target, {
-              q: suggestion,
-              page: null,
-            });
-
-            return (
-              <Link
-                key={suggestion}
-                href={`/search?${params}`}
-                prefetch={false}
-                onNavigate={(event) => {
-                  event.preventDefault();
-                  startSearch(params);
-                }}
-                className="group flex h-9 min-w-0 max-w-[220px] items-center gap-2 rounded-full border border-[var(--surface-chip-border)] bg-[var(--surface-panel)] pr-3.5 pl-1 text-left transition-colors hover:bg-accent"
-              >
-                <div className="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[var(--control-bg)]">
-                  <ResultImage
-                    alt=""
-                    className="h-full w-full object-cover"
-                    fallback={null}
-                    sources={[thumbnails[index]]}
-                  />
-                </div>
-                <span className="truncate text-[13px] font-medium text-[var(--text-strong)] transition-colors group-hover:text-foreground">
-                  {suggestion}
-                </span>
-              </Link>
-            );
-          })}
+          {suggestions.slice(0, 16).map((suggestion, index) => (
+            <QueryLink
+              key={suggestion}
+              query={suggestion}
+              target={target}
+              startSearch={startSearch}
+              className="group flex h-9 min-w-0 max-w-[220px] items-center gap-2 rounded-full border border-[var(--surface-chip-border)] bg-[var(--surface-panel)] pr-3.5 pl-1 text-left transition-colors hover:bg-accent"
+            >
+              <div className="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[var(--control-bg)]">
+                <ResultImage
+                  alt=""
+                  className="h-full w-full object-cover"
+                  fallback={null}
+                  sources={[thumbnails[index]]}
+                />
+              </div>
+              <span className="truncate text-[13px] font-medium text-[var(--text-strong)] transition-colors group-hover:text-foreground">
+                {suggestion}
+              </span>
+            </QueryLink>
+          ))}
         </div>
       </div>
 
@@ -445,7 +437,9 @@ function SearchResultsSection({
       ? t("showingWithDuration", { ...values, duration })
       : t("showing", values);
   }
-  const visibleImageSuggestions = activeData?.suggestions ?? [];
+  const suggestions = activeData?.suggestions ?? [];
+  const correction = activeData?.correction;
+  const showRelated = currentTab === "all" && suggestions.length > 0;
 
   return (
     <div className="w-full">
@@ -453,6 +447,7 @@ function SearchResultsSection({
         className={cn(
           "grid gap-7 lg:gap-x-5 lg:gap-y-7",
           currentTab !== "images" && searchContentColumns,
+          showRelated && relatedSearchesColumns,
         )}
       >
         {currentTab !== "images" ? <div className="hidden lg:block" /> : null}
@@ -474,10 +469,19 @@ function SearchResultsSection({
             </p>
           ) : null}
 
-          {currentTab === "images" && visibleImageSuggestions.length ? (
+          {correction ? (
+            <div className={resultsSectionClass}>
+              <QueryCorrection
+                correction={correction}
+                {...suggestionNavigation}
+              />
+            </div>
+          ) : null}
+
+          {currentTab === "images" && suggestions.length ? (
             <div className={cn("space-y-4", resultsSectionClass)}>
               <ImageSuggestionStrip
-                suggestions={visibleImageSuggestions}
+                suggestions={suggestions}
                 thumbnails={
                   interfacePreferences.showThumbnails
                     ? (activeData?.results ?? [])
@@ -675,6 +679,15 @@ function SearchResultsSection({
             ) : null}
           </div>
         </div>
+
+        {showRelated ? (
+          <aside className="min-w-0 lg:col-start-2 xl:col-start-3 xl:pl-10">
+            <RelatedSearches
+              suggestions={suggestions}
+              {...suggestionNavigation}
+            />
+          </aside>
+        ) : null}
       </div>
     </div>
   );

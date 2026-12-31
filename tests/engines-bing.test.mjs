@@ -22,14 +22,14 @@ import {
   unwrapBingUrl,
 } from "../src/server/engines/bing.ts";
 import {
-  isUnrelatedPage,
-  queryCoverage,
-} from "../src/server/engines/bing-relevance.ts";
-import {
   bingOffsetFor,
   rememberBingOffset,
 } from "../src/server/engines/bing-shared.ts";
 import { MetaSearch } from "../src/server/engines/metasearch.ts";
+import {
+  isUnrelatedPage,
+  queryCoverage,
+} from "../src/server/engines/relevance.ts";
 import { parseEngineSelectors } from "../src/server/engines/selectors.ts";
 import { EngineParseError } from "../src/server/engines/types.ts";
 

@@ -1,22 +1,25 @@
-// Real-browser lane for the few endpoints that only answer a genuine
-// browser. DuckDuckGo's image, video and news feeds check a value the search
-// page's own script computes in the rendering engine; an HTTP client cannot
-// produce it and a headless browser is turned away. The lane loads the
-// search page in an unmodified Chromium (on a virtual display where the host
-// has no screen) and hands back the response the page itself received.
-// Nothing is patched, spoofed or injected: the page runs exactly as it does
-// for a person.
+// Real-browser lane for the few pages that only answer a genuine browser.
+// DuckDuckGo's image, video and news feeds check a value the search page's
+// own script computes in the rendering engine, and Google first sends a page
+// whose script checks the browser; an HTTP client cannot answer either and a
+// headless browser is turned away. The lane loads the search page in an
+// unmodified Chromium (on a virtual display where the host has no screen)
+// and hands back the response the page itself received. Nothing is injected
+// or rewritten: the page runs exactly as it does for a person. The one
+// switch that a person's browser does not have keeps Chromium from
+// announcing that a program controls it, which Google answers with a
+// CAPTCHA.
 //
 // The lane is opt-in through ENGINE_BROWSER_PATH (the container image sets
 // it). The browser starts on first use, serves a few tabs at a time, and
 // exits after a quiet period so an idle app holds no browser in memory.
 //
 // Containment. Containers rarely allow Chromium's own sandbox, so the
-// browser is kept on a short leash instead: it resolves no host other than
-// the engine's (a resolver rule for the whole process), every request a tab
-// makes is checked against the same allowlist before it leaves (redirects
-// included), and it starts with a minimal environment that holds none of
-// the app's configuration.
+// browser is kept on a short leash instead: it resolves no hosts other than
+// the engines' (a resolver rule for the whole process), every request a tab
+// makes is checked against its own engine's hosts before it leaves
+// (redirects included), and it starts with a minimal environment that holds
+// none of the app's configuration.
 
 import { type ChildProcess, spawn } from "node:child_process";
 import {
@@ -27,6 +30,7 @@ import {
   rmSync,
   statSync,
 } from "node:fs";
+import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Writable } from "node:stream";
@@ -39,11 +43,48 @@ import type {
   EngineId,
 } from "./types.ts";
 
-/** The one site the lane serves. Tabs open only pages on this host. */
-const SITE = "duckduckgo.com";
+type LaneSite = {
+  /** Tabs open only pages on this host. */
+  host: string;
+  /** Hosts its pages may load from, "*." for all subdomains. */
+  loads: string[];
+  /** A name of the same servers that only has IPv6 addresses. */
+  ipv6Name?: string;
+};
+
+/**
+ * The sites the lane serves. Google's pages also ask for thumbnails, ads and
+ * usage reports on other hosts; the results need none of them.
+ */
+const SITES: LaneSite[] = [
+  { host: "duckduckgo.com", loads: ["duckduckgo.com", "*.duckduckgo.com"] },
+  {
+    host: "www.google.com",
+    loads: ["www.google.com", "www.gstatic.com", "fonts.gstatic.com"],
+    // A hosting service's shared IPv4 address gets poor results from the
+    // second search on: "swiss franc history" lists Swiss airlines and
+    // hotels. Over IPv6 they are right, but the browser changes to IPv4 on
+    // its own when it moves to HTTP/3 (measured 2026-12).
+    ipv6Name: "ipv6.google.com",
+  },
+];
+/**
+ * How long a connection over IPv6 may take before the browser starts without.
+ * It takes 20 ms, but right after the app has started also more than a second.
+ */
+const IPV6_TIMEOUT_MS = 4_000;
 const DEFAULT_TIMEOUT_MS = 5_000;
 const LAUNCH_TIMEOUT_MS = 15_000;
-const DEFAULT_IDLE_MS = 60_000;
+/**
+ * Long enough to read a few results between two searches: a start takes
+ * about a second, and Google checks every new browser once.
+ */
+const DEFAULT_IDLE_MS = 10 * 60_000;
+/**
+ * How long a page that is not the expected one may take to load the next.
+ * Google's check needs about 300 ms.
+ */
+const CHECK_PAGE_MS = 2_500;
 /** The longest a timer can wait; Node fires anything above it at once. */
 const MAX_IDLE_MS = 2 ** 31 - 1;
 const CLOSE_GRACE_MS = 3_000;
@@ -75,7 +116,11 @@ type CdpMessage = {
 
 type CdpListener = (message: CdpMessage) => void;
 
+type LaneTab = { targetId: string; sessionId: string };
+
 export type LaneBrowser = {
+  /** Set when the browser reaches some sites over IPv6 only. */
+  needsIpv6?: boolean;
   send(
     method: string,
     params?: Record<string, unknown>,
@@ -162,9 +207,13 @@ export function resetBrowserLaneAvailability(value?: boolean) {
   laneState().available = value;
 }
 
-/** True for https URLs on the engine's site or one of its subdomains. */
-export function isLaneUrl(value: string | URL | undefined | null) {
+/** True for https URLs on the hosts that pages of `site` may load from. */
+export function isLaneUrl(
+  value: string | URL | undefined | null,
+  site: string,
+) {
   const url = typeof value === "string" ? URL.parse(value) : value;
+  const loads = SITES.find(({ host }) => host === site)?.loads ?? [];
 
   return Boolean(
     url &&
@@ -172,8 +221,52 @@ export function isLaneUrl(value: string | URL | undefined | null) {
       url.port === "" &&
       !url.username &&
       !url.password &&
-      (url.hostname === SITE || url.hostname.endsWith(`.${SITE}`)),
+      loads.some((host) =>
+        host.startsWith("*.")
+          ? url.hostname.endsWith(host.slice(1))
+          : url.hostname === host,
+      ),
   );
+}
+
+/**
+ * What the browser may look up: the hosts of the lane's sites, and nothing
+ * else. The sites in `overIpv6` are only looked up by their IPv6 name.
+ */
+export function resolverRules(overIpv6: readonly LaneSite[] = []) {
+  const pinned = new Set(overIpv6.map(({ host }) => host));
+
+  return [
+    ...overIpv6.map(({ host, ipv6Name }) => `MAP ${host} ${ipv6Name}`),
+    "MAP * ~NOTFOUND",
+    ...SITES.flatMap(({ loads }) => loads)
+      .filter((host) => !pinned.has(host))
+      .map((host) => `EXCLUDE ${host}`),
+  ].join(", ");
+}
+
+/** The sites with an IPv6 name that this machine can reach over IPv6. */
+export async function sitesOverIpv6(
+  canConnect: (host: string) => Promise<boolean> = connectsOverIpv6,
+) {
+  const reachable = await Promise.all(
+    SITES.map(({ ipv6Name }) => (ipv6Name ? canConnect(ipv6Name) : false)),
+  );
+  return SITES.filter((_, index) => reachable[index]);
+}
+
+function connectsOverIpv6(host: string) {
+  return new Promise<boolean>((resolve) => {
+    const socket = connect({ host, port: 443, family: 6 });
+    const finish = (connected: boolean) => {
+      socket.destroy();
+      resolve(connected);
+    };
+
+    socket.setTimeout(IPV6_TIMEOUT_MS, () => finish(false));
+    socket.once("connect", () => finish(true));
+    socket.once("error", () => finish(false));
+  });
 }
 
 function waitForExit(child: ChildProcess) {
@@ -308,18 +401,21 @@ async function launchBrowser(config: BrowserLaneConfig): Promise<LaneBrowser> {
     const profile = mkdtempSync(join(tmpdir(), PROFILE_PREFIX));
     started.profile = profile;
     const inherited = process.env.DISPLAY;
-    const display =
+    const [display, overIpv6] = await Promise.all([
       process.platform === "linux" && !inherited && config.xvfb
-        ? await startDisplay(config.xvfb, (child) => {
+        ? startDisplay(config.xvfb, (child) => {
             started.display = child;
           })
-        : inherited;
+        : inherited,
+      sitesOverIpv6(),
+    ]);
     const args = [
       `--user-data-dir=${profile}`,
       "--remote-debugging-pipe",
       `--window-size=${WINDOW.width},${WINDOW.height}`,
-      // The whole process resolves the engine's hosts and nothing else.
-      `--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE ${SITE}, EXCLUDE *.${SITE}`,
+      `--host-resolver-rules=${resolverRules(overIpv6)}`,
+      // Without it the browser tells every page that a program controls it.
+      "--disable-blink-features=AutomationControlled",
       "--no-first-run",
       "--no-default-browser-check",
       // No traffic of its own: an idle app must be able to sleep.
@@ -333,7 +429,7 @@ async function launchBrowser(config: BrowserLaneConfig): Promise<LaneBrowser> {
       "--lang=en-US",
       "--disk-cache-size=16777216",
       // Resource limits only; none of these changes what a page can observe
-      // about the rendering engine. Measured: about 320 MB while it runs.
+      // about the rendering engine. Measured: about 500 MB while it runs.
       "--renderer-process-limit=1",
       "--disable-extensions",
       "--disable-gpu",
@@ -358,7 +454,9 @@ async function launchBrowser(config: BrowserLaneConfig): Promise<LaneBrowser> {
       }),
     });
 
-    return await connectBrowser(child, discard);
+    const browser = await connectBrowser(child, discard);
+    browser.needsIpv6 = overIpv6.length > 0;
+    return browser;
   } catch (error) {
     discard();
     throw error;
@@ -558,6 +656,9 @@ export async function connectBrowser(
   return browser;
 }
 
+/** The page's own address could not be reached at all. */
+class UnreachableError extends Error {}
+
 function abortError(signal: AbortSignal) {
   return signal.reason instanceof Error
     ? signal.reason
@@ -601,7 +702,11 @@ export class BrowserLane {
   readonly #tabCleanupMs: number;
   #browser?: Promise<LaneBrowser>;
   #idleTimer?: NodeJS.Timeout;
+  #running = false;
   #active = 0;
+  /** An empty tab for the next request. */
+  #ready?: { browser: LaneBrowser; tab: Promise<LaneTab | undefined> };
+  #keepsReady = false;
   readonly #queue: (() => void)[] = [];
 
   constructor(options: BrowserLaneOptions = {}) {
@@ -623,19 +728,56 @@ export class BrowserLane {
       this.#browser = launching;
       launching.then(
         (browser) => {
+          this.#running = this.#browser === launching;
+          this.#prepareTab();
           // A browser that crashed or was killed is replaced by the next
           // request, without waiting for its process to be gone.
           browser.onClose(() => {
-            if (this.#browser === launching) this.#browser = undefined;
+            if (this.#browser === launching) this.#forget();
           });
         },
         () => {
-          if (this.#browser === launching) this.#browser = undefined;
+          if (this.#browser === launching) this.#forget();
         },
       );
     }
 
     return this.#browser;
+  }
+
+  #forget() {
+    this.#browser = undefined;
+    this.#running = false;
+    this.#ready = undefined;
+  }
+
+  /**
+   * Opens a tab ahead of the next request, which saves it 150 ms or more.
+   * Only while no other tab is open: that keeps the number of tabs and does
+   * not slow down a page that is loading.
+   */
+  #prepareTab() {
+    if (!this.#keepsReady) return;
+    this.#browser?.then(
+      (browser) => {
+        if (this.#active === 0 && this.#running && !this.#ready) {
+          this.#ready = {
+            browser,
+            tab: openTab(browser).catch(() => undefined),
+          };
+        }
+      },
+      () => undefined,
+    );
+  }
+
+  async #takeTab(browser: LaneBrowser) {
+    const ready = this.#ready;
+    this.#ready = undefined;
+    return (
+      (ready?.browser === browser ? await ready.tab : undefined) ??
+      (await openTab(browser))
+    );
   }
 
   async #acquire(signal: AbortSignal) {
@@ -672,20 +814,36 @@ export class BrowserLane {
     this.#active -= 1;
 
     if (this.#active === 0) {
-      clearTimeout(this.#idleTimer);
-      this.#idleTimer = setTimeout(
-        () => void this.close(),
-        this.#config.idleMs,
-      );
-      this.#idleTimer.unref();
+      this.#startIdleTimer();
+      this.#prepareTab();
     }
+  }
+
+  #startIdleTimer() {
+    clearTimeout(this.#idleTimer);
+    this.#idleTimer = setTimeout(() => void this.close(), this.#config.idleMs);
+    this.#idleTimer.unref();
+  }
+
+  /** True when a request would find the browser started. */
+  get running() {
+    return this.#running;
+  }
+
+  /** Starts the browser ahead of a request that is likely to come. */
+  warmUp() {
+    this.#keepsReady = true;
+    // A failure is reported to the request that needs the browser.
+    this.#ensure().catch(() => undefined);
+
+    if (this.#active === 0) this.#startIdleTimer();
   }
 
   /** Stops the browser; the next request starts a new one. */
   async close() {
     clearTimeout(this.#idleTimer);
     const current = this.#browser;
-    this.#browser = undefined;
+    this.#forget();
 
     if (current) {
       const browser = await current.catch(() => undefined);
@@ -696,9 +854,9 @@ export class BrowserLane {
 
   /**
    * Opens `request.url` in a new tab and resolves to the response the page
-   * received for `request.browser.capture`. A main document that is not a
-   * plain 200 (the engine's challenge page) is returned as it is, so the
-   * engine's own block detection sees it.
+   * received for `request.browser.capture`, or to the page itself. A main
+   * document that is not a plain 200 (the engine's challenge page) is
+   * returned as it is, so the engine's own block detection sees it.
    */
   async fetch(
     request: EngineHttpRequest,
@@ -711,7 +869,9 @@ export class BrowserLane {
       throw new Error("not a browser request");
     }
 
-    if (!isLaneUrl(target) || target.hostname !== SITE) {
+    const site = SITES.find(({ host }) => host === target.hostname);
+
+    if (!site || !isLaneUrl(target, site.host)) {
       throw new Error(`browser lane does not open ${target.hostname}`);
     }
 
@@ -723,6 +883,8 @@ export class BrowserLane {
       : timeout;
     signal.throwIfAborted();
     clearTimeout(this.#idleTimer);
+    // Pages are asked for with every search, feeds only now and then.
+    if (plan.document !== undefined) this.#keepsReady = true;
     // Started before waiting for a slot and never tied to one request's
     // deadline: a cold start that outlives this request serves the next one.
     const started = this.#ensure();
@@ -743,9 +905,19 @@ export class BrowserLane {
         startFailed ? started : this.#ensure(),
         signal,
       );
-      const work = loadAndCapture(browser, target, plan, signal);
+      const work = this.#takeTab(browser).then((opened) =>
+        loadAndCapture(browser, opened, target, plan, signal),
+      );
       tab = { browser, work };
       return await raceAbort(work, signal);
+    } catch (error) {
+      // The network may have lost IPv6 since the browser started. The next
+      // one starts with what is there then.
+      if (error instanceof UnreachableError && tab?.browser.needsIpv6) {
+        tab.browser.kill();
+      }
+
+      throw error;
     } finally {
       // The slot stays taken until the tab is confirmed gone; a caller that
       // gave up has already been answered by then.
@@ -826,17 +998,113 @@ function refetchExpression(url: string) {
 })()`;
 }
 
+/**
+ * Opens an empty tab. It reports what it loads, and every request it makes
+ * waits for loadAndCapture to let it pass.
+ */
+async function openTab(browser: LaneBrowser): Promise<LaneTab> {
+  const { targetId } = (await browser.send("Target.createTarget", {
+    url: "about:blank",
+  })) as { targetId: string };
+
+  try {
+    const { sessionId } = (await browser.send("Target.attachToTarget", {
+      targetId,
+      flatten: true,
+    })) as { sessionId: string };
+    await Promise.all([
+      // The browser keeps no more of a response than the lane would accept.
+      browser.send(
+        "Network.enable",
+        {
+          maxResourceBufferSize: MAX_DECODED_BYTES,
+          maxTotalBufferSize: MAX_BUFFERED_BYTES,
+        },
+        sessionId,
+      ),
+      browser.send(
+        "Fetch.enable",
+        { patterns: [{ urlPattern: "*" }] },
+        sessionId,
+      ),
+    ]);
+    return { targetId, sessionId };
+  } catch (error) {
+    await closeTab(browser, targetId);
+    throw error;
+  }
+}
+
+/**
+ * Resolves when the tab is gone. A browser that cannot confirm that is
+ * ended, which closes every tab; ending it also rejects this command, so the
+ * wait cannot hang.
+ */
+async function closeTab(browser: LaneBrowser, targetId: string) {
+  await browser
+    .send("Target.closeTarget", { targetId })
+    .then((result) => {
+      if (result.success === false) throw new Error("tab still open");
+    })
+    .catch(() => browser.kill());
+}
+
+/**
+ * Puts a response together while it arrives, up to the text `until` if it
+ * contains that.
+ */
+function createPageStream(until: string | undefined) {
+  const decoder = new TextDecoder();
+  // The browser first hands over what it already had. Pieces that arrive
+  // before that belong after it.
+  let early: string[] | undefined = [];
+  let text = "";
+  let end = -1;
+
+  const append = (piece: string) => {
+    if (end >= 0) return;
+    const from = Math.max(0, text.length - (until?.length ?? 0));
+    text += decoder.decode(Buffer.from(piece, "base64"), { stream: true });
+    if (until) end = text.indexOf(until, from);
+  };
+
+  return {
+    start(buffered: string) {
+      append(buffered);
+      early?.forEach(append);
+      early = undefined;
+    },
+    add(piece: string) {
+      if (early) early.push(piece);
+      else append(piece);
+    },
+    get started() {
+      return early === undefined;
+    },
+    get reachedEnd() {
+      return end >= 0;
+    },
+    get text() {
+      return end >= 0 ? text.slice(0, end) : text;
+    },
+  };
+}
+
 async function loadAndCapture(
   browser: LaneBrowser,
+  { targetId, sessionId }: LaneTab,
   target: URL,
   plan: NonNullable<EngineHttpRequest["browser"]>,
   signal: AbortSignal,
 ): Promise<EngineHttpResponse> {
   // Filled in by protocol events while the page loads.
   const page: {
-    targetId?: string;
     mainRequestId?: string;
-    wanted?: { requestId: string; response: NetworkResponse };
+    wanted?: {
+      requestId: string;
+      response: NetworkResponse;
+      stream?: ReturnType<typeof createPageStream>;
+    };
     /** Decoded bytes of the wanted response so far. */
     received: number;
     failure?: Error;
@@ -845,6 +1113,7 @@ async function loadAndCapture(
     interrupt?: (error: Error) => void;
     stopListening?: () => void;
   } = { received: 0 };
+  const site = target.hostname;
   const sizes = new Map<string, number>();
   const blocked = new Set(plan.blockHosts ?? []);
   const fail = (error: Error) => {
@@ -861,18 +1130,32 @@ async function loadAndCapture(
     if (page.failure) throw page.failure;
     signal.throwIfAborted();
   };
+  /** Waits until `ready` holds; false when that takes longer than `limit`. */
+  const waitFor = async (ready: () => boolean, limit?: number) => {
+    let expired = false;
+    const timer =
+      limit === undefined
+        ? undefined
+        : setTimeout(() => {
+            expired = true;
+            page.wake?.();
+          }, limit);
+
+    try {
+      for (;;) {
+        check();
+        if (ready()) return true;
+        if (expired) return false;
+        await new Promise<void>((resolve) => {
+          page.wake = resolve;
+        });
+      }
+    } finally {
+      clearTimeout(timer);
+    }
+  };
 
   try {
-    check();
-    const created = (await browser.send("Target.createTarget", {
-      url: "about:blank",
-    })) as { targetId: string };
-    page.targetId = created.targetId;
-    check();
-    const { sessionId } = (await browser.send("Target.attachToTarget", {
-      targetId: created.targetId,
-      flatten: true,
-    })) as { sessionId: string };
     check();
     const send = (method: string, params?: Record<string, unknown>) =>
       browser.send(method, params, sessionId);
@@ -894,7 +1177,8 @@ async function loadAndCapture(
         const url = URL.parse(
           String((params?.request as { url?: unknown })?.url),
         );
-        const allowed = isLaneUrl(url) && !blocked.has(url?.hostname ?? "");
+        const allowed =
+          isLaneUrl(url, site) && !blocked.has(url?.hostname ?? "");
         send(
           allowed ? "Fetch.continueRequest" : "Fetch.failRequest",
           allowed
@@ -908,18 +1192,47 @@ async function loadAndCapture(
         const response = params?.response as NetworkResponse;
         const url = URL.parse(response.url);
 
-        if (params?.type === "Document" && page.mainRequestId === undefined) {
+        // A check page is replaced by the next document of the same frame.
+        const isMain =
+          params?.type === "Document" &&
+          (plan.document === undefined
+            ? page.mainRequestId === undefined
+            : params.frameId === targetId);
+
+        if (isMain) {
           page.mainRequestId = requestId;
 
-          if (!isLaneUrl(url) || url?.hostname !== SITE) {
+          if (!isLaneUrl(url, site) || url?.hostname !== site) {
             fail(new Error("browser left the search site"));
-          } else if (response.status !== 200) {
-            page.wanted = { requestId, response };
+          } else if (plan.document !== undefined || response.status !== 200) {
+            const wanted = { requestId, response } as NonNullable<
+              typeof page.wanted
+            >;
+            page.wanted = wanted;
+            page.received = 0;
+
+            // Read while it loads: the end of the page is not needed, and
+            // getting it afterwards takes another 100 to 250 ms.
+            if (plan.document !== undefined && response.status === 200) {
+              const stream = createPageStream(plan.until);
+              wanted.stream = stream;
+              send("Network.streamResourceContent", { requestId })
+                .then(({ bufferedData }) => {
+                  if (typeof bufferedData !== "string") throw new Error();
+                  stream.start(bufferedData);
+                })
+                .catch(() => {
+                  // Not offered: the page is read once it is complete.
+                  wanted.stream = undefined;
+                })
+                .finally(() => page.wake?.());
+            }
           }
         } else if (
           !page.wanted &&
-          isLaneUrl(url) &&
-          url?.hostname === SITE &&
+          plan.capture !== undefined &&
+          isLaneUrl(url, site) &&
+          url?.hostname === site &&
           url.pathname === plan.capture
         ) {
           page.wanted = { requestId, response };
@@ -929,6 +1242,10 @@ async function loadAndCapture(
         // into a very large one.
         if (requestId === page.wanted?.requestId) {
           page.received += Number(params?.dataLength) || 0;
+
+          if (typeof params?.data === "string") {
+            page.wanted.stream?.add(params.data);
+          }
 
           if (page.received > MAX_DECODED_BYTES) {
             fail(new Error("browser response too large"));
@@ -942,7 +1259,11 @@ async function loadAndCapture(
           requestId === page.wanted?.requestId ||
           page.mainRequestId === undefined
         ) {
-          fail(new Error("browser request failed"));
+          fail(
+            page.mainRequestId === undefined
+              ? new UnreachableError("browser could not load the page")
+              : new Error("browser request failed"),
+          );
         }
       } else if (method === "Inspector.targetCrashed") {
         fail(new Error("browser tab crashed"));
@@ -951,52 +1272,82 @@ async function loadAndCapture(
       page.wake?.();
     });
 
-    // The browser keeps no more of a response than the lane would accept.
-    await send("Network.enable", {
-      maxResourceBufferSize: MAX_DECODED_BYTES,
-      maxTotalBufferSize: MAX_BUFFERED_BYTES,
-    });
-    await send("Fetch.enable", { patterns: [{ urlPattern: "*" }] });
-    check();
     const navigation = (await ask("Page.navigate", {
       url: target.href,
     })) as { errorText?: string };
 
     if (navigation.errorText) {
-      throw new Error("browser could not load the page");
+      throw new UnreachableError("browser could not load the page");
     }
 
-    while (!(page.wanted && sizes.has(page.wanted.requestId))) {
-      check();
-      await new Promise<void>((resolve) => {
-        page.wake = resolve;
+    const readWanted = async () => {
+      await waitFor(() => {
+        if (!page.wanted) return false;
+        const { requestId, stream } = page.wanted;
+        return (
+          stream?.reachedEnd ||
+          (sizes.has(requestId) && (!stream || stream.started))
+        );
       });
+      const wanted = page.wanted as NonNullable<typeof page.wanted>;
+
+      if ((sizes.get(wanted.requestId) ?? 0) > MAX_ENCODED_BYTES) {
+        throw new Error("browser response too large");
+      }
+
+      let text = wanted.stream?.text;
+
+      try {
+        if (text === undefined) {
+          const { body, base64Encoded } = (await send(
+            "Network.getResponseBody",
+            {
+              requestId: wanted.requestId,
+            },
+          )) as { body: string; base64Encoded: boolean };
+          text = base64Encoded
+            ? Buffer.from(body, "base64").toString("utf8")
+            : body;
+        }
+      } catch (error) {
+        // The browser drops the body of a page that has already moved on.
+        if (plan.document === undefined) throw error;
+      }
+
+      check();
+
+      if (text !== undefined && text.length > MAX_BODY_CHARS) {
+        throw new Error("browser response too large");
+      }
+
+      return { ...wanted, text };
+    };
+    let captured = await readWanted();
+
+    // Until the expected page is there, its place is taken by a check whose
+    // script loads the next one. If none follows, the engine gets to see
+    // the check itself.
+    while (
+      plan.document !== undefined &&
+      captured.response.status === 200 &&
+      !captured.text?.includes(plan.document) &&
+      (await waitFor(
+        () => page.wanted?.requestId !== captured.requestId,
+        CHECK_PAGE_MS,
+      ))
+    ) {
+      captured = await readWanted();
     }
 
-    check();
-    const captured = page.wanted;
-
-    if ((sizes.get(captured.requestId) ?? 0) > MAX_ENCODED_BYTES) {
-      throw new Error("browser response too large");
-    }
-
-    const { body, base64Encoded } = (await send("Network.getResponseBody", {
-      requestId: captured.requestId,
-    })) as { body: string; base64Encoded: boolean };
-    check();
-    const text = base64Encoded
-      ? Buffer.from(body, "base64").toString("utf8")
-      : body;
-
-    if (text.length > MAX_BODY_CHARS) {
-      throw new Error("browser response too large");
+    if (captured.text === undefined) {
+      throw new Error("browser could not read the page");
     }
 
     let response: EngineHttpResponse = {
       status: captured.response.status,
       url: captured.response.url,
       headers: toHeaders(captured.response.headers),
-      body: text,
+      body: captured.text,
     };
 
     // A later page or another filter: the page repeats its own request with
@@ -1042,16 +1393,7 @@ async function loadAndCapture(
     page.stopListening?.();
 
     // The caller's slot is released only after this: the tab must be gone.
-    // A browser that cannot confirm that is ended, which closes every tab;
-    // ending it also rejects this command, so the wait cannot hang.
-    if (page.targetId) {
-      await browser
-        .send("Target.closeTarget", { targetId: page.targetId })
-        .then((result) => {
-          if (result.success === false) throw new Error("tab still open");
-        })
-        .catch(() => browser.kill());
-    }
+    await closeTab(browser, targetId);
   }
 }
 
@@ -1060,6 +1402,16 @@ function getBrowserLane() {
   const state = laneState();
   state.lane ??= new BrowserLane();
   return state.lane;
+}
+
+/** True when the browser has started and waits for requests. */
+export function browserLaneRunning() {
+  return laneState().lane?.running ?? false;
+}
+
+/** Starts the browser for a search that somebody seems to be typing. */
+export function warmUpBrowserLane() {
+  if (browserLaneAvailable()) getBrowserLane().warmUp();
 }
 
 /**

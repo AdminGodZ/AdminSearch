@@ -1,6 +1,6 @@
-// Recognizes the filler pages Bing sends to clients it takes for automated
-// ones: a normal-looking page with a full list of results that have nothing
-// to do with the search ("small kitchen design" listed river cruises).
+// Recognizes the filler pages Bing and Google send to clients they take for
+// automated ones: a normal-looking page with a full list of results that have
+// nothing to do with the search ("small kitchen design" listed river cruises).
 //
 // Live checks (2026-12) from data center addresses showed two kinds: pages
 // about something else entirely, and pages about a single word of the query
@@ -11,6 +11,10 @@
 // page is lost; a filler page that repeats several words still gets through.
 // Real video pages go down to 0.06, because Bing also lists titles in other
 // languages, so there only pages without any mention are rejected.
+//
+// Google's are about a single word: "symptoms of vitamin d deficiency" listed
+// the symptoms of Ebola. They score 0.33 to 0.63, real ones 0.86 and more, but
+// the same limit applies: a real page is worth more than a filler page.
 
 import type { EngineResult } from "./types.ts";
 

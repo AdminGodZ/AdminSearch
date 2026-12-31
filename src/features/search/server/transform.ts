@@ -2,9 +2,14 @@ import { createHash } from "node:crypto";
 
 import { rankResultsByEngineConsensus } from "@/features/search/lib/result-engines";
 import { normalizeWebUrl } from "@/features/search/lib/safe-url";
+import {
+  createOpenPath,
+  type HiddenResult,
+} from "@/features/search/server/open-link";
 import type { PageResult } from "@/features/search/server/search-pagination";
 import type { SearchResult, SearchTab } from "@/features/search/types";
 import { isEngineId } from "@/lib/search-providers";
+import { resultKey } from "@/server/engines/hidden-links";
 import { cleanResultUrl } from "@/server/engines/url";
 
 /** A single, typed boundary from the engine registry to the public API. */
@@ -30,13 +35,14 @@ export function transformResults(
     const host = source.hostname.replace(/^www\./u, "");
     // Avoid embedding long image URLs twice in every streamed result.
     const id = createHash("sha256")
-      .update(imageUrl ?? url)
+      .update((item.hidden && resultKey(item)) ?? imageUrl ?? url)
       .digest("base64url")
       .slice(0, 20);
     results.push({
       id: `${tab}-${id}`,
       kind,
       url,
+      openUrl: item.hidden ? createOpenPath(item as HiddenResult) : undefined,
       title: item.title,
       snippet: item.snippet,
       source: host,
