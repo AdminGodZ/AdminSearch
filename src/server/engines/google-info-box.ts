@@ -4,12 +4,17 @@
 // The box has no element of its own. Its parts are spread over the page, on
 // some pages between the results, and are known by the attributes that name
 // the piece of data they show, such as data-attrid="kc:/people/person:born".
-// Everything on it that only works on Google stays out: maps, reviews,
-// tickets, videos.
+// Everything on it that only works on Google stays out: maps, its own reviews,
+// videos.
 
 import type { InfoBoxFact, InfoBoxText } from "../../features/search/types.ts";
-import { clampText, webUrl } from "./fields.ts";
-import { GOOGLE_ORIGIN, readGoogleLink, readSiteName } from "./google-links.ts";
+import { clampText, cutEnd, webUrl } from "./fields.ts";
+import {
+  readGoogleLink,
+  readGoogleQuery,
+  readSitePage,
+} from "./google-links.ts";
+import { readGoogleServices } from "./google-watch.ts";
 import {
   type AnyNode,
   type Document,
@@ -17,12 +22,11 @@ import {
   elementText,
   isElement,
   isText,
-  normalizeText,
   queryAll,
   queryOne,
 } from "./html.ts";
 import { readPagePicture } from "./page-picture.ts";
-import type { EngineInfoBox, EngineInfoBoxPage } from "./types.ts";
+import type { EngineInfoBox } from "./types.ts";
 
 /** Can be overridden in config/google.json. */
 const DEFAULTS = {
@@ -33,6 +37,8 @@ const DEFAULTS = {
   infoDescription:
     '[data-attrid="description"], [data-attrid="VisualDigestDescription"], [data-md="179"]',
   infoDescriptionText: ".kno-rdesc > span, [data-owe] > span, .Yy0acb",
+  /** The button behind it that opens the rest, which the page has anyway. */
+  infoDescriptionMore: ".piXPB",
   infoPicture:
     '[data-attrid="VisualDigestFirstImageResult"] img[id], [data-attrid="VisualDigestImageResult"] img[id], [data-attrid="TravelImageFeedback"] img[id], [data-attrid="image"] img[id], .luibli img[id]',
   /** A line such as "Capital: Nairobi". */
@@ -48,6 +54,10 @@ const DEFAULTS = {
   infoList: '[data-attrid^="kc:/"][data-md="228"]',
   infoListItem: "[data-rentity]",
   infoProfile: '[data-attrid="kc:/common/topic:social media presence"] a[href]',
+  /** What other sites think of a film, a book or a game. */
+  infoScore: '[data-attrid$=":reviews"] a[href], .eD8fgb a[href]',
+  infoScoreValue: ".AiE9Ef, .oyHKOe",
+  infoScoreSite: ".TIupLe, .bItGqe",
 };
 
 const MAX_TITLE = 120;
@@ -58,6 +68,8 @@ const MAX_FACTS = 16;
 const MAX_LISTS = 3;
 const MAX_LIST_ITEMS = 6;
 const MAX_PROFILES = 8;
+const MAX_SCORES = 4;
+const MAX_SCORE = 12;
 /** Anything smaller is a name written as a logo, next to the same name. */
 const MIN_PICTURE_SIDE = 40;
 
@@ -78,14 +90,6 @@ function childElements(element: Element | null) {
 function readLabel(node: AnyNode | null | undefined) {
   const label = (elementText(node) ?? "").replace(/\s*:$/u, "");
   return label.length <= MAX_LABEL ? label : "";
-}
-
-/** What a link to another search on Google looks for. */
-function readQuery(href: string) {
-  const url = webUrl(href, GOOGLE_ORIGIN);
-  return url?.origin === GOOGLE_ORIGIN && url.pathname === "/search"
-    ? normalizeText(url.searchParams.get("q"))
-    : undefined;
 }
 
 /** Keeps the first of all items with the same name. */
@@ -128,7 +132,7 @@ function readValue(element: Element): InfoBoxText[] {
       pieces.push({ text: node.data });
     } else if (isElement(node)) {
       const href = node.name === "a" ? (node.attribs.href ?? "") : "";
-      const query = readQuery(href);
+      const query = readGoogleQuery(href);
       const text = query && elementText(node);
       if (text) pieces.push({ text, query });
       // A button to another site, such as "Online chat", says nothing.
@@ -291,19 +295,27 @@ function findPicture(
 /** A link to a site that is only named, about `title`. */
 function readPage(link: Element | null, title: string) {
   const site = elementText(link);
-  if (!link || !site || site.length > MAX_LABEL) return undefined;
+  return link && site && site.length <= MAX_LABEL
+    ? readSitePage(site, link.attribs.href, title)
+    : undefined;
+}
 
-  const target = readGoogleLink(link.attribs.href ?? "");
-  const page: EngineInfoBoxPage = { site };
-
-  if (target && "url" in target) {
-    page.result = { title, url: target.url };
-  } else if (target) {
-    const url = readSiteName(site)?.href;
-    if (url) page.result = { title, url, hidden: target };
-  }
-
-  return page;
+function readScores(
+  document: Document,
+  title: string,
+  selectors: Selectors,
+  isPart: IsPart,
+): EngineInfoBox["scores"] {
+  const scores = queryAll(document, selectors.infoScore)
+    .filter(isPart)
+    .flatMap((link) => {
+      const value = elementText(queryOne(link, selectors.infoScoreValue));
+      const site = elementText(queryOne(link, selectors.infoScoreSite));
+      return value && value.length <= MAX_SCORE && site
+        ? [{ value, page: readSitePage(site, link.attribs.href, title) }]
+        : [];
+    });
+  return uniqueBy(scores, ({ page }) => page.site).slice(0, MAX_SCORES);
 }
 
 /**
@@ -334,8 +346,10 @@ export function readGoogleInfoBox(
     elementText(subtitle && queryOne(subtitle, "a")) ?? "",
   )?.[0];
   const about = queryOne(document, selectors.infoDescription);
-  const description = elementText(
-    about && queryOne(about, selectors.infoDescriptionText),
+  const text = about && queryOne(about, selectors.infoDescriptionText);
+  const description = cutEnd(
+    elementText(text) ?? "",
+    elementText(text && queryOne(text, selectors.infoDescriptionMore)),
   );
   const facts = uniqueBy(
     [
@@ -357,7 +371,8 @@ export function readGoogleInfoBox(
       rating && count && /^[1-5][.,]\d$/u.test(rating)
         ? { value: rating, count: count.trim() }
         : undefined,
-    description: description && clampText(description, MAX_DESCRIPTION),
+    scores: readScores(document, title, selectors, isPart),
+    description: clampText(description, MAX_DESCRIPTION) || undefined,
     source: about
       ? readPage(
           queryAll(about, "a[href]").find((link) =>
@@ -368,6 +383,7 @@ export function readGoogleInfoBox(
       : undefined,
     picture: findPicture(document, html, selectors, isPart),
     facts,
+    services: readGoogleServices(document, html, title, extra),
     profiles: uniqueBy(
       queryAll(document, selectors.infoProfile)
         .filter(isPart)

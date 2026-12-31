@@ -126,8 +126,10 @@ export async function openHiddenResult(
   let opened = await open(link, signal).catch(() => undefined);
   signal?.throwIfAborted();
 
-  if ((!opened || "waitMs" in opened) && searchSite) {
-    const site = new URL(result.url).hostname.replace(/^www\./u, "");
+  // Without a site there is nothing to search in.
+  const site = URL.parse(result.url)?.hostname.replace(/^www\./u, "");
+
+  if ((!opened || "waitMs" in opened) && searchSite && site) {
     const known = await searchSite(
       `${wholeWords(result.title)} site:${site}`,
     ).catch(() => []);

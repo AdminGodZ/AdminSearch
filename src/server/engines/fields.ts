@@ -38,3 +38,9 @@ export function clampText(text: string, max: number): string {
         .trimEnd()}…`
     : text;
 }
+
+export function cutEnd(text: string, end: string | undefined) {
+  return end && text.endsWith(end)
+    ? text.slice(0, -end.length).trimEnd()
+    : text;
+}

@@ -9,14 +9,11 @@
 // what can be read from a link, hidden-links.ts finds the address.
 
 import { browserLaneAvailable, browserLaneRunning } from "./browser.ts";
+import { cutEnd } from "./fields.ts";
 import { expectAnswer, readGoogleAnswer } from "./google-answer.ts";
 import { readGoogleCards } from "./google-cards.ts";
 import { readGoogleInfoBox } from "./google-info-box.ts";
-import {
-  createLinkUnlocker,
-  readGoogleLink,
-  readSiteName,
-} from "./google-links.ts";
+import { createLinkUnlocker, readGoogleLink } from "./google-links.ts";
 import {
   type Document,
   elementAttr,
@@ -30,6 +27,7 @@ import {
 } from "./html.ts";
 import { splitLanguage } from "./query.ts";
 import { isUnrelatedPage } from "./relevance.ts";
+import { readSiteName } from "./site-names.ts";
 import {
   type BlockSignal,
   type Engine,
@@ -64,6 +62,21 @@ const DEFAULT_LEG_END = "id:'_";
 /** And for the trains of a day, 0.1 s later. */
 const DEFAULT_TRIP_MARKER = 'class="OxsfJf"';
 const DEFAULT_TRIP_END = "</html>";
+/**
+ * What has parts that open on a click: episodes, cinemas, events, a cast and
+ * where to watch something. The scripts have them, 0.1 s later as well.
+ */
+const DEFAULT_PART_MARKERS = [
+  'class="yHqfHc"',
+  'data-md="222"',
+  ':showtimes"',
+  'class="BC12y"',
+  'class="NCvvle',
+  "<wp-grid-tile",
+  'WatchAction"',
+  ':media_actions_wholepage"',
+].join("|");
+const DEFAULT_PART_END = "</html>";
 const DEFAULT_PUZZLE_ATTRIBUTE = "data-chal";
 
 const TIME_RANGES: Record<NonNullable<EngineQuery["timeRange"]>, string> = {
@@ -140,12 +153,6 @@ function completeAddress(
   return [href, `${href}/`].find((address) => address.length === length);
 }
 
-function cutEnd(text: string, end: string | undefined) {
-  return end && text.endsWith(end)
-    ? text.slice(0, -end.length).trimEnd()
-    : text;
-}
-
 export const googleEngine: Engine<null> = {
   id: "google",
   displayName: "Google",
@@ -197,6 +204,12 @@ export const googleEngine: Engine<null> = {
             marker: selectors.extra.tripMarker ?? DEFAULT_TRIP_MARKER,
             until: selectors.extra.tripEnd ?? DEFAULT_TRIP_END,
           },
+          ...(selectors.extra.partMarkers ?? DEFAULT_PART_MARKERS)
+            .split("|")
+            .map((marker) => ({
+              marker,
+              until: selectors.extra.partEnd ?? DEFAULT_PART_END,
+            })),
         ],
         ...(query.answer ? { more: expectAnswer(selectors.extra) } : {}),
       },

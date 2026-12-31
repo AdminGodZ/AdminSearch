@@ -1,4 +1,4 @@
-import { getBadgeSource } from "@/features/search/lib/badge-address";
+import { getPictureSource } from "@/features/search/lib/picture-address";
 import {
   createFaviconCache,
   createFaviconHeaders,
@@ -14,14 +14,14 @@ export const runtime = "nodejs";
 
 const REQUEST_TIMEOUT_MS = 2_500;
 const NEGATIVE_CACHE_CONTROL = "public, max-age=300";
-const badgeCache = createFaviconCache({
+const pictureCache = createFaviconCache({
   maxBytes: 4 * 1024 * 1024,
   maxEntries: 256,
   negativeTtlMs: 5 * 60 * 1000,
   successTtlMs: 24 * 60 * 60 * 1000,
 });
 
-async function loadBadge(source: URL) {
+async function loadPicture(source: URL) {
   try {
     const response = await fetchUpstream(
       source,
@@ -35,13 +35,13 @@ async function loadBadge(source: URL) {
   }
 }
 
-/** The badge of a team that Google only gave the address of. */
+/** A picture that Google only gave the address of. */
 export async function GET(request: Request) {
-  const source = getBadgeSource(new URL(request.url).searchParams.get("id"));
+  const source = getPictureSource(new URL(request.url).searchParams);
   if (!source) return new Response(null, { status: 400 });
 
-  const payload = await badgeCache.getOrLoad(source.href, () =>
-    loadBadge(source),
+  const payload = await pictureCache.getOrLoad(source.href, () =>
+    loadPicture(source),
   );
 
   if (request.signal.aborted) return createClientClosedResponse();

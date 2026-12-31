@@ -97,6 +97,18 @@ test("the other engines help out while Google makes people wait", async () => {
   );
 });
 
+test("a site that is only named is not searched", async () => {
+  const result = { ...hidden("h"), url: "" };
+  assert.deepEqual(readOpenParam(paramOf(createOpenPath(result))).url, "");
+  assert.deepEqual(
+    await openHiddenResult(result, {
+      open: async () => ({ waitMs: 9_000 }),
+      searchSite: async () => assert.fail("nowhere to search"),
+    }),
+    { waitMs: 9_000 },
+  );
+});
+
 test("without an address the visitor learns how long to wait, or that it failed", async () => {
   const waiting = { open: async () => ({ waitMs: 9_000 }) };
   assert.deepEqual(await openHiddenResult(hidden("f"), waiting), {

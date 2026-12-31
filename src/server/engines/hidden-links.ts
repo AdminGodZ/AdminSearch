@@ -3,12 +3,11 @@
 // open. A hidden link gives away how long its address is, so a page on the
 // same site with that length and the same title or path is the one.
 
-import type {
-  EngineExtras,
-  EngineInfoBox,
-  EngineInfoBoxPage,
-  EngineResult,
-} from "./types.ts";
+import {
+  mapCardPages,
+  mapInfoBoxPages,
+} from "../../features/search/lib/site-pages.ts";
+import type { EngineExtras, EngineResult, EngineSitePage } from "./types.ts";
 import { normalizeUrlKey } from "./url.ts";
 
 /** Share of a title's words that another title has to repeat. */
@@ -134,12 +133,12 @@ export function identifyHiddenResults(
   });
 }
 
-/** The same for the pages that an info box refers to. */
-export function identifyInfoBox(
-  box: EngineInfoBox | undefined,
+/** The same for the pages of everything that is shown besides the results. */
+export function identifyExtras(
+  extras: EngineExtras | undefined,
   known: EngineResult[],
-): EngineInfoBox | undefined {
-  const identify = (page: EngineInfoBoxPage): EngineInfoBoxPage => {
+): EngineExtras | undefined {
+  const identify = (page: EngineSitePage): EngineSitePage => {
     const [result] = page.result
       ? identifyHiddenResults([page.result], known)
       : [];
@@ -147,21 +146,10 @@ export function identifyInfoBox(
   };
 
   return (
-    box && {
-      ...box,
-      source: box.source && identify(box.source),
-      profiles: box.profiles.map(identify),
+    extras && {
+      infoBox: extras.infoBox && mapInfoBoxPages(extras.infoBox, identify),
+      cards: extras.cards.map((card) => mapCardPages(card, identify)),
     }
-  );
-}
-
-/** The same for everything that an engine shows besides its results. */
-export function identifyExtras(
-  extras: EngineExtras | undefined,
-  known: EngineResult[],
-): EngineExtras | undefined {
-  return (
-    extras && { ...extras, infoBox: identifyInfoBox(extras.infoBox, known) }
   );
 }
 

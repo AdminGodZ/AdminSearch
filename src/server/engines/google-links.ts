@@ -11,7 +11,10 @@
 import { createDecipheriv, createHash } from "node:crypto";
 
 import { webUrl } from "./fields.ts";
+import { normalizeText } from "./html.ts";
 import { engineFetch } from "./http.ts";
+import { readSiteName } from "./site-names.ts";
+import type { EngineSitePage } from "./types.ts";
 
 export const GOOGLE_ORIGIN = "https://www.google.com";
 /** The page's own script gives up after this many steps too. */
@@ -24,43 +27,6 @@ const LONG_TOKEN_OVERHEAD = 63;
 const OPEN_TIMEOUT_MS = 6_000;
 /** What Google asks for when it does not say how long to wait. */
 const DEFAULT_WAIT_MS = 30_000;
-
-/**
- * Sites that Google names without showing an address, by the first part of
- * a name such as "Reddit · r/rust" or "X (Twitter)".
- */
-const NAMED_SITES: Record<string, string> = {
-  dailymotion: "www.dailymotion.com",
-  facebook: "www.facebook.com",
-  github: "github.com",
-  instagram: "www.instagram.com",
-  linkedin: "www.linkedin.com",
-  medium: "medium.com",
-  pinterest: "www.pinterest.com",
-  quora: "www.quora.com",
-  reddit: "www.reddit.com",
-  soundcloud: "soundcloud.com",
-  "stack overflow": "stackoverflow.com",
-  "super user": "superuser.com",
-  substack: "substack.com",
-  threads: "www.threads.com",
-  tiktok: "www.tiktok.com",
-  tripadvisor: "www.tripadvisor.com",
-  tumblr: "www.tumblr.com",
-  twitch: "www.twitch.tv",
-  vimeo: "vimeo.com",
-  wikipedia: "www.wikipedia.org",
-  x: "x.com",
-  youtube: "www.youtube.com",
-};
-
-/** The address of a site that Google only names. */
-export function readSiteName(siteName: string | undefined): URL | undefined {
-  const name = siteName?.split(/[·(]/u)[0]?.trim().toLowerCase() ?? "";
-  return Object.hasOwn(NAMED_SITES, name)
-    ? new URL(`https://${NAMED_SITES[name]}/`)
-    : undefined;
-}
 
 type Puzzle = {
   modulus: bigint;
@@ -234,6 +200,33 @@ export function readGoogleLink(href: string): GoogleLink | undefined {
 
   return length !== undefined && length > "http://a.b".length
     ? { link: url.href, length }
+    : undefined;
+}
+
+/** A site that is only named, and Google's link to `title` on it. */
+export function readSitePage(
+  site: string,
+  href: string | undefined,
+  title: string,
+  /** The address of the site, if Google tells it somewhere else. */
+  home = readSiteName(site),
+): EngineSitePage {
+  const target = readGoogleLink(href ?? "");
+  if (!target) return { site };
+  return {
+    site,
+    result:
+      "url" in target
+        ? { title, url: target.url }
+        : { title, url: home?.href ?? "", hidden: target },
+  };
+}
+
+/** What a link to another search on Google looks for. */
+export function readGoogleQuery(href: string | undefined) {
+  const url = webUrl(href, GOOGLE_ORIGIN);
+  return url?.origin === GOOGLE_ORIGIN && url.pathname === "/search"
+    ? normalizeText(url.searchParams.get("q"))
     : undefined;
 }
 

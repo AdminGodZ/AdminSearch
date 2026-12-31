@@ -31,6 +31,7 @@ import { SearchPageHeader } from "@/features/search/components/search-page-heade
 import { useResultKeys } from "@/features/search/components/use-result-keys";
 import { useSearchNavigation } from "@/features/search/components/use-search-navigation";
 import { useSearchResults } from "@/features/search/components/use-search-results";
+import { isBetweenResults } from "@/features/search/lib/card-place";
 import { formatEngineName } from "@/features/search/lib/result-engines";
 import {
   buildHref,
@@ -161,7 +162,19 @@ function SearchResultsSection({
     cards,
     infoboxes: [infoBox],
   } = isLate ? late : activeData;
-  const hasAnswer = cards.length > 0 || answers.length > 0;
+  // Without results there is nothing for a card to stand between.
+  const betweenCards = hasResults ? cards.filter(isBetweenResults) : [];
+  const topCards = cards.filter((card) => !betweenCards.includes(card));
+  const hasAnswer = topCards.length > 0 || answers.length > 0;
+  const cardOptions = {
+    isLate,
+    faviconResolver: interfacePreferences.faviconResolver,
+    navigation: suggestionNavigation,
+    openInNewTab: interfacePreferences.openInNewTab,
+    showFavicons: interfacePreferences.showFavicons,
+    showThumbnails: interfacePreferences.showThumbnails,
+    units: interfacePreferences.units,
+  };
 
   const top = (
     <>
@@ -194,11 +207,7 @@ function SearchResultsSection({
       ) : null}
 
       <SearchAnswers answers={answers} />
-      <AnswerCards
-        cards={cards}
-        isLate={isLate}
-        units={interfacePreferences.units}
-      />
+      <AnswerCards cards={topCards} {...cardOptions} />
     </>
   );
   const hasTop =
@@ -237,6 +246,7 @@ function SearchResultsSection({
 
       {hasResults ? (
         <ResultList
+          between={{ ...cardOptions, cards: betweenCards }}
           compactDensity={interfacePreferences.compactDensity}
           faviconResolver={interfacePreferences.faviconResolver}
           openInNewTab={interfacePreferences.openInNewTab}

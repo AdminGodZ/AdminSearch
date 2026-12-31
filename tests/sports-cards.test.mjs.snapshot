@@ -2518,8 +2518,8 @@ exports[`google: sports > rivals 1`] = `
   "kind": "sports",
   "title": "Barcelona vs Real Madrid",
   "pictures": [
-    "/api/badge?id=paYnEE8hcrP96neHRNofhQ",
-    "/api/badge?id=Th4fAVAZeCJWRcKoLW7koA"
+    "/api/picture?badge=paYnEE8hcrP96neHRNofhQ",
+    "/api/picture?badge=Th4fAVAZeCJWRcKoLW7koA"
   ],
   "sections": [
     {

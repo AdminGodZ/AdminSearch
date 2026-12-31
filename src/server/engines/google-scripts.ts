@@ -2,6 +2,8 @@
 // click, or a moment later: markup as a string, for an element that is empty
 // until then.
 
+import { type Document, type Element, parseHtml, queryAll } from "./html.ts";
+
 const ESCAPES: Record<string, string> = {
   b: "\b",
   f: "\f",
@@ -45,6 +47,18 @@ export function readHiddenPart(html: string, id: string | undefined) {
   return position < 0
     ? undefined
     : readScriptString(html, position + call.length, '"');
+}
+
+/** An element and what scripts put into the empty ones in it on a click. */
+export function withHiddenParts(
+  element: Document | Element,
+  html: string,
+  max = 6,
+): (Document | Element)[] {
+  const hidden = queryAll(element, "div[id]:empty")
+    .slice(0, max)
+    .flatMap(({ attribs }) => readHiddenPart(html, attribs.id) ?? []);
+  return [element, ...hidden.map((markup) => parseHtml(markup))];
 }
 
 /**

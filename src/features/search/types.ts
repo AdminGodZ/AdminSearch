@@ -103,26 +103,38 @@ export type InfoBoxPicture = {
   height: number;
 };
 
-/** A page on another site, for example Wikipedia or Instagram. */
-export type InfoBoxPage = Partial<Pick<SearchResult, "url" | "openUrl">> & {
+/** A page on another site, for example Wikipedia or Netflix. */
+export type SitePage = Partial<Pick<SearchResult, "url" | "openUrl">> & {
   site: string;
 };
 
+/** Where a film can be watched or a ticket be bought. */
+export type SiteOffer<Page = SitePage> = {
+  page: Page;
+  /** For example "Subscription" or "From $3.99". */
+  terms?: string;
+  /** A "data:" address, or one on this app. */
+  logo?: string;
+};
+
 /** What a search engine knows about the person, place or thing searched for. */
-export type InfoBox = {
+export type InfoBox<Page = SitePage> = {
   title: string;
   /** What it is, for example "Mountain in Europe". */
   subtitle?: string;
   /** What people on Google think of a place, from 1 to 5. */
   rating?: { value: string; count: string };
+  /** What other sites think of a film, for example "8.7/10" on IMDb. */
+  scores: { value: string; page: Page }[];
   description?: string;
   /** Where the description is from; without an address if it is unknown. */
-  source?: InfoBoxPage;
+  source?: Page;
   /** `url` is the page that shows it. */
   picture?: InfoBoxPicture & { url?: string };
   facts: InfoBoxFact[];
+  services: SiteOffer<Page>[];
   /** Its own pages in social networks. */
-  profiles: InfoBoxPage[];
+  profiles: Page[];
 };
 
 /** The weather at one time, in both systems of units. */
@@ -515,8 +527,91 @@ export type QuakesCard = {
   source?: string;
 };
 
+/** Where to watch a film or a series. */
+export type WatchCard<Page = SitePage> = {
+  kind: "watch";
+  title: string;
+  services: SiteOffer<Page>[];
+};
+
+export type Episode<Page = SitePage> = {
+  /** For example "S1 E1 · Winter Is Coming". */
+  title: string;
+  /** For example "60 min · Apr 17, 2011". */
+  note?: string;
+  text?: string;
+  /** A "data:" address. */
+  picture?: string;
+  services: SiteOffer<Page>[];
+};
+
+/** The episodes of a season. */
+export type EpisodesCard<Page = SitePage> = {
+  kind: "episodes";
+  title: string;
+  /** For example "Apr 17-Jun 19, 2011" and "10 episodes". */
+  notes: string[];
+  /** One without a query is the season on show. */
+  seasons: { name: string; query?: string }[];
+  episodes: Episode<Page>[];
+  /** What to search for to see all of them, if these are just a few. */
+  more?: string;
+};
+
+export type Cinema = {
+  name: string;
+  /** For example "900 m · Badenerstrasse 16, 8004 Zürich". */
+  note?: string;
+  shows: {
+    /** For example "Dubbed in German" and "IMAX". */
+    notes: string[];
+    /** For example "8:15 PM". */
+    times: string[];
+  }[];
+};
+
+/** When cinemas show a film. */
+export type ShowtimesCard = {
+  kind: "showtimes";
+  title: string;
+  /** For example "Near Zürich". */
+  place?: string;
+  days: { name: string; cinemas: Cinema[] }[];
+};
+
+export type EventItem<Page = SitePage> = {
+  /** For example "Nagoya, Japan" for a tour, else what it is. */
+  title: string;
+  /** What a calendar shows, for example "Jan", "4" and "2027". */
+  month?: string;
+  day?: string;
+  year?: string;
+  /** For example "Mon 7:00 PM" and "Vantelin Dome Nagoya". */
+  notes: string[];
+  /** For example "from $52". */
+  price?: string;
+  picture?: string;
+  /** What to search for to learn more, if there are no tickets. */
+  query?: string;
+  tickets: SiteOffer<Page>[];
+};
+
+/** Concerts and the like, of an artist or in a city. */
+export type EventsCard<Page = SitePage> = {
+  kind: "events";
+  title: string;
+  events: EventItem<Page>[];
+};
+
+/** People or things with a picture each, for example a cast. */
+export type GalleryCard = {
+  kind: "gallery";
+  title: string;
+  items: { name: string; note?: string; picture?: string; query: string }[];
+};
+
 /** A finished answer that a search engine shows instead of links. */
-export type AnswerCard =
+export type AnswerCard<Page = SitePage> = (
   | WeatherCard
   | PriceCard
   | ExchangeCard
@@ -528,7 +623,16 @@ export type AnswerCard =
   | FaresCard
   | TrainsCard
   | RouteCard
-  | QuakesCard;
+  | QuakesCard
+  | WatchCard<Page>
+  | EpisodesCard<Page>
+  | ShowtimesCard
+  | EventsCard<Page>
+  | GalleryCard
+) & {
+  /** So many results come before it. Without this it stands above them. */
+  after?: number;
+};
 
 /** A line of /api/answer. */
 export type AiAnswerUpdate = AiAnswer &
