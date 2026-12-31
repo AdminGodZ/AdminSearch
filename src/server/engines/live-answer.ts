@@ -1,12 +1,13 @@
 // The answer of an engine's AI, from the moment the engine is asked until it
 // is complete. That takes longer than a search does, so it lives on its own:
 // the search returns what is there, and whoever shows it follows the rest.
+// It also holds the info box of the same page, which can miss the search too.
 
 import { randomUUID } from "node:crypto";
 
 import type { AiAnswer } from "../../features/search/types.ts";
-import { identifyHiddenResults } from "./hidden-links.ts";
-import type { EngineAnswer, EngineResult } from "./types.ts";
+import { identifyHiddenResults, identifyInfoBox } from "./hidden-links.ts";
+import type { EngineAnswer, EngineInfoBox, EngineResult } from "./types.ts";
 
 type AnswerState = AiAnswer["state"];
 
@@ -15,6 +16,7 @@ export class LiveAnswer {
   readonly id: string = randomUUID();
   #state: AnswerState = "waiting";
   #answer: EngineAnswer = { blocks: [], sources: [] };
+  #infoBox?: EngineInfoBox;
   readonly #known = new Map<string, EngineResult>();
   #change = Promise.withResolvers<void>();
 
@@ -37,6 +39,11 @@ export class LiveAnswer {
     };
   }
 
+  /** The info box of the engine's page, once that is there. */
+  readInfoBox(): EngineInfoBox | undefined {
+    return identifyInfoBox(this.#infoBox, [...this.#known.values()]);
+  }
+
   /** Resolves with the next change, at once after the last one. */
   changed(): Promise<void> {
     return this.isFinal ? Promise.resolve() : this.#change.promise;
@@ -47,6 +54,11 @@ export class LiveAnswer {
     for (const result of results) {
       if (!result.hidden) this.#known.set(result.url, result);
     }
+  }
+
+  /** Has to come before the answer: nobody follows it after its end. */
+  addInfoBox(infoBox: EngineInfoBox | undefined) {
+    this.#infoBox = infoBox;
   }
 
   /** Takes over the versions of an answer until the last one. */

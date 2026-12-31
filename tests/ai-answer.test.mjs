@@ -39,6 +39,7 @@ const {
   isAiAnswer,
   isFinalAnswer,
 } = await import("../src/features/search/lib/ai-answer.ts");
+const { isInfoBox } = await import("../src/features/search/lib/info-box.ts");
 
 const paragraph = (...content) => ({ type: "paragraph", content });
 const version = (text, sources = []) => ({
@@ -167,7 +168,7 @@ describe("an answer on its way to the browser", () => {
     assert.ok(isAiAnswer(shared));
     assert.equal(findAiAnswer(shared.id), answer);
 
-    const lines = linesOf(streamAiAnswer(answer, false));
+    const lines = linesOf(streamAiAnswer(answer, { cleanTracking: false }));
     await google.write("One two");
     await google.write("One two three");
     await google.end();
@@ -198,7 +199,7 @@ describe("an answer on its way to the browser", () => {
     const answer = new LiveAnswer();
     const shared = shareAiAnswer(answer, false);
     assert.equal(shared.state, "waiting");
-    const lines = linesOf(streamAiAnswer(answer, false));
+    const lines = linesOf(streamAiAnswer(answer, { cleanTracking: false }));
     await new Promise((resolve) => setImmediate(resolve));
     answer.finish("none");
     assert.deepEqual(
@@ -211,13 +212,99 @@ describe("an answer on its way to the browser", () => {
     const answer = new LiveAnswer();
     const google = written();
     const following = answer.follow(google);
-    const reader = streamAiAnswer(answer, false).getReader();
+    const reader = streamAiAnswer(answer, { cleanTracking: false }).getReader();
     await reader.read();
     await reader.cancel();
     await google.write("One");
     await google.end();
     await following;
     assert.equal(answer.state, "done");
+  });
+});
+
+describe("an info box that missed the search", () => {
+  const infoBox = {
+    title: "Rex",
+    facts: [{ label: "Height", value: [{ text: "4 m" }] }],
+    profiles: [],
+    source: {
+      site: "Encyclopedia",
+      result: {
+        title: "Rex the dinosaur",
+        url: "https://a.test/",
+        hidden: { link: "https://www.google.com/goto?url=x", length: 19 },
+      },
+    },
+  };
+  const page = { title: "Rex the dinosaur", url: "https://a.test/rex1" };
+
+  test("comes with the answer, once and to whoever wants it", async () => {
+    const answer = new LiveAnswer();
+    const google = written();
+    const streams = [true, false].map((withInfoBox) =>
+      linesOf(streamAiAnswer(answer, { cleanTracking: false, withInfoBox })),
+    );
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(answer.readInfoBox(), undefined);
+    answer.know([page]);
+    answer.addInfoBox(infoBox);
+    answer.follow(google);
+    await google.write("One");
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    await google.write("One two");
+    await google.end();
+    const [wanted, unwanted] = await Promise.all(streams);
+
+    assert.ok(wanted.length > 2);
+    assert.equal(wanted[0].infoBox, undefined);
+    const boxes = wanted.flatMap(({ infoBox }) => infoBox ?? []);
+    assert.equal(boxes.length, 1);
+    assert.ok(isInfoBox(boxes[0]));
+    // The other engines knew the address.
+    assert.deepEqual(boxes[0].source, { site: "Encyclopedia", url: page.url });
+    assert.ok(unwanted.every(({ infoBox }) => !infoBox));
+  });
+
+  test("comes with the news that there is no answer", async () => {
+    const answer = new LiveAnswer();
+    const { id } = shareAiAnswer(answer, false);
+    answer.addInfoBox(infoBox);
+    answer.finish("none");
+    const ask = async (query) =>
+      linesOf(
+        (await GET(new Request(`http://search.test/api/answer?${query}`))).body,
+      );
+    const [only, ...others] = await ask(`id=${id}&infobox=1`);
+    assert.equal(others.length, 0);
+    assert.equal(only.state, "none");
+    assert.equal(only.infoBox.title, "Rex");
+    assert.equal((await ask(`id=${id}`))[0].infoBox, undefined);
+  });
+
+  test("is told apart from the answer in the browser", async (t) => {
+    const state = { id: "a", state: "writing", blocks: [], sources: [] };
+    const box = { title: "Rex", facts: [], profiles: [] };
+    const asked = [];
+    t.mock.method(globalThis, "fetch", async (url) => {
+      asked.push(url);
+      return new Response(
+        [state, { ...state, infoBox: box }, { ...state, state: "done" }]
+          .map((line) => `${JSON.stringify(line)}\n`)
+          .join(""),
+      );
+    });
+    const { signal } = new AbortController();
+    const answers = [];
+    const boxes = [];
+    // It counts even if a newer state of the answer arrives with it.
+    await followAiAnswer("a", {
+      onChange: (answer) => answers.push(answer),
+      onInfoBox: (infoBox) => boxes.push(infoBox),
+      signal,
+    });
+    assert.deepEqual(answers, [{ ...state, state: "done" }]);
+    assert.deepEqual(boxes, [box]);
+    assert.deepEqual(asked, ["/api/answer?id=a&infobox=1"]);
   });
 });
 
@@ -297,15 +384,21 @@ describe("an answer in the browser", () => {
     const { signal } = new AbortController();
     for (size of [1, 50]) {
       const seen = [];
-      await followAiAnswer("a b", (answer) => seen.push(answer), signal);
+      await followAiAnswer("a b", {
+        onChange: (answer) => seen.push(answer),
+        signal,
+      });
       assert.deepEqual(seen, states);
     }
-    assert.equal(asked[0], "/api/answer?id=a%20b");
+    assert.equal(asked[0], "/api/answer?id=a+b");
 
     // Only the newest one counts when several arrive together.
     size = bytes.length;
     const seen = [];
-    await followAiAnswer("a", (answer) => seen.push(answer), signal);
+    await followAiAnswer("a", {
+      onChange: (answer) => seen.push(answer),
+      signal,
+    });
     assert.deepEqual(seen, states.slice(-1));
   });
 
@@ -315,11 +408,12 @@ describe("an answer in the browser", () => {
       "fetch",
       async () => new Response(null, { status: 404 }),
     );
-    await followAiAnswer(
-      "a",
-      () => assert.fail("there is nothing to report"),
-      new AbortController().signal,
-    );
+    const fail = () => assert.fail("there is nothing to report");
+    await followAiAnswer("a", {
+      onChange: fail,
+      onInfoBox: fail,
+      signal: new AbortController().signal,
+    });
   });
 
   test("a connection that ends early ends the answer", () => {
