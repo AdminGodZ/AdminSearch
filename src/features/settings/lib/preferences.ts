@@ -13,9 +13,9 @@ import { ENGINE_IDS } from "@/lib/search-providers";
 export { autocompleteProviders, faviconResolvers };
 
 export const SETTINGS_COOKIE_NAME = "adminsearch-settings";
-const SETTINGS_COOKIE_VERSION = 6;
+const SETTINGS_COOKIE_VERSION = 7;
 // Older cookie versions share the current shape and are rewritten on read.
-const MIGRATABLE_SETTINGS_COOKIE_VERSIONS = new Set([1, 2, 3, 4, 5]);
+const MIGRATABLE_SETTINGS_COOKIE_VERSIONS = new Set([1, 2, 3, 4, 5, 6]);
 
 export type SettingsState = {
   locale: string;
@@ -92,11 +92,14 @@ export const defaultSettingsState: SettingsState = {
   timeZone: true,
 };
 
+/** Google serves the web tab only. */
+const verticalEngines = ENGINE_IDS.filter((id) => id !== "google");
+
 export const engineCatalog: Record<EngineGroupKey, readonly string[]> = {
   general: ENGINE_IDS,
-  images: ENGINE_IDS,
-  videos: ENGINE_IDS,
-  news: ENGINE_IDS,
+  images: verticalEngines,
+  videos: verticalEngines,
+  news: verticalEngines,
 };
 
 export const defaultEngineState: EngineState = {
@@ -185,6 +188,9 @@ const oldPresets: Record<EngineGroupKey, string[][]> = {
       "mojeek",
       "startpage",
     ],
+    // Up to version 6, before Google came back.
+    ["duckduckgo", "brave", "startpage", "bing"],
+    ["duckduckgo", "brave", "startpage", "mojeek", "bing"],
   ],
   images: [
     ["duckduckgo images", "brave.images", "google images", "startpage images"],

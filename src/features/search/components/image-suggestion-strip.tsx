@@ -1,19 +1,15 @@
 "use client";
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 
+import {
+  QueryLink,
+  type SuggestionNavigation,
+} from "@/features/search/components/query-suggestions";
 import { ResultImage } from "@/features/search/components/result-image";
-import type { useSearchNavigation } from "@/features/search/components/use-search-navigation";
-import { mergeSearchParams } from "@/features/search/lib/url-state";
 import { cn } from "@/lib/utils";
-
-export type SuggestionNavigation = Pick<
-  ReturnType<typeof useSearchNavigation>,
-  "target" | "startSearch"
->;
 
 /** Moves the row along for a mouse. Keys and touch scroll it by themselves. */
 function ScrollButton({
@@ -46,8 +42,7 @@ function ScrollButton({
 export function ImageSuggestionStrip({
   suggestions,
   thumbnails,
-  target,
-  startSearch,
+  ...navigation
 }: {
   suggestions: string[];
   thumbnails: Array<string | undefined>;
@@ -102,35 +97,24 @@ export function ImageSuggestionStrip({
         ref={rowRef}
         className="-mx-4 flex scroll-smooth motion-reduce:scroll-auto gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] md:-mx-6 md:px-6"
       >
-        {suggestions.slice(0, 16).map((suggestion, index) => {
-          const params = mergeSearchParams(target, {
-            q: suggestion,
-            page: null,
-          });
-
-          return (
-            <Link
-              key={suggestion}
-              href={`/search?${params}`}
-              prefetch={false}
-              onNavigate={(event) => {
-                event.preventDefault();
-                startSearch(params);
-              }}
-              className="flex h-10 max-w-[240px] shrink-0 items-center gap-2 rounded-xl bg-muted pr-4 pl-1 text-[13px] font-medium transition-colors hover:bg-accent"
-            >
-              <span className="size-8 shrink-0 overflow-hidden rounded-lg bg-accent">
-                <ResultImage
-                  alt=""
-                  className="h-full w-full object-cover"
-                  fallback={null}
-                  sources={[thumbnails[index]]}
-                />
-              </span>
-              <span className="truncate">{suggestion}</span>
-            </Link>
-          );
-        })}
+        {suggestions.slice(0, 16).map((suggestion, index) => (
+          <QueryLink
+            {...navigation}
+            key={suggestion}
+            query={suggestion}
+            className="flex h-10 max-w-[240px] shrink-0 items-center gap-2 rounded-xl bg-muted pr-4 pl-1 text-[13px] font-medium transition-colors hover:bg-accent"
+          >
+            <span className="size-8 shrink-0 overflow-hidden rounded-lg bg-accent">
+              <ResultImage
+                alt=""
+                className="h-full w-full object-cover"
+                fallback={null}
+                sources={[thumbnails[index]]}
+              />
+            </span>
+            <span className="truncate">{suggestion}</span>
+          </QueryLink>
+        ))}
       </div>
     </div>
   );

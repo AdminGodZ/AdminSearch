@@ -46,7 +46,7 @@ export const ResultCard = memo(function ResultCard({
       <div className="min-w-0 flex-1">
         <a
           data-result=""
-          href={result.url}
+          href={result.openUrl ?? result.url}
           target={openInNewTab ? "_blank" : undefined}
           rel={openInNewTab ? "noreferrer noopener" : undefined}
           className="group/link block w-fit max-w-full scroll-my-28 text-link [--focus-fill:transparent] visited:text-visited"

@@ -9,6 +9,7 @@ import {
   EngineHealth,
   type FailureKind,
 } from "./health.ts";
+import { identifyHiddenResults } from "./hidden-links.ts";
 import { createPageParser } from "./html.ts";
 import {
   acceptLanguageFor,
@@ -75,6 +76,8 @@ export type MetaSearchResult = {
   query: EngineQuery;
   results: MergedResult[];
   suggestions: string[];
+  /** What an engine thinks a misspelled query was meant to be. */
+  correction?: string;
   hasMore: boolean;
   nextEngines: EngineId[];
   /**
@@ -139,7 +142,8 @@ function pageFor(query: EngineQuery, engine: EngineId) {
   return query.pages?.[engine] ?? query.page;
 }
 
-function createCacheKey(query: EngineQuery, engines: EngineId[]) {
+/** Names a search with its filters, whatever the page or the engines. */
+function createSearchKey(query: EngineQuery) {
   return JSON.stringify([
     // Only trimmed: engines receive internal whitespace as typed, so two
     // spaces in an exact phrase are a different upstream request.
@@ -147,10 +151,14 @@ function createCacheKey(query: EngineQuery, engines: EngineId[]) {
     query.language ?? "",
     query.safeSearch,
     query.timeRange ?? "",
-    [...engines]
-      .sort()
-      .map((id) => [id, pageFor(query, id), query.offsets?.[id] ?? null]),
   ]);
+}
+
+function createCacheKey(query: EngineQuery, engines: EngineId[]) {
+  const pages = [...engines]
+    .sort()
+    .map((id) => [id, pageFor(query, id), query.offsets?.[id] ?? null]);
+  return createSearchKey(query) + JSON.stringify(pages);
 }
 
 /**
@@ -215,13 +223,19 @@ function raceSignal<T>(promise: Promise<T>, signal: AbortSignal | undefined) {
 
 /**
  * Waits for the runs until enough of them have results (SETTLE_STEPS) or all
- * of them ended. Runs that are not done by then count as late.
+ * of them ended. Some engines are given a while even then (`patienceMs`).
+ * Runs that are not done by then count as late.
  */
 async function settleRuns(
-  runs: { id: EngineId; outcome: EngineOutcome | Promise<EngineOutcome> }[],
+  runs: {
+    id: EngineId;
+    outcome: EngineOutcome | Promise<EngineOutcome>;
+    patienceMs: number;
+  }[],
 ): Promise<EngineOutcome[]> {
   const started = performance.now();
   const done = new Map<EngineId, EngineOutcome>();
+  const awaited = new Set<EngineId>();
   const settled = Promise.withResolvers<void>();
   let required = Number.POSITIVE_INFINITY;
   const check = () => {
@@ -229,10 +243,26 @@ async function settleRuns(
     for (const outcome of done.values()) {
       if (outcome.page?.results.length) answers += 1;
     }
-    if (done.size === runs.length || answers >= required) settled.resolve();
+    if (
+      done.size === runs.length ||
+      (answers >= required && [...awaited].every((id) => done.has(id)))
+    ) {
+      settled.resolve();
+    }
   };
+  const timers: NodeJS.Timeout[] = [];
 
-  for (const { id, outcome } of runs) {
+  for (const { id, outcome, patienceMs } of runs) {
+    if (outcome instanceof Promise && patienceMs > 0) {
+      awaited.add(id);
+      timers.push(
+        setTimeout(() => {
+          awaited.delete(id);
+          check();
+        }, patienceMs),
+      );
+    }
+
     if (outcome instanceof Promise) {
       outcome.then((value) => {
         done.set(id, value);
@@ -243,15 +273,14 @@ async function settleRuns(
     }
   }
 
-  const timers = SETTLE_STEPS.map(({ afterMs, engines }) => {
+  for (const { afterMs, engines } of SETTLE_STEPS) {
     const relax = () => {
       required = engines;
       check();
     };
-    if (afterMs > 0) return setTimeout(relax, afterMs);
-    relax();
-    return undefined;
-  });
+    if (afterMs > 0) timers.push(setTimeout(relax, afterMs));
+    else relax();
+  }
 
   try {
     await settled.promise;
@@ -317,7 +346,8 @@ export class MetaSearch {
 
   /**
    * Requested engines that exist and serve this page, healthiest first.
-   * Engines with a `maxPage` below the requested page are left out.
+   * Engines with a `maxPage` below the requested page are left out, and
+   * those that cannot work here unless nothing else is requested.
    */
   #selectEngines(query: EngineQuery, requested?: EngineId[]): EngineId[] {
     const ids = (requested ?? this.engineIds).filter(
@@ -328,7 +358,15 @@ export class MetaSearch {
           (this.#engines.get(id)?.maxPage ?? Number.POSITIVE_INFINITY),
     );
 
-    return ids.sort((a, b) => this.health.rank(b) - this.health.rank(a));
+    const usable = ids.filter((id) => this.#isAvailable(id));
+
+    return (usable.length ? usable : ids).sort(
+      (a, b) => this.health.rank(b) - this.health.rank(a),
+    );
+  }
+
+  #isAvailable(id: EngineId) {
+    return this.#engines.get(id)?.isAvailable?.() ?? true;
   }
 
   async search(
@@ -401,14 +439,29 @@ export class MetaSearch {
     return { promise, created: true };
   }
 
-  #merge(outcomes: EngineOutcome[]) {
-    return mergeRankedLists(
-      outcomes.map((outcome) => ({
-        engine: outcome.engine,
-        weight: this.#engines.get(outcome.engine)?.weight ?? 1,
-        results: outcome.page?.results ?? [],
-      })),
-    );
+  #merge(query: EngineQuery, outcomes: EngineOutcome[]) {
+    const lists = outcomes.map((outcome) => ({
+      engine: outcome.engine,
+      weight: this.#engines.get(outcome.engine)?.weight ?? 1,
+      results: outcome.page?.results ?? [],
+    }));
+
+    if (lists.some(({ results }) => results.some(({ hidden }) => hidden))) {
+      // Earlier pages of the same search can hold an address as well.
+      const search = createSearchKey(query);
+      const known = [
+        ...lists.flatMap(({ results }) => results),
+        ...[...this.#recentPages.entries()].flatMap(([key, { outcome }]) =>
+          key.startsWith(search) ? (outcome.page?.results ?? []) : [],
+        ),
+      ];
+
+      for (const list of lists) {
+        list.results = identifyHiddenResults(list.results, known);
+      }
+    }
+
+    return mergeRankedLists(lists);
   }
 
   async #execute(
@@ -463,13 +516,14 @@ export class MetaSearch {
         const engineQuery = { ...query, page: pageFor(query, id) };
         outcome = this.#sharedEngineRun(key, id, engineQuery, counter);
       }
-      return { id, outcome };
+      const patienceMs = this.#engines.get(id)?.patienceMs?.() ?? 0;
+      return { id, outcome, patienceMs };
     });
     const outcomes = settle
       ? await settleRuns(runs)
       : await Promise.all(runs.map(({ outcome }) => outcome));
     const succeeded = outcomes.filter((outcome) => outcome.page);
-    const results = this.#merge(succeeded);
+    const results = this.#merge(query, succeeded);
     const suggestions = [
       ...new Set(
         succeeded.flatMap((outcome) => outcome.page?.suggestions ?? []),
@@ -505,6 +559,8 @@ export class MetaSearch {
       query,
       results,
       suggestions,
+      correction: succeeded.find(({ page }) => page?.correction)?.page
+        ?.correction,
       hasMore: nextEngines.length > 0,
       nextEngines,
       nextPages,
@@ -565,6 +621,10 @@ export class MetaSearch {
 
     if (!engine) {
       return { engine: id, status: "skipped", reason: "unknown engine" };
+    }
+
+    if (!this.#isAvailable(id)) {
+      return { engine: id, status: "skipped", reason: "not available here" };
     }
 
     const admission = this.health.admit(id);

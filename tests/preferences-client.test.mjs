@@ -87,7 +87,7 @@ test("a page that was open for a while only saves what was changed on it", (t) =
   assert.equal(settings.uiLanguage, "de");
   assert.equal(settings.trackerCleaner, true);
   assert.equal(settings.compactDensity, true);
-  assert.deepEqual([...engines.general], ["duckduckgo", "brave"]);
+  assert.deepEqual([...engines.general], ["google", "duckduckgo", "brave"]);
   assert.equal(engines.news.has("brave"), false);
   assert.equal(engines.images.has("brave"), true);
 

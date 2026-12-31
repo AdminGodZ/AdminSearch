@@ -1,0 +1,35 @@
+{
+  "engine": "google",
+  "version": 1,
+  "result": {
+    "container": [
+      "#rso [data-rpos]:has(a[href] h3)",
+      "#rso div.MjjYud:has(a[href] h3)"
+    ],
+    "exclude": ["[data-text-ad]"],
+    "title": {
+      "selector": ["a[href] h3"]
+    },
+    "url": {
+      "selector": ["a[href]:has(h3)"],
+      "attr": "href"
+    },
+    "snippet": {
+      "selector": ["[data-sncf=\"1\"] .VwiC3b", ".VwiC3b"]
+    }
+  },
+  "suggestions": {
+    "selector": ["#bres a[href^=\"/search\"]"]
+  },
+  "noResults": ["#topstuff > *"],
+  "nextPage": ["#pnnext"],
+  "extra": {
+    "resultLink": "a[href]:has(h3)",
+    "shownAddress": "cite",
+    "siteName": ".VuuXrf",
+    "correction": "a[href*=\"spell=1\"]",
+    "puzzleAttribute": "data-chal",
+    "pageMarker": "id=\"cnt\"",
+    "pageEnd": "id=\"footcnt\""
+  }
+}

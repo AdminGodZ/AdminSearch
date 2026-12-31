@@ -39,9 +39,13 @@ function ctx(engine) {
 test("each tab has its native providers and independent health", () => {
   assert.notEqual(getImageSearch().health, getMetaSearch().health);
   const tabs = ["all", "images", "videos", "news"];
-  assert.deepEqual(ENGINE_IDS, ["duckduckgo", "brave", "startpage", "bing"]);
+  const everywhere = ["duckduckgo", "brave", "startpage", "bing"];
+  assert.deepEqual(ENGINE_IDS, ["google", ...everywhere]);
   for (const tab of tabs)
-    assert.deepEqual(getSearchEngines(tab).engineIds, ENGINE_IDS);
+    assert.deepEqual(
+      getSearchEngines(tab).engineIds,
+      tab === "all" ? ENGINE_IDS : everywhere,
+    );
   assert.equal(
     new Set(tabs.map((tab) => getSearchEngines(tab).health)).size,
     4,

@@ -8,11 +8,13 @@ import { type ReactNode, Suspense, use, useEffect, useMemo } from "react";
 import { DashRing } from "@/components/loading-ui/dash-ring";
 import { Button } from "@/components/ui/button";
 import { ImagePreviewRoot } from "@/features/search/components/image-grid";
-import {
-  ImageSuggestionStrip,
-  type SuggestionNavigation,
-} from "@/features/search/components/image-suggestion-strip";
+import { ImageSuggestionStrip } from "@/features/search/components/image-suggestion-strip";
 import { LoadingResults } from "@/features/search/components/loading-results";
+import {
+  QueryCorrection,
+  RelatedSearches,
+  type SuggestionNavigation,
+} from "@/features/search/components/query-suggestions";
 import { ResultList } from "@/features/search/components/result-list";
 import { SearchAnswers } from "@/features/search/components/search-answers";
 import { SearchPageHeader } from "@/features/search/components/search-page-header";
@@ -36,11 +38,14 @@ import {
 import { useSyncedPreferences } from "@/features/settings/lib/preferences-client";
 import { cn } from "@/lib/utils";
 
-/** Images use the full width. Everything else starts below the query. */
+/**
+ * Images use the full width. Everything else starts below the query, and only
+ * what is marked as wide goes beyond a comfortable line length.
+ */
 function getColumnClassName(tab: SearchTab) {
   return tab === "images"
     ? "px-4 md:px-6"
-    : "px-4 md:pr-6 md:pl-[204px] [&>*]:max-w-[652px]";
+    : "px-4 md:pr-6 md:pl-[204px] [&>:not([data-wide])]:max-w-[652px]";
 }
 
 /** A message in place of results: what happened and what to do about it. */
@@ -107,8 +112,14 @@ function SearchResultsSection({
     );
   }
 
-  const { answers, noEngines, providerFailures, results, suggestions } =
-    activeData;
+  const {
+    answers,
+    correction,
+    noEngines,
+    providerFailures,
+    results,
+    suggestions,
+  } = activeData;
   const hasResults = results.length > 0;
   const seconds = (activeData.requestDurationMs ?? 0) / 1000;
   const count = {
@@ -124,8 +135,8 @@ function SearchResultsSection({
       ? "providersUnavailable"
       : "noResults";
 
-  return (
-    <div className="appear space-y-5">
+  const column = (
+    <div className="appear min-w-0 space-y-5">
       {hasResults ? (
         <p
           role="status"
@@ -148,6 +159,10 @@ function SearchResultsSection({
         <p role="alert" className="text-sm leading-6 text-destructive">
           {state.message}
         </p>
+      ) : null}
+
+      {correction ? (
+        <QueryCorrection correction={correction} {...suggestionNavigation} />
       ) : null}
 
       <SearchAnswers answers={answers} />
@@ -239,6 +254,20 @@ function SearchResultsSection({
         </div>
       ) : null}
     </div>
+  );
+
+  return currentTab === "all" && suggestions.length ? (
+    <div
+      data-wide=""
+      className="grid max-w-[652px] gap-x-14 gap-y-10 xl:max-w-none xl:grid-cols-[minmax(0,652px)_minmax(0,288px)]"
+    >
+      {column}
+      <div className="appear">
+        <RelatedSearches suggestions={suggestions} {...suggestionNavigation} />
+      </div>
+    </div>
+  ) : (
+    column
   );
 }
 

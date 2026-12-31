@@ -13,7 +13,8 @@ more weight to results that appear in multiple engines.
 A search does not wait for the slowest engine. It answers once three engines
 have results, or two after 600 ms, or one after 1.2 seconds. Results from a
 late engine come with the next page. Loading more never moves results you
-already see.
+already see. If Google's browser is already running, a search waits up to one
+second for Google.
 
 ## Pagination
 
@@ -38,6 +39,10 @@ engine. An engine that fails backs off independently.
 
 ## Result types
 
+- **Web** results can have an `openUrl`. Google hides some addresses, and `url`
+  is then only the site. Open `openUrl` on this server to get to the page. A
+  response can also have a `correction`, the spelling that Google suggests, and
+  `suggestions`, which are related searches.
 - **Images** use `imageUrl` for the image and `url` for the source page.
   Several photos can come from one page. Brave returns a single batch.
 - **Videos** link to individual videos.

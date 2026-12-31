@@ -133,8 +133,10 @@ test("search tabs map onto engine groups", () => {
 });
 
 test("every tab offers its providers with an independent selection", () => {
-  const expected = ["duckduckgo", "brave", "startpage", "bing"];
+  const everywhere = ["duckduckgo", "brave", "startpage", "bing"];
   for (const group of ["general", "images", "videos", "news"]) {
+    const expected =
+      group === "general" ? ["google", ...everywhere] : everywhere;
     assert.deepEqual(engineCatalog[group], expected);
     assert.deepEqual([...defaultEngineState[group]], expected);
   }
@@ -197,6 +199,30 @@ test("stored provider choices migrate by category, including legacy defaults and
     }),
   );
   assert.ok(!current.engines.images.has("bing"));
+});
+
+test("Google joins a saved full selection, never one somebody made", () => {
+  const read = (general, version = 6) =>
+    [
+      ...parsePreferencesCookie(
+        encodeCookie({ version, engines: { general, images: ["bing"] } }),
+      ).engines.general,
+    ].sort();
+  const all = ["bing", "brave", "duckduckgo", "google", "startpage"];
+
+  assert.deepEqual(read(["bing", "duckduckgo", "brave", "startpage"]), all);
+  assert.deepEqual(
+    read(["duckduckgo", "brave", "startpage", "mojeek", "bing"]),
+    all,
+  );
+  assert.deepEqual(read(["duckduckgo", "brave"]), ["brave", "duckduckgo"]);
+  // Since version 7 the same four mean that Google was switched off.
+  assert.deepEqual(read(["bing", "duckduckgo", "brave", "startpage"], 7), [
+    "bing",
+    "brave",
+    "duckduckgo",
+    "startpage",
+  ]);
 });
 
 test("a saved Mojeek choice is dropped without emptying the tab", () => {

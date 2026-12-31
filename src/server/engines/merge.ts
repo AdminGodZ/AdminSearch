@@ -2,8 +2,8 @@
 // fusion: score(d) = sum over engines e of weight_e / (k + rank_e(d)).
 // Results are deduplicated by normalized URL.
 
+import { resultKey } from "./hidden-links.ts";
 import type { EngineId, EngineResult } from "./types.ts";
-import { normalizeUrlKey } from "./url.ts";
 
 export const RRF_K = 60;
 
@@ -47,7 +47,7 @@ export function mergeRankedLists(
     const seenInList = new Set<string>();
 
     list.results.forEach((result, index) => {
-      const key = normalizeUrlKey(result.imageUrl ?? result.url);
+      const key = resultKey(result);
 
       // An engine listing the same page twice only counts once.
       if (!key || seenInList.has(key)) {

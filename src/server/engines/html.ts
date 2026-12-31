@@ -38,10 +38,10 @@ function selectOne(
  * Limits for one page. The parser and the selectors take time proportional
  * to elements times depth, on the thread that serves every request: without
  * limits a 100 KB page of nested result blocks blocked it for 20 seconds.
- * Real result pages have up to about 1,300 elements, 23 levels deep.
+ * Real result pages have up to about 2,200 elements, 57 levels deep (Google).
  */
 export const MAX_ELEMENTS = 10_000;
-export const MAX_DEPTH = 128;
+export const MAX_DEPTH = 192;
 
 /**
  * Thrown by `parseHtml` instead of returning an empty or partial document:
@@ -245,7 +245,10 @@ export function extractSuggestions(
   return [...seen];
 }
 
-/** Keeps only http(s) results with a title, deduplicated by exact URL. */
+/**
+ * Keeps only http(s) results with a title, deduplicated by exact URL. Hidden
+ * ones are told apart by their link: their URL may be no more than a site.
+ */
 export function finalizeResults(results: EngineResult[]): EngineResult[] {
   const seen = new Set<string>();
   const output: EngineResult[] = [];
@@ -263,11 +266,13 @@ export function finalizeResults(results: EngineResult[]): EngineResult[] {
       continue;
     }
 
-    if (!result.title || seen.has(parsed.href)) {
+    const id = result.hidden?.link ?? parsed.href;
+
+    if (!result.title || seen.has(id)) {
       continue;
     }
 
-    seen.add(parsed.href);
+    seen.add(id);
     output.push({ ...result, url: parsed.href });
   }
 
