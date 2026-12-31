@@ -17,12 +17,14 @@ export type Tool =
   /** The sides of each die. */
   | { id: "dice"; dice?: number[] }
   | { id: "wheel"; isYesOrNo?: boolean }
+  | { id: "dreidel" }
   | { id: "metronome"; bpm?: number }
   | { id: "tuner"; instrument?: Instrument }
   | { id: "breathing"; pattern?: BreathingPattern }
   /** The calculation comes with its result. */
   | { id: "calculator"; calculation?: string }
   | ({ id: "converter" } & AskedConversion)
+  | { id: "elements" }
   | { id: "ticTacToe" }
   | { id: "snake" }
   | { id: "minesweeper" }
@@ -156,6 +158,10 @@ const WHEEL = whole(
 );
 const YES_OR_NO = whole("yes (?:or|and|/) no (?:wheel|spinner)|yes no wheel");
 
+const DREIDEL = whole(
+  `(?:(?:spin|play|roll|drehe?|spiele?)(?:ing)? )?(?:(?:${ARTICLE}) )?dreidel(?: (?:spinner|spin|spinning|game|simulator|drehen|spielen|spiel))?`,
+);
+
 const METRONOME = [
   whole("metronome?(?: (?:(?:at|mit|auf) )?(?<bpm>\\d{2,3})(?: ?bpm)?)?"),
   whole("(?<bpm>\\d{2,3}) ?bpm metronome?"),
@@ -191,6 +197,16 @@ const BREATHING = whole(
     "atemübung(?:en)?|atem ?übung (?:1|eine) minute",
     "(?<box>(?:box|square) breathing|(?:box|quadrat)[ -]?atmung)(?: (?:exercise|technique|timer|übung))?",
     "(?<sleep>4[- ]?7[- ]?8[- ](?:breathing|atmung|atemübung|atemtechnik))(?: (?:exercise|technique|method|timer))?",
+  ].join("|"),
+);
+
+const ELEMENTS = whole(
+  [
+    `(?:(?:${ARTICLE}) )?(?:interactive )?periodic table(?: of (?:the )?(?:chemical )?elements)?`,
+    `(?:(?:${ARTICLE}) )?(?:table|list) of (?:the )?(?:chemical )?elements`,
+    "chemical elements|elements (?:table|chart)",
+    `(?:(?:das|${ARTICLE}) )?(?:interaktives )?(?:periodensystem|periodentafel|periodentabelle)(?: der (?:chemischen )?elemente)?`,
+    "chemische elemente|liste der chemischen elemente",
   ].join("|"),
 );
 
@@ -355,9 +371,11 @@ export function findTool(search: string, locale?: string): Tool | undefined {
     findRandom(query) ??
     findColor(query) ??
     findWheel(query) ??
+    (DREIDEL(query) && { id: "dreidel" }) ??
     findMetronome(query) ??
     findTuner(query) ??
     findBreathing(query) ??
+    (ELEMENTS(query) && { id: "elements" }) ??
     findGame(query) ??
     findConverter(query, locale) ??
     findCalculator(query, locale)

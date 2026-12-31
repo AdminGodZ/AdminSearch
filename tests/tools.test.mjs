@@ -141,6 +141,20 @@ test("tools are found in English and German", () => {
     dice: ["roll a die", "roll dice", "dice roller", "würfeln"],
     color: ["color picker", "colour picker", "farbwähler", "rgb to hex"],
     wheel: ["spin the wheel", "wheel of names", "glücksrad drehen", "spinner"],
+    dreidel: [
+      "dreidel",
+      "spin the dreidel",
+      "play dreidel online",
+      "dreidel spielen",
+    ],
+    elements: [
+      "periodic table",
+      "the periodic table of elements",
+      "periodic table of the elements",
+      "Periodensystem",
+      "periodensystem der elemente",
+      "chemical elements",
+    ],
   }))
     for (const query of queries)
       assert.deepEqual(findTool(query), { id }, query);
@@ -267,6 +281,11 @@ test("ordinary searches open no tool", () => {
     "breathing",
     "breathe lyrics",
     "atem",
+    "dreidel song",
+    "elements",
+    "periodic table song",
+    "periodic table pdf",
+    "the periodic table primo levi",
     `timer ${"5 minutes ".repeat(20)}`,
   ])
     assert.equal(findTool(query), undefined, query);

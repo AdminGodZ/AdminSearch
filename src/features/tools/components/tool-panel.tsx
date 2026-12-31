@@ -2,11 +2,13 @@
 
 import {
   ArrowLeftRight,
+  Atom,
   Blocks,
   Bomb,
   Calculator,
   ChevronDown,
   Coins,
+  Diamond,
   Dices,
   FerrisWheel,
   Grid2x2,
@@ -38,6 +40,7 @@ import {
   CardHeader,
   CardShell,
 } from "@/features/search/components/cards/card-shell";
+import type { SuggestionNavigation } from "@/features/search/components/query-suggestions";
 import type { Tool, ToolId } from "@/features/tools/lib/find-tool";
 
 /** Keeps the results in place while the code of another tool loads. */
@@ -67,6 +70,14 @@ const ConverterTool = dynamic(
 );
 const DiceTool = dynamic(
   () => import("@/features/tools/components/dice-tool"),
+  { loading: Placeholder },
+);
+const DreidelTool = dynamic(
+  () => import("@/features/tools/components/dreidel-tool"),
+  { loading: Placeholder },
+);
+const ElementsTool = dynamic(
+  () => import("@/features/tools/components/elements-tool"),
   { loading: Placeholder },
 );
 const MetronomeTool = dynamic(
@@ -123,6 +134,11 @@ const ColorTilesGame = dynamic(
   { loading: Placeholder },
 );
 
+type ToolPanelProps = {
+  tool: Tool;
+  navigation: SuggestionNavigation;
+};
+
 const TOOL_ICONS = {
   calculator: Calculator,
   converter: ArrowLeftRight,
@@ -133,9 +149,11 @@ const TOOL_ICONS = {
   coin: Coins,
   dice: Dices,
   wheel: FerrisWheel,
+  dreidel: Diamond,
   metronome: Metronome,
   tuner: Guitar,
   breathing: Wind,
+  elements: Atom,
 } satisfies Partial<Record<ToolId, LucideIcon>>;
 const GAME_ICONS = {
   ticTacToe: Grid3x3,
@@ -152,7 +170,7 @@ const MENUS = [
   { label: "moreGames", items: GAME_ICONS },
 ] as const;
 
-function Content({ tool }: { tool: Tool }) {
+function Content({ navigation, tool }: ToolPanelProps) {
   switch (tool.id) {
     case "calculator":
       return <CalculatorTool calculation={tool.calculation} />;
@@ -178,6 +196,10 @@ function Content({ tool }: { tool: Tool }) {
       return <TunerTool instrument={tool.instrument} />;
     case "breathing":
       return <BreathingTool pattern={tool.pattern} />;
+    case "dreidel":
+      return <DreidelTool />;
+    case "elements":
+      return <ElementsTool navigation={navigation} />;
     case "ticTacToe":
       return <TicTacToeGame />;
     case "snake":
@@ -196,7 +218,7 @@ function Content({ tool }: { tool: Tool }) {
 }
 
 /** The tool a search asks for, with a menu to change to another one. */
-export function ToolPanel({ tool }: { tool: Tool }) {
+export function ToolPanel({ navigation, tool }: ToolPanelProps) {
   const t = useTranslations("Tools");
   const id = useId();
   const [chosen, setChosen] = useState(tool);
@@ -231,7 +253,7 @@ export function ToolPanel({ tool }: { tool: Tool }) {
           </DropdownMenuContent>
         </DropdownMenu>
       </CardHeader>
-      <Content key={chosen.id} tool={chosen} />
+      <Content key={chosen.id} tool={chosen} navigation={navigation} />
     </CardShell>
   );
 }
