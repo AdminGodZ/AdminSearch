@@ -88,8 +88,11 @@ with HTTP requests, which it may decline.
 
 Google only answers a real browser. Its terms don't allow automated searches.
 If it shows a CAPTCHA, the app pauses Google for a while and does not try to
-solve it. Every search needs the browser, so a first search after a break takes
-about three seconds longer for Google; the other engines don't wait for it.
+solve it. Every search needs the browser, which stops after ten quiet minutes.
+It starts again when somebody opens the home page or types a search, and that
+first search waits up to three seconds for Google. A search that comes from
+elsewhere, such as the address bar, finds no browser and doesn't wait: Google's
+results then come with the next page.
 
 Google hides the addresses of its results behind its own links. The app finds
 about half of them by comparing the results with those of other engines and with

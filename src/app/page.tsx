@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
+import { after } from "next/server";
 import { getMessages } from "next-intl/server";
 
 import { ScopedIntlClientProvider } from "@/components/providers/scoped-intl-client-provider";
@@ -11,6 +13,7 @@ import {
   pickClientMessages,
   ROUTE_CLIENT_MESSAGE_NAMESPACES,
 } from "@/i18n/client-messages";
+import { warmUpBrowserLane } from "@/server/engines/browser";
 
 export const metadata: Metadata = {
   title: {
@@ -19,10 +22,20 @@ export const metadata: Metadata = {
 };
 
 export default async function Home() {
-  const [messages, preferences] = await Promise.all([
+  const [requestHeaders, messages, preferences] = await Promise.all([
+    headers(),
     getMessages(),
     getPersistedPreferences(),
   ]);
+
+  // A search will probably follow, and Google's browser needs a few seconds
+  // to start. Only browsers send this header, so crawlers start nothing.
+  if (
+    preferences.engines.general.has("google") &&
+    requestHeaders.has("sec-fetch-site")
+  ) {
+    after(warmUpBrowserLane);
+  }
 
   return (
     <div className="flex min-h-dvh flex-col">

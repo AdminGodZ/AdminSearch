@@ -9,7 +9,7 @@
 // what can be read from a link, hidden-links.ts finds the address.
 
 import type { SearchArea } from "../../features/search/types.ts";
-import { browserLaneAvailable, browserLaneRunning } from "./browser.ts";
+import { browserLaneAvailable, browserLaneState } from "./browser.ts";
 import { cutEnd } from "./fields.ts";
 import { expectAnswer, readGoogleAnswer } from "./google-answer.ts";
 import { readGoogleCards } from "./google-cards.ts";
@@ -42,10 +42,12 @@ import {
 const ENDPOINT = "https://www.google.com/search";
 const RESULTS_PER_PAGE = 10;
 /**
- * A search takes 550 to 850 ms, just longer than most others wait for. A
- * browser that still has to start takes three seconds, too long for that.
+ * How long a search waits for Google. It takes 550 to 850 ms, just longer
+ * than most others wait for. The first search of a browser takes two to
+ * three seconds, because Google checks it. A browser that nobody has started
+ * yet needs five or six, too long for that.
  */
-const PATIENCE_MS = 1_000;
+const PATIENCE_MS = { ready: 1_000, new: 3_000, starting: 3_000, stopped: 0 };
 /**
  * After a quiet spell the same start can take longer than the five seconds a
  * search has. The answer and what else there is are shown even if late.
@@ -221,11 +223,11 @@ export const googleEngine: Engine<null> = {
   isAvailable: browserLaneAvailable,
 
   patienceMs() {
-    return browserLaneRunning() ? PATIENCE_MS : 0;
+    return PATIENCE_MS[browserLaneState()];
   },
 
   startupMs() {
-    return browserLaneRunning() ? 0 : STARTUP_MS;
+    return ["new", "ready"].includes(browserLaneState()) ? 0 : STARTUP_MS;
   },
 
   createSession() {

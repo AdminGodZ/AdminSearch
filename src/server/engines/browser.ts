@@ -141,6 +141,9 @@ type LaneTail = {
 
 type LaneAnswer = { response: EngineHttpResponse; tail?: LaneTail };
 
+/** The browser is `new` until it has loaded its first page for a search. */
+export type BrowserLaneState = "stopped" | "starting" | "new" | "ready";
+
 export type LaneBrowser = {
   /** Set when the browser reaches some sites over IPv6 only. */
   needsIpv6?: boolean;
@@ -726,6 +729,7 @@ export class BrowserLane {
   #browser?: Promise<LaneBrowser>;
   #idleTimer?: NodeJS.Timeout;
   #running = false;
+  #hasLoadedPage = false;
   #active = 0;
   /** An empty tab for the next request. */
   #ready?: { browser: LaneBrowser; tab: Promise<LaneTab | undefined> };
@@ -772,6 +776,7 @@ export class BrowserLane {
   #forget() {
     this.#browser = undefined;
     this.#running = false;
+    this.#hasLoadedPage = false;
     this.#ready = undefined;
   }
 
@@ -872,9 +877,11 @@ export class BrowserLane {
     this.#idleTimer.unref();
   }
 
-  /** True when a request would find the browser started. */
-  get running() {
-    return this.#running;
+  /** What a request would find. */
+  get state(): BrowserLaneState {
+    if (!this.#browser) return "stopped";
+    if (!this.#running) return "starting";
+    return this.#hasLoadedPage ? "ready" : "new";
   }
 
   /** Starts the browser ahead of a request that is likely to come. */
@@ -958,6 +965,10 @@ export class BrowserLane {
       );
       tab = { browser, work };
       const { response, tail } = await raceAbort(work, signal);
+
+      if (plan.document !== undefined && response.status === 200) {
+        this.#hasLoadedPage = true;
+      }
 
       if (!tail) return response;
 
@@ -1586,12 +1597,12 @@ function getBrowserLane() {
   return state.lane;
 }
 
-/** True when the browser has started and waits for requests. */
-export function browserLaneRunning() {
-  return laneState().lane?.running ?? false;
+/** How far the browser is; it takes a few seconds to start. */
+export function browserLaneState(): BrowserLaneState {
+  return laneState().lane?.state ?? "stopped";
 }
 
-/** Starts the browser for a search that somebody seems to be typing. */
+/** Starts the browser for a search that is likely to come. */
 export function warmUpBrowserLane() {
   if (browserLaneAvailable()) getBrowserLane().warmUp();
 }
