@@ -26,6 +26,7 @@ import { readGoogleQuestions } from "./google-questions.ts";
 import { readGoogleRoute, readGoogleTrains } from "./google-routes.ts";
 import { readGoogleAnimals, readGooglePronunciation } from "./google-sounds.ts";
 import { readGoogleSports } from "./google-sports.ts";
+import { readGoogleHotelTips, readGoogleUnits } from "./google-units.ts";
 import { readGoogleEpisodes, readGoogleWatch } from "./google-watch.ts";
 import { readGoogleWeather } from "./google-weather.ts";
 import {
@@ -289,6 +290,7 @@ export function readGoogleCards(
     readGoogleRoute(document, html, extra),
     readGoogleTrains(document, html, extra),
     readGoogleFares(document, html, extra),
+    readGoogleUnits(document, html, extra),
     readGoogleFlight(document, html, extra),
     readGoogleQuakes(document, html, extra),
     readGoogleWatch(document, html, extra),
@@ -297,6 +299,7 @@ export function readGoogleCards(
     readGoogleEvents(document, html, extra),
     readGoogleGallery(document, html, extra),
     readGooglePlaces(document, html, extra),
+    ...readGoogleHotelTips(document, html, extra),
     readGoogleJobs(document, html, extra),
     readGoogleImages(document, html, extra),
     ...readGoogleQuestions(document, extra),

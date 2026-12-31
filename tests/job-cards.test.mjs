@@ -165,6 +165,23 @@ describe("google: short lists of links", () => {
     );
     assert.equal(placeLateCards([card])[0].after, 5);
   });
+
+  test("sites with jobs have a list of their own in the EU", () => {
+    const [card] = read("listing-job-sites");
+    assert.deepEqual([card.kind, card.title], ["links", "Jobwebsites"]);
+    assert.deepEqual(
+      card.items.map(({ logo, page }) => [
+        page.site,
+        page.result.url,
+        Boolean(logo),
+      ]),
+      [
+        ["Indeed", "https://www.indeed.com/", true],
+        ["stepstone.de", "https://www.stepstone.de/", true],
+        ["LinkedIn", "https://www.linkedin.com/", true],
+      ],
+    );
+  });
 });
 
 describe("google: more of the like", () => {
@@ -233,7 +250,7 @@ describe("google: more of the like", () => {
     const names = (edit) =>
       read("places-hotels", edit)
         .find(({ kind }) => kind === "places")
-        .places.map(({ name }) => name);
+        .lists[0].places.map(({ name }) => name);
     const first = names();
     const hotel = (name) => `<a href="#"><div class="BTPx6e">${name}</div></a>`;
     assert.deepEqual(
@@ -254,6 +271,7 @@ describe("cards with jobs and links", () => {
     "listing-jobs-de",
     "listing-papers",
     "listing-sites",
+    "listing-job-sites",
     "card-similar-days",
   ];
 

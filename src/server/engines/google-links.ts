@@ -26,6 +26,8 @@ const TOKEN_OVERHEAD = 62;
 const LONG_TOKEN_OVERHEAD = 63;
 /** Leads to the page of a hotel on a booking site, at once. */
 const BOOKING_PATH = "/travel/lodging/clk";
+/** The same for trains and flights, with the address in plain sight. */
+const TRAVEL_PATHS = ["/travel/clk/tr", "/travel/clk/g"];
 const OPEN_TIMEOUT_MS = 6_000;
 /** What Google asks for when it does not say how long to wait. */
 const DEFAULT_WAIT_MS = 30_000;
@@ -183,6 +185,21 @@ function addressLength(token: string): number | undefined {
   return undefined;
 }
 
+/**
+ * The address in the data of a booking link. Its length stands before it, in
+ * one byte up to 127 and else in two, the lower half first.
+ */
+function readPackedAddress(data: string | null) {
+  const bytes = Buffer.from(data ?? "", "base64url");
+  const start = bytes.indexOf("http");
+  const high = bytes[start - 1];
+  const low = bytes[start - 2];
+  if (start < 2 || high === undefined || low === undefined) return undefined;
+
+  const length = low < 0x80 ? high : (low & 0x7f) | (high << 7);
+  return webUrl(bytes.toString("utf8", start, start + length));
+}
+
 /** What a result's link says about its address; undefined for other links. */
 export function readGoogleLink(href: string): GoogleLink | undefined {
   const url = webUrl(href, GOOGLE_ORIGIN);
@@ -192,6 +209,13 @@ export function readGoogleLink(href: string): GoogleLink | undefined {
 
   if (url.pathname === "/url") {
     const target = webUrl(url.searchParams.get("url") ?? undefined);
+    return target ? { url: target.href } : undefined;
+  }
+
+  if (TRAVEL_PATHS.includes(url.pathname)) {
+    const target =
+      readPackedAddress(url.searchParams.get("w")) ??
+      readPackedAddress(url.searchParams.get("pc"));
     return target ? { url: target.href } : undefined;
   }
 

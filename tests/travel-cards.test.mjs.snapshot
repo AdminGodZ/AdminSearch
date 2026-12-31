@@ -435,6 +435,106 @@ exports[`google: travel > fares-de 1`] = `
 ]
 `;
 
+exports[`google: travel > fares-eu 1`] = `
+[
+  {
+    "kind": "fares",
+    "title": "Websites von Fluggesellschaften",
+    "dates": [],
+    "options": [
+      "6.–8. Feb.",
+      "Berlin – Rom",
+      "Economy",
+      "Hin- und Rückflug",
+      "1 Passagier"
+    ],
+    "offers": [
+      {
+        "airline": "Ryanair",
+        "logo": "picture",
+        "duration": "ab 2h 10 Min.",
+        "stops": "Nonstop",
+        "price": "von 140 €",
+        "page": {
+          "site": "Ryanair",
+          "result": {
+            "title": "Ryanair",
+            "url": "https://www.ryanair.com/de/de/trip/flights/select?day=1"
+          }
+        }
+      },
+      {
+        "airline": "easyJet",
+        "logo": "picture",
+        "duration": "ab 2h 5 Min.",
+        "stops": "Nonstop",
+        "price": "von 153 €",
+        "page": {
+          "site": "easyJet",
+          "result": {
+            "title": "easyJet",
+            "url": "https://www.easyjet.com/deeplink?day=1"
+          }
+        }
+      },
+      {
+        "airline": "Eurowings",
+        "logo": "picture",
+        "duration": "ab 2h 5 Min.",
+        "stops": "Nonstop",
+        "price": "von 155 €",
+        "page": {
+          "site": "Eurowings",
+          "result": {
+            "title": "Eurowings",
+            "url": "https://www.eurowings.com/services/ibe/deeplink.html?day=1"
+          }
+        }
+      },
+      {
+        "airline": "ITA",
+        "duration": "ab 2h 5 Min.",
+        "stops": "Nonstop",
+        "price": "von 225 €",
+        "page": {
+          "site": "ITA",
+          "result": {
+            "title": "ITA",
+            "url": "https://www.ita-airways.com/deeplink/partner?day=1"
+          }
+        }
+      },
+      {
+        "airline": "Lufthansa",
+        "duration": "ab 4h 15 Min.",
+        "stops": "1 Stopp",
+        "price": "von 237 €",
+        "page": {
+          "site": "Lufthansa",
+          "result": {
+            "title": "Lufthansa",
+            "url": "https://www.lufthansa.com/deeplink/partner?day=1"
+          }
+        }
+      },
+      {
+        "airline": "SWISS",
+        "duration": "ab 4h 20 Min.",
+        "stops": "1 Stopp",
+        "price": "von 253 €",
+        "page": {
+          "site": "SWISS",
+          "result": {
+            "title": "SWISS",
+            "url": "https://www.swiss.com/deeplink/partner?day=1"
+          }
+        }
+      }
+    ]
+  }
+]
+`;
+
 exports[`google: travel > flight-de 1`] = `
 [
   {
@@ -1317,79 +1417,285 @@ exports[`google: travel > trains 1`] = `
   {
     "kind": "trains",
     "title": "Trains from Zürich to Milan",
-    "date": "Fri, 1 Jan",
-    "facts": [
-      {
-        "label": "Fastest",
-        "value": "3h 11m"
-      },
-      {
-        "label": "Cheapest",
-        "value": "CHF 87"
-      },
-      {
-        "label": "Daily trains",
-        "value": "33"
-      }
+    "notes": [
+      "Fri, 1 Jan"
     ],
-    "trips": [
+    "lists": [
       {
-        "start": "06:05",
-        "end": "09:16",
-        "duration": "3h 11m",
-        "changes": "2 changes",
-        "trains": "Multiple trains",
-        "tag": "Fast"
-      },
-      {
-        "start": "06:33",
-        "end": "09:51",
-        "duration": "3h 18m",
-        "changes": "0 changes",
-        "trains": "EC 11",
-        "price": "CHF 89"
-      },
-      {
-        "start": "06:33",
-        "end": "10:16",
-        "duration": "3h 43m",
-        "changes": "1 change",
-        "trains": "Multiple trains",
-        "price": "CHF 88"
-      },
-      {
-        "start": "07:05",
-        "end": "10:16",
-        "duration": "3h 11m",
-        "changes": "1 change",
-        "trains": "Multiple trains",
-        "tag": "Fast"
-      },
-      {
-        "start": "07:33",
-        "end": "10:51",
-        "duration": "3h 18m",
-        "changes": "0 changes",
-        "trains": "EC 13",
-        "price": "CHF 89"
-      },
-      {
-        "start": "21:05",
-        "end": "07:16",
-        "later": "+1",
-        "duration": "10h 11m",
-        "changes": "1 change",
-        "trains": "Multiple trains"
-      },
-      {
-        "start": "22:05",
-        "end": "07:16",
-        "later": "+1",
-        "duration": "9h 11m",
-        "changes": "2 changes",
-        "trains": "Multiple trains"
+        "facts": [
+          {
+            "label": "Fastest",
+            "value": "3h 11m"
+          },
+          {
+            "label": "Cheapest",
+            "value": "CHF 87"
+          },
+          {
+            "label": "Daily trains",
+            "value": "33"
+          }
+        ],
+        "trips": [
+          {
+            "start": "06:05",
+            "end": "09:16",
+            "duration": "3h 11m",
+            "changes": "2 changes",
+            "trains": "Multiple trains",
+            "tag": "Fast"
+          },
+          {
+            "start": "06:33",
+            "end": "09:51",
+            "duration": "3h 18m",
+            "changes": "0 changes",
+            "trains": "EC 11",
+            "price": "CHF 89"
+          },
+          {
+            "start": "06:33",
+            "end": "10:16",
+            "duration": "3h 43m",
+            "changes": "1 change",
+            "trains": "Multiple trains",
+            "price": "CHF 88"
+          },
+          {
+            "start": "07:05",
+            "end": "10:16",
+            "duration": "3h 11m",
+            "changes": "1 change",
+            "trains": "Multiple trains",
+            "tag": "Fast"
+          },
+          {
+            "start": "07:33",
+            "end": "10:51",
+            "duration": "3h 18m",
+            "changes": "0 changes",
+            "trains": "EC 13",
+            "price": "CHF 89"
+          },
+          {
+            "start": "21:05",
+            "end": "07:16",
+            "later": "+1",
+            "duration": "10h 11m",
+            "changes": "1 change",
+            "trains": "Multiple trains"
+          },
+          {
+            "start": "22:05",
+            "end": "07:16",
+            "later": "+1",
+            "duration": "9h 11m",
+            "changes": "2 changes",
+            "trains": "Multiple trains"
+          }
+        ]
       }
     ]
+  }
+]
+`;
+
+exports[`google: travel > trains-eu 1`] = `
+[
+  {
+    "kind": "trains",
+    "title": "Trains from Paris to Lyon",
+    "notes": [
+      "1 Jan",
+      "One way",
+      "1 passenger"
+    ],
+    "lists": [
+      {
+        "source": {
+          "page": {
+            "site": "Trainline",
+            "result": {
+              "title": "Trains from Paris to Lyon",
+              "url": "https://thetrainline.com/"
+            }
+          }
+        },
+        "facts": [
+          {
+            "label": "Fastest",
+            "value": "1h 53m"
+          },
+          {
+            "label": "Cheapest",
+            "value": "€45"
+          },
+          {
+            "label": "Daily trains",
+            "value": "30"
+          }
+        ],
+        "trips": [
+          {
+            "start": "07:05",
+            "end": "12:43",
+            "duration": "5h 38m",
+            "changes": "0 changes",
+            "trains": "TER Bourgogne-Franche-Comté · 17769",
+            "price": "€66",
+            "page": {
+              "site": "Trainline",
+              "result": {
+                "title": "07:05 – 12:43",
+                "url": "https://www.thetrainline.com/dpi/external/google-travel-transport?day=1"
+              }
+            }
+          },
+          {
+            "start": "07:30",
+            "end": "09:26",
+            "duration": "1h 56m",
+            "changes": "0 changes",
+            "trains": "Trenitalia · FR 9281",
+            "price": "€59",
+            "page": {
+              "site": "Trainline",
+              "result": {
+                "title": "07:30 – 09:26",
+                "url": "https://www.thetrainline.com/dpi/external/google-travel-transport?day=1"
+              }
+            }
+          },
+          {
+            "start": "07:50",
+            "end": "09:52",
+            "duration": "2h 2m",
+            "changes": "0 changes",
+            "trains": "SNCF Voyageurs · TGV INOUI 6681",
+            "price": "€47",
+            "page": {
+              "site": "Trainline",
+              "result": {
+                "title": "07:50 – 09:52",
+                "url": "https://www.thetrainline.com/dpi/external/google-travel-transport?day=1"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "source": {
+          "page": {
+            "site": "TicTacTrip",
+            "result": {
+              "title": "Trains from Paris to Lyon",
+              "url": "https://tictactrip.eu/"
+            }
+          }
+        },
+        "facts": [
+          {
+            "label": "Fastest",
+            "value": "1h 55m"
+          },
+          {
+            "label": "Cheapest",
+            "value": "€47"
+          },
+          {
+            "label": "Daily trains",
+            "value": "30"
+          }
+        ],
+        "trips": [
+          {
+            "start": "07:05",
+            "end": "12:43",
+            "duration": "5h 38m",
+            "changes": "0 changes",
+            "trains": "TER Bourgogne-Franche-Comté · 17769",
+            "price": "€66",
+            "page": {
+              "site": "TicTacTrip",
+              "result": {
+                "title": "07:05 – 12:43",
+                "url": "https://api.tictactrip.eu/v3/google/redirect?day=1"
+              }
+            }
+          },
+          {
+            "start": "07:50",
+            "end": "09:52",
+            "duration": "2h 2m",
+            "changes": "0 changes",
+            "trains": "SNCF Voyageurs · TGV INOUI 6681",
+            "price": "€47",
+            "page": {
+              "site": "TicTacTrip",
+              "result": {
+                "title": "07:50 – 09:52",
+                "url": "https://api.tictactrip.eu/v3/google/redirect?day=1"
+              }
+            }
+          },
+          {
+            "start": "09:00",
+            "end": "10:56",
+            "duration": "1h 56m",
+            "changes": "0 changes",
+            "trains": "SNCF Voyageurs · TGV INOUI 6607",
+            "price": "€51",
+            "page": {
+              "site": "TicTacTrip",
+              "result": {
+                "title": "09:00 – 10:56",
+                "url": "https://api.tictactrip.eu/v3/google/redirect?day=1"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "operators": {
+      "title": "Transport websites",
+      "notes": [],
+      "offers": [
+        {
+          "page": {
+            "site": "Trenitalia",
+            "result": {
+              "title": "Trenitalia",
+              "url": "http://www.trenitalia.com/"
+            }
+          },
+          "price": "from €45",
+          "terms": "1h 56m · 0 changes"
+        },
+        {
+          "page": {
+            "site": "SNCF Voyageurs",
+            "result": {
+              "title": "SNCF Voyageurs",
+              "url": "https://www.sncf.com/fr"
+            }
+          },
+          "price": "from €47",
+          "terms": "2h 2m · 0 changes",
+          "logo": "picture"
+        },
+        {
+          "page": {
+            "site": "TER Bourgogne-Franche-Comté",
+            "result": {
+              "title": "TER Bourgogne-Franche-Comté",
+              "url": "https://www.ter.sncf.com/bourgogne-franche-comte"
+            }
+          },
+          "price": "from €66",
+          "terms": "5h 38m · 0 changes"
+        }
+      ]
+    }
   }
 ]
 `;

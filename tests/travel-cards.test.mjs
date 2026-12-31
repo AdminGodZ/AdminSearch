@@ -132,14 +132,26 @@ describe("google: travel", () => {
   });
 
   test("trains behind the first three come from the scripts", (t) => {
-    const { trips } = read(t, "trains");
+    const [{ trips }] = read(t, "trains").lists;
     assert.equal(trips.length, 7);
     assert.equal(trips.at(-1).later, "+1");
     assert.equal(
-      read(t, "trains", replace('class=\\"qR29te', 'class=\\"changed')).trips
-        .length,
+      read(t, "trains", replace('class=\\"qR29te', 'class=\\"changed')).lists[0]
+        .trips.length,
       3,
     );
+  });
+
+  test("a train or an airline leads to where it is booked", (t) => {
+    const { lists, operators } = read(t, "trains-eu");
+    for (const { source, trips } of lists) {
+      for (const { page } of trips) {
+        assert.equal(page.site, source.page.site);
+        assert.match(page.result.url, /^https:\/\//u);
+      }
+    }
+    for (const { page } of [...operators.offers, ...read(t, "fares-eu").offers])
+      assert.match(page.result.url, /^https?:\/\//u);
   });
 
   test("a way whose time is still loading is left out", (t) => {
@@ -210,6 +222,16 @@ describe("google: stored travel cards", () => {
 
   for (const [name, card] of [
     ["fares", (logo) => ({ kind: "fares", offers: [{ logo }] })],
+    [
+      "trains",
+      (logo) => ({
+        kind: "trains",
+        notes: [],
+        lists: [
+          { source: { logo, page: { site: "a" } }, facts: [], trips: [] },
+        ],
+      }),
+    ],
     ["route", (data) => ({ kind: "route", ways: [], map: { data } })],
     ["quakes", (data) => ({ kind: "quakes", quakes: [{ map: { data } }] })],
     [

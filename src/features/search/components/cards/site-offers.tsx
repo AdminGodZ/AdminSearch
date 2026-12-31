@@ -77,6 +77,37 @@ export function SiteLogo({
   );
 }
 
+/** A row of a list, which leads to a page if there is one. */
+export function LinkRow({
+  children,
+  className,
+  openInNewTab,
+  page,
+}: {
+  children: ReactNode;
+  className?: string;
+  openInNewTab: boolean;
+  page?: SitePage;
+}) {
+  const href = page && hrefOf(page);
+  const rowClassName = cn(
+    "flex items-center gap-3 rounded-xl px-2.5 py-2",
+    className,
+  );
+
+  return href ? (
+    <a
+      href={href}
+      {...external(openInNewTab)}
+      className={cn(rowClassName, "transition-colors hover:bg-hover")}
+    >
+      {children}
+    </a>
+  ) : (
+    <div className={rowClassName}>{children}</div>
+  );
+}
+
 /** Where to get something, one site below the other. */
 export function OfferList({
   buttonClassName,
@@ -102,45 +133,30 @@ export function OfferList({
       <ul aria-label={label} className={className}>
         {(isLong && !isOpen ? offers.slice(0, first) : offers).map((offer) => {
           const { page, price, terms } = offer;
-          const href = hrefOf(page);
-          const rowClassName =
-            "flex min-h-12 items-center gap-3 rounded-xl px-2.5 py-1.5";
-          const row = (
-            <>
-              <SiteLogo offer={offer} {...options} />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm leading-5 text-foreground">
-                  {page.site}
-                </span>
-                {terms ? (
-                  <span className="block text-xs leading-4 text-pretty text-muted-foreground">
-                    {terms}
-                  </span>
-                ) : null}
-              </span>
-              {price ? (
-                <span className="shrink-0 text-sm leading-5 font-medium text-foreground tabular-nums">
-                  {price}
-                </span>
-              ) : null}
-            </>
-          );
           return (
             <li key={page.site} className="min-w-0">
-              {href ? (
-                <a
-                  href={href}
-                  {...external(options.openInNewTab)}
-                  className={cn(
-                    rowClassName,
-                    "transition-colors hover:bg-hover",
-                  )}
-                >
-                  {row}
-                </a>
-              ) : (
-                <div className={rowClassName}>{row}</div>
-              )}
+              <LinkRow
+                page={page}
+                openInNewTab={options.openInNewTab}
+                className="min-h-12 py-1.5"
+              >
+                <SiteLogo offer={offer} {...options} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm leading-5 text-foreground">
+                    {page.site}
+                  </span>
+                  {terms ? (
+                    <span className="block text-xs leading-4 text-pretty text-muted-foreground">
+                      {terms}
+                    </span>
+                  ) : null}
+                </span>
+                {price ? (
+                  <span className="shrink-0 text-sm leading-5 font-medium text-foreground tabular-nums">
+                    {price}
+                  </span>
+                ) : null}
+              </LinkRow>
             </li>
           );
         })}

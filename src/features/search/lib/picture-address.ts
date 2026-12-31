@@ -4,7 +4,7 @@
 
 import { createFileAddresses, type FileSource } from "./file-address.ts";
 
-const HOST = /^(?:ssl|www|encrypted-tbn\d)\.gstatic\.com$/u;
+const HOST = /^(?:ssl|www|t\d|encrypted-tbn\d)\.gstatic\.com$/u;
 
 const SOURCES: Record<string, FileSource> = {
   badge: {
@@ -20,6 +20,22 @@ const SOURCES: Record<string, FileSource> = {
     name: /^([a-z]{1,10}\/\w{1,60})\.png$/u,
     valid: /^[a-z]{1,10}\/\w{1,60}$/u,
     locate: (name) => `https://ssl.gstatic.com/kpui/${name}.png`,
+  },
+  /** Who has a list of places, for example "google". */
+  partner: {
+    path: "/local/vss/partner_logos/52px/",
+    name: /^([\w-]{1,40})\.png$/u,
+    valid: /^[\w-]{1,40}$/u,
+    locate: (name) =>
+      `https://www.gstatic.com/local/vss/partner_logos/52px/${name}.png`,
+  },
+  /** Who has a list of hotels, for example "icon_184". */
+  travel: {
+    path: "/travel-hotels/branding/",
+    name: /^([\w-]{1,40})\.png$/u,
+    valid: /^[\w-]{1,40}$/u,
+    locate: (name) =>
+      `https://www.gstatic.com/travel-hotels/branding/${name}.png`,
   },
   preview: {
     path: "/images",
@@ -41,12 +57,15 @@ const SOURCES: Record<string, FileSource> = {
     locate: (id) =>
       `https://encrypted-tbn0.gstatic.com/licensed-image?q=tbn:${id}&s=19`,
   },
-  /** Somebody's photo of a place, for example "grass-cs/AB…cd=w114-h114-n". */
+  /**
+   * Somebody's photo of a place, for example "grass-cs/AB…cd=w114-h114-n", or
+   * the logo of a site, for example "AB…cd=w52-h52".
+   */
   photo: {
     host: /^lh\d\.googleusercontent\.com$/u,
     path: "/",
-    name: /^([a-z\d-]{1,16}\/[\w-]{20,400}=[a-z\d-]{2,40})$/u,
-    valid: /^[a-z\d-]{1,16}\/[\w-]{20,400}=[a-z\d-]{2,40}$/u,
+    name: /^((?:[a-z\d-]{1,16}\/)?[\w-]{20,400}=[a-z\d-]{2,40})$/u,
+    valid: /^(?:[a-z\d-]{1,16}\/)?[\w-]{20,400}=[a-z\d-]{2,40}$/u,
     locate: (name) => `https://lh3.googleusercontent.com/${name}`,
   },
   /** An animal whose sound can be played. */

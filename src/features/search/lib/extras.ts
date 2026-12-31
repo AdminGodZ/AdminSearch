@@ -111,7 +111,15 @@ function picturesOf(card: AnswerCard): (string | undefined)[] | undefined {
     case "flight":
       return card.legs && [];
     case "trains":
-      return card.trips && [];
+      return card.notes &&
+        card.lists?.every(
+          ({ facts, trips }) => Array.isArray(facts) && Array.isArray(trips),
+        )
+        ? [
+            ...card.lists.map(({ source }) => source?.logo),
+            ...(card.operators?.offers ?? []).map(({ logo }) => logo),
+          ]
+        : undefined;
     case "showtimes":
       return card.days?.every((day) => Array.isArray(day?.cinemas))
         ? []
@@ -137,7 +145,11 @@ function picturesOf(card: AnswerCard): (string | undefined)[] | undefined {
     case "places":
       return (
         card.notes &&
-        card.places?.map((place) => place?.picture).concat(card.map?.data)
+        card.lists?.flatMap(({ map, places, source }) => [
+          source?.logo,
+          map?.data,
+          ...places.map((place) => place?.picture),
+        ])
       );
     case "questions":
       return card.questions?.every(({ text }) => typeof text === "string")
@@ -290,6 +302,10 @@ export function isInfoBox(value: unknown): value is InfoBox {
           offers.every(isOffer),
       ) &&
       (box.words === undefined || typeof box.words.text === "string") &&
+      box.quotes.every(
+        ({ stars, text }) =>
+          typeof stars === "string" && typeof text === "string",
+      ) &&
       box.posts.every((post) => typeof post.text === "string") &&
       areAllPages((check) => mapInfoBoxPages(box, check))
     );

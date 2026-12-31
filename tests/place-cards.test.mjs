@@ -18,6 +18,7 @@ const { readGoogleCards } = await import(
 const { readGoogleInfoBox } = await import(
   "../src/server/engines/google-info-box.ts"
 );
+const { googleEngine } = await import("../src/server/engines/google.ts");
 const { openGoogleLink, readGoogleLink } = await import(
   "../src/server/engines/google-links.ts"
 );
@@ -53,8 +54,10 @@ function read(name, edit = (html) => html) {
   };
 }
 
-const readList = (name, edit) =>
-  read(`s-${name}`, edit).cards.find(({ kind }) => kind === "places");
+const readLists = (name, edit) =>
+  read(`s-${name}`, edit).cards.filter(({ kind }) => kind === "places");
+const readList = (name, edit) => readLists(name, edit)[0];
+const readPlaces = (name, edit) => readList(name, edit).lists[0].places;
 const readBox = (name, edit) => read(`-${name}`, edit).infoBox;
 
 const replace = (from, to) => (html) => {
@@ -99,10 +102,13 @@ describe("google: places", () => {
     "chargers",
     "hotels",
     "sights",
+    "eu",
+    "eu-hotels",
+    "hotel-tips",
   ]) {
     test(`a list: ${name}`, (t) => {
       const card = readList(name);
-      assert.ok(card.places.length >= 2);
+      assert.ok(card.lists[0].places.length >= 2);
       t.assert.snapshot(shortened(card));
     });
   }
@@ -122,10 +128,10 @@ describe("google: places", () => {
 
   test("a place that paid for being there is left out", () => {
     const ad = '<span class="xnnzce">Sponsored</span>';
-    const all = readList("list").places;
-    const others = readList("list", (html) =>
+    const all = readPlaces("list");
+    const others = readPlaces("list", (html) =>
       html.replace(/(<div class="VkpGBb[^>]*>)/u, `$1${ad}`),
-    ).places;
+    );
     assert.deepEqual(
       others.map(({ name }) => name),
       all.slice(1).map(({ name }) => name),
@@ -137,7 +143,7 @@ describe("google: places", () => {
       html
         .replace(/("\/g\/\w+",null,)\[-?\d+,-?\d+\]/gu, "$1[0,0]")
         .replace(/data-(lat|lng)="[^"]*"/gu, 'data-$1="0"');
-    for (const { position } of readList("list-de", zero).places) {
+    for (const { position } of readPlaces("list-de", zero)) {
       assert.equal(position, undefined);
     }
   });
@@ -148,10 +154,30 @@ describe("google: places", () => {
         /("\/g\/\w+",null,)\[-?\d+,-?\d+\]/gu,
         `$1[${2 ** 32 - 338_567_840},1512152970]`,
       );
-    assert.deepEqual(readList("list-de", south).places[0].position, {
+    assert.deepEqual(readPlaces("list-de", south)[0].position, {
       lat: -33.856784,
       lng: 151.215297,
     });
+  });
+
+  test("what a place sells is a list of its own", () => {
+    const product = (name, price) =>
+      `<div data-product-to-scroll="1"><img src="data:image/png;base64,AAAA"><div class="Gik6Zd">${name}</div><div class="utcCrd">${price}</div></div>`;
+    const { lists } = readBox("shop", (html) =>
+      html.replace(
+        "</body>",
+        `<div data-attrid="kc:/local:products_overview_for_desktop"><div role="heading">Products</div><div id="a"><div role="list">${product("Card", "EUR 25.00")}${product("Pass", "EUR 80.00")}</div></div></div></body>`,
+      ),
+    );
+    const { items, title } = lists.at(-1);
+    assert.equal(title, "Products");
+    assert.deepEqual(
+      items.map(({ name, note }) => [name, note]),
+      [
+        ["Card", "EUR 25.00"],
+        ["Pass", "EUR 80.00"],
+      ],
+    );
   });
 
   test("only hotel prices that nobody paid for are shown", () => {
@@ -200,6 +226,114 @@ describe("google: places", () => {
   });
 });
 
+describe("google: lists of several sites in the EU", () => {
+  const siteOf = ({ source, title }) => source?.page.site ?? title;
+
+  test("each site has its own list, the websites come last", () => {
+    assert.deepEqual(readList("eu").lists.map(siteOf), [
+      "Wolt",
+      "Google",
+      "Weitere Websites",
+    ]);
+    assert.deepEqual(readList("eu-hotels").lists.map(siteOf), [
+      "Expedia",
+      "Booking.com",
+      "Hotel-Websites",
+    ]);
+  });
+
+  test("a site whose list is missing is left out", () => {
+    const [, google] = readList("eu").lists;
+    const { lists } = readList("eu", replace("jsl.dh(", "changed("));
+    assert.ok(google.places.length);
+    assert.ok(!lists.map(siteOf).includes("Google"));
+  });
+
+  test("only the website of a place itself is opened directly", () => {
+    const linkOf = (edit) =>
+      readList("eu", edit).lists.at(-1).places[1].links[0].page.result;
+    const url = "https://beast-berlin.com/";
+    assert.deepEqual([linkOf().url, linkOf().hidden], [url, undefined]);
+
+    const other = linkOf(replace(url, "https://tickets.test/beast"));
+    assert.notEqual(other.url, "https://tickets.test/beast");
+    assert.ok(other.hidden.length > 0);
+  });
+
+  test("a page without the lists in its scripts still has the places", () => {
+    const gone = readList("eu", (html) =>
+      html.replace(/<script>var places=.*?<\/script>/u, ""),
+    );
+    for (const [index, { places }] of gone.lists.entries()) {
+      const names = readList("eu").lists[index].places.map(({ name }) => name);
+      assert.deepEqual(
+        places.map(({ name }) => name),
+        names,
+      );
+      assert.ok(places.every(({ position }) => !position));
+    }
+  });
+
+  test("the page is read on until all lists are there", () => {
+    const { further } = googleEngine.buildRequest(
+      { query: "x", page: 1 },
+      { selectors: getBundledEngineSelectors("google") },
+    ).browser;
+    for (const [name, marker] of [
+      ["s-eu", "<unit-heading"],
+      ["s-hotel-tips", "/places/hotel/"],
+    ]) {
+      const html = readFileSync(new URL(`place${name}.html`, fixtures), "utf8");
+      assert.ok(html.includes(marker), name);
+      assert.ok(further.some((part) => part.marker === marker));
+    }
+  });
+
+  test("lists in lists are not read again and again", () => {
+    const unit =
+      '<div><unit-heading><b role="heading">A</b></unit-heading><div class="dnXCYb" aria-controls="x"><b class="JCzEY">B</b></div><div id="x">';
+    const html = `<html><body>${(unit.repeat(60) + "</div></div>".repeat(60)).repeat(20)}</body></html>`;
+    const started = performance.now();
+    assert.deepEqual(readGoogleCards(parseHtml(html), html, extra), []);
+    assert.ok(performance.now() - started < 2_000);
+  });
+});
+
+describe("google: the page of a train or flight on a booking site", () => {
+  const link = (path, url, name = "w") => {
+    const { length } = url;
+    const size = length < 128 ? [length] : [(length & 127) | 128, length >> 7];
+    const data = [Buffer.from([18, ...size]), url, Buffer.from([24, 1])];
+    const packed = Buffer.concat(data.map((part) => Buffer.from(part)));
+    return `https://www.google.com${path}?${name}=${packed.toString("base64url")}&s=x`;
+  };
+
+  test("is in the link, however long it is", () => {
+    for (const url of [
+      "https://a.test/",
+      `https://a.test/${"x".repeat(112)}`,
+      `https://a.test/${"x".repeat(113)}`,
+      `https://a.test/${"x".repeat(400)}`,
+    ]) {
+      assert.deepEqual(readGoogleLink(link("/travel/clk/g", url)), { url });
+      assert.deepEqual(readGoogleLink(link("/travel/clk/tr", url, "pc")), {
+        url,
+      });
+    }
+  });
+
+  test("is unknown if there is no address in the link", () => {
+    for (const other of [
+      "https://www.google.com/travel/clk/g",
+      "https://www.google.com/travel/clk/g?w=abc",
+      "https://www.google.com/travel/clk/g?w=aHR0cHM6Ly9hLnRlc3Qv",
+      link("/travel/clk/g", "http:"),
+    ]) {
+      assert.equal(readGoogleLink(other), undefined, other);
+    }
+  });
+});
+
 describe("google: the page of a hotel on a booking site", () => {
   const link = "https://www.google.com/travel/lodging/clk?pc=abc";
 
@@ -243,7 +377,16 @@ describe("places: on their way to the browser", () => {
       );
       assert.match(box.links[0].page.openUrl, /^\/api\/open\?r=/u);
     }
-    for (const name of ["list", "list-new", "hotels", "sights", "chargers"]) {
+    for (const name of [
+      "list",
+      "list-new",
+      "hotels",
+      "sights",
+      "chargers",
+      "eu",
+      "eu-hotels",
+      "hotel-tips",
+    ]) {
       const { cards } = share({ cards: [readList(name)] });
       const [card] = JSON.parse(JSON.stringify(cards));
       assert.ok(isAnswerCard(card), name);
@@ -267,6 +410,8 @@ describe("places: on their way to the browser", () => {
       { posts: [{ text: "a", notes: [], link: { label: "a", page: {} } }] },
       { busy: { days: [], today: 0 } },
       { busy: { days: [{ name: "a", short: "a" }], today: 0 } },
+      { quotes: undefined },
+      { quotes: [{ text: "a" }] },
       { words: "a" },
       { notice: 1 },
       { facts: [{ label: "a", value: [], days: [{ name: "a" }] }] },

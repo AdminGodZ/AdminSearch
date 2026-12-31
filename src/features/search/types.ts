@@ -179,6 +179,17 @@ export type SiteOffer<Page = SitePage> = {
   logo?: string;
 };
 
+/**
+ * One of the lists in a card. In the EU, Google has to show the lists of other
+ * sites next to its own.
+ */
+export type SourcedList<Page = SitePage> = {
+  /** Who made the list, with the address of the rest of it. */
+  source?: Pick<SiteOffer<Page>, "logo" | "page">;
+  /** What it is called if it is not from one site. */
+  title?: string;
+};
+
 /** Offers for one purpose, for example "Where to watch". */
 export type OfferGroup<Page = SitePage> = {
   /** Without one it is about watching a film. */
@@ -222,6 +233,8 @@ export type InfoBox<Page = SitePage> = {
   offers: OfferGroup<Page>[];
   /** What a place says about itself. */
   words?: { title: string; text: string };
+  /** What people wrote about a place on Google, with stars from 1 to 5. */
+  quotes: { text: string; stars: string }[];
   posts: {
     title?: string;
     text: string;
@@ -532,7 +545,7 @@ export type FlightCard = {
 };
 
 /** What flights between two places cost, by day and by airline. */
-export type FaresCard = {
+export type FaresCard<Page = SitePage> = {
   kind: "fares";
   title: string;
   from?: string;
@@ -561,12 +574,14 @@ export type FaresCard = {
     stops?: string;
     /** For example "from CHF 184". */
     price: string;
+    /** Its own website. */
+    page?: Page;
   }[];
   /** For example how much another airport saves. */
   tip?: string;
 };
 
-export type TrainTrip = {
+export type TrainTrip<Page = SitePage> = {
   start: string;
   end: string;
   /** "+1" if it arrives on the next day. */
@@ -579,15 +594,25 @@ export type TrainTrip = {
   /** For example "Fast". */
   tag?: string;
   price?: string;
+  /** Where to book it. */
+  page?: Page;
 };
 
-export type TrainsCard = {
-  kind: "trains";
-  title: string;
-  date?: string;
+/** The trains that one site knows. */
+export type TrainList<Page = SitePage> = SourcedList<Page> & {
   /** For example "Fastest" and "3h 11m". */
   facts: { label: string; value: string }[];
-  trips: TrainTrip[];
+  trips: TrainTrip<Page>[];
+};
+
+export type TrainsCard<Page = SitePage> = {
+  kind: "trains";
+  title: string;
+  /** For example the day and "One way". */
+  notes: string[];
+  lists: TrainList<Page>[];
+  /** The railways themselves, with what the cheapest train costs. */
+  operators?: OfferGroup<Page>;
 };
 
 export type RouteMeans =
@@ -774,8 +799,8 @@ export type QuestionAnswer = {
 /** A shop, a restaurant, a hotel or a sight in a list of places. */
 export type PlaceItem<Page = SitePage> = {
   name: string;
-  /** What people on Google think of it, from 1 to 5. */
-  rating?: { value: string; count: string };
+  /** What people think of it, from 1 to 5, or for example "8.4/10". */
+  rating?: { value: string; count?: string };
   /** What it is and how expensive, for example "Italian" and "€20–30". */
   notes: string[];
   address?: string;
@@ -799,14 +824,19 @@ export type PlaceItem<Page = SitePage> = {
   links: SiteOffer<Page>[];
 };
 
+/** The places that one site has. */
+export type PlaceList<Page = SitePage> = SourcedList<Page> & {
+  places: PlaceItem<Page>[];
+  map?: InfoBoxPicture;
+};
+
 /** Places that fit the search. */
 export type PlacesCard<Page = SitePage> = {
   kind: "places";
   title: string;
   /** For example the days that the prices are for. */
   notes: string[];
-  places: PlaceItem<Page>[];
-  map?: InfoBoxPicture;
+  lists: PlaceList<Page>[];
 };
 
 /** An article, a post or a video on another site. */
@@ -925,8 +955,8 @@ export type AnswerCard<Page = SitePage> = (
   | TranslationCard
   | SportsCard
   | FlightCard
-  | FaresCard
-  | TrainsCard
+  | FaresCard<Page>
+  | TrainsCard<Page>
   | RouteCard
   | QuakesCard
   | WatchCard<Page>

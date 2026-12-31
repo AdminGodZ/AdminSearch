@@ -118,8 +118,8 @@ The app draws these itself from what is on the page, also without any request to
 Google by the visitor's browser. Where the page only has the address of a small
 picture, such as a team's badge, the logo of a streaming service, a portrait or
 the photo or map of a place, the server gets it from Google, and keeps it for a
-day. The hosts are `ssl.gstatic.com`, `encrypted-tbn0.gstatic.com`,
-`lh3.googleusercontent.com` and `www.google.com`.
+day. The hosts are `ssl.gstatic.com`, `www.gstatic.com`,
+`encrypted-tbn0.gstatic.com`, `lh3.googleusercontent.com` and `www.google.com`.
 
 News, posts, images, videos, short videos, recipes, products, tours and job offers
 come from that page as well, and so does what stands with a result: a rating, a price, a

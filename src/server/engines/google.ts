@@ -82,6 +82,7 @@ const DEFAULT_PART_MARKERS = [
   'class="pLGvK',
   'data-md="1005"',
   'id="iur"',
+  "<unit-heading",
 ].join("|");
 const DEFAULT_PART_END = "</html>";
 /**
@@ -100,6 +101,7 @@ const DEFAULT_PICTURE_MARKERS = [
   'class="U7nKFf"',
   'class="IBHFx',
   "kc:/common:sideways",
+  "/places/hotel/",
 ].join("|");
 const DEFAULT_PICTURE_END = "google.pmc=";
 const DEFAULT_PUZZLE_ATTRIBUTE = "data-chal";

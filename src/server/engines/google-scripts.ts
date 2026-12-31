@@ -15,6 +15,8 @@ const ESCAPES: Record<string, string> = {
 
 /** Real ones have up to 4,000 characters. */
 const MAX_STRING = 20_000;
+/** In one element. */
+const MAX_PARTS = 24;
 /** The busy times of a week have about 20,000. */
 const MAX_LIST = 40_000;
 
@@ -61,6 +63,26 @@ export function withHiddenParts(
     .slice(0, max)
     .flatMap(({ attribs }) => readHiddenPart(html, attribs.id) ?? []);
   return [element, ...hidden.map((markup) => parseHtml(markup))];
+}
+
+/** How deep parts of a page are inside each other. */
+const MAX_DEPTH = 4;
+
+/**
+ * An element with everything that scripts put into it, also into what comes
+ * only with another such part.
+ */
+export function withAllHiddenParts(
+  element: Document | Element,
+  html: string,
+  depth = MAX_DEPTH,
+): (Document | Element)[] {
+  if (!depth) return [element];
+  const [, ...hidden] = withHiddenParts(element, html, MAX_PARTS);
+  return [
+    element,
+    ...hidden.flatMap((part) => withAllHiddenParts(part, html, depth - 1)),
+  ];
 }
 
 /**

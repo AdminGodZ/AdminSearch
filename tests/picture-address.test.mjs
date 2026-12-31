@@ -65,6 +65,21 @@ describe("pictures that Google only gives the address of", () => {
       `https://lh3.googleusercontent.com/${photo}`,
     ],
     [
+      `https://lh3.googleusercontent.com/${photo.slice(9)}`,
+      `photo=${encodeURIComponent(photo.slice(9))}`,
+      `https://lh3.googleusercontent.com/${photo.slice(9)}`,
+    ],
+    [
+      "https://www.gstatic.com/local/vss/partner_logos/52px/google.png",
+      "partner=google",
+      "https://www.gstatic.com/local/vss/partner_logos/52px/google.png",
+    ],
+    [
+      "//www.gstatic.com/travel-hotels/branding/icon_184.png",
+      "travel=icon_184",
+      "https://www.gstatic.com/travel-hotels/branding/icon_184.png",
+    ],
+    [
       "//www.google.com/logos/fnbx/animal_sounds/guinea-pig.png",
       "animal=guinea-pig",
       "https://www.google.com/logos/fnbx/animal_sounds/guinea-pig.png",

@@ -231,6 +231,7 @@ describe("an info box and cards that missed the search", () => {
     lists: [],
     offers: [],
     posts: [],
+    quotes: [],
     profiles: [],
     source: {
       site: "Encyclopedia",

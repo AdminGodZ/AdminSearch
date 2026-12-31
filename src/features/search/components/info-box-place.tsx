@@ -1,5 +1,6 @@
 "use client";
 
+import { Star } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
 
@@ -103,6 +104,38 @@ export function PlaceWords({
           {t(isOpen ? "showLess" : "showMore")}
         </Button>
       ) : null}
+    </div>
+  );
+}
+
+/** What people wrote about a place on Google, each in a sentence. */
+export function PlaceQuotes({
+  className,
+  quotes,
+}: {
+  className?: string;
+  quotes: InfoBox["quotes"];
+}) {
+  const t = useTranslations("Search");
+
+  return (
+    <div className={className}>
+      <h3 className="text-muted-foreground">{t("infoBoxQuotes")}</h3>
+      <ul className="mt-1 space-y-2">
+        {quotes.map(({ stars, text }) => (
+          <li key={text} className="flex gap-2.5">
+            <span className="flex h-[1.375rem] min-w-7 shrink-0 items-center gap-0.5 font-medium text-foreground tabular-nums">
+              <span className="sr-only">{t("infoBoxStars", { stars })}</span>
+              <span aria-hidden="true">{stars}</span>
+              <Star
+                aria-hidden="true"
+                className="size-3 fill-brand text-brand"
+              />
+            </span>
+            <q className="min-w-0 text-pretty wrap-break-word">{text}</q>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

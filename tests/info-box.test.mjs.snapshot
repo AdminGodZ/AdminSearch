@@ -117,6 +117,7 @@ exports[`google: info box > band 1`] = `
   "lists": [],
   "links": [],
   "offers": [],
+  "quotes": [],
   "posts": [],
   "profiles": []
 }
@@ -207,6 +208,7 @@ exports[`google: info box > book 1`] = `
   "lists": [],
   "links": [],
   "offers": [],
+  "quotes": [],
   "posts": [],
   "profiles": []
 }
@@ -370,6 +372,7 @@ exports[`google: info box > person 1`] = `
   "lists": [],
   "links": [],
   "offers": [],
+  "quotes": [],
   "posts": [],
   "profiles": []
 }
@@ -442,6 +445,7 @@ exports[`google: info box > place 1`] = `
   "lists": [],
   "links": [],
   "offers": [],
+  "quotes": [],
   "posts": [],
   "profiles": [
     {

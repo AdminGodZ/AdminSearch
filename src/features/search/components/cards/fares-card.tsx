@@ -14,6 +14,11 @@ import {
   CardHeader,
   CardShell,
 } from "@/features/search/components/cards/card-shell";
+import {
+  LinkRow,
+  SiteLogo,
+  type SiteOptions,
+} from "@/features/search/components/cards/site-offers";
 import type { FaresCard } from "@/features/search/types";
 import { cn } from "@/lib/utils";
 
@@ -37,9 +42,9 @@ const KEYS: Record<string, number> = {
 /** What flights between two places cost, by day and by airline. */
 export function FaresCardPanel({
   card: { calendar, dates, from, offers, options, tip, title, to },
-}: {
-  card: FaresCard;
-}) {
+  openInNewTab,
+  ...siteOptions
+}: SiteOptions & { card: FaresCard }) {
   const t = useTranslations("Search");
   const id = useId();
   const trip = dates.join(" – ");
@@ -67,36 +72,31 @@ export function FaresCardPanel({
           ) : null}
           <ul
             className={cn(
-              "-mx-2 rounded-2xl bg-raised px-4 py-1.5",
+              "-mx-2 rounded-2xl bg-raised p-1.5",
               calendar && trip ? "mt-1.5" : "mt-3",
             )}
           >
-            {offers.map(({ airline, duration, logo, price, stops }) => (
-              <li key={airline} className="flex items-center gap-3 py-2">
-                {logo ? (
-                  // biome-ignore lint/performance/noImgElement: The picture is a "data:" address.
-                  <img
-                    src={logo}
-                    alt=""
-                    width={24}
-                    height={24}
-                    // Many of them are made for white only.
-                    className="size-6 shrink-0 rounded-md bg-white object-contain p-0.5"
+            {offers.map(({ airline, duration, logo, page, price, stops }) => (
+              <li key={airline}>
+                <LinkRow page={page} openInNewTab={openInNewTab}>
+                  <SiteLogo
+                    offer={{ logo, page: page ?? { site: airline } }}
+                    openInNewTab={openInNewTab}
+                    {...siteOptions}
+                    className="size-6 rounded-md p-0.5"
                   />
-                ) : (
-                  <span className="size-6 shrink-0 rounded-md bg-muted" />
-                )}
-                <div className="min-w-0 flex-1 sm:flex sm:items-baseline sm:gap-3">
-                  <p className="truncate text-[15px] leading-6 font-medium sm:w-44">
-                    {airline}
-                  </p>
-                  <p className="text-[13px] leading-5 text-muted-foreground tabular-nums">
-                    {[stops, duration].filter(Boolean).join(" · ")}
-                  </p>
-                </div>
-                <p className="shrink-0 text-[15px] leading-6 font-medium tabular-nums">
-                  {price}
-                </p>
+                  <span className="min-w-0 flex-1 sm:flex sm:items-baseline sm:gap-3">
+                    <span className="block truncate text-[15px] leading-6 font-medium sm:w-44">
+                      {airline}
+                    </span>
+                    <span className="block text-[13px] leading-5 text-muted-foreground tabular-nums">
+                      {[stops, duration].filter(Boolean).join(" · ")}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-[15px] leading-6 font-medium tabular-nums">
+                    {price}
+                  </span>
+                </LinkRow>
               </li>
             ))}
           </ul>

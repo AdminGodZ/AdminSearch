@@ -82,12 +82,14 @@ const DEFAULTS = {
   infoCardValue: ".TLIZ",
   /** People or works, with pictures: a cast, the members of a band. */
   infoList:
-    '[data-attrid^="kc:/"][data-md="13"], [data-attrid^="kc:/"][data-md="228"], [data-attrid^="kc:/"][data-md="318"], [data-offering-set-index]',
-  infoListItem: "[data-rentity], [data-offering-index]",
-  infoListName: '[role="heading"], [data-original-name], .ZhosBf',
-  infoListNote: ".oYQBg",
-  /** What a restaurant has. */
-  infoListMenu: "[data-offering-set-index]",
+    '[data-attrid^="kc:/"][data-md="13"], [data-attrid^="kc:/"][data-md="228"], [data-attrid^="kc:/"][data-md="318"], [data-offering-set-index], [data-attrid="kc:/local:products_overview_for_desktop"] [id]:has([role="list"])',
+  infoListItem:
+    "[data-rentity], [data-offering-index], [data-product-to-scroll]",
+  infoListName: '[role="heading"], [data-original-name], .ZhosBf, .Gik6Zd',
+  infoListNote: ".oYQBg, .utcCrd",
+  /** What a restaurant has, or what a place sells. */
+  infoListMenu:
+    '[data-offering-set-index], [data-attrid="kc:/local:products_overview_for_desktop"] [id]:has([role="list"])',
   /** The songs of an album or an artist, one below the other. */
   infoListRows: '[data-attrid^="kc:/"][data-md="23"]',
   /** Others like it: "People also search for". */
@@ -328,7 +330,9 @@ function readHeading(list: Element) {
 
   for (let level = 0; element && level < 3; level += 1) {
     for (let node = element.prev; node; node = node.prev) {
-      const label = isElement(node) ? readLabel(node) : "";
+      const label = isElement(node)
+        ? readLabel(queryOne(node, '[role="heading"]') ?? node)
+        : "";
       if (label) return label;
     }
     element =
