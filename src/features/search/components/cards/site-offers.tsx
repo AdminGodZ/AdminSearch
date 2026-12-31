@@ -32,12 +32,15 @@ export const external = (openInNewTab: boolean) =>
   openInNewTab ? { target: "_blank", rel: "noreferrer noopener" } : {};
 
 /** The logo of a service, else the icon of its site, else its first letter. */
-function SiteLogo({
+export function SiteLogo({
   className,
   faviconResolver,
   offer: { logo, page },
   showFavicons,
-}: SiteOptions & { className?: string; offer: SiteOffer }) {
+}: SiteOptions & {
+  className?: string;
+  offer: Pick<SiteOffer, "logo" | "page">;
+}) {
   const [isMissing, setIsMissing] = useState(false);
   const source =
     logo ??

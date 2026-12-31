@@ -11,6 +11,8 @@ import { FaresCardPanel } from "@/features/search/components/cards/fares-card";
 import { FlightCardPanel } from "@/features/search/components/cards/flight-card";
 import { GalleryCardPanel } from "@/features/search/components/cards/gallery-card";
 import { ImagesCardPanel } from "@/features/search/components/cards/images-card";
+import { JobsCardPanel } from "@/features/search/components/cards/jobs-card";
+import { LinksCardPanel } from "@/features/search/components/cards/links-card";
 import { ListingCardPanel } from "@/features/search/components/cards/listing-card";
 import { MediaCardPanel } from "@/features/search/components/cards/media-card";
 import { PlacesCardPanel } from "@/features/search/components/cards/places-card";
@@ -67,6 +69,10 @@ function Card({ card, units, ...options }: Options & { card: AnswerCard }) {
       return <GalleryCardPanel card={card} {...options} />;
     case "images":
       return <ImagesCardPanel card={card} {...options} />;
+    case "jobs":
+      return <JobsCardPanel card={card} {...options} />;
+    case "links":
+      return <LinksCardPanel card={card} {...options} />;
     case "news":
     case "posts":
     case "videos":
@@ -79,7 +85,7 @@ function Card({ card, units, ...options }: Options & { card: AnswerCard }) {
     case "places":
       return <PlacesCardPanel card={card} {...options} />;
     case "price":
-      return <PriceCardPanel card={card} />;
+      return <PriceCardPanel card={card} {...options} />;
     case "pronunciation":
       return <PronunciationCardPanel card={card} {...options} />;
     case "quakes":

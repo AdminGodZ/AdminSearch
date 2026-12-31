@@ -17,6 +17,7 @@ export function cardsAfter(cards: AnswerCard[], count: number, total: number) {
 const ASIDES: AnswerCard["kind"][] = [
   "clips",
   "images",
+  "links",
   "news",
   "posts",
   "products",
@@ -25,12 +26,18 @@ const ASIDES: AnswerCard["kind"][] = [
   "tours",
   "videos",
 ];
+
 /** The least number of results from one card to an aside after it. */
 const RESULTS_BETWEEN = 2;
 /** As many as most screens show at once. */
 const RESULTS_ON_SCREEN = 5;
 
 type Placed = { kind: AnswerCard["kind"]; after?: number };
+
+function isAside({ after, kind }: Placed) {
+  // A cast is the answer; holidays like the one in the search are not.
+  return ASIDES.includes(kind) || (kind === "gallery" && Boolean(after));
+}
 
 /**
  * Google shows some cards next to each other that would be a long way to the
@@ -42,9 +49,7 @@ export function spreadCards<Card extends Placed>(cards: Card[]): Card[] {
     .toSorted((one, other) => (one.after ?? 0) - (other.after ?? 0))
     .map((card) => {
       if (!card.after) return card;
-      const after = ASIDES.includes(card.kind)
-        ? Math.max(card.after, next)
-        : card.after;
+      const after = isAside(card) ? Math.max(card.after, next) : card.after;
       next = Math.max(next, after + RESULTS_BETWEEN);
       return { ...card, after };
     });
@@ -57,7 +62,7 @@ export function spreadCards<Card extends Placed>(cards: Card[]): Card[] {
 export function placeLateCards(cards: AnswerCard[]) {
   return spreadCards(
     cards.map((card) =>
-      ASIDES.includes(card.kind)
+      isAside(card)
         ? { ...card, after: Math.max(card.after ?? 0, RESULTS_ON_SCREEN) }
         : card,
     ),

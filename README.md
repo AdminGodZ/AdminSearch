@@ -14,8 +14,8 @@ shares and coins, currencies, the time in other places, translations, sports
 results, flights, trains, routes, earthquakes, episodes, cinema times, events,
 hotels and places nearby. What Google knows about a person, a place, a company
 or a film stands next to them, also when it is open or where to watch it. News,
-posts, images, videos, recipes, products and questions that others ask are
-between the results. A question gets its answer when you open it. The results
+posts, images, videos, recipes, products, job offers, papers and questions that
+others ask are between the results. A question gets its answer when you open it. The results
 themselves have ratings, prices, pictures and links to other pages of the site,
 if Google shows any. Searches such as "timer 5 minutes", "roll 2d6" or "snake game"
 open a small tool or a game that runs in your browser.

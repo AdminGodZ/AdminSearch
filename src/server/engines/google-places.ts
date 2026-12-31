@@ -43,6 +43,8 @@ const DEFAULTS = {
   /** Only paid places have it. */
   cardPlaceAd: ".xnnzce",
   cardHotels: ".MvIop:has(.BTPx6e)",
+  /** "More hotels", between the results below. */
+  cardHotelsMore: ".znAFmb a:has(.BTPx6e)",
   cardHotelsDate: ".zuCT0c span",
   cardHotel: "a:has(.BTPx6e)",
   cardHotelName: ".BTPx6e",
@@ -355,10 +357,15 @@ function readHotels(
   const dates = queryAll(card, selectors.cardHotelsDate)
     .flatMap((date) => shortText(elementText(date)) ?? [])
     .slice(0, 2);
+  const hotels = [
+    ...queryAll(card, selectors.cardHotel),
+    ...queryAll(document, selectors.cardHotelsMore),
+  ].flatMap((hotel) => readHotel(hotel, html, city, selectors));
   return {
     card,
-    places: queryAll(card, selectors.cardHotel).flatMap((hotel) =>
-      readHotel(hotel, html, city, selectors),
+    places: hotels.filter(
+      ({ name }, index) =>
+        hotels.findIndex((other) => other.name === name) === index,
     ),
     notes: dates.length === 2 ? [dates.join(" – ")] : [],
   };

@@ -278,7 +278,8 @@ exports[`google: cards > coin 1`] = `
       }
     ],
     "period": "1 day"
-  }
+  },
+  "related": []
 }
 `;
 
@@ -1162,7 +1163,8 @@ exports[`google: cards > index-de 1`] = `
       }
     ],
     "period": "1 Tag"
-  }
+  },
+  "related": []
 }
 `;
 
@@ -1790,7 +1792,8 @@ exports[`google: cards > share 1`] = `
     ],
     "previousClose": 343.4,
     "period": "1 day"
-  }
+  },
+  "related": []
 }
 `;
 

@@ -80,6 +80,16 @@ export function mapCardPages<From, To>(
     case "recipes":
     case "tours":
       return { ...card, items: mapLinks(card.items, map) };
+    case "links":
+      return { ...card, items: mapLinks(card.items, map) };
+    case "jobs":
+      return {
+        ...card,
+        jobs: card.jobs.map((job) => ({
+          ...job,
+          offers: mapOffers(job.offers, map),
+        })),
+      };
     case "images":
       return { ...card, images: mapLinks(card.images, map) };
     default:

@@ -25,6 +25,8 @@ const CARD_KINDS: AnswerCard["kind"][] = [
   "flight",
   "gallery",
   "images",
+  "jobs",
+  "links",
   "news",
   "places",
   "posts",
@@ -152,6 +154,18 @@ function picturesOf(card: AnswerCard): (string | undefined)[] | undefined {
       return card.items?.every(({ facts }) => Array.isArray(facts))
         ? card.items.map(({ picture }) => picture)
         : undefined;
+    case "links":
+      return card.items?.every(({ facts }) => Array.isArray(facts))
+        ? card.items.map(({ logo }) => logo)
+        : undefined;
+    case "jobs":
+      return card.jobs?.every(
+        ({ facts, notes }) => Array.isArray(facts) && Array.isArray(notes),
+      )
+        ? card.jobs.map(({ logo }) => logo)
+        : undefined;
+    case "price":
+      return card.facts && card.related && [];
     case "images":
       return card.images?.every(areImageFacts)
         ? card.images.map(({ picture }) => picture)

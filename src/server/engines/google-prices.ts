@@ -6,8 +6,10 @@ import type {
   PriceCard,
   PriceChange,
   PriceChart,
+  RelatedPrice,
 } from "../../features/search/types.ts";
 import { clampText } from "./fields.ts";
+import { readGoogleQuery } from "./google-links.ts";
 import {
   type Document,
   type Element,
@@ -35,6 +37,13 @@ const DEFAULTS = {
   cardPriceTime: ".TgMHGc, .ciceSb, .k0Rg6d",
   cardPriceOutside: ".qFiidc",
   cardPriceFact: ".CYGKSb tr",
+  /** "Related markets" */
+  cardPriceRelated: "g-link a:has(.maIvLb)",
+  cardPriceRelatedName: ".maIvLb .qZewN",
+  cardPriceRelatedValue: ".maIvLb .IsqQVc",
+  cardPriceRelatedChange: '[class*="fw-price-"]',
+  cardPriceRise: ".fw-price-up",
+  cardPriceFall: ".fw-price-dn",
   cardExchange: '[data-attrid="Converter"]:has([data-exchange-rate])',
   cardExchangeAmount: 'input[type="number"]',
   cardExchangeUnit: "option[selected]",
@@ -51,6 +60,7 @@ const DEFAULTS = {
 const MAX_TEXT = 100;
 const MAX_FACTS = 12;
 const MAX_POINTS = 400;
+const MAX_RELATED = 6;
 const MINUTES_A_DAY = 1_440;
 const DAY_MS = 86_400_000;
 /** The color of prices from outside the hours of the exchange. */
@@ -290,6 +300,35 @@ function readOutside(
   return { label, price, ...(change ? { change } : {}) };
 }
 
+function readRelated(document: Document, selectors: Selectors) {
+  return queryAll(document, selectors.cardPriceRelated)
+    .slice(0, MAX_RELATED)
+    .flatMap((link): RelatedPrice[] => {
+      const read = (selector: string) =>
+        short(elementText(queryOne(link, selector)));
+      const name = read(selectors.cardPriceRelatedName);
+      const value = read(selectors.cardPriceRelatedValue);
+      const percent = read(selectors.cardPriceRelatedChange);
+      const query = readGoogleQuery(elementAttr(link, "href"));
+      if (!name || !value || !query) return [];
+
+      // Only its color tells which way it went.
+      const trend = queryOne(link, selectors.cardPriceRise)
+        ? "up"
+        : queryOne(link, selectors.cardPriceFall)
+          ? "down"
+          : "flat";
+      return [
+        {
+          name,
+          value,
+          change: percent ? { percent, trend } : undefined,
+          query,
+        },
+      ];
+    });
+}
+
 export function readGooglePrice(
   document: Document,
   extra: Record<string, string>,
@@ -333,6 +372,7 @@ export function readGooglePrice(
       })
       .slice(0, MAX_FACTS),
     chart: readChart(document, readPrice(price), selectors),
+    related: readRelated(document, selectors),
   };
 }
 

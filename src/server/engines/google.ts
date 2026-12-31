@@ -85,8 +85,8 @@ const DEFAULT_PART_MARKERS = [
 ].join("|");
 const DEFAULT_PART_END = "</html>";
 /**
- * Articles, posts, videos, products and results with a picture. Where the
- * pictures are comes 0.05 s later.
+ * Articles, posts, videos, products, jobs and results with a picture. Where
+ * the pictures are comes 0.05 s later.
  */
 const DEFAULT_PICTURE_MARKERS = [
   "data-news-doc-id=",
@@ -96,6 +96,10 @@ const DEFAULT_PICTURE_MARKERS = [
   'class="rIRoqf"',
   'class="MtXiu',
   'class="e8hkHf',
+  'PUpOsf"',
+  'class="U7nKFf"',
+  'class="IBHFx',
+  "kc:/common:sideways",
 ].join("|");
 const DEFAULT_PICTURE_END = "google.pmc=";
 const DEFAULT_PUZZLE_ATTRIBUTE = "data-chal";

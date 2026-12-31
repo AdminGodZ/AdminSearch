@@ -137,7 +137,7 @@ clocks are from Google. Their `kind` tells what is in them:
 | Kind            | Example              | What is in it                                                                                                                  |
 | --------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | `weather`       | weather zurich       | `now`, the next `days`, all `hours` until then and official `warnings`. Temperatures and wind are in both systems.             |
-| `price`         | apple stock          | The `price` of a share, an index or a coin as Google writes it, its `change`, `facts` and a `chart`.                           |
+| `price`         | apple stock          | The `price` of a share, an index or a coin as Google writes it, its `change`, `facts`, a `chart` and `related` prices.         |
 | `exchange`      | 100 usd to chf       | The `amount`, the `rate` between `from` and `to`, and a `chart`.                                                               |
 | `clock`         | time in tokyo        | The `place` and its time `zone`, for example `Asia/Tokyo`.                                                                     |
 | `translation`   | hello in french      | The text in both languages, how to say it, and `words` from a dictionary.                                                      |
@@ -152,7 +152,7 @@ clocks are from Google. Their `kind` tells what is in them:
 | `episodes`      | the pitt season 2    | The `episodes` of a season with their `services`, and the other `seasons`.                                                     |
 | `showtimes`     | dune 3 cinema        | The next `days` with the `cinemas` nearby and their times.                                                                     |
 | `events`        | bruno mars tour      | The dates of a tour with `tickets`, or what is on in a city.                                                                   |
-| `gallery`       | cast of friends      | People or things with a picture each.                                                                                          |
+| `gallery`       | cast of friends      | People or things with a picture each, or, after some results, what others look for next.                                       |
 | `pronunciation` | quinoa pronunciation | A `word` and the `ways` to say it: a `sound` for each country and its `syllables` with the time when each is heard.            |
 | `animals`       | animal sounds        | Animals as `items`, each with a `picture` and its `sound`.                                                                     |
 | `places`        | hotels in rome       | Restaurants, shops, hotels or sights that fit, with `rating`, `status`, `price`, `position` and `links`, and maybe a `map`.    |
@@ -165,6 +165,8 @@ clocks are from Google. Their `kind` tells what is in them:
 | `products`      | espresso machine     | Up to 12 `items` to buy, each with a `price`, maybe an `oldPrice` and a `badge` such as "50% off". `page` only names the shop. |
 | `recipes`       | pancake recipe       | Recipes as `items` with a `rating`, their time in `facts`, and `ingredients`.                                                  |
 | `tours`         | louvre museum        | Guided tours and tickets as `items`, each with its `page` and a `price`.                                                       |
+| `jobs`          | nurse jobs boston    | Offers as `jobs`, each with a `company`, the `text` it wrote and the `offers`: where to apply.                                 |
+| `links`         | electrician london   | Papers from Google Scholar, or other sites with a list of what is wanted, as `items` with a `page`.                            |
 
 The lines of a `chart` are points: where they are on the time axis, from 0 to 1,
 and the price there. `span` tells what the axis covers, in minutes after midnight
