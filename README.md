@@ -46,7 +46,7 @@ accessible from this computer.
 
 AdminSearch has no accounts or client-side analytics. Your server sends
 queries to the engines you enable. By default, autocomplete also sends what
-you type to Google. Change the provider or turn it off in **Settings → General**.
+you type to Google. Change the provider or turn it off in **Settings → Search**.
 
 Search URLs can appear in browser history and server logs. Your browser may
 load thumbnails directly from other sites. [Privacy details](https://search.admingod.ch/privacy)

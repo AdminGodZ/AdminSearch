@@ -107,7 +107,7 @@ write it only once the page is open. The results don't wait for that: the page
 in the browser stays open for up to 15 seconds longer, and the answer appears
 while it is written. This needs no further search on Google. Behind a reverse
 proxy, don't buffer or compress `/api/answer`, or the answer arrives in one go.
-Each visitor can turn it off in **Settings → General**.
+Each visitor can turn it off in **Settings → Results**.
 
 For many people, places, companies and films, Google also shows a box with a
 description, facts and a picture. For a place it also has the opening hours, how

@@ -289,7 +289,7 @@ function SearchResultsSection({
               {reason === "providersUnavailable" ? retryButton : null}
               <Button asChild>
                 <Link
-                  href={`/settings?engines=${getEngineGroupForTab(currentTab)}`}
+                  href={`/settings?engines=${getEngineGroupForTab(currentTab)}#engines`}
                 >
                   {t("chooseEngines")}
                 </Link>
