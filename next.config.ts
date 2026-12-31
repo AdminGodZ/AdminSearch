@@ -38,6 +38,13 @@ const nextConfig: NextConfig = {
   output: "standalone",
   devIndicators: false,
   serverExternalPackages: ["ioredis", "impit"],
+  experimental: {
+    // Pages that were loaded ahead stay good for a day, not for 5 minutes: a
+    // host such as Railway puts the server to sleep, and a click in a tab
+    // left open would wait for it to wake up. Nothing on them gets old, the
+    // settings themselves come from the browser. Results are never kept.
+    staleTimes: { static: 24 * 60 * 60 },
+  },
   async headers() {
     return [
       {

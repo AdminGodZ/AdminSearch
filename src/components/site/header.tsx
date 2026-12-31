@@ -16,7 +16,7 @@ export function HeaderActions({ className }: { className?: string }) {
     >
       <ThemeToggle />
       <Button asChild variant="ghost" size="icon">
-        <Link href="/settings" aria-label={t("settings")}>
+        <Link href="/settings" prefetch aria-label={t("settings")}>
           <Settings className="size-5" strokeWidth={1.75} />
         </Link>
       </Button>
