@@ -11,7 +11,10 @@ import {
   CardShell,
   ShowAllButton,
 } from "@/features/search/components/cards/card-shell";
+import { ListTabs } from "@/features/search/components/cards/list-tabs";
 import {
+  external,
+  hrefOf,
   OfferButton,
   type SiteOptions,
 } from "@/features/search/components/cards/site-offers";
@@ -21,7 +24,7 @@ import {
 } from "@/features/search/components/query-suggestions";
 import { getMapUrl } from "@/features/search/lib/map-link";
 import { localizeTimes } from "@/features/search/lib/time-zone";
-import type { PlaceItem, PlacesCard } from "@/features/search/types";
+import type { PlaceItem, PlaceList, PlacesCard } from "@/features/search/types";
 import { cn } from "@/lib/utils";
 
 const FIRST_PLACES = 5;
@@ -69,12 +72,21 @@ function Rating({ count, value }: NonNullable<PlaceItem["rating"]>) {
   return (
     <span className="whitespace-nowrap">
       <span className="font-medium text-foreground tabular-nums">{value}</span>
-      <Star
-        aria-hidden="true"
-        className="mr-1 ml-0.5 inline size-3 fill-brand align-[-0.05em] text-brand"
-      />
-      <span className="sr-only">{t("infoBoxReviews", { count })}</span>
-      <span aria-hidden="true">({count})</span>
+      {/* "8.4/10" says how good that is without a star. */}
+      {value.includes("/") ? (
+        " "
+      ) : (
+        <Star
+          aria-hidden="true"
+          className="mr-1 ml-0.5 inline size-3 fill-brand align-[-0.05em] text-brand"
+        />
+      )}
+      {count ? (
+        <>
+          <span className="sr-only">{t("placesReviews", { count })}</span>
+          <span aria-hidden="true">({count})</span>
+        </>
+      ) : null}
     </span>
   );
 }
@@ -97,11 +109,16 @@ function Status({ isOpen, text }: NonNullable<PlaceItem["status"]>) {
 }
 
 function PlaceRow({
+  isFromSite,
   navigation,
   place,
   showThumbnails,
   ...options
-}: Options & { place: PlaceItem }) {
+}: Options & {
+  /** Whether the list is from another site, which has more about the place. */
+  isFromSite: boolean;
+  place: PlaceItem;
+}) {
   const t = useTranslations("Search");
   const locale = useLocale();
   const {
@@ -120,13 +137,12 @@ function PlaceRow({
     rating,
     status,
   } = place;
+  const page = isFromSite ? links[0]?.page : undefined;
   const map = position && (
     <a
       key="map"
       href={getMapUrl(position)}
-      {...(options.openInNewTab
-        ? { target: "_blank", rel: "noreferrer noopener" }
-        : {})}
+      {...external(options.openInNewTab)}
       aria-label={
         address
           ? `${address}, ${t("placesOnMap")}`
@@ -153,13 +169,23 @@ function PlaceRow({
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-3">
           <h3 className="min-w-0 text-[15px] leading-[1.375rem] font-medium text-pretty wrap-break-word">
-            <QueryLink
-              {...navigation}
-              query={query}
-              className="after:absolute after:inset-0"
-            >
-              {name}
-            </QueryLink>
+            {page ? (
+              <a
+                href={hrefOf(page)}
+                {...external(options.openInNewTab)}
+                className="after:absolute after:inset-0"
+              >
+                {name}
+              </a>
+            ) : (
+              <QueryLink
+                {...navigation}
+                query={query}
+                className="after:absolute after:inset-0"
+              >
+                {name}
+              </QueryLink>
+            )}
           </h3>
           {price ? (
             <p className="shrink-0 text-[15px] leading-[1.375rem] font-medium tabular-nums">
@@ -213,7 +239,7 @@ function PlaceRow({
           parts={[about, quote && <q key="quote">{quote}</q>]}
         />
         <Line className="text-rise" parts={[deal]} />
-        {links.length ? (
+        {links.length && !page ? (
           <ul className="relative mt-2 flex w-fit flex-wrap gap-1.5">
             {links.map((link) => (
               <li key={link.page.site}>
@@ -233,7 +259,7 @@ function PlaceRow({
 function PlacesMap({
   map: { data, height, width },
 }: {
-  map: NonNullable<PlacesCard["map"]>;
+  map: NonNullable<PlaceList["map"]>;
 }) {
   const t = useTranslations("Search");
   const [isOpen, setIsOpen] = useState(false);
@@ -258,7 +284,7 @@ function PlacesMap({
       aria-expanded={isOpen}
       aria-label={t(isOpen ? "placesMapClose" : "placesMapOpen")}
       onClick={() => setIsOpen(!isOpen)}
-      className="group relative -mx-2 mt-3 block w-[calc(100%+1rem)] cursor-pointer"
+      className="group relative -mx-2 mb-3 block w-[calc(100%+1rem)] cursor-pointer"
     >
       {picture}
       <span
@@ -273,28 +299,29 @@ function PlacesMap({
       </span>
     </button>
   ) : (
-    <div className="-mx-2 mt-3">{picture}</div>
+    <div className="-mx-2 mb-3">{picture}</div>
   );
 }
 
-/** Restaurants, shops, hotels or sights that fit the search. */
-export function PlacesCardPanel({
-  card: { map, notes, places, title },
+function Places({
+  list: { map, places, source },
   ...options
-}: Options & { card: PlacesCard }) {
-  const t = useTranslations("Search");
-  const id = useId();
+}: Options & { list: PlaceList }) {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
-    <CardShell labelledBy={`${id}-title`}>
-      <CardHeader id={`${id}-title`} title={title} notes={notes} />
+    <>
       {map && options.showThumbnails ? <PlacesMap map={map} /> : null}
-      <ul className="-mx-2 mt-3 rounded-2xl bg-raised p-1.5">
+      <ul className="-mx-2 rounded-2xl bg-raised p-1.5">
         {(isOpen ? places : places.slice(0, FIRST_PLACES)).map(
           (place, index) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: A chain has the same name everywhere.
-            <PlaceRow key={index} place={place} {...options} />
+            <PlaceRow
+              // biome-ignore lint/suspicious/noArrayIndexKey: A chain has the same name everywhere.
+              key={index}
+              place={place}
+              isFromSite={!!source}
+              {...options}
+            />
           ),
         )}
       </ul>
@@ -305,6 +332,29 @@ export function PlacesCardPanel({
           onToggle={() => setIsOpen(!isOpen)}
         />
       ) : null}
+    </>
+  );
+}
+
+/** Restaurants, shops, hotels or sights that fit the search. */
+export function PlacesCardPanel({
+  card: { lists, notes, title },
+  ...options
+}: Options & { card: PlacesCard }) {
+  const t = useTranslations("Search");
+  const id = useId();
+
+  return (
+    <CardShell labelledBy={`${id}-title`}>
+      <CardHeader id={`${id}-title`} title={title} notes={notes} />
+      <ListTabs
+        tabs={lists.map((list) => ({
+          source: list.source,
+          title: list.title,
+          content: <Places list={list} {...options} />,
+        }))}
+        {...options}
+      />
       <CardFooter notes={[t("cardsBy")]} />
     </CardShell>
   );

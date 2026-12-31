@@ -2,11 +2,17 @@
 // hotels with their prices, the sights of a city. Places that paid for being
 // in the list stay out.
 
-import { toPictureAddress } from "../../features/search/lib/picture-address.ts";
 import type { PlaceItem, SiteOffer } from "../../features/search/types.ts";
 import { readIsOpen } from "./google-hours.ts";
 import { readGoogleLink, readSitePage } from "./google-links.ts";
 import { placeCard } from "./google-place.ts";
+import {
+  readMap,
+  readPositions,
+  toPhone,
+  toPosition,
+  toQuery,
+} from "./google-place-parts.ts";
 import { createReader, shortText } from "./google-text.ts";
 import {
   type Document,
@@ -16,7 +22,7 @@ import {
   queryAll,
   queryOne,
 } from "./html.ts";
-import { readPagePicture, readPicture } from "./page-picture.ts";
+import { readPicture } from "./page-picture.ts";
 import type { EngineCard, EngineSitePage } from "./types.ts";
 
 /** Can be overridden in config/google.json. */
@@ -61,15 +67,11 @@ const DEFAULTS = {
 };
 
 const MAX_PLACES = 20;
-const MAP_SIZE = { width: 550, height: 616 };
 const MAX_LINKS = 3;
 const MAX_NOTES = 4;
 const MAX_ABOUT = 200;
 const MAX_LINE = 160;
 const MAX_TITLE = 120;
-const MAX_POSITIONS = 100;
-/** As scripts write them: "/g/11ng6v6bt1",null,[473729903,85436294] */
-const POSITION = /"(\/[gm]\/\w{3,20})\\*",null,\[(-?\d{1,10}),(-?\d{1,10})\]/gu;
 const PHONE = /^[+(]?\d[\d\s()./-]{5,18}\d$/u;
 /** "4.6(2,870)" */
 const RATING = /^[1-5][.,]\d\s*\(/u;
@@ -78,27 +80,6 @@ const HOURS = /\d\s*(?:[AP]M)?\s*[–-]\s*\d{1,2}(?:[:.]\d{2}|\s*[AP]M)/iu;
 
 type Selectors = typeof DEFAULTS;
 type Place = PlaceItem<EngineSitePage>;
-
-function toPosition(lat: number, lng: number): Place["position"] {
-  // Both are 0 if there is no shop that people can go to.
-  return lat && lng && Math.abs(lat) <= 90 && Math.abs(lng) <= 180
-    ? { lat, lng }
-    : undefined;
-}
-
-/** Where places are, by their ids, in ten millionths of a degree. */
-function readPositions(html: string) {
-  const positions = new Map<string, Place["position"]>();
-
-  for (const [, id = "", ...numbers] of html.matchAll(POSITION)) {
-    // Below zero, some are written as if they were very large.
-    const [lat = 0, lng = 0] = numbers.map((value) => Number(value) | 0);
-    positions.set(id, toPosition(lat / 1e7, lng / 1e7));
-    if (positions.size >= MAX_POSITIONS) break;
-  }
-
-  return positions;
-}
 
 /** Google's id of a place, which its button in the list has. */
 function readId(element: Element) {
@@ -214,9 +195,7 @@ function readLines(
       ...(kind?.parts.filter((part) => !RATING.test(part)) ?? []),
       ...(address?.parts ?? []),
     ].slice(0, MAX_NOTES),
-    phone: phone
-      ? { text: phone, number: phone.replace(/[^\d+]/gu, "") }
-      : undefined,
+    phone: phone ? toPhone(phone) : undefined,
     status: status?.parts.length
       ? {
           text: status.parts.join(" · "),
@@ -288,9 +267,7 @@ function readHotel(
         Number(element.attribs["data-lat"]),
         Number(element.attribs["data-lng"]),
       ),
-      query: name.toLowerCase().includes(city.toLowerCase())
-        ? name
-        : `${name} ${city}`,
+      query: toQuery(name, city),
       links: [],
     },
   ];
@@ -388,13 +365,6 @@ function readSights(
     : undefined;
 }
 
-/** A map next to a list is only an address, which has no size. */
-function readMap(html: string, image: Element | null) {
-  const map = readPagePicture(html, image?.attribs.id);
-  const address = toPictureAddress(image?.attribs["data-bsrc"]);
-  return map ?? (address ? { data: address, ...MAP_SIZE } : undefined);
-}
-
 /** The places of a page, or undefined if it has none. */
 export function readGooglePlaces(
   document: Document,
@@ -415,8 +385,12 @@ export function readGooglePlaces(
     kind: "places",
     title: title.replace(" | ", " · "),
     notes,
-    places: places.slice(0, MAX_PLACES),
-    map: readMap(html, queryOne(card, selectors.cardPlacesMap)),
+    lists: [
+      {
+        places: places.slice(0, MAX_PLACES),
+        map: readMap(html, queryOne(card, selectors.cardPlacesMap)),
+      },
+    ],
     ...placeCard(document, card, extra),
   };
 }

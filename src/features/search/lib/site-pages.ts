@@ -10,11 +10,29 @@ function mapOffers<From, To>(
   return offers.map((offer) => ({ ...offer, page: map(offer.page) }));
 }
 
+function mapLink<From, To, Link extends { page: From }>(
+  link: Link,
+  map: PageMap<From, To>,
+) {
+  return { ...link, page: map(link.page) };
+}
+
 function mapLinks<From, To, Link extends { page: From }>(
   links: Link[],
   map: PageMap<From, To>,
 ) {
-  return links.map((link) => ({ ...link, page: map(link.page) }));
+  return links.map((link) => mapLink(link, map));
+}
+
+/** The same for things that may have no page of their own. */
+function mapOptionalLinks<From, To, Link extends { page?: From }>(
+  links: Link[],
+  map: PageMap<From, To>,
+) {
+  return links.map(({ page, ...link }) => ({
+    ...link,
+    ...(page ? { page: map(page) } : {}),
+  }));
 }
 
 /** An info box with all its pages changed. */
@@ -66,10 +84,32 @@ export function mapCardPages<From, To>(
     case "places":
       return {
         ...card,
-        places: card.places.map((place) => ({
-          ...place,
-          links: mapOffers(place.links, map),
+        lists: card.lists.map((list) => ({
+          ...list,
+          source: list.source && mapLink(list.source, map),
+          places: list.places.map((place) => ({
+            ...place,
+            links: mapOffers(place.links, map),
+          })),
         })),
+      };
+    case "trains":
+      return {
+        ...card,
+        lists: card.lists.map((list) => ({
+          ...list,
+          source: list.source && mapLink(list.source, map),
+          trips: mapOptionalLinks(list.trips, map),
+        })),
+        operators: card.operators && {
+          ...card.operators,
+          offers: mapOffers(card.operators.offers, map),
+        },
+      };
+    case "fares":
+      return {
+        ...card,
+        offers: mapOptionalLinks(card.offers, map),
       };
     case "news":
     case "posts":

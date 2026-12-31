@@ -62,7 +62,7 @@ function Card({ card, units, ...options }: Options & { card: AnswerCard }) {
     case "fact":
       return <Fact card={card} />;
     case "fares":
-      return <FaresCardPanel card={card} />;
+      return <FaresCardPanel card={card} {...options} />;
     case "flight":
       return <FlightCardPanel card={card} />;
     case "gallery":
@@ -99,7 +99,7 @@ function Card({ card, units, ...options }: Options & { card: AnswerCard }) {
     case "sports":
       return <SportsCardPanel card={card} />;
     case "trains":
-      return <TrainsCardPanel card={card} />;
+      return <TrainsCardPanel card={card} {...options} />;
     case "translation":
       return <TranslationCardPanel card={card} />;
     case "watch":

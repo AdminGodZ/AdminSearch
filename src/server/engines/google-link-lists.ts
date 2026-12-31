@@ -11,6 +11,7 @@ import {
   type Element,
   elementAttr,
   elementText,
+  matches,
   queryAll,
   queryOne,
 } from "./html.ts";
@@ -25,12 +26,13 @@ const DEFAULTS = {
   cardPaperLink: 'a[href*="/scholar_url?"]',
   /** " - Zhang - Cited by 1136" */
   cardPaperNote: ".ZYHQ7e",
-  cardSites: ".VRWtxb",
+  /** The second kind is in the EU only. */
+  cardSites: ".VRWtxb, .KYLHhb:has(.du278d)",
   cardSitesTitle: '[role="heading"]',
-  cardSite: "a.U7nKFf[href]",
-  cardSiteName: ".Tpa7qe",
-  cardSiteTitle: ".sxV3xc",
-  cardSiteLogo: ".Ml5nD img",
+  cardSite: 'a.U7nKFf[href], [role="listitem"]:has(a.ddkIM)',
+  cardSiteName: ".Tpa7qe, .du278d",
+  cardSiteTitle: ".sxV3xc, .Yt787",
+  cardSiteLogo: ".Ml5nD img, img.XNo5Ab",
 };
 
 const MAX_ITEMS = 10;
@@ -71,11 +73,12 @@ function readSite(element: Element, html: string, selectors: Selectors) {
   const site = read(selectors.cardSiteName);
   const title = read(selectors.cardSiteTitle, MAX_TITLE);
   if (!site || !title) return [];
+  const link = matches(element, "a") ? element : queryOne(element, "a[href]");
 
   return [
     {
       title,
-      page: readNamedPage(site, element.attribs.href, title),
+      page: readNamedPage(site, link?.attribs.href, title),
       facts: [],
       logo: readPicture(html, queryOne(element, selectors.cardSiteLogo)),
     },

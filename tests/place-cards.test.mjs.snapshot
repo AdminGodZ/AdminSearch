@@ -3,65 +3,543 @@ exports[`google: places > a list: chargers 1`] = `
   "kind": "places",
   "title": "Places",
   "notes": [],
-  "places": [
+  "lists": [
     {
-      "name": "Electra Charging Station",
-      "address": "Mühlebachstrasse 23",
-      "notes": [
-        "Electric vehicle charging station"
-      ],
-      "phone": {
-        "text": "+41 43 508 35 55",
-        "number": "+41435083555"
-      },
-      "status": {
-        "text": "Open 24 hours",
-        "isOpen": true
-      },
-      "about": "CCS · 300 kW · 4/4",
-      "position": {
-        "lat": 47.3648582,
-        "lng": 8.550469
-      },
-      "query": "Electra, Mühlebachstrasse 23, 8008 Zürich, Switzerland",
-      "links": [
+      "places": [
         {
-          "page": "Website: unknown (24 characters)"
+          "name": "Electra Charging Station",
+          "address": "Mühlebachstrasse 23",
+          "notes": [
+            "Electric vehicle charging station"
+          ],
+          "phone": {
+            "text": "+41 43 508 35 55",
+            "number": "+41435083555"
+          },
+          "status": {
+            "text": "Open 24 hours",
+            "isOpen": true
+          },
+          "about": "CCS · 300 kW · 4/4",
+          "position": {
+            "lat": 47.3648582,
+            "lng": 8.550469
+          },
+          "query": "Electra, Mühlebachstrasse 23, 8008 Zürich, Switzerland",
+          "links": [
+            {
+              "page": "Website: unknown (24 characters)"
+            }
+          ]
+        },
+        {
+          "name": "Electra Charging Station",
+          "address": "Schiffbaustrasse 11",
+          "notes": [
+            "Electric vehicle charging station"
+          ],
+          "phone": {
+            "text": "+41 43 508 35 55",
+            "number": "+41435083555"
+          },
+          "status": {
+            "text": "Open 24 hours",
+            "isOpen": true
+          },
+          "about": "CCS · 300 kW · 4/4",
+          "position": {
+            "lat": 47.388935,
+            "lng": 8.517276
+          },
+          "query": "Electra Charging Station, Schiffbaustrasse 11, 8005 Zürich, Switzerland",
+          "links": [
+            {
+              "page": "Website: unknown (45 characters)"
+            }
+          ]
         }
-      ]
+      ],
+      "map": {
+        "data": "/api/picture?map=…",
+        "width": 550,
+        "height": 616
+      }
+    }
+  ]
+}
+`;
+
+exports[`google: places > a list: eu 1`] = `
+{
+  "kind": "places",
+  "title": "Orte",
+  "notes": [],
+  "lists": [
+    {
+      "source": {
+        "page": "Wolt: https://wolt.com/ (14 characters)",
+        "logo": "/api/picture?photo=…"
+      },
+      "places": [
+        {
+          "name": "Hofbräu Wirtshaus Berlin",
+          "rating": {
+            "value": "7,8/10",
+            "count": "80"
+          },
+          "notes": [
+            "13–43 €",
+            "European"
+          ],
+          "address": "Karl-Liebknecht-Str. 30, 10178 Berlin",
+          "status": {
+            "text": "Geschlossen · Öffnet um 12:00",
+            "isOpen": false
+          },
+          "picture": "data",
+          "query": "Hofbräu Wirtshaus Berlin Karl-Liebknecht-Str. 30, 10178 Berlin",
+          "links": [
+            {
+              "page": "Wolt: https://wolt.com/ (183 characters)"
+            }
+          ]
+        },
+        {
+          "name": "Umami Mitte",
+          "rating": {
+            "value": "8,8/10",
+            "count": "285"
+          },
+          "notes": [
+            "7–26 €",
+            "Asian"
+          ],
+          "address": "Friedrichstraße 30, 10969 Berlin",
+          "status": {
+            "text": "Öffnet demnächst · 11:30",
+            "isOpen": false
+          },
+          "picture": "data",
+          "position": {
+            "lat": 52.50429704,
+            "lng": 13.39115325
+          },
+          "query": "Umami Mitte Friedrichstraße 30, 10969 Berlin",
+          "links": [
+            {
+              "page": "Wolt: https://wolt.com/ (173 characters)"
+            }
+          ]
+        }
+      ],
+      "map": {
+        "data": "data",
+        "width": 652,
+        "height": 200
+      }
     },
     {
-      "name": "Electra Charging Station",
-      "address": "Schiffbaustrasse 11",
-      "notes": [
-        "Electric vehicle charging station"
-      ],
-      "phone": {
-        "text": "+41 43 508 35 55",
-        "number": "+41435083555"
+      "source": {
+        "page": "Google: unknown",
+        "logo": "/api/picture?partner=…"
       },
-      "status": {
-        "text": "Open 24 hours",
-        "isOpen": true
-      },
-      "about": "CCS · 300 kW · 4/4",
-      "position": {
-        "lat": 47.388935,
-        "lng": 8.517276
-      },
-      "query": "Electra Charging Station, Schiffbaustrasse 11, 8005 Zürich, Switzerland",
-      "links": [
+      "places": [
         {
-          "page": "Website: unknown (45 characters)"
+          "name": "Five Rivers Restaurant",
+          "rating": {
+            "value": "4,8",
+            "count": "2441"
+          },
+          "notes": [
+            "20–30 €",
+            "Asiatisch"
+          ],
+          "address": "Albrechtstraße 11",
+          "status": {
+            "text": "Geöffnet · Schließt um 23:00",
+            "isOpen": true
+          },
+          "picture": "/api/picture?photo=…",
+          "position": {
+            "lat": 52.5215019,
+            "lng": 13.3847577
+          },
+          "query": "Five Rivers Restaurant Albrechtstraße 11",
+          "links": []
+        },
+        {
+          "name": "Hofbräu Wirtshaus Berlin",
+          "rating": {
+            "value": "4,3",
+            "count": "31.029"
+          },
+          "notes": [
+            "20–30 €",
+            "Deutsch"
+          ],
+          "address": "Karl-Liebknecht-Str. 30",
+          "status": {
+            "text": "Geöffnet · Schließt um 00:00",
+            "isOpen": true
+          },
+          "picture": "/api/picture?photo=…",
+          "query": "Hofbräu Wirtshaus Berlin Karl-Liebknecht-Str. 30",
+          "links": []
+        },
+        {
+          "name": "Mio Berlin",
+          "rating": {
+            "value": "4,3",
+            "count": "4435"
+          },
+          "notes": [
+            "20–30 €",
+            "Restaurant"
+          ],
+          "address": "Panoramastraße 1a",
+          "status": {
+            "text": "Geöffnet · Schließt um 00:00",
+            "isOpen": true
+          },
+          "picture": "/api/picture?photo=…",
+          "position": {
+            "lat": 52.52021070000001,
+            "lng": 13.4097999
+          },
+          "query": "Mio Berlin Panoramastraße 1a",
+          "links": []
+        }
+      ],
+      "map": {
+        "data": "/api/picture?map=…",
+        "width": 652,
+        "height": 200
+      }
+    },
+    {
+      "title": "Weitere Websites",
+      "places": [
+        {
+          "name": "Bless",
+          "rating": {
+            "value": "4,8",
+            "count": "2511"
+          },
+          "notes": [
+            "30–70 €",
+            "Asiatisch"
+          ],
+          "address": "Hausvogteipl. 10, 10117 Berlin",
+          "phone": {
+            "text": "030 20619795",
+            "number": "03020619795"
+          },
+          "status": {
+            "text": "Öffnet demnächst · 11:30",
+            "isOpen": false
+          },
+          "picture": "/api/picture?photo=…",
+          "position": {
+            "lat": 52.5124086,
+            "lng": 13.396790399999999
+          },
+          "query": "Bless Hausvogteipl. 10, 10117 Berlin",
+          "links": [
+            {
+              "page": "bless-restaurants.com: https://bless-restaurants.com/"
+            }
+          ]
+        },
+        {
+          "name": "Beast Berlin",
+          "rating": {
+            "value": "4,6",
+            "count": "2187"
+          },
+          "notes": [
+            "30–80 €",
+            "Restaurant"
+          ],
+          "address": "Karl-Liebknecht-Str. 29, 10178 Berlin",
+          "phone": {
+            "text": "030 25817696",
+            "number": "03025817696"
+          },
+          "status": {
+            "text": "Geschlossen · Öffnet um 17:00",
+            "isOpen": false
+          },
+          "picture": "/api/picture?photo=…",
+          "position": {
+            "lat": 52.524768699999996,
+            "lng": 13.4121758
+          },
+          "query": "Beast Berlin Karl-Liebknecht-Str. 29, 10178 Berlin",
+          "links": [
+            {
+              "page": "beast-berlin.com: https://beast-berlin.com/"
+            }
+          ]
+        },
+        {
+          "name": "Kin Za Georgian Restaurant Cafe Bar Lunch Coktails Karaoke Event Magic",
+          "rating": {
+            "value": "4,8",
+            "count": "17.650"
+          },
+          "notes": [
+            "20–30 €",
+            "Restaurant"
+          ],
+          "address": "Oranienburger Str. 17, 10178 Berlin",
+          "phone": {
+            "text": "0163 5120124",
+            "number": "01635120124"
+          },
+          "status": {
+            "text": "Geöffnet · Schließt um 22:00",
+            "isOpen": true
+          },
+          "about": "Einfaches Lokal mit georgischer Küche",
+          "picture": "/api/picture?photo=…",
+          "position": {
+            "lat": 52.5239537,
+            "lng": 13.3974101
+          },
+          "query": "Kin Za Georgian Restaurant Cafe Bar Lunch Coktails Karaoke Event Magic Oranienburger Str. 17, 10178 Berlin",
+          "links": [
+            {
+              "page": "instagram.com: https://www.instagram.com/kinza.berlin/"
+            }
+          ]
         }
       ]
     }
+  ]
+}
+`;
+
+exports[`google: places > a list: eu-hotels 1`] = `
+{
+  "kind": "places",
+  "title": "Hotels · München",
+  "notes": [
+    "1.–2. Jan.",
+    "2 Gäste"
   ],
-  "map": {
-    "data": "/api/picture?map=…",
-    "width": 550,
-    "height": 616
-  }
+  "lists": [
+    {
+      "source": {
+        "page": "Expedia: https://www.expedia.de/ (63 characters)",
+        "logo": "/api/picture?travel=…"
+      },
+      "places": [
+        {
+          "name": "WunderLocke Munich",
+          "rating": {
+            "value": "9,2/10",
+            "count": "1015"
+          },
+          "notes": [],
+          "price": "89 €",
+          "picture": "data",
+          "position": {
+            "lat": 48.097436,
+            "lng": 11.528309
+          },
+          "query": "WunderLocke Munich München",
+          "links": [
+            {
+              "page": "Expedia: https://www.expedia.de/ (0 characters)"
+            }
+          ]
+        },
+        {
+          "name": "INNSiDE by Meliá München Parkstadt Schwabing",
+          "rating": {
+            "value": "8,2/10",
+            "count": "1000"
+          },
+          "notes": [
+            "4-Sterne-Hotel"
+          ],
+          "price": "80 €",
+          "picture": "data",
+          "query": "INNSiDE by Meliá München Parkstadt Schwabing",
+          "links": [
+            {
+              "page": "Expedia: https://www.expedia.de/ (0 characters)"
+            }
+          ]
+        }
+      ],
+      "map": {
+        "data": "data",
+        "width": 652,
+        "height": 200
+      }
+    },
+    {
+      "source": {
+        "page": "Booking.com: https://www.booking.com/ (43 characters)",
+        "logo": "/api/picture?travel=…"
+      },
+      "places": [
+        {
+          "name": "CREO Munich City",
+          "rating": {
+            "value": "6,6/10",
+            "count": "3490"
+          },
+          "notes": [
+            "3-Sterne-Hotel"
+          ],
+          "price": "61 €",
+          "picture": "/api/picture?preview=…",
+          "position": {
+            "lat": 48.114356994628906,
+            "lng": 11.531998634338379
+          },
+          "query": "CREO Munich City München",
+          "links": [
+            {
+              "page": "Booking.com: https://www.booking.com/ (0 characters)"
+            }
+          ]
+        },
+        {
+          "name": "WunderLocke Munich",
+          "rating": {
+            "value": "8,4/10",
+            "count": "8973"
+          },
+          "notes": [
+            "4-Sterne-Hotel"
+          ],
+          "price": "83 €",
+          "picture": "/api/picture?preview=…",
+          "position": {
+            "lat": 48.097436,
+            "lng": 11.528309
+          },
+          "query": "WunderLocke Munich München",
+          "links": [
+            {
+              "page": "Booking.com: https://www.booking.com/ (0 characters)"
+            }
+          ]
+        },
+        {
+          "name": "MEININGER Hotel München Olympiapark",
+          "rating": {
+            "value": "7,2/10",
+            "count": "4708"
+          },
+          "notes": [
+            "3-Sterne-Hotel"
+          ],
+          "price": "52 €",
+          "picture": "/api/picture?preview=…",
+          "query": "MEININGER Hotel München Olympiapark",
+          "links": [
+            {
+              "page": "Booking.com: https://www.booking.com/ (0 characters)"
+            }
+          ]
+        }
+      ],
+      "map": {
+        "data": "/api/picture?map=…",
+        "width": 652,
+        "height": 200
+      }
+    },
+    {
+      "title": "Hotel-Websites",
+      "places": [
+        {
+          "name": "WunderLocke, Sendling",
+          "rating": {
+            "value": "4,3",
+            "count": "1604"
+          },
+          "notes": [],
+          "address": "Gmunder Str. 27, 81379 München",
+          "phone": {
+            "text": "089 262089070",
+            "number": "089262089070"
+          },
+          "about": "Chic apartment hotel with a pool",
+          "picture": "/api/picture?photo=…",
+          "position": {
+            "lat": 48.0967303,
+            "lng": 11.5285864
+          },
+          "query": "WunderLocke, Sendling Gmunder Str. 27, 81379 München",
+          "links": [
+            {
+              "page": "lockeliving.com: https://www.lockeliving.com/en/munich/wunderlocke"
+            }
+          ]
+        },
+        {
+          "name": "MEININGER Hotel München Olympiapark",
+          "notes": [],
+          "address": "Landshuter Allee 174, 80637 München-Neuhausen-Nymphenburg",
+          "price": "ab 44 €",
+          "about": "Lebhaftes Budgethotel mit Bar",
+          "query": "MEININGER Hotel München Olympiapark Landshuter Allee 174, 80637 München-Neuhausen-Nymphenburg",
+          "links": [
+            {
+              "page": "meininger-hotels.com: https://www.meininger-hotels.com/ (0 characters)"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+`;
+
+exports[`google: places > a list: hotel-tips 1`] = `
+{
+  "kind": "places",
+  "title": "Similar to The Ritz London",
+  "notes": [],
+  "lists": [
+    {
+      "places": [
+        {
+          "name": "Brown's Hotel, a Rocco Forte hotel",
+          "rating": {
+            "value": "4.7",
+            "count": "1.7k"
+          },
+          "notes": [
+            "0.1 mi away"
+          ],
+          "price": "€797",
+          "picture": "/api/picture?photo=…",
+          "query": "Brown's Hotel, a Rocco Forte hotel",
+          "links": []
+        },
+        {
+          "name": "Hotel Café Royal",
+          "rating": {
+            "value": "4.6",
+            "count": "2.2k"
+          },
+          "notes": [
+            "0.3 mi away"
+          ],
+          "price": "€626",
+          "picture": "/api/picture?photo=…",
+          "query": "Hotel Café Royal",
+          "links": []
+        }
+      ]
+    }
+  ]
 }
 `;
 
@@ -72,46 +550,50 @@ exports[`google: places > a list: hotels 1`] = `
   "notes": [
     "Sun, Jan 31 – Mon, Feb 1"
   ],
-  "places": [
+  "lists": [
     {
-      "name": "Crowne Plaza Rome - St. Peter's by IHG",
-      "rating": {
-        "value": "4.4",
-        "count": "4.7K"
-      },
-      "notes": [
-        "4-star hotel"
-      ],
-      "price": "€88",
-      "deal": "Great deal · 30% less than usual",
-      "about": "Polished hotel with dining & a spa",
-      "picture": "data",
-      "position": {
-        "lat": 41.8887074,
-        "lng": 12.4261033
-      },
-      "query": "Crowne Plaza Rome - St. Peter's by IHG",
-      "links": []
-    },
-    {
-      "name": "Palazzo Cardinal Cesi",
-      "rating": {
-        "value": "4.5",
-        "count": "534"
-      },
-      "notes": [
-        "4-star hotel"
-      ],
-      "price": "€120",
-      "deal": "Great deal · 30% less than usual",
-      "about": "Elegant hotel in a 15th-century palace",
-      "picture": "data",
-      "position": {
-        "lat": 41.9020776,
-        "lng": 12.459895399999999
-      },
-      "query": "Palazzo Cardinal Cesi Rome",
-      "links": []
+      "places": [
+        {
+          "name": "Crowne Plaza Rome - St. Peter's by IHG",
+          "rating": {
+            "value": "4.4",
+            "count": "4.7K"
+          },
+          "notes": [
+            "4-star hotel"
+          ],
+          "price": "€88",
+          "deal": "Great deal · 30% less than usual",
+          "about": "Polished hotel with dining & a spa",
+          "picture": "data",
+          "position": {
+            "lat": 41.8887074,
+            "lng": 12.4261033
+          },
+          "query": "Crowne Plaza Rome - St. Peter's by IHG",
+          "links": []
+        },
+        {
+          "name": "Palazzo Cardinal Cesi",
+          "rating": {
+            "value": "4.5",
+            "count": "534"
+          },
+          "notes": [
+            "4-star hotel"
+          ],
+          "price": "€120",
+          "deal": "Great deal · 30% less than usual",
+          "about": "Elegant hotel in a 15th-century palace",
+          "picture": "data",
+          "position": {
+            "lat": 41.9020776,
+            "lng": 12.459895399999999
+          },
+          "query": "Palazzo Cardinal Cesi Rome",
+          "links": []
+        }
+      ]
     }
   ]
 }
@@ -122,107 +604,111 @@ exports[`google: places > a list: list 1`] = `
   "kind": "places",
   "title": "Businesses",
   "notes": [],
-  "places": [
+  "lists": [
     {
-      "name": "Aladdin Plumbing Corp.",
-      "rating": {
-        "value": "4.9",
-        "count": "851"
-      },
-      "notes": [
-        "Plumber",
-        "15+ years in business"
-      ],
-      "phone": {
-        "text": "(718) 783-4621",
-        "number": "7187834621"
-      },
-      "status": {
-        "text": "Open 24 hours",
-        "isOpen": true
-      },
-      "quote": "Munch did an excellent job repairing a leaking pipe.",
-      "query": "Aladdin Plumbing Corp.",
-      "links": [
+      "places": [
         {
-          "page": "Schedule: unknown (288 characters)"
+          "name": "Aladdin Plumbing Corp.",
+          "rating": {
+            "value": "4.9",
+            "count": "851"
+          },
+          "notes": [
+            "Plumber",
+            "15+ years in business"
+          ],
+          "phone": {
+            "text": "(718) 783-4621",
+            "number": "7187834621"
+          },
+          "status": {
+            "text": "Open 24 hours",
+            "isOpen": true
+          },
+          "quote": "Munch did an excellent job repairing a leaking pipe.",
+          "query": "Aladdin Plumbing Corp.",
+          "links": [
+            {
+              "page": "Schedule: unknown (288 characters)"
+            },
+            {
+              "page": "Website: unknown (33 characters)"
+            }
+          ]
         },
         {
-          "page": "Website: unknown (33 characters)"
-        }
-      ]
-    },
-    {
-      "name": "NYC Plumbing Services /Mentor Mechanical",
-      "rating": {
-        "value": "4.9",
-        "count": "275"
-      },
-      "address": "New York, NY",
-      "notes": [
-        "Plumber",
-        "25+ years in business"
-      ],
-      "phone": {
-        "text": "(718) 804-5781",
-        "number": "7188045781"
-      },
-      "status": {
-        "text": "Open 24 hours",
-        "isOpen": true
-      },
-      "quote": "They fixed our plumbing issues quickly with a fair price.",
-      "position": {
-        "lat": 40.7704893,
-        "lng": -73.9557543
-      },
-      "query": "NYC Plumbing Services /Mentor Mechanical, 319 E 75th St, New York, NY 10021",
-      "links": [
-        {
-          "page": "Website: unknown (30 characters)"
-        }
-      ]
-    },
-    {
-      "name": "RR Plumbing Roto-Rooter",
-      "rating": {
-        "value": "4.8",
-        "count": "1.8K"
-      },
-      "address": "New York, NY",
-      "notes": [
-        "Plumber",
-        "90+ years in business"
-      ],
-      "phone": {
-        "text": "(212) 687-1215",
-        "number": "2126871215"
-      },
-      "status": {
-        "text": "Open 24 hours",
-        "isOpen": true
-      },
-      "quote": "Damon was fantastic, he fixed my bathroom sink clog fast and efficiently.",
-      "position": {
-        "lat": 40.7513609,
-        "lng": -73.9905976
-      },
-      "query": "RR Plumbing Roto-Rooter, 450 7th Ave Ste B, New York, NY 10123",
-      "links": [
-        {
-          "page": "Schedule: unknown (181 characters)"
+          "name": "NYC Plumbing Services /Mentor Mechanical",
+          "rating": {
+            "value": "4.9",
+            "count": "275"
+          },
+          "address": "New York, NY",
+          "notes": [
+            "Plumber",
+            "25+ years in business"
+          ],
+          "phone": {
+            "text": "(718) 804-5781",
+            "number": "7188045781"
+          },
+          "status": {
+            "text": "Open 24 hours",
+            "isOpen": true
+          },
+          "quote": "They fixed our plumbing issues quickly with a fair price.",
+          "position": {
+            "lat": 40.7704893,
+            "lng": -73.9557543
+          },
+          "query": "NYC Plumbing Services /Mentor Mechanical, 319 E 75th St, New York, NY 10021",
+          "links": [
+            {
+              "page": "Website: unknown (30 characters)"
+            }
+          ]
         },
         {
-          "page": "Website: unknown (108 characters)"
+          "name": "RR Plumbing Roto-Rooter",
+          "rating": {
+            "value": "4.8",
+            "count": "1.8K"
+          },
+          "address": "New York, NY",
+          "notes": [
+            "Plumber",
+            "90+ years in business"
+          ],
+          "phone": {
+            "text": "(212) 687-1215",
+            "number": "2126871215"
+          },
+          "status": {
+            "text": "Open 24 hours",
+            "isOpen": true
+          },
+          "quote": "Damon was fantastic, he fixed my bathroom sink clog fast and efficiently.",
+          "position": {
+            "lat": 40.7513609,
+            "lng": -73.9905976
+          },
+          "query": "RR Plumbing Roto-Rooter, 450 7th Ave Ste B, New York, NY 10123",
+          "links": [
+            {
+              "page": "Schedule: unknown (181 characters)"
+            },
+            {
+              "page": "Website: unknown (108 characters)"
+            }
+          ]
         }
-      ]
+      ],
+      "map": {
+        "data": "/api/picture?map=…",
+        "width": 550,
+        "height": 616
+      }
     }
-  ],
-  "map": {
-    "data": "/api/picture?map=…",
-    "width": 550,
-    "height": 616
-  }
+  ]
 }
 `;
 
@@ -231,85 +717,89 @@ exports[`google: places > a list: list-de 1`] = `
   "kind": "places",
   "title": "Orte",
   "notes": [],
-  "places": [
+  "lists": [
     {
-      "name": "Trattoria Sempre Zürich",
-      "rating": {
-        "value": "4.6",
-        "count": "2870"
-      },
-      "address": "Niederdorfstrasse 7",
-      "notes": [
-        "Fr. 30–70",
-        "Italienisch"
+      "places": [
+        {
+          "name": "Trattoria Sempre Zürich",
+          "rating": {
+            "value": "4.6",
+            "count": "2870"
+          },
+          "address": "Niederdorfstrasse 7",
+          "notes": [
+            "Fr. 30–70",
+            "Italienisch"
+          ],
+          "status": {
+            "text": "Geschlossen · Öffnet um 11:30",
+            "isOpen": false
+          },
+          "quote": "Die Gnudi und die Pizzetta Fritta sind besonders hervorzuheben.",
+          "picture": "data",
+          "position": {
+            "lat": 47.3729903,
+            "lng": 8.5436294
+          },
+          "query": "Trattoria Sempre Zürich Niederdorfstrasse 7",
+          "links": []
+        },
+        {
+          "name": "Rooftop",
+          "rating": {
+            "value": "4.1",
+            "count": "2388"
+          },
+          "address": "Bahnhofstrasse 74",
+          "notes": [
+            "Fr. 20–70",
+            "Asiatische Fusionsküche"
+          ],
+          "status": {
+            "text": "Geschlossen · Öffnet um 11:00",
+            "isOpen": false
+          },
+          "quote": "Gute Location, leckere Cheesecakes und freundliches Personal.",
+          "picture": "data",
+          "position": {
+            "lat": 47.3748683,
+            "lng": 8.5391671
+          },
+          "query": "Rooftop Bahnhofstrasse 74",
+          "links": []
+        },
+        {
+          "name": "Zum Königstuhl",
+          "rating": {
+            "value": "4.8",
+            "count": "7803"
+          },
+          "address": "Stüssihofstatt 3",
+          "notes": [
+            "Fr. 30–80",
+            "Schweizerisch"
+          ],
+          "status": {
+            "text": "Geschlossen · Öffnet um 11:30",
+            "isOpen": false
+          },
+          "quote": "Essen war sehr gut und für Zürich in einer vernünftigen Preisklasse.",
+          "picture": "data",
+          "position": {
+            "lat": 47.3725933,
+            "lng": 8.5432721
+          },
+          "query": "Zum Königstuhl Stüssihofstatt 3",
+          "links": []
+        }
       ],
-      "status": {
-        "text": "Geschlossen · Öffnet um 11:30",
-        "isOpen": false
-      },
-      "quote": "Die Gnudi und die Pizzetta Fritta sind besonders hervorzuheben.",
-      "picture": "data",
-      "position": {
-        "lat": 47.3729903,
-        "lng": 8.5436294
-      },
-      "query": "Trattoria Sempre Zürich Niederdorfstrasse 7",
-      "links": []
-    },
-    {
-      "name": "Rooftop",
-      "rating": {
-        "value": "4.1",
-        "count": "2388"
-      },
-      "address": "Bahnhofstrasse 74",
-      "notes": [
-        "Fr. 20–70",
-        "Asiatische Fusionsküche"
-      ],
-      "status": {
-        "text": "Geschlossen · Öffnet um 11:00",
-        "isOpen": false
-      },
-      "quote": "Gute Location, leckere Cheesecakes und freundliches Personal.",
-      "picture": "data",
-      "position": {
-        "lat": 47.3748683,
-        "lng": 8.5391671
-      },
-      "query": "Rooftop Bahnhofstrasse 74",
-      "links": []
-    },
-    {
-      "name": "Zum Königstuhl",
-      "rating": {
-        "value": "4.8",
-        "count": "7803"
-      },
-      "address": "Stüssihofstatt 3",
-      "notes": [
-        "Fr. 30–80",
-        "Schweizerisch"
-      ],
-      "status": {
-        "text": "Geschlossen · Öffnet um 11:30",
-        "isOpen": false
-      },
-      "quote": "Essen war sehr gut und für Zürich in einer vernünftigen Preisklasse.",
-      "picture": "data",
-      "position": {
-        "lat": 47.3725933,
-        "lng": 8.5432721
-      },
-      "query": "Zum Königstuhl Stüssihofstatt 3",
-      "links": []
+      "map": {
+        "data": "/api/picture?map=…",
+        "width": 550,
+        "height": 616
+      }
     }
-  ],
-  "map": {
-    "data": "/api/picture?map=…",
-    "width": 550,
-    "height": 616
-  }
+  ]
 }
 `;
 
@@ -318,60 +808,64 @@ exports[`google: places > a list: list-new 1`] = `
   "kind": "places",
   "title": "Orte",
   "notes": [],
-  "places": [
+  "lists": [
     {
-      "name": "Ufer7 Basel",
-      "rating": {
-        "value": "4.5",
-        "count": "879"
-      },
-      "address": "u. Rheingasse 11",
-      "notes": [
-        "Fr. 40–90",
-        "Moderne europäische Küche"
+      "places": [
+        {
+          "name": "Ufer7 Basel",
+          "rating": {
+            "value": "4.5",
+            "count": "879"
+          },
+          "address": "u. Rheingasse 11",
+          "notes": [
+            "Fr. 40–90",
+            "Moderne europäische Küche"
+          ],
+          "status": {
+            "text": "Geschlossen",
+            "isOpen": false
+          },
+          "quote": "Sehr gutes Essen und sehr freundliches Team, allerdings leicht gestresst.",
+          "picture": "data",
+          "position": {
+            "lat": 47.5611127,
+            "lng": 7.5908172
+          },
+          "query": "Ufer7 Basel u. Rheingasse 11",
+          "links": []
+        },
+        {
+          "name": "Du Pont Basel",
+          "rating": {
+            "value": "4.4",
+            "count": "268"
+          },
+          "address": "Greifengasse 2",
+          "notes": [
+            "Europäisch"
+          ],
+          "status": {
+            "text": "Geöffnet",
+            "isOpen": true
+          },
+          "quote": "schönes Ambiente, Menuaus2ahl bescheiden und extrem teuer",
+          "picture": "data",
+          "position": {
+            "lat": 47.5605896,
+            "lng": 7.5910157
+          },
+          "query": "Du Pont Basel Greifengasse 2",
+          "links": []
+        }
       ],
-      "status": {
-        "text": "Geschlossen",
-        "isOpen": false
-      },
-      "quote": "Sehr gutes Essen und sehr freundliches Team, allerdings leicht gestresst.",
-      "picture": "data",
-      "position": {
-        "lat": 47.5611127,
-        "lng": 7.5908172
-      },
-      "query": "Ufer7 Basel u. Rheingasse 11",
-      "links": []
-    },
-    {
-      "name": "Du Pont Basel",
-      "rating": {
-        "value": "4.4",
-        "count": "268"
-      },
-      "address": "Greifengasse 2",
-      "notes": [
-        "Europäisch"
-      ],
-      "status": {
-        "text": "Geöffnet",
-        "isOpen": true
-      },
-      "quote": "schönes Ambiente, Menuaus2ahl bescheiden und extrem teuer",
-      "picture": "data",
-      "position": {
-        "lat": 47.5605896,
-        "lng": 7.5910157
-      },
-      "query": "Du Pont Basel Greifengasse 2",
-      "links": []
+      "map": {
+        "data": "/api/picture?map=…",
+        "width": 550,
+        "height": 616
+      }
     }
-  ],
-  "map": {
-    "data": "/api/picture?map=…",
-    "width": 550,
-    "height": 616
-  }
+  ]
 }
 `;
 
@@ -380,57 +874,61 @@ exports[`google: places > a list: sights 1`] = `
   "kind": "places",
   "title": "Top sights in Rome",
   "notes": [],
-  "places": [
+  "lists": [
     {
-      "name": "Colosseum",
-      "rating": {
-        "value": "4.8",
-        "count": "518K"
-      },
-      "notes": [
-        "Historical landmark"
+      "places": [
+        {
+          "name": "Colosseum",
+          "rating": {
+            "value": "4.8",
+            "count": "518K"
+          },
+          "notes": [
+            "Historical landmark"
+          ],
+          "status": {
+            "text": "Closed",
+            "isOpen": false
+          },
+          "price": "$19.07",
+          "picture": "data",
+          "position": {
+            "lat": 41.8902102,
+            "lng": 12.4922309
+          },
+          "query": "Colosseum",
+          "links": []
+        },
+        {
+          "name": "Trevi Fountain",
+          "rating": {
+            "value": "4.7",
+            "count": "537K"
+          },
+          "notes": [
+            "Fountain"
+          ],
+          "status": {
+            "text": "Closed",
+            "isOpen": false
+          },
+          "price": "$2.12",
+          "picture": "data",
+          "position": {
+            "lat": 41.9009325,
+            "lng": 12.483313
+          },
+          "query": "Trevi Fountain",
+          "links": []
+        }
       ],
-      "status": {
-        "text": "Closed",
-        "isOpen": false
-      },
-      "price": "$19.07",
-      "picture": "data",
-      "position": {
-        "lat": 41.8902102,
-        "lng": 12.4922309
-      },
-      "query": "Colosseum",
-      "links": []
-    },
-    {
-      "name": "Trevi Fountain",
-      "rating": {
-        "value": "4.7",
-        "count": "537K"
-      },
-      "notes": [
-        "Fountain"
-      ],
-      "status": {
-        "text": "Closed",
-        "isOpen": false
-      },
-      "price": "$2.12",
-      "picture": "data",
-      "position": {
-        "lat": 41.9009325,
-        "lng": 12.483313
-      },
-      "query": "Trevi Fountain",
-      "links": []
+      "map": {
+        "data": "data",
+        "width": 652,
+        "height": 200
+      }
     }
-  ],
-  "map": {
-    "data": "data",
-    "width": 652,
-    "height": 200
-  }
+  ]
 }
 `;
 
@@ -477,6 +975,7 @@ exports[`google: places > the box of one: closed 1`] = `
     }
   ],
   "offers": [],
+  "quotes": [],
   "posts": [],
   "profiles": [
     {
@@ -588,11 +1087,13 @@ exports[`google: places > the box of one: hotel 1`] = `
         {
           "page": "Expedia.nl: https://expedia.nl/ (0 characters)",
           "price": "€1,039",
-          "terms": "Free cancellation until Feb 21"
+          "terms": "Free cancellation until Feb 21",
+          "logo": "/api/picture?travel=…"
         },
         {
           "page": "trivago DEALS: unknown (0 characters)",
-          "price": "€1,115"
+          "price": "€1,115",
+          "logo": "/api/picture?travel=…"
         }
       ]
     },
@@ -612,6 +1113,20 @@ exports[`google: places > the box of one: hotel 1`] = `
           "logo": "data"
         }
       ]
+    }
+  ],
+  "quotes": [
+    {
+      "text": "Decorations, atmosphere, food and attentive service from staff was top class.",
+      "stars": "4"
+    },
+    {
+      "text": "Selection of tasty sandwiches,scones ,cakes and a great selection of teas.",
+      "stars": "5"
+    },
+    {
+      "text": "We waited 30 mins for drinks and then ordered food which tuned up 40 mins later.",
+      "stars": "2"
     }
   ],
   "posts": [
@@ -864,6 +1379,7 @@ exports[`google: places > the box of one: museum 1`] = `
     "today": 3,
     "stay": "People typically spend 1-4 hours here"
   },
+  "quotes": [],
   "posts": [],
   "profiles": [
     {
@@ -1012,6 +1528,7 @@ exports[`google: places > the box of one: night 1`] = `
     "title": "From McDonald's",
     "text": "McDonald’s USA, LLC, serves a variety of menu options made with quality ingredients to millions of customers every day. Ninety-five percent of McDonald’s approximately 13,500 U.S. restaurants are owned and operated by independent business owners. For more information, visit www.mcdonalds.com, and follow us on social: X, Instagram, TikTok and Facebook."
   },
+  "quotes": [],
   "posts": [],
   "profiles": [
     {
@@ -1198,6 +1715,7 @@ exports[`google: places > the box of one: restaurant 1`] = `
     "title": "Von Restaurant Kronenhalle",
     "text": "Die Kronenhalle ist ein weltbekanntes Restaurant und führt eine der besten Bars der Welt. Hier begegnen sich seit 1924 Freunde, Familien und Geschäftsleute, und die Nähe von Opernhaus, Schauspiel und Kunsthaus macht die Kronenhalle auch zum beliebten Treffpunkt für Liebhaberinnen und Liebhaber von Literatur, Kunst und Musik. Gäste aus aller Welt haben sich schon von der Küche und vom Ambiente inspirieren lassen. Herzlich willkommen!"
   },
+  "quotes": [],
   "posts": [],
   "profiles": [
     {
@@ -1315,6 +1833,7 @@ exports[`google: places > the box of one: shop 1`] = `
       "text": "Mäßig besucht"
     }
   },
+  "quotes": [],
   "posts": [],
   "profiles": []
 }

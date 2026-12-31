@@ -45,8 +45,13 @@ type Selectors = typeof DEFAULTS;
 
 /** Whether "Open" or "Closed" is written in green or in red. */
 export function readIsOpen(status: Element | null) {
+  const style = status?.attribs.style ?? "";
   const [, red, green] =
-    /rgba?\((\d+), ?(\d+)/u.exec(status?.attribs.style ?? "") ?? [];
+    /rgba?\((\d+), ?(\d+)/u.exec(style) ??
+    /color:#([\da-f]{2})([\da-f]{2})/iu
+      .exec(style)
+      ?.map((part) => String(Number.parseInt(part, 16))) ??
+    [];
   return red && green ? Number(green) > Number(red) : undefined;
 }
 

@@ -1,6 +1,6 @@
 // Reads what the info box of a place has beyond facts: links to its website,
 // its menu and the like, what a ticket or a night costs, how busy it is, what
-// it says about itself and its latest posts.
+// it says about itself, what others say about it and its latest posts.
 
 import type { InfoBox } from "../../features/search/types.ts";
 import { readGoogleBusyTimes } from "./google-hours.ts";
@@ -9,6 +9,7 @@ import { createReader, shortText } from "./google-text.ts";
 import {
   type Document,
   type Element,
+  elementAttr,
   elementText,
   isText,
   queryAll,
@@ -41,6 +42,11 @@ const DEFAULTS = {
   infoPriceNote: ".IpVKFd, .T5ELkc, .PMmhq",
   infoWords: '[data-md="335"]',
   infoWordsText: "[data-long-text], .PQbOE + div",
+  /** Without the names and the pictures of the people who wrote them. */
+  infoQuote: ".jfz:has(.HTXQwb)",
+  infoQuoteText: ".HTXQwb a",
+  /** "Rated 5.0 out of 5," */
+  infoQuoteStars: '[role="img"][aria-label]',
   infoPost: '[data-md="230"] [data-post-id]',
   infoPostTitle: ".zatzn",
   infoPostText: ".A5yTVb",
@@ -52,6 +58,7 @@ const DEFAULTS = {
 const MAX_LINKS = 8;
 const MAX_PRICES = 8;
 const MAX_POSTS = 3;
+const MAX_QUOTES = 3;
 const MAX_WORDS = 1_000;
 const MAX_POST = 240;
 
@@ -59,7 +66,7 @@ type Selectors = typeof DEFAULTS;
 type Box = InfoBox<EngineSitePage>;
 type PlaceBox = Pick<
   Box,
-  "busy" | "links" | "notice" | "offers" | "posts" | "words"
+  "busy" | "links" | "notice" | "offers" | "posts" | "quotes" | "words"
 >;
 
 function readLinks(
@@ -167,6 +174,22 @@ function readWords(
   return title && text ? { title, text } : undefined;
 }
 
+function readQuotes(document: Document, selectors: Selectors): Box["quotes"] {
+  return queryAll(document, selectors.infoQuote)
+    .flatMap((quote) => {
+      const text = createReader(quote)(selectors.infoQuoteText, MAX_POST);
+      const label = elementAttr(
+        queryOne(quote, selectors.infoQuoteStars),
+        "aria-label",
+      );
+      const stars = /[1-5](?=[.,]0\b)/u.exec(label ?? "")?.[0];
+      return text && stars
+        ? [{ text: text.replace(/^"(.+)"$/u, "$1").trim(), stars }]
+        : [];
+    })
+    .slice(0, MAX_QUOTES);
+}
+
 function readPosts(
   document: Document,
   title: string,
@@ -219,6 +242,7 @@ export function readGooglePlaceBox(
     }),
     busy: readGoogleBusyTimes(document, html, extra),
     words: readWords(document, selectors),
+    quotes: readQuotes(document, selectors),
     posts: readPosts(document, title, selectors),
   };
 }

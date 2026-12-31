@@ -194,18 +194,21 @@ export function readGoogleTrains(
     .flatMap((trip) => readTrip(trip, selectors) ?? []);
   if (!trips.length) return undefined;
 
+  const facts = queryAll(card, selectors.cardTrainsFact)
+    .slice(0, MAX_FACTS)
+    .flatMap((fact) => {
+      const [label, value] = fact.children
+        .filter(isElement)
+        .map((child) => shortText(elementText(child)));
+      return label && value ? [{ label, value }] : [];
+    });
+
   return {
     kind: "trains",
     title,
-    date: createReader(card)(selectors.cardTrainsDate),
-    facts: queryAll(card, selectors.cardTrainsFact)
-      .slice(0, MAX_FACTS)
-      .flatMap((fact) => {
-        const [label, value] = fact.children
-          .filter(isElement)
-          .map((child) => shortText(elementText(child)));
-        return label && value ? [{ label, value }] : [];
-      }),
-    trips,
+    notes: [createReader(card)(selectors.cardTrainsDate)].flatMap(
+      (date) => date ?? [],
+    ),
+    lists: [{ facts, trips }],
   };
 }

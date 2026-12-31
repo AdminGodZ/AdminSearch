@@ -13,6 +13,7 @@ import { InfoBoxOffers } from "@/features/search/components/info-box-offers";
 import {
   PlaceLinks,
   PlacePosts,
+  PlaceQuotes,
   PlaceWords,
 } from "@/features/search/components/info-box-place";
 import { OpeningHours } from "@/features/search/components/opening-hours";
@@ -77,6 +78,7 @@ export function InfoBoxPanel({
     offers,
     posts,
     profiles,
+    quotes,
     rating,
     scores,
     source,
@@ -89,7 +91,7 @@ export function InfoBoxPanel({
   const isWide = Boolean(picture && picture.width >= WIDE_PICTURE);
   const hasMore =
     facts.length > FIRST_FACTS ||
-    [lists, offers, posts, profiles].some(({ length }) => length > 0) ||
+    [lists, offers, posts, profiles, quotes].some(({ length }) => length > 0) ||
     busy !== undefined ||
     words !== undefined ||
     (description?.length ?? 0) > FIRST_TEXT;
@@ -213,6 +215,10 @@ export function InfoBoxPanel({
         {busy ? <BusyTimesChart busy={busy} className={more} /> : null}
 
         {words ? <PlaceWords words={words} className={more} /> : null}
+
+        {quotes.length ? (
+          <PlaceQuotes quotes={quotes} className={more} />
+        ) : null}
 
         {lists.map((list) => (
           <InfoBoxPictures
