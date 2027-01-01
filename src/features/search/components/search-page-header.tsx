@@ -57,7 +57,7 @@ export function SearchPageHeader({
         <div className="max-w-[652px]">
           <SearchTabs
             tab={currentTab}
-            className="justify-between md:-ml-5"
+            className="justify-between md:-ml-3"
             onTabChange={(tab) => changeSearch({ tab })}
             trailingContent={
               <Filters

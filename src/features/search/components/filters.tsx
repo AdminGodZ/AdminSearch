@@ -98,7 +98,7 @@ export function Filters({
           title={t("label")}
           // Below the button that starts a search, on one axis with it.
           className={cn(
-            "mr-1 md:-mr-3.5 md:size-9",
+            "mr-0.5 md:-mr-3.5 md:size-8",
             isFiltered &&
               "bg-selected text-selected-foreground hover:bg-selected hover:text-selected-foreground",
           )}

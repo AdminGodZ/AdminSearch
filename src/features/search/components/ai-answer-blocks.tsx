@@ -1,4 +1,10 @@
-import { createContext, createElement, type ReactNode, use } from "react";
+import {
+  createContext,
+  createElement,
+  Fragment,
+  type ReactNode,
+  use,
+} from "react";
 
 import {
   DropdownMenu,
@@ -9,6 +15,7 @@ import {
 import { CopyButton } from "@/features/search/components/copy-button";
 import { ListenButton } from "@/features/search/components/listen-button";
 import { SiteFavicon } from "@/features/search/components/site-favicon";
+import { groupMarks } from "@/features/search/lib/ai-answer";
 import { getFaviconUrl } from "@/features/search/lib/favicon-url";
 import { getSiteLabel } from "@/features/search/lib/site-label";
 import type {
@@ -195,9 +202,6 @@ function TextSpan({ span }: { span: Extract<AnswerSpan, { text: string }> }) {
       <strong className="font-semibold text-foreground">{content}</strong>
     );
   }
-  if (span.mark) {
-    content = <mark className="bg-transparent text-foreground">{content}</mark>;
-  }
   if (source) {
     content = (
       <SourceLink source={source} className="inline-link">
@@ -209,13 +213,30 @@ function TextSpan({ span }: { span: Extract<AnswerSpan, { text: string }> }) {
   return content;
 }
 
+/** What Google marks as the heart of an answer, as with a highlighter. */
+function Marked({ children }: { children: ReactNode }) {
+  return (
+    <mark className="-mx-0.5 rounded-md bg-mark box-decoration-clone px-0.5 py-px text-foreground">
+      {children}
+    </mark>
+  );
+}
+
 function Spans({ content }: { content: AnswerSpan[] }) {
-  return content.map((span, index) => {
-    // Text is only ever added at the end.
-    const key = index;
-    if ("cites" in span) return <Citation key={key} cites={span.cites} />;
-    if ("latex" in span) return <Formula key={key} span={span} />;
-    return <TextSpan key={key} span={span} />;
+  return groupMarks(content).map(({ isMarked, spans, start }) => {
+    const parts = spans.map((span, index) => {
+      // Text is only ever added at the end.
+      const key = start + index;
+      if ("cites" in span) return <Citation key={key} cites={span.cites} />;
+      if ("latex" in span) return <Formula key={key} span={span} />;
+      return <TextSpan key={key} span={span} />;
+    });
+
+    return isMarked ? (
+      <Marked key={start}>{parts}</Marked>
+    ) : (
+      <Fragment key={start}>{parts}</Fragment>
+    );
   });
 }
 

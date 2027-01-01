@@ -36,6 +36,7 @@ const {
   endAiAnswer,
   estimateLines,
   followAiAnswer,
+  groupMarks,
   isAiAnswer,
   isFinalAnswer,
 } = await import("../src/features/search/lib/ai-answer.ts");
@@ -77,6 +78,37 @@ const linesOf = async (stream) => {
   return text.trimEnd().split("\n").map(JSON.parse);
 };
 const textOf = ({ blocks }) => blocks[0]?.content[0].text ?? "";
+
+test("a mark goes on through text of other formats, up to what is not marked", () => {
+  const content = [
+    { text: "He is a " },
+    { text: "villain from ", mark: true },
+    { text: "The Fantastic Four", mark: true, italic: true },
+    { text: " #5", mark: true, link: 0 },
+    { cites: [0] },
+    { text: "He rules " },
+    { text: "Latveria", mark: true },
+  ];
+
+  assert.deepEqual(
+    groupMarks(content).map(({ isMarked, spans, start }) => [
+      isMarked,
+      start,
+      spans.length,
+    ]),
+    [
+      [false, 0, 1],
+      [true, 1, 3],
+      [false, 4, 2],
+      [true, 6, 1],
+    ],
+  );
+  assert.deepEqual(
+    groupMarks(content).flatMap(({ spans }) => spans),
+    content,
+  );
+  assert.deepEqual(groupMarks([]), []);
+});
 
 describe("an answer while it is written", () => {
   test("goes from waiting over writing to done", async () => {

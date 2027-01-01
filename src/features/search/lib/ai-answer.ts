@@ -105,6 +105,31 @@ async function* readText(body: ReadableStream<Uint8Array>) {
   }
 }
 
+type SpanGroup = {
+  isMarked: boolean;
+  spans: AnswerSpan[];
+  /** Where the first span is in the text. */
+  start: number;
+};
+
+/**
+ * Puts neighbors together that are marked. A mark goes on through bold and
+ * italic text and links, and is one surface for all of it.
+ */
+export function groupMarks(content: AnswerSpan[]): SpanGroup[] {
+  const groups: SpanGroup[] = [];
+
+  content.forEach((span, start) => {
+    const isMarked = "text" in span && Boolean(span.mark);
+    const last = groups.at(-1);
+
+    if (last?.isMarked === isMarked) last.spans.push(span);
+    else groups.push({ isMarked, spans: [span], start });
+  });
+
+  return groups;
+}
+
 function spansToText(spans: AnswerSpan[]) {
   return spans
     .map((span) =>

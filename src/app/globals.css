@@ -50,8 +50,8 @@
   --radius-3xl: var(--corner-3xl);
   /* Half of a control's height. Unlike a full radius it stays the same when
      the control grows: suggestions open below the field, a text wraps. */
-  --radius-hero: 32px;
-  --radius-field: 24px;
+  --radius-hero: 24px;
+  --radius-field: 22px;
   --radius-menu: 24px;
   --radius-bar: 20px;
   --color-hover: var(--hover);
@@ -62,6 +62,7 @@
   --color-rain: var(--rain);
   --color-link: var(--link);
   --color-visited: var(--visited);
+  --color-mark: var(--mark);
   --shadow-raised: var(--raised-shadow);
   --shadow-pop: var(--pop-shadow);
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -70,7 +71,8 @@
 /*
  * Black, white and grays. What can be used is solid, the surfaces are light
  * grays or, in the dark, dark ones on black. Color is left to what it says
- * something about: prices that go up and down, errors, the cards of a referee.
+ * something about: links, what Google marks in an answer, prices that go up
+ * and down, errors, the cards of a referee.
  */
 :root {
   color-scheme: light;
@@ -94,8 +96,9 @@
   --focus: #cccccc;
   --body: #444444;
   --hover: rgb(0 0 0 / 0.06);
-  --link: #111111;
-  --visited: #6e6e6e;
+  --link: #1a56db;
+  --visited: #6d4bb3;
+  --mark: #dbe7ff;
   /* Charts: prices that go up and down, and rain. */
   --rise: #087d5a;
   --fall: #b3261e;
@@ -143,8 +146,9 @@
   --focus: #444444;
   --body: #c4c4c4;
   --hover: rgb(255 255 255 / 0.09);
-  --link: #f4f4f4;
-  --visited: #9a9a9a;
+  --link: #8ab4ff;
+  --visited: #b9a3e8;
+  --mark: #1e3358;
   --rise: #38b28f;
   --fall: #ef7f72;
   --rain: #7d7d7d;
@@ -237,7 +241,7 @@
   }
 }
 
-/* A link within a text. Without a color of its own, a line has to show it. */
+/* A link within a text. The line shows it to those who don't see the color. */
 @utility inline-link {
   color: var(--link);
   text-decoration: underline 1px
