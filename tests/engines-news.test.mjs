@@ -310,10 +310,11 @@ test("Startpage reads the Airfind news feed and links the article itself", () =>
   ]);
 });
 
-function startpageBody(mainline, current = 1) {
+function startpageBody(mainline, current = 1, backends = undefined) {
   const presenter = {
     regions: { mainline },
     pagination: { current, pages: [{ number: 1 }, { number: 2 }] },
+    pagination_backends: backends,
   };
   return `React.createElement(UIStartpage.AppSerpNews, ${JSON.stringify({ render: { presenter } })})\n`;
 }
@@ -420,6 +421,29 @@ test("One damaged or sponsored Startpage section does not cost the other stories
         startpageBody([{ display_type: "news-bing", results: null }]),
       ),
     EngineParseError,
+  );
+});
+
+test("A Startpage feed that did not answer is a failure, not a page without news", () => {
+  const feeds = (opera) => [
+    { display_type: "news-opera", results: opera },
+    { display_type: "news-airfind", results: [] },
+  ];
+  const read = (opera, backends) =>
+    parse(startpageNews, startpageBody(feeds(opera), 1, backends));
+  const nothing = { results: [], suggestions: [], hasMore: false };
+
+  assert.throws(() => read([], []), EngineParseError);
+  assert.throws(() => read([], ["opera"]), EngineParseError);
+  // It answered and found nothing, or the page does not tell.
+  assert.deepEqual(read([], ["airfind"]), nothing);
+  assert.deepEqual(read([], undefined), nothing);
+  // The other feed has stories.
+  assert.deepEqual(
+    read([{ clickUrl: article, title: "Storm" }], ["opera"]).results.map(
+      (r) => r.url,
+    ),
+    [article],
   );
 });
 
