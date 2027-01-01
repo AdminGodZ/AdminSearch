@@ -58,10 +58,19 @@ test("the app and published artwork share the Kestrel silhouette", async () => {
   }
 });
 
-test("the design is black, white and gray", async () => {
+test("the design is black, white and gray, apart from what color says", async () => {
   const css = await read("src/app/globals.css");
-  // Prices that go up and down, errors and the cards of a referee.
-  const colored = new Set(["rise", "fall", "destructive", "caution"]);
+  // Links, what Google marks in an answer, prices that go up and down, errors
+  // and the cards of a referee.
+  const colored = new Set([
+    "link",
+    "visited",
+    "mark",
+    "rise",
+    "fall",
+    "destructive",
+    "caution",
+  ]);
   const tokens = [...css.matchAll(/^ {2}--([\w-]+): #(\w{6})/gmu)];
   assert.ok(tokens.length > 50);
 

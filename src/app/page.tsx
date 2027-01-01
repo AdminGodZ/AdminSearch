@@ -46,7 +46,7 @@ export default async function Home() {
         <h1>
           <Brand className="text-[38px] sm:text-[52px]" />
         </h1>
-        <div className="mt-8 w-full max-w-[692px] sm:mt-10">
+        <div className="mt-8 w-full max-w-[600px] sm:mt-10">
           <ScopedIntlClientProvider
             messages={pickClientMessages(
               messages,

@@ -30,17 +30,17 @@ type SearchInputProps = {
 const sizeClasses = {
   hero: {
     box: "rounded-hero",
-    height: "h-16",
-    input: "pr-30 pl-6 text-[17px]",
-    actions: "right-2",
-    button: "size-12",
+    height: "h-12",
+    input: "pr-24 pl-6 text-base",
+    actions: "right-1.5",
+    button: "size-9",
   },
   // The text starts on the same line as the tabs and results below it.
   compact: {
     box: "rounded-field",
-    height: "h-12",
+    height: "h-11",
     input: "pr-22 pl-5 text-base",
-    actions: "right-1.5",
+    actions: "right-1",
     button: "size-9",
   },
 } as const;
@@ -415,10 +415,7 @@ export function SearchInput({
             )}
             aria-label={t("submit")}
           >
-            <Search
-              className={size === "hero" ? "size-5" : "size-[18px]"}
-              strokeWidth={2}
-            />
+            <Search className="size-[18px]" strokeWidth={2} />
           </button>
         </div>
       </div>
