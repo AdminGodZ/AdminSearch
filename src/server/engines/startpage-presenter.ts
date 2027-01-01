@@ -8,6 +8,7 @@ type Section = {
 type Presenter = {
   regions?: { mainline?: Section[] };
   pagination?: { current: number; pages?: { number: number }[] };
+  pagination_backends?: unknown;
 };
 
 /** Startpage renders media search data as a JSON argument. Do not execute scripts. */
@@ -75,5 +76,12 @@ export function readPresenter(
     pagination.pages.some(
       (p) => Number(p?.number) > Number(pagination.current),
     );
-  return { sections, hasMore, empty };
+  const backends = presenter.pagination_backends;
+  return {
+    sections,
+    hasMore,
+    empty,
+    /** The sources that later pages come from; undefined if not told. */
+    backends: Array.isArray(backends) ? backends : undefined,
+  };
 }

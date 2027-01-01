@@ -329,6 +329,22 @@ const STARTPAGE_NEWS_SECTIONS = [
 ];
 
 /**
+ * Startpage gives the Airfind feed three seconds, then sends the page with an
+ * empty section, as if there were no news. The feed is among the backends
+ * whenever it has answered, also if it found nothing (measured 2027-01).
+ */
+function airfindFailed({
+  sections,
+  backends,
+}: ReturnType<typeof readPresenter>) {
+  return (
+    sections.some((section) => section?.display_type === "news-airfind") &&
+    backends !== undefined &&
+    !backends.includes("airfind")
+  );
+}
+
+/**
  * The Airfind feed links each article through its click counter; the
  * article itself is in `redirectURL`.
  */
@@ -357,7 +373,8 @@ export const startpageNews: Engine<StartpageSession> = {
   detectBlock: detectStartpageBlock,
 
   parse(html) {
-    const { sections, hasMore, empty } = readPresenter(html, "News");
+    const presenter = readPresenter(html, "News");
+    const { sections, hasMore, empty } = presenter;
     const stories: EngineResult[] = [];
     let hasNewsSection = false;
     let count = 0;
@@ -389,6 +406,9 @@ export const startpageNews: Engine<StartpageSession> = {
         });
       }
     }
+    // Stories of the other feed are still worth showing.
+    if (!stories.length && airfindFailed(presenter))
+      throw new EngineParseError("startpage", "News feed did not answer");
     return finish(
       "startpage",
       stories,
